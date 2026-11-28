@@ -217,8 +217,8 @@ VALUES($1,'or_plug',$2,'site',$3,NOW()+INTERVAL '1 hour')`, services.HashAPIKey(
 	}
 
 	var otherOffer string
-	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-SELECT product_id,'listed','percentage',30,'https://example.com' FROM offers WHERE id=$1 RETURNING id`, offerID).Scan(&otherOffer); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+SELECT product_id,'listed','percentage',30,'https://example.com',listing_trust FROM offers WHERE id=$1 RETURNING id`, offerID).Scan(&otherOffer); err != nil {
 		t.Fatal(err)
 	}
 	offerKey := "or_offer_scope_key"

@@ -30,7 +30,7 @@ var PreviewTools = []Tool{{
 	},
 }, {
 	Name:        "browse_offers",
-	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (a referral link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending.",
+	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending.",
 	InputSchema: schema(nil, map[string]interface{}{
 		"q":     str("Optional search text, such as newsletter tools"),
 		"trust": str("Optional listing_trust filter: verified, joined, or unverified"),

@@ -149,8 +149,22 @@ func TestImportTwiceLeavesRowCount(t *testing.T) {
 	if again.Create != 0 || countRows(t, db, `SELECT COUNT(*) FROM offers`) != count {
 		t.Fatalf("second write create=%d count %d want %d", again.Create, countRows(t, db, `SELECT COUNT(*) FROM offers`), count)
 	}
-	if countRows(t, db, `SELECT COUNT(*) FROM offers WHERE seed_program_id IN ('yoast-affiliate-waitlist','bunny-affiliate','colossyan-affiliate','pawns-affiliate')`) != 0 {
-		t.Fatal("skipped or claims-failed program was stored")
+	if countRows(t, db, `SELECT COUNT(*) FROM offers WHERE seed_program_id IN ('yoast-affiliate-waitlist','bunny-affiliate','colossyan-affiliate')`) != 0 {
+		t.Fatal("skipped program was stored")
+	}
+	var withheldText, withheldSource string
+	if err := db.Pool.QueryRow(context.Background(), `SELECT commission_text, commission_source FROM offers WHERE seed_program_id='pawns-affiliate'`).Scan(&withheldText, &withheldSource); err != nil {
+		t.Fatal(err)
+	}
+	if withheldText != "" || withheldSource == "" {
+		t.Fatalf("pawns text %q source %q", withheldText, withheldSource)
+	}
+	var joinedTrust, joinedReferral string
+	if err := db.Pool.QueryRow(context.Background(), `SELECT listing_trust, referral_link FROM offers WHERE seed_program_id='elevenlabs-creator-affiliate'`).Scan(&joinedTrust, &joinedReferral); err != nil {
+		t.Fatal(err)
+	}
+	if joinedTrust != "joined" || joinedReferral != "" {
+		t.Fatalf("elevenlabs trust %s referral %q", joinedTrust, joinedReferral)
 	}
 	var trust, referral string
 	if err := db.Pool.QueryRow(context.Background(), `SELECT listing_trust, referral_link FROM offers WHERE seed_program_id='jasper-marketing-affiliate'`).Scan(&trust, &referral); err != nil {
@@ -231,6 +245,9 @@ func TestMakerListClaimsUnverifiedListing(t *testing.T) {
 		"product_id": productID, "commission_type": "percentage", "commission_value": 30,
 	})
 	offerID, _ := offer["id"].(string)
+	if offer["listing_trust"] != "verified" {
+		t.Fatalf("maker create %#v", offer)
+	}
 	markProductReady(t, db, productID)
 	rec, submit := doJSON(t, r, http.MethodPost, "/v1/maker/offers/"+offerID+"/submit", makerKey, nil)
 	if rec.Code != http.StatusOK || submit["status"] != "listed" {
@@ -327,6 +344,19 @@ func TestMigration069ExistingMakerOfferIsVerified(t *testing.T) {
 	}
 	if nullable != "NO" {
 		t.Fatalf("listing_trust nullable %s", nullable)
+	}
+	var columnDefault, bareTrust string
+	if err := db.Pool.QueryRow(ctx, `SELECT column_default FROM information_schema.columns WHERE table_name='offers' AND column_name='listing_trust'`).Scan(&columnDefault); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(columnDefault, "'unverified'") {
+		t.Fatalf("listing_trust default %s", columnDefault)
+	}
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO offers (product_id, commission_type, commission_value, landing_url, last_checked, source_url) VALUES ($1,'percentage',10,'https://widget.example','2026-01-01','https://widget.example/program') RETURNING listing_trust`, productID).Scan(&bareTrust); err != nil {
+		t.Fatal(err)
+	}
+	if bareTrust != "unverified" {
+		t.Fatalf("insert without listing_trust stored %s", bareTrust)
 	}
 	_, err = db.Pool.Exec(ctx, `INSERT INTO offers (product_id, commission_type, commission_value, landing_url, listing_trust, seed_program_id) VALUES ($1,'percentage',10,'https://widget.example','unverified','missing-source')`, productID)
 	if err == nil {

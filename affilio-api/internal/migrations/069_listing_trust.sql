@@ -1,10 +1,9 @@
--- listing_trust is verified when a maker created the offer, joined when the
--- import file has a referral link, or unverified for public program
--- information. Existing maker-owned offers (no seed_program_id) become
--- verified. Seeded rows become unverified. New maker inserts use the
--- verified default. A file status named verified is research status and does
--- not set this column. Unverified and joined rows must carry last_checked
--- and source_url.
+-- listing_trust defaults to unverified: a row that omits the column is
+-- unverified. CreateOffer sets verified for a maker-created offer. Existing
+-- maker-owned offers (no seed_program_id) are backfilled to verified. The
+-- importer sets seeded rows to unverified or joined. A file status named
+-- verified is research status and does not set this column. An unverified
+-- or joined row must carry last_checked and source_url.
 
 ALTER TABLE offers
     ADD COLUMN IF NOT EXISTS listing_trust TEXT,
@@ -25,7 +24,7 @@ END
 WHERE listing_trust IS NULL;
 
 ALTER TABLE offers
-    ALTER COLUMN listing_trust SET DEFAULT 'verified';
+    ALTER COLUMN listing_trust SET DEFAULT 'unverified';
 
 ALTER TABLE offers
     ALTER COLUMN listing_trust SET NOT NULL;

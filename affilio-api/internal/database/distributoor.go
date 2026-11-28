@@ -168,11 +168,14 @@ WHERE id=$1 AND maker_id=$2`, p.ID, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, 
 }
 
 func (d *DB) CreateOffer(ctx context.Context, o *Offer) (string, error) {
+	// Maker offers are verified. The column default is unverified, so this
+	// insert sets the value instead of leaving it to the default.
+	o.ListingTrust = "verified"
 	var id string
 	err := d.Pool.QueryRow(ctx, `
-INSERT INTO offers (product_id, commission_type, commission_value, commission_unit, commission_currency, cookie_duration_days, refund_window_days, landing_url, ref_param, terms)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-RETURNING id`, o.ProductID, o.CommissionType, o.CommissionValue, o.CommissionUnit, o.CommissionCurrency, o.CookieDurationDays, o.RefundWindowDays, o.LandingURL, o.RefParam, o.Terms).Scan(&id)
+INSERT INTO offers (product_id, commission_type, commission_value, commission_unit, commission_currency, cookie_duration_days, refund_window_days, landing_url, ref_param, terms, listing_trust)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+RETURNING id`, o.ProductID, o.CommissionType, o.CommissionValue, o.CommissionUnit, o.CommissionCurrency, o.CookieDurationDays, o.RefundWindowDays, o.LandingURL, o.RefParam, o.Terms, o.ListingTrust).Scan(&id)
 	return id, err
 }
 

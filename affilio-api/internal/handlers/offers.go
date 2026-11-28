@@ -73,6 +73,7 @@ func (h *OffersHandler) Create(c *gin.Context) {
 		RefundWindowDays:   30,
 		RefParam:           "via",
 		LandingURL:         product.WebsiteURL,
+		ListingTrust:       "verified",
 	}
 	if err := applyOfferPayload(offer, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

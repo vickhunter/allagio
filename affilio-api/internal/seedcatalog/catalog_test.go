@@ -16,6 +16,13 @@ func TestQuotedCommissionNotInSource(t *testing.T) {
 	if ClaimsReason(p) != ReasonCommissionNotInSource {
 		t.Fatalf("claims reason %q", ClaimsReason(p))
 	}
+	text, source, withheld := CommissionStored(p)
+	if !withheld || text != "" || source != "https://example.com/affiliates" {
+		t.Fatalf("stored text %q source %q withheld %v", text, source, withheld)
+	}
+	if _, _, blocked := blockReason(p); blocked {
+		t.Fatal("a claims mismatch must be stored with the commission text withheld")
+	}
 	if ListingTrust(p) == TrustVerified {
 		t.Fatal("file status verified must not become listing_trust verified")
 	}
@@ -55,14 +62,18 @@ func TestQuoteThatContainsItsNumbersPasses(t *testing.T) {
 	}
 }
 
-func TestJoinedNeedsReferralLink(t *testing.T) {
-	p := Program{ID: "elevenlabs-creator-affiliate", Status: "joined", Programma: "ElevenLabs Creator Affiliate Program"}
+func TestJoinedFromAffiliateLinkOnFile(t *testing.T) {
+	p := Program{ID: "elevenlabs-creator-affiliate", Status: "joined", Programma: "ElevenLabs Creator Affiliate Program", HasReferralLink: true}
+	if ListingTrust(p) != TrustJoined {
+		t.Fatal("joined with has_referral_link and no URL is joined")
+	}
+	p.HasReferralLink = false
 	if ListingTrust(p) != TrustUnverified {
-		t.Fatal("joined without a referral link stays unverified")
+		t.Fatal("joined without a link on file stays unverified")
 	}
 	p.ReferralLink = "https://example.com/r/elevenlabs"
 	if ListingTrust(p) != TrustJoined {
-		t.Fatal("joined with a referral link is joined")
+		t.Fatal("joined with a referral URL is joined")
 	}
 }
 

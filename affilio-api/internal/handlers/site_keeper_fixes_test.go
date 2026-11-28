@@ -624,8 +624,8 @@ func TestAccountDigestKeepsHeldOfferAcrossOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	var heldID string
-	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-SELECT product_id,'submitted',commission_type,commission_value,landing_url FROM offers WHERE id=$1 RETURNING id`, listedID).Scan(&heldID); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+SELECT product_id,'submitted',commission_type,commission_value,landing_url,listing_trust FROM offers WHERE id=$1 RETURNING id`, listedID).Scan(&heldID); err != nil {
 		t.Fatal(err)
 	}
 	past := "2026-06-01 08:00:00+00"
@@ -1066,8 +1066,8 @@ func TestMakerDigestReadsOwnOffersOnly(t *testing.T) {
 	api.ClaimsCheck = config.ClaimsStub
 	_, listedID := seedListedOffer(t, db, "maker-digest-key", "maker-digest@example.com", "Live Product")
 	var heldID string
-	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-SELECT product_id,'submitted',commission_type,commission_value,landing_url FROM offers WHERE id=$1 RETURNING id`, listedID).Scan(&heldID); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+SELECT product_id,'submitted',commission_type,commission_value,landing_url,listing_trust FROM offers WHERE id=$1 RETURNING id`, listedID).Scan(&heldID); err != nil {
 		t.Fatal(err)
 	}
 	_, otherID := seedListedOffer(t, db, "other-maker-digest-key", "other-maker-digest@example.com", "Other Product")

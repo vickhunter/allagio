@@ -261,8 +261,8 @@ func TestFindPartnersExactProductHidesPrivate(t *testing.T) {
 	}
 	insertProgram(t, db, "AAA TEST Zqtesticle", "Decoy", "aaa-test-zqtesticle")
 	if _, err := db.Pool.Exec(context.Background(), `
-INSERT INTO offers(product_id, status, commission_type, commission_value, landing_url, terms)
-VALUES($1, 'draft', 'percentage', 10, 'https://leakdraft9.example', 'LEAKDRAFT9')`, productID); err != nil {
+INSERT INTO offers(product_id, status, commission_type, commission_value, landing_url, terms, listing_trust)
+VALUES($1, 'draft', 'percentage', 10, 'https://leakdraft9.example', 'LEAKDRAFT9', 'verified')`, productID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool.Exec(context.Background(), `

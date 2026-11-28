@@ -25,39 +25,39 @@ const (
 )
 
 // Program is one row of the tracked file. referral_link is present on the
-// real file for programs Victor has joined. The sanitized export omits it.
+// real file for programs Victor has joined. The sanitized export omits the
+// URL and sets has_referral_link instead.
 type Program struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Programma    string `json:"programma"`
-	Vendor       string `json:"vendor"`
-	Category     string `json:"category"`
-	Payout       string `json:"payout"`
-	PayoutQuote  string `json:"payout_quote"`
-	Commission   string `json:"commission"`
-	CookieDays   *int   `json:"cookie_days"`
-	CookieQuote  string `json:"cookie_quote"`
-	Fonte        string `json:"fonte"`
-	ApplyURL     string `json:"apply_url"`
-	Status       string `json:"status"`
-	LastChecked  string `json:"last_checked"`
-	ReferralLink string `json:"referral_link"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Programma       string `json:"programma"`
+	Vendor          string `json:"vendor"`
+	Category        string `json:"category"`
+	Payout          string `json:"payout"`
+	PayoutQuote     string `json:"payout_quote"`
+	Commission      string `json:"commission"`
+	CookieDays      *int   `json:"cookie_days"`
+	CookieQuote     string `json:"cookie_quote"`
+	Fonte           string `json:"fonte"`
+	ApplyURL        string `json:"apply_url"`
+	Status          string `json:"status"`
+	LastChecked     string `json:"last_checked"`
+	ReferralLink    string `json:"referral_link"`
+	HasReferralLink bool   `json:"has_referral_link"`
 }
 
 type catalogFile struct {
 	Programs []Program `json:"programs"`
 }
 
-// blockReason reports a row that must not be stored. kind is skip or claims.
+// blockReason reports a row that must not be stored. A claims mismatch is
+// not a block: the row is stored with the commission text withheld.
 func blockReason(p Program) (kind, detail string, blocked bool) {
 	if strings.TrimSpace(p.ID) == "" {
 		return "skip", "no_id", true
 	}
 	if Skipped(p.Status) {
 		return "skip", strings.ToLower(strings.TrimSpace(p.Status)), true
-	}
-	if reason := ClaimsReason(p); reason != "" {
-		return "claims", reason, true
 	}
 	if SourceURL(p) == "" {
 		return "skip", "no_source_url", true
@@ -100,10 +100,12 @@ func Skipped(status string) bool {
 	}
 }
 
-// ListingTrust is joined only when the file says joined and a referral link
-// is present. Research statuses, including "verified", stay unverified.
+// ListingTrust is joined when the file status is joined and an affiliate
+// link is on file: has_referral_link, or a referral_link on the real export.
+// The sanitized file has the flag and no URL. Research statuses, including
+// "verified", stay unverified. This never returns verified.
 func ListingTrust(p Program) string {
-	if strings.EqualFold(strings.TrimSpace(p.Status), "joined") && strings.TrimSpace(p.ReferralLink) != "" {
+	if strings.EqualFold(strings.TrimSpace(p.Status), "joined") && (p.HasReferralLink || strings.TrimSpace(p.ReferralLink) != "") {
 		return TrustJoined
 	}
 	return TrustUnverified
@@ -202,6 +204,17 @@ func Checked(p Program) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+// CommissionStored is the commission text to persist. When the quote's
+// numbers are not in the source, the row is still stored: text is empty and
+// source is the citation URL.
+func CommissionStored(p Program) (text, source string, withheld bool) {
+	quote, fonte, _ := CommissionQuote(p)
+	if ClaimsReason(p) != "" {
+		return "", fonte, true
+	}
+	return quote, fonte, false
 }
 
 // ClaimsReason returns commission_not_in_source when a commission or cookie

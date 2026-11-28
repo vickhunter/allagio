@@ -46,12 +46,12 @@ VALUES($1,'Feed Product','https://feed.example.com','saas','devtools') RETURNING
 		t.Fatal(err)
 	}
 	var listedID string
-	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-VALUES($1,'listed','percentage',30,'https://feed.example.com') RETURNING id`, productID).Scan(&listedID); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+VALUES($1,'listed','percentage',30,'https://feed.example.com','verified') RETURNING id`, productID).Scan(&listedID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-VALUES($1,'draft','percentage',40,'https://feed.example.com')`, productID); err != nil {
+	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+VALUES($1,'draft','percentage',40,'https://feed.example.com','verified')`, productID); err != nil {
 		t.Fatal(err)
 	}
 	entry := &AgentEntry{DB: db}

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
 
 	"affilio-api/internal/database"
@@ -16,15 +17,20 @@ const catalogMakerEmail = "catalog@agents.invalid"
 
 // Action is one planned or applied program.
 type Action struct {
-	ID     string
-	Kind   string // create, update, skip, claims
-	Detail string
+	ID       string
+	Kind     string // create, update, skip
+	Detail   string
+	Withheld bool
 }
 
 // Report is the dry-run or write summary.
+// Claims counts rows stored with commission_text empty because a commission
+// or cookie number is not in the source. Those rows are also create or update.
 type Report struct {
 	Actions                      []Action
 	Create, Update, Skip, Claims int
+	ByStatus                     map[string]int
+	ByTrust                      map[string]int
 }
 
 // Text is the command output. write false prefixes dry-run.
@@ -39,14 +45,28 @@ func (r Report) Text(write bool) string {
 		fmt.Fprintf(&b, "%s %s %s\n", a.Kind, a.ID, a.Detail)
 	}
 	fmt.Fprintf(&b, "create=%d update=%d skip=%d claims=%d\n", r.Create, r.Update, r.Skip, r.Claims)
+	writeCounts(&b, "status", r.ByStatus)
+	writeCounts(&b, "trust", r.ByTrust)
+	b.WriteString("claims counts rows stored with empty commission_text and commission_source set; those rows are included in create or update\n")
 	return b.String()
 }
 
+func writeCounts(b *strings.Builder, label string, counts map[string]int) {
+	keys := make([]string, 0, len(counts))
+	for key := range counts {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		fmt.Fprintf(b, "%s %s=%d\n", label, key, counts[key])
+	}
+}
+
 // Apply plans every program. write false only reads. A second write creates
-// no new offer rows: seed_program_id is the key. Claims failures are reported
-// and not stored.
+// no new offer rows: seed_program_id is the key. A claims mismatch stores the
+// row with the commission text withheld.
 func Apply(ctx context.Context, db *database.DB, programs []Program, write bool) (Report, error) {
-	var report Report
+	report := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
 	var makerID string
 	if write {
 		id, err := ensureCatalogMaker(ctx, db)
@@ -61,6 +81,11 @@ func Apply(ctx context.Context, db *database.DB, programs []Program, write bool)
 			return report, err
 		}
 		report.Actions = append(report.Actions, action)
+		status := strings.ToLower(strings.TrimSpace(p.Status))
+		if status == "" {
+			status = "(none)"
+		}
+		report.ByStatus[status]++
 		switch action.Kind {
 		case "create":
 			report.Create++
@@ -68,8 +93,12 @@ func Apply(ctx context.Context, db *database.DB, programs []Program, write bool)
 			report.Update++
 		case "skip":
 			report.Skip++
-		case "claims":
+		}
+		if action.Withheld {
 			report.Claims++
+		}
+		if action.Kind == "create" || action.Kind == "update" {
+			report.ByTrust[ListingTrust(p)]++
 		}
 	}
 	return report, nil
@@ -93,12 +122,17 @@ func planOne(ctx context.Context, db *database.DB, makerID string, p Program, wr
 		kind = "update"
 	}
 	trust := ListingTrust(p)
+	_, _, withheld := CommissionStored(p)
 	if write {
 		if err := upsert(ctx, db, makerID, p); err != nil {
 			return Action{}, err
 		}
 	}
-	return Action{ID: id, Kind: kind, Detail: trust}, nil
+	detail := trust
+	if withheld {
+		detail = trust + " " + ReasonCommissionNotInSource
+	}
+	return Action{ID: id, Kind: kind, Detail: detail, Withheld: withheld}, nil
 }
 
 func seedExists(ctx context.Context, db *database.DB, programID string) (bool, error) {
@@ -136,7 +170,17 @@ RETURNING id`, hash, "seed", catalogMakerEmail, "Allagio catalog").Scan(&id)
 }
 
 func upsert(ctx context.Context, db *database.DB, makerID string, p Program) error {
-	quote, fonte, text := CommissionQuote(p)
+	quote, fonte, withheld := CommissionStored(p)
+	text := ""
+	if quote != "" && fonte != "" {
+		text = quote + " — " + fonte
+	} else {
+		text = quote
+	}
+	if withheld {
+		quote = ""
+		text = ""
+	}
 	trust := ListingTrust(p)
 	referral := ""
 	scope := ""
@@ -154,6 +198,9 @@ func upsert(ctx context.Context, db *database.DB, makerID string, p Program) err
 	keywords := Keywords(p.Category)
 	checked := Checked(p)
 	cookie := CookieDays(p)
+	if withheld {
+		cookie = 0
+	}
 
 	tx, err := db.Pool.Begin(ctx)
 	if err != nil {
