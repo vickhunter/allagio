@@ -39,7 +39,7 @@ function TrustBadge({ trust }: { trust: ListingTrust }) {
       )
     case 'joined':
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-dashed border-maker bg-maker-soft px-2 py-1 text-[13px] font-semibold text-t1">
+        <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-line-strong bg-s0 px-2 py-1 text-[13px] font-semibold text-t1">
           <span aria-hidden="true">↗</span>
           {joinedLabel}
         </span>

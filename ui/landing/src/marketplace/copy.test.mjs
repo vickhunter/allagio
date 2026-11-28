@@ -21,7 +21,7 @@ function filesUnder(dir, out = []) {
   return out
 }
 
-test('marketplace source has no open source, partner, or official outside the fixed tag', () => {
+test('marketplace source has no open source, partner, official, or Victor outside the fixed tag', () => {
   const hits = []
   const page = resolve(here, '../../marketplace/index.html')
   for (const path of [...filesUnder(here), page]) {
@@ -29,6 +29,7 @@ test('marketplace source has no open source, partner, or official outside the fi
     if (/open[\s-]?source/i.test(stripped)) hits.push(`${relative(here, path)} open source`)
     if (/\bpartners?\b/i.test(stripped)) hits.push(`${relative(here, path)} partner`)
     if (/\bofficial\b/i.test(stripped)) hits.push(`${relative(here, path)} official`)
+    if (/Victor/.test(stripped)) hits.push(`${relative(here, path)} Victor`)
   }
   assert.deepEqual(hits, [])
 })

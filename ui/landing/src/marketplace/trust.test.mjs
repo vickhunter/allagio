@@ -49,11 +49,14 @@ test('an empty verified tier falls through, including the verified filter', () =
   assert.equal(visibleOffers(offers, 'joined').every((offer) => offer.listing_trust === 'joined'), true)
 })
 
-test('a missing listing_trust is verified, an unknown tier is dropped, and unverified keeps the quote', () => {
+test('a missing or unknown listing_trust renders as unverified, and a quoted row keeps the quote', () => {
   const listed = adaptOffer({ offer_id: 'live_1', product_name: 'Example Live', product_tagline: 'Listed by its maker.', website_url: 'https://programs.example.com/live' })
-  assert.equal(listed.listing_trust, 'verified')
-  assert.equal(listed.website_url, 'https://programs.example.com/live')
-  assert.equal(adaptOffer({ offer_id: 'x', product_name: 'Example', listing_trust: 'trusted' }), null)
+  assert.equal(listed.listing_trust, 'unverified')
+  assert.equal(listed.website_url, null)
+  const unknown = adaptOffer({ offer_id: 'x', product_name: 'Example', listing_trust: 'trusted', website_url: 'https://programs.example.com/x' })
+  assert.equal(unknown.listing_trust, 'unverified')
+  assert.equal(unknown.website_url, null)
+  assert.equal(adaptOffer({ offer_id: 'blank', product_name: 'Example Blank', listing_trust: '' }).listing_trust, 'unverified')
   const row = catalogFixtureRows().find((item) => item.offer_id === 'fix_unverified_cedar')
   const unverified = adaptOffer({ ...row, website_url: 'https://programs.example.com/cedar/ref' })
   assert.equal(unverified.website_url, null)
@@ -97,4 +100,7 @@ test('rendered catalog copy allows partner only inside the fixed tag', () => {
   assert.doesNotMatch(stripped, /open[\s-]?source/i)
   assert.doesNotMatch(stripped, /\bpartners?\b/i)
   assert.doesNotMatch(stripped, /\bofficial\b/i)
+  assert.doesNotMatch(text, /Victor/)
+  assert.match(text, /Affiliate link on file/)
+  assert.match(text, /Not open for publisher placement yet\./)
 })

@@ -7,8 +7,9 @@
 //   source_url, commission_text, commission_source, apply_url
 //     — present for unverified rows. commission_text is quoted verbatim.
 //     commission_source is an https URL or a short plain citation.
-// A row that omits listing_trust is a maker listing already on the feed, so
-// the tier is verified. Any other listing_trust value is dropped.
+// A row that omits listing_trust, or sends a value outside the three tiers,
+// renders as unverified. D-156 will set maker-listed rows to verified and
+// seeded rows to unverified explicitly.
 // The `trust` query is applied here. The page does not call a second endpoint.
 //
 // "Is this yours? Claim it" opens the existing maker check: sign in, then
@@ -35,9 +36,9 @@ export const emptyLine = 'No offers are listed yet.'
 export const emptyNext = 'List a product, then run the readiness check.'
 export const makerCheckLabel = 'Open the maker check'
 export const verifiedLabel = 'Verified'
-export const joinedLabel = 'Joined'
+export const joinedLabel = 'Affiliate link on file'
 export const unverifiedTag = 'Listed by Allagio from public program info. Not a partner of Allagio.'
-export const joinedNote = "In this version, place this only on Victor's own properties."
+export const joinedNote = 'Not open for publisher placement yet.'
 export const programPageLabel = 'Program page'
 export const quotedFromLabel = 'Quoted from the program page'
 export const lastCheckedLabel = 'Last checked'
@@ -87,9 +88,7 @@ export function adaptOffer(raw) {
   const id = cleanText(raw.offer_id)
   const name = cleanText(raw.product_name)
   if (!id || !name) return null
-  let trust = raw.listing_trust
-  if (trust == null || trust === '') trust = 'verified'
-  if (!TRUSTS.includes(trust)) return null
+  const trust = TRUSTS.includes(raw.listing_trust) ? raw.listing_trust : 'unverified'
   const source = citation(raw.commission_source)
   return {
     id,
