@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { catalogFixtureRows } from './fixtures.mjs'
+import { loadCatalog } from './catalog.mjs'
+import {
+  adaptOffer, adaptOffers, agentLine, makerVerifyReturn, renderedCopy, sortOffers,
+  trustFromSearch, unverifiedTag, visibleOffers,
+} from './trust.mjs'
+
+const sampleVerified = {
+  offer_id: 'fix_verified_sample',
+  product_name: 'Example Sample Shelf',
+  product_tagline: 'A sample listing a maker claimed.',
+  listing_trust: 'verified',
+  last_checked: '2026-11-01',
+  website_url: 'https://programs.example.com/sample',
+}
+
+test('fixture shelf has every tier represented and verified is empty', () => {
+  const rows = catalogFixtureRows()
+  assert.ok(rows.some((row) => row.listing_trust === 'joined'))
+  assert.ok(rows.some((row) => row.listing_trust === 'unverified'))
+  assert.equal(rows.some((row) => row.listing_trust === 'verified'), false)
+  for (const row of rows) {
+    if (row.commission_text) assert.doesNotMatch(row.commission_text, /\d/)
+    assert.match(row.product_name, /^Example /)
+  }
+})
+
+test('sorts verified, then joined, then unverified, and last_checked descending inside a tier', () => {
+  const offers = sortOffers(adaptOffers([...catalogFixtureRows(), sampleVerified]))
+  assert.deepEqual(offers.map((offer) => offer.id), [
+    'fix_verified_sample',
+    'fix_joined_harbor',
+    'fix_joined_lantern',
+    'fix_unverified_pebble',
+    'fix_unverified_cedar',
+    'fix_unverified_kiln',
+  ])
+})
+
+test('an empty verified tier falls through, including the verified filter', () => {
+  const offers = adaptOffers(catalogFixtureRows())
+  const shown = visibleOffers(offers, null)
+  assert.equal(shown.some((offer) => offer.listing_trust === 'verified'), false)
+  assert.equal(shown[0].listing_trust, 'joined')
+  const filtered = visibleOffers(offers, 'verified')
+  assert.deepEqual(filtered.map((offer) => offer.id), shown.map((offer) => offer.id))
+  assert.equal(visibleOffers(offers, 'joined').every((offer) => offer.listing_trust === 'joined'), true)
+})
+
+test('a missing listing_trust is verified, an unknown tier is dropped, and unverified keeps the quote', () => {
+  const listed = adaptOffer({ offer_id: 'live_1', product_name: 'Example Live', product_tagline: 'Listed by its maker.', website_url: 'https://programs.example.com/live' })
+  assert.equal(listed.listing_trust, 'verified')
+  assert.equal(listed.website_url, 'https://programs.example.com/live')
+  assert.equal(adaptOffer({ offer_id: 'x', product_name: 'Example', listing_trust: 'trusted' }), null)
+  const row = catalogFixtureRows().find((item) => item.offer_id === 'fix_unverified_cedar')
+  const unverified = adaptOffer({ ...row, website_url: 'https://programs.example.com/cedar/ref' })
+  assert.equal(unverified.website_url, null)
+  assert.equal(unverified.commission_text, row.commission_text)
+  assert.equal(unverified.apply_url, row.apply_url)
+  assert.equal(unverified.source_url, row.source_url)
+  assert.equal(adaptOffer({ ...row, source_url: 'http://programs.example.com/cedar' }).source_url, null)
+  const joined = adaptOffer(catalogFixtureRows().find((item) => item.listing_trust === 'joined'))
+  assert.equal(joined.website_url, null)
+  assert.equal(joined.apply_url, null)
+})
+
+test('trust filter and the maker check return path', () => {
+  assert.equal(trustFromSearch('?trust=joined'), 'joined')
+  assert.equal(trustFromSearch('?trust=nope'), null)
+  assert.equal(makerVerifyReturn('fix_unverified_cedar'), '/owner/products?claim_offer=fix_unverified_cedar')
+  assert.match(agentLine, /browse_offers/)
+  assert.equal(unverifiedTag, 'Listed by Allagio from public program info. Not a partner of Allagio.')
+})
+
+test('loadCatalog reads GET /v1/offers and adapts listing_trust', async () => {
+  const seen = []
+  const stub = (url) => {
+    seen.push(url)
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ offers: catalogFixtureRows() }),
+    })
+  }
+  const offers = await loadCatalog(stub)
+  assert.deepEqual(seen, ['/v1/offers'])
+  assert.equal(offers[0].id, 'fix_joined_harbor')
+  assert.equal(offers.some((offer) => offer.listing_trust === 'verified'), false)
+})
+
+test('rendered catalog copy allows partner only inside the fixed tag', () => {
+  const offers = adaptOffers([...catalogFixtureRows(), sampleVerified])
+  const text = renderedCopy(offers)
+  const stripped = text.split(unverifiedTag).join(' ')
+  assert.match(text, /Not a partner of Allagio/)
+  assert.doesNotMatch(stripped, /open[\s-]?source/i)
+  assert.doesNotMatch(stripped, /\bpartners?\b/i)
+  assert.doesNotMatch(stripped, /\bofficial\b/i)
+})

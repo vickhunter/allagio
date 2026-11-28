@@ -130,6 +130,8 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.HEAD("/use-cases.md", func(c *gin.Context) { h.serveMarkdownTwin(c, "use-cases.md") })
 		public.GET("/reference", h.Reference)
 		public.GET("/reference/", h.Reference)
+		public.GET("/marketplace", h.Marketplace)
+		public.GET("/marketplace/", h.Marketplace)
 		public.GET("/reference.md", func(c *gin.Context) { h.serveMarkdownTwin(c, "reference.md") })
 		public.HEAD("/reference.md", func(c *gin.Context) { h.serveMarkdownTwin(c, "reference.md") })
 		public.GET("/home.md", func(c *gin.Context) { h.serveMarkdownTwin(c, "home.md") })
@@ -229,6 +231,7 @@ var sitemapPaths = []string{
 	"/you/",
 	"/use-cases/",
 	"/reference/",
+	"/marketplace/",
 	"/agents/",
 	"/privacy/",
 	"/terms/",
@@ -364,6 +367,7 @@ func (h *HostedHandler) Privacy(c *gin.Context)        { h.builtPage(c, "privacy
 func (h *HostedHandler) Terms(c *gin.Context)          { h.builtPage(c, "terms") }
 func (h *HostedHandler) Agents(c *gin.Context)         { h.builtPage(c, "agents") }
 func (h *HostedHandler) Reference(c *gin.Context)      { h.builtPage(c, "reference") }
+func (h *HostedHandler) Marketplace(c *gin.Context)    { h.landing(c, "marketplace.html") }
 
 // LEGAL_PAGES_APPROVED is true: the privacy and terms wording is approved, so
 // those pages index like every other public page. Keeping the flag lets a
@@ -446,6 +450,8 @@ func landingPageName(name string) string {
 		return "Publisher setup"
 	case "protocol.html":
 		return "Protocol"
+	case "marketplace.html":
+		return "Offers"
 	default:
 		return strings.TrimSuffix(name, ".html")
 	}

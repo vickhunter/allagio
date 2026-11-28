@@ -27,7 +27,7 @@ func TestLandingV9RoutesStayOnTheGoApp(t *testing.T) {
 	r := gin.New()
 	h.Mount(r)
 
-	for _, path := range []string{"/", "/makers", "/makers/", "/publishers", "/publishers/", "/publishers/setup", "/publishers/setup/", "/protocol", "/protocol/", "/protocol/quickstart/", "/protocol/many/", "/protocol/spec/hello/", "/protocol/spec/0.4/deal/", "/you", "/you/"} {
+	for _, path := range []string{"/", "/makers", "/makers/", "/publishers", "/publishers/", "/publishers/setup", "/publishers/setup/", "/protocol", "/protocol/", "/protocol/quickstart/", "/protocol/many/", "/protocol/spec/hello/", "/protocol/spec/0.4/deal/", "/you", "/you/", "/marketplace", "/marketplace/"} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if rec.Code != http.StatusOK {
@@ -39,6 +39,16 @@ func TestLandingV9RoutesStayOnTheGoApp(t *testing.T) {
 		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
 			t.Fatalf("%s content type %q", path, ct)
 		}
+	}
+
+	shelf := httptest.NewRecorder()
+	r.ServeHTTP(shelf, httptest.NewRequest(http.MethodGet, "/marketplace", nil))
+	shelfBody := shelf.Body.String()
+	if !strings.Contains(shelfBody, "Allagio · Offers") || !strings.Contains(shelfBody, "An agent lists these offers in one call: browse_offers.") {
+		t.Fatal("marketplace page is missing its title or the browse_offers line")
+	}
+	if strings.Contains(shelfBody, "open source") || strings.Contains(shelfBody, "official") {
+		t.Fatal("marketplace shell uses a banned word")
 	}
 
 	home := httptest.NewRecorder()
