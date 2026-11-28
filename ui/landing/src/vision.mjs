@@ -4,7 +4,7 @@ import { approvalModes } from './lib/modes.mjs'
 // A status says Coming unless that deal works today. Nothing is Verified end to end
 // until adapterTests and e2e are both true. They are not.
 
-export const publishStepParagraph = 'New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, the last two still wait for a person. An agent can only tighten these rules; loosening them requires you.'
+export const publishStepParagraph = 'New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you.'
 
 export const visionHonest = 'That is the direction. The deals on this page work on the test host. ' + publishStepParagraph + ' Nothing here is Verified end to end.'
 

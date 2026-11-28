@@ -141,10 +141,10 @@ func TestPrepareAndCommitNamePlacementPublish(t *testing.T) {
 
 func TestYouAppIntroMatchesPublishStep(t *testing.T) {
 	root := repoRoot(t)
-	const intro = "A new site waits for a person because the publish step starts as ask, and that stays when claim checks are on."
+	const intro = "Your approval rules come first. New sites start by asking a person before publishing."
 	app := readRepo(t, root, "ui/landing/src/you/App.tsx")
 	if !strings.Contains(app, intro) || strings.Contains(app, "starts on the first one") {
-		t.Fatal("you app intro does not match the publish step")
+		t.Fatal("you app intro does not match the approval-rule framing")
 	}
 	matches, err := filepath.Glob(filepath.Join(root, "affilio-wp/admin/build/landing-v9/assets/you-*.js"))
 	if err != nil || len(matches) != 1 {
@@ -155,7 +155,7 @@ func TestYouAppIntroMatchesPublishStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(built), intro) || strings.Contains(string(built), "starts on the first one") {
-		t.Fatalf("%s intro does not match the publish step", filepath.Base(matches[0]))
+		t.Fatalf("%s intro does not match the approval-rule framing", filepath.Base(matches[0]))
 	}
 }
 

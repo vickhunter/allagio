@@ -18,7 +18,7 @@ const ClaimCheckMessage = "Automatic approval is off until claim checks are live
 
 // NewSitePublishDefault is the plain-language default for a new publisher site.
 // It does not flip when claim checks are live.
-const NewSitePublishDefault = "A new site waits for a person to approve each placement before it is published. That starting choice stays when claim checks are on."
+const NewSitePublishDefault = "A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available."
 
 // MissingRowPublishAsk is the read when no step-mode row is saved for the
 // owner or the site. A stored auto is left as stored. The other steps stay auto.
