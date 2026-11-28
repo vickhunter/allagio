@@ -98,11 +98,11 @@ You choose what needs approval
 
 What gets published
 
-New sites ask you to approve before publishing. Automatic publishing also requires a verified domain and live claim checks.
+New sites ask you to approve before publishing. Automatic publishing also requires a verified domain and automatic checks.
 
 Which offers qualify
 
-Set rules for categories, relevance, placement position, and monthly volume. Until claim checks are live, the approval decision still waits for a person.
+Set rules for categories, relevance, placement position, and monthly volume. Until automatic checks are available, the approval decision still waits for a person.
 
 No personal data shared with the other agent
 

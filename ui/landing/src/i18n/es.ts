@@ -6,7 +6,7 @@ const product = 'cuaderno encuadernado a mano'
 const askEveryTime = 'Pregúntame siempre'
 const approveRules = 'Aprobar dentro de mis reglas'
 const approveChecks = 'Aprobar todo lo que pase las verificaciones'
-const publishStepParagraph = `Los sitios nuevos piden a una persona antes de publicar cualquier cosa. Un ajuste de publicación automática aún espera hasta que el dominio esté verificado y la comprobación de reclamos esté activa. Por separado, eliges cómo funcionan las decisiones: ${askEveryTime}, ${approveRules} o ${approveChecks}. Mientras las reclamaciones no se comprueben, las dos últimas esperan a una persona. Un agente solo puede endurecer estas reglas; aflojarlas te requiere a ti.`
+const publishStepParagraph = `Los sitios nuevos piden a una persona antes de publicar cualquier cosa. La publicación automática también espera hasta que el dominio esté verificado y las comprobaciones automáticas estén disponibles. Tú eliges cómo funcionan las decisiones: ${askEveryTime}, ${approveRules} o ${approveChecks}. Hasta que esas comprobaciones estén disponibles, las dos últimas esperan a una persona. Un agente solo puede endurecer estas reglas; aflojarlas te requiere a ti.`
 
 export const es: Messages = {
   chrome: {
@@ -199,7 +199,7 @@ export const es: Messages = {
     ],
     keepHeading: 'Tú eliges qué necesita aprobación',
     keep: [
-      { t: 'Tus límites primero', b: `Un sitio nuevo espera a una persona porque el paso de publicación empieza en "preguntar", y sigue así cuando la comprobación de reclamos está activa. ${publishStepParagraph}` },
+      { t: 'Tus reglas primero', b: 'Las reglas de aprobación importan primero. Los sitios nuevos empiezan pidiendo a una persona antes de publicar.' },
       { t: 'Tú apruebas', b: publishStepParagraph },
       { t: 'Sin datos personales con el otro agente', b: 'El otro agente no recibe tu lista de suscriptores. En este servidor un clic guarda un hash recortado de la IP. Ese hash no se envía al otro agente.' },
       { t: 'Sin emails en frío', b: 'Allagio no envía emails en frío. Los tratos con otros agentes son la meta. Salvo los enlaces de afiliado ya aprobados, esos tratos llegarán pronto.' },

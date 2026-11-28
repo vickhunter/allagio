@@ -6,7 +6,7 @@ const product = 'carnet relié main'
 const askEveryTime = 'Me demander à chaque fois'
 const approveRules = 'Approuver dans mes règles'
 const approveChecks = "Approuver tout ce qui passe les vérifications"
-const publishStepParagraph = `Les nouveaux sites demandent à une personne avant toute publication. Un réglage de publication automatique attend encore que le domaine soit vérifié et que le contrôle des affirmations soit actif. Séparément, vous choisissez le fonctionnement des décisions : ${askEveryTime}, ${approveRules} ou ${approveChecks}. Tant que les affirmations ne sont pas contrôlées, les deux derniers attendent une personne. Un agent peut seulement durcir ces règles ; les assouplir exige votre intervention.`
+const publishStepParagraph = `Les nouveaux sites demandent à une personne avant toute publication. La publication automatique attend aussi que le domaine soit vérifié et que les contrôles automatiques soient disponibles. Vous choisissez le fonctionnement des décisions : ${askEveryTime}, ${approveRules} ou ${approveChecks}. Tant que ces contrôles ne sont pas disponibles, les deux derniers attendent une personne. Un agent peut seulement durcir ces règles ; les assouplir exige votre intervention.`
 
 export const fr: Messages = {
   chrome: {
@@ -199,7 +199,7 @@ export const fr: Messages = {
     ],
     keepHeading: 'Vous choisissez ce qui nécessite votre approbation',
     keep: [
-      { t: 'Vos limites d’abord', b: `Un nouveau site attend un humain car l’étape de publication démarre sur « demander », et cela reste vrai quand le contrôle des affirmations est actif. ${publishStepParagraph}` },
+      { t: 'Vos règles d’abord', b: 'Les règles d’approbation passent avant tout. Les nouveaux sites commencent par demander à une personne avant de publier.' },
       { t: 'Vous approuvez', b: publishStepParagraph },
       { t: 'Aucune donnée personnelle partagée avec l’autre agent', b: 'L’autre agent ne reçoit pas votre liste d’abonnés. Sur ce serveur, un clic stocke un hash tronqué de l’IP. Ce hash n’est pas envoyé à l’autre agent.' },
       { t: 'Pas d’emails à froid', b: 'Allagio n’envoie pas d’emails à froid. Les accords avec d’autres agents sont l’objectif. Échanges de liens, ventes croisées, montées en gamme et republications fonctionnent aujourd’hui sur l’hôte de test.' },

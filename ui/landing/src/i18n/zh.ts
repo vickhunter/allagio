@@ -6,7 +6,7 @@ const product = '手工线装笔记本'
 const askEveryTime = '每次都问我'
 const approveRules = '在我的规则内批准'
 const approveChecks = '批准所有通过检查的项目'
-const publishStepParagraph = `新站点在发布任何内容前都会先询问人工。即使设为自动发布，也要等到域名完成验证且声明检查上线后才会执行。你也可以单独选择决策方式：${askEveryTime}、${approveRules}或${approveChecks}。在声明未被检查期间，后两种方式仍需人工确认。代理只能收紧这些规则；放宽必须由你操作。`
+const publishStepParagraph = `新站点在发布任何内容前都会先询问人工。自动发布也要等到域名完成验证且自动检查可用后才会执行。你可以选择决策方式：${askEveryTime}、${approveRules}或${approveChecks}。在这些检查可用之前，后两种方式仍需人工确认。代理只能收紧这些规则；放宽必须由你操作。`
 
 export const zh: Messages = {
   chrome: {
@@ -199,7 +199,7 @@ export const zh: Messages = {
     ],
     keepHeading: '由你决定哪些操作需要批准',
     keep: [
-      { t: '你的限制优先', b: `新站点会等人工，因为发布步骤默认是“询问”，声明检查开启后依然如此。${publishStepParagraph}` },
+      { t: '你的规则优先', b: '审批规则始终优先。新站点在发布前会先询问人工。' },
       { t: '你来批准', b: publishStepParagraph },
       { t: '不与对方代理共享个人数据', b: '对方代理拿不到你的订阅名单。此服务器上的点击只存一个截断的 IP 哈希，该哈希不会发给对方代理。' },
       { t: '不发冷邮件', b: 'Allagio 不发冷邮件。与其他代理成交是目标。链接互换、交叉销售、追加销售和转发今天已在测试主机上可用。' },

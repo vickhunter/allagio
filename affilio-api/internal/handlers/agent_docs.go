@@ -108,7 +108,7 @@ Full text: [/llms-full.txt]({{PUBLIC_BASE_URL}}/llms-full.txt)
 
 // publishStepParagraph is the publish step and the separate decide-step modes.
 // skill, llms, MCP instructions, and the limits fallback all use this text.
-const publishStepParagraph = "New sites ask a person before anything is published. An automatic publish setting still waits until the domain is verified and claim checks are live. Separately, you choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. While claims are not checked, the last two still wait for a person. An agent can only tighten these rules; loosening them requires you."
+const publishStepParagraph = "New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, the last two still wait for a person. An agent can only tighten these rules; loosening them requires you."
 
 // ownerApprovalURL is how the hosted MCP wrapper attaches the approval link.
 const ownerApprovalURL = "The hosted MCP wrapper adds owner_approval_url when prepare_placement returns a placement object with an id, including a committed auto prepare. Send it to the owner when that prepare result's status is awaiting_approval. get_placement returns the id at the top level and does not get the URL. POST /v1/placements itself does not add the field."

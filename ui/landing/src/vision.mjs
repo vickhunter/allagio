@@ -4,7 +4,7 @@ import { approvalModes } from './lib/modes.mjs'
 // A status says Coming unless that deal works today. Nothing is Verified end to end
 // until adapterTests and e2e are both true. They are not.
 
-export const publishStepParagraph = 'New sites ask a person before anything is published. An automatic publish setting still waits until the domain is verified and claim checks are live. Separately, you choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. While claims are not checked, the last two still wait for a person. An agent can only tighten these rules; loosening them requires you.'
+export const publishStepParagraph = 'New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, the last two still wait for a person. An agent can only tighten these rules; loosening them requires you.'
 
 export const visionHonest = 'That is the direction. The deals on this page work on the test host. ' + publishStepParagraph + ' Nothing here is Verified end to end.'
 
@@ -50,11 +50,11 @@ export const deals = [
 export const youKeep = [
   {
     t: 'What gets published',
-    b: 'New sites ask you to approve before publishing. Automatic publishing also requires a verified domain and live claim checks.',
+    b: 'New sites ask you to approve before publishing. Automatic publishing also requires a verified domain and automatic checks.',
   },
   {
     t: 'Which offers qualify',
-    b: 'Set rules for categories, relevance, placement position, and monthly volume. Until claim checks are live, the approval decision still waits for a person.',
+    b: 'Set rules for categories, relevance, placement position, and monthly volume. Until automatic checks are available, the approval decision still waits for a person.',
   },
   {
     t: 'No personal data shared with the other agent',
@@ -82,9 +82,9 @@ export const replaces = [
 ]
 
 export const limits = [
-  { name: approvalModes[0].name, note: 'Under Ask me every time the decide step waits for you. A site key can set the publish step to auto.' },
-  { name: approvalModes[1].name, note: 'Once you set it. While claims are not checked, this still waits for a person.' },
-  { name: approvalModes[2].name, note: 'Only you can turn this on. While claims are not checked, this also waits for a person.' },
+  { name: approvalModes[0].name, note: 'Every placement waits for your approval. You can allow automatic publishing later after your site is verified.' },
+  { name: approvalModes[1].name, note: 'You choose this mode. Until automatic checks are available, it still waits for a person.' },
+  { name: approvalModes[2].name, note: 'Only you can turn this on. Until automatic checks are available, it still waits for a person.' },
 ]
 
 export const youPageLead = 'Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.'
