@@ -203,7 +203,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "list_offers",
-		Description: "List the maker's offers with their statuses. Each offer includes review_reason (claims, head, relevance, or caps) and message while it is in review. Both are null when the offer is listed.",
+		Description: "List the maker's offers with their statuses. Each offer includes listing_trust (verified, joined, or unverified) and review_reason (claims, head, relevance, or caps) and message while it is in review. Both review fields are null when the offer is listed.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.Do(http.MethodGet, "/v1/maker/offers", nil)
@@ -211,7 +211,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "list_listings",
-		Description: "List this maker's listing cards. review_reason is claims, head, relevance, or caps while the offer is in review, with a human message. Both are null when the offer is listed.",
+		Description: "List this maker's listing cards. Each card includes listing_trust (verified, joined, or unverified). review_reason is claims, head, relevance, or caps while the offer is in review, with a human message. Both review fields are null when the offer is listed.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.Do(http.MethodGet, "/v1/listings", nil)
@@ -284,10 +284,13 @@ var Tools = []Tool{
 var PublisherTools = []Tool{
 	{
 		Name:        "list_marketplace_offers",
-		Description: "List the offers this publisher site can join, ranked by how well each fits the site's content (relevance 0-100). Joined offers include their tracked link.",
-		InputSchema: schema(nil, map[string]interface{}{}),
+		Description: "List the offers this publisher site can join. Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (a referral link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending. Joined offers include their tracked link.",
+		InputSchema: schema(nil, map[string]interface{}{
+			"q":     str("Optional search text, such as newsletter tools"),
+			"trust": str("Optional listing_trust filter: verified, joined, or unverified"),
+		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return c.DoSite(http.MethodGet, "/v1/marketplace/offers", nil)
+			return c.DoSite(http.MethodGet, withOfferQuery("/v1/marketplace/offers", args), nil)
 		},
 	},
 	{

@@ -65,6 +65,9 @@ func (h *OfferReviewHandler) Queue(c *gin.Context) {
 			"terms":                item.Terms,
 			"submitted_at":         item.Offer.UpdatedAt.Format(time.RFC3339),
 		})
+		for key, value := range listingCard(item.ListingTrust, item.SourceURL, item.CommissionText, item.CommissionSource, item.ApplyURL, item.LastChecked) {
+			queue[len(queue)-1][key] = value
+		}
 	}
 	waiting := make([]gin.H, 0, len(steps))
 	for _, step := range steps {

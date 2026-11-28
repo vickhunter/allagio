@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,20 +35,41 @@ type MarketplaceOffer struct {
 	ProgramID          *string
 	TrackingCode       *string
 	CampaignStatus     *string
+	ListingTrust       string
+	SourceURL          string
+	CommissionText     string
+	CommissionSource   string
+	LastChecked        *time.Time
+	ApplyURL           string
+	PlacementScope     string
 }
 
 func (d *DB) ListMarketplaceOffers(ctx context.Context, siteID string) ([]MarketplaceOffer, error) {
+	return d.SearchMarketplaceOffers(ctx, siteID, "", "")
+}
+
+func (d *DB) SearchMarketplaceOffers(ctx context.Context, siteID, query, trust string) ([]MarketplaceOffer, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_category,''),
        COALESCE(p.keywords,'{}'), COALESCE(p.tags,'{}'),
        o.commission_type, o.commission_value, o.commission_currency,
        o.cookie_duration_days, o.refund_window_days, COALESCE(o.terms,''),
-       o.program_id, c.tracking_code, c.status
+       o.program_id, c.tracking_code, c.status,
+       o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
+       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,'')
 FROM offers o
 JOIN products p ON p.id = o.product_id
 LEFT JOIN campaigns c ON c.offer_id = o.id AND c.site_id = $1
 WHERE o.status='listed'
-ORDER BY o.created_at DESC`, siteID)
+  AND ($2 = '' OR o.listing_trust = $2)
+  AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
+       OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
+       OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
+ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
+         o.last_checked DESC NULLS LAST,
+         o.created_at DESC`, siteID, trust, likePattern(query))
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +81,8 @@ ORDER BY o.created_at DESC`, siteID)
 			&m.Keywords, &m.Tags,
 			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
 			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
-			&m.ProgramID, &m.TrackingCode, &m.CampaignStatus); err != nil {
+			&m.ProgramID, &m.TrackingCode, &m.CampaignStatus,
+			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -70,6 +93,10 @@ ORDER BY o.created_at DESC`, siteID)
 // ListPublicOffers returns the listed offers for the public feed: the same
 // offer terms a publisher sees, minus site-scoped fields (ranking, tracking).
 func (d *DB) ListPublicOffers(ctx context.Context, limit int) ([]MarketplaceOffer, error) {
+	return d.SearchPublicOffers(ctx, limit, "", "")
+}
+
+func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust string) ([]MarketplaceOffer, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -78,12 +105,22 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        COALESCE(p.keywords,'{}'), COALESCE(p.tags,'{}'),
        o.commission_type, o.commission_value, o.commission_currency,
        o.cookie_duration_days, o.refund_window_days, COALESCE(o.terms,''),
-       o.program_id
+       o.program_id,
+       o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
+       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,'')
 FROM offers o
 JOIN products p ON p.id = o.product_id
 WHERE o.status='listed'
-ORDER BY o.created_at DESC
-LIMIT $1`, limit)
+  AND ($2 = '' OR o.listing_trust = $2)
+  AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
+       OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
+       OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
+ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
+         o.last_checked DESC NULLS LAST,
+         o.created_at DESC
+LIMIT $1`, limit, trust, likePattern(query))
 	if err != nil {
 		return nil, err
 	}
@@ -95,12 +132,22 @@ LIMIT $1`, limit)
 			&m.Keywords, &m.Tags,
 			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
 			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
-			&m.ProgramID); err != nil {
+			&m.ProgramID,
+			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+func likePattern(q string) string {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return ""
+	}
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return "%" + replacer.Replace(q) + "%"
 }
 
 // JoinOffer creates the campaign for an offer x site pair, or re-activates the

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/seedcatalog"
 	"affilio-api/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -261,6 +262,10 @@ func (h *OffersHandler) listOffer(c *gin.Context, offer *database.Offer, product
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
 		return
 	}
+	if err := h.DB.VerifySeedListingsByHost(c.Request.Context(), seedcatalog.WebsiteHost(product.WebsiteURL)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
+		return
+	}
 	var reviewReason, reviewMessage any
 	if reason != "" {
 		reviewReason = reason
@@ -462,7 +467,7 @@ func (h *OffersHandler) reviewed(c *gin.Context, withCard bool) ([]gin.H, error)
 
 func offerJSON(o *database.Offer, reason, message string) gin.H {
 	reviewReason, reviewMessage := nullReview(reason, message)
-	return gin.H{
+	item := gin.H{
 		"id":                   o.ID,
 		"product_id":           o.ProductID,
 		"status":               o.Status,
@@ -481,4 +486,8 @@ func offerJSON(o *database.Offer, reason, message string) gin.H {
 		"review_reason":        reviewReason,
 		"message":              reviewMessage,
 	}
+	for key, value := range listingCard(o.ListingTrust, o.SourceURL, o.CommissionText, o.CommissionSource, o.ApplyURL, o.LastChecked) {
+		item[key] = value
+	}
+	return item
 }

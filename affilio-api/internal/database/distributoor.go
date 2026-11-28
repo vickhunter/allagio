@@ -50,6 +50,13 @@ type Offer struct {
 	ReviewMessage      string
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	ListingTrust       string
+	PlacementScope     string
+	SourceURL          string
+	CommissionText     string
+	CommissionSource   string
+	LastChecked        *time.Time
+	ApplyURL           string
 }
 
 type OfferReviewItem struct {
@@ -169,11 +176,11 @@ RETURNING id`, o.ProductID, o.CommissionType, o.CommissionValue, o.CommissionUni
 	return id, err
 }
 
-const offerColumns = `o.id, o.product_id, o.status, o.commission_type, o.commission_value, COALESCE(o.commission_unit,''), o.commission_currency, o.cookie_duration_days, o.refund_window_days, o.landing_url, o.ref_param, COALESCE(o.terms,''), o.program_id, COALESCE(o.review_reason,''), COALESCE(o.review_message,''), o.created_at, o.updated_at`
+const offerColumns = `o.id, o.product_id, o.status, o.commission_type, o.commission_value, COALESCE(o.commission_unit,''), o.commission_currency, o.cookie_duration_days, o.refund_window_days, o.landing_url, o.ref_param, COALESCE(o.terms,''), o.program_id, COALESCE(o.review_reason,''), COALESCE(o.review_message,''), o.created_at, o.updated_at, o.listing_trust, COALESCE(o.placement_scope,''), COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''), o.last_checked, COALESCE(o.apply_url,'')`
 
 func scanOffer(row interface{ Scan(...interface{}) error }) (*Offer, error) {
 	var o Offer
-	if err := row.Scan(&o.ID, &o.ProductID, &o.Status, &o.CommissionType, &o.CommissionValue, &o.CommissionUnit, &o.CommissionCurrency, &o.CookieDurationDays, &o.RefundWindowDays, &o.LandingURL, &o.RefParam, &o.Terms, &o.ProgramID, &o.ReviewReason, &o.ReviewMessage, &o.CreatedAt, &o.UpdatedAt); err != nil {
+	if err := row.Scan(&o.ID, &o.ProductID, &o.Status, &o.CommissionType, &o.CommissionValue, &o.CommissionUnit, &o.CommissionCurrency, &o.CookieDurationDays, &o.RefundWindowDays, &o.LandingURL, &o.RefParam, &o.Terms, &o.ProgramID, &o.ReviewReason, &o.ReviewMessage, &o.CreatedAt, &o.UpdatedAt, &o.ListingTrust, &o.PlacementScope, &o.SourceURL, &o.CommissionText, &o.CommissionSource, &o.LastChecked, &o.ApplyURL); err != nil {
 		return nil, err
 	}
 	return &o, nil
@@ -266,7 +273,7 @@ LIMIT $1 OFFSET $2`, limit, offset)
 		var item OfferReviewItem
 		if err := rows.Scan(
 			&item.ID, &item.Offer.ProductID, &item.Offer.Status, &item.CommissionType, &item.CommissionValue, &item.CommissionUnit, &item.CommissionCurrency,
-			&item.CookieDurationDays, &item.RefundWindowDays, &item.LandingURL, &item.RefParam, &item.Terms, &item.Offer.ProgramID, &item.Offer.ReviewReason, &item.Offer.ReviewMessage, &item.Offer.CreatedAt, &item.Offer.UpdatedAt,
+			&item.CookieDurationDays, &item.RefundWindowDays, &item.LandingURL, &item.RefParam, &item.Terms, &item.Offer.ProgramID, &item.Offer.ReviewReason, &item.Offer.ReviewMessage, &item.Offer.CreatedAt, &item.Offer.UpdatedAt, &item.Offer.ListingTrust, &item.Offer.PlacementScope, &item.Offer.SourceURL, &item.Offer.CommissionText, &item.Offer.CommissionSource, &item.Offer.LastChecked, &item.Offer.ApplyURL,
 			&item.ProductName, &item.ProductTagline, &item.WebsiteURL, &item.PrimaryCategory,
 			&item.ReadinessScore, &item.ReadinessStatus,
 			&item.MakerEmail, &item.MakerName,

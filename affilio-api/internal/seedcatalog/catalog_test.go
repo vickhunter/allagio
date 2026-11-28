@@ -1,0 +1,105 @@
+package seedcatalog
+
+import "testing"
+
+func TestQuotedCommissionNotInSource(t *testing.T) {
+	p := Program{
+		ID:          "bad-commission",
+		Programma:   "Example tool",
+		Status:      "verified",
+		Payout:      "25%",
+		Commission:  "a revenue share with no figure",
+		Fonte:       "https://example.com/affiliates",
+		ApplyURL:    "https://example.com/affiliates",
+		LastChecked: "2026-10-01",
+	}
+	if ClaimsReason(p) != ReasonCommissionNotInSource {
+		t.Fatalf("claims reason %q", ClaimsReason(p))
+	}
+	if ListingTrust(p) == TrustVerified {
+		t.Fatal("file status verified must not become listing_trust verified")
+	}
+}
+
+func TestCookieNumberNotInSource(t *testing.T) {
+	days := 90
+	p := Program{
+		ID:         "pawns-affiliate",
+		Status:     "verified_not_joined",
+		Payout:     "up to 20% lifetime commission on referral payouts; also $3 invite bonus structure",
+		CookieDays: &days,
+		Fonte:      "https://pawns.app/partners/",
+		ApplyURL:   "https://pawns.app/partners/",
+	}
+	if ClaimsReason(p) != ReasonCommissionNotInSource {
+		t.Fatal("cookie 90 is not in the payout text")
+	}
+}
+
+func TestQuoteThatContainsItsNumbersPasses(t *testing.T) {
+	days := 14
+	p := Program{
+		ID:          "jasper-marketing-affiliate",
+		Status:      "verified",
+		Payout:      "25% of subscription price for first 12 months; 30% if 100 leads",
+		PayoutQuote: "Commission means an amount equal to twenty-five percent (25%) of the subscription price. We will pay you Commission for each new Customer during the first twelve (12) months. fourteen (14) days.",
+		CookieDays:  &days,
+		Fonte:       "https://www.jasper.ai/legal/affiliates",
+		ApplyURL:    "https://www.jasper.ai/legal/affiliates",
+	}
+	if ClaimsReason(p) != "" {
+		t.Fatal(ClaimsReason(p))
+	}
+	if ListingTrust(p) != TrustUnverified {
+		t.Fatalf("trust %s", ListingTrust(p))
+	}
+}
+
+func TestJoinedNeedsReferralLink(t *testing.T) {
+	p := Program{ID: "elevenlabs-creator-affiliate", Status: "joined", Programma: "ElevenLabs Creator Affiliate Program"}
+	if ListingTrust(p) != TrustUnverified {
+		t.Fatal("joined without a referral link stays unverified")
+	}
+	p.ReferralLink = "https://example.com/r/elevenlabs"
+	if ListingTrust(p) != TrustJoined {
+		t.Fatal("joined with a referral link is joined")
+	}
+}
+
+func TestSkipStatusesAndPartnerWord(t *testing.T) {
+	for _, status := range []string{"program_inactive", "waitlist", "candidate"} {
+		if !Skipped(status) {
+			t.Fatal(status)
+		}
+	}
+	if Skipped("verified") || Skipped("joined") || Skipped("verified_not_approved") {
+		t.Fatal("importable status was skipped")
+	}
+	if PublicCopy("beehiiv Partner Program") != "beehiiv Program" {
+		t.Fatalf("name %q", PublicCopy("beehiiv Partner Program"))
+	}
+}
+
+func TestMissingLastCheckedIsNotStored(t *testing.T) {
+	p := Program{
+		ID: "undated", Status: "verified", PayoutQuote: "Earn 10% of sales.",
+		Fonte: "https://example.com/affiliates", ApplyURL: "https://example.com/affiliates",
+	}
+	kind, detail, blocked := blockReason(p)
+	if !blocked || kind != "skip" || detail != "no_last_checked" {
+		t.Fatalf("block %s %s %v", kind, detail, blocked)
+	}
+}
+
+func TestPlacementIsVictorOnlyForJoined(t *testing.T) {
+	t.Setenv("ALLAGIO_VICTOR_DOMAINS", "notes.example")
+	if PlacementAllowed("victor", "other.example") {
+		t.Fatal("joined listing placed off the publisher's properties")
+	}
+	if !PlacementAllowed("victor", "notes.example") {
+		t.Fatal("publisher property refused")
+	}
+	if !PlacementAllowed("", "other.example") {
+		t.Fatal("unverified listing is not limited to one publisher")
+	}
+}

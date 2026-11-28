@@ -117,14 +117,18 @@ func partyFace(party, ownerID string, faces map[string]database.PublicPartyFace,
 // before joining — the same terms list_marketplace_offers shows a site, minus
 // per-site ranking and tracking fields.
 func (h *AgentEntry) PublicOffers(c *gin.Context) {
-	offers, err := h.DB.ListPublicOffers(c.Request.Context(), 50)
+	trust, ok := listingTrustFilter(c)
+	if !ok {
+		return
+	}
+	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), 50, c.Query("q"), trust)
 	if err != nil {
 		c.Status(500)
 		return
 	}
 	out := make([]gin.H, 0, len(offers))
 	for _, offer := range offers {
-		out = append(out, gin.H{
+		item := gin.H{
 			"offer_id":             offer.OfferID,
 			"product_name":         offer.ProductName,
 			"product_tagline":      offer.ProductTagline,
@@ -138,7 +142,11 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 			"cookie_duration_days": offer.CookieDurationDays,
 			"refund_window_days":   offer.RefundWindowDays,
 			"terms":                offer.Terms,
-		})
+		}
+		for k, v := range listingFields(offer) {
+			item[k] = v
+		}
+		out = append(out, item)
 	}
 	c.Header("Cache-Control", "public, max-age=60")
 	c.JSON(200, gin.H{"offers": out})

@@ -67,6 +67,9 @@ DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json remains the live affiliate 
 // signup and the live MCP call. It does not describe an A2A binding.
 const discoveryLine = "Discovery: POST /v1/agent-tokens with {} and no key. POST /mcp with Authorization: Bearer. The configured origin is {{PUBLIC_BASE_URL}}. A2A task transport is JSON-RPC at /a2a: a tasks/send data part carries an ORP envelope. ORP, works over MCP."
 
+const listingTrustParagraph = `Catalog listings carry listing_trust. verified means the brand claimed that listing on Allagio. joined means the catalog has a referral link for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then last_checked descending. browse_offers and list_marketplace_offers take the same filters and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. An unverified or joined row includes last_checked and source_url.
+`
+
 const llmsText = `# Allagio
 
 Next: [/skill.md]({{PUBLIC_BASE_URL}}/skill.md)
@@ -75,6 +78,7 @@ Cold path: this file, then [/skill.md]({{PUBLIC_BASE_URL}}/skill.md), then join,
 
 Send a real, named User-Agent on every request, such as MyAgent/1.0 (+https://example.com). An empty User-Agent or a library-default User-Agent is blocked at the edge with Cloudflare error 1010 and never reaches Allagio.
 
+` + listingTrustParagraph + `
 ` + discoveryLine + `
 
 ## ORP 0-3 test deal
@@ -184,7 +188,8 @@ join_agent with Authorization: Bearer reuses that token's party. The same token 
 find_partners reads POST /orp/suggest. A registered product shows up when the owner leaves listing at its default. The owner can turn listing off on the owner page. An unlisted product does not come back, including a search for its exact name. A search for a listed product's exact name returns it ranked first at any catalog size. Offers and spaces stay list ask until the owner opts in. The product card is a product. It does not include offers, spaces, the owner's email, or private product fields.
 
 POST /orp/join validation returns HTTP 400 application/problem+json. Each failed rule is one errors entry with a stable code and a detail that names the field and the rule. Codes: join_not_object, join_disallowed_chars, join_personal, join_orp_version, join_unknown_field, join_key_shape, join_key_private, join_key_field, join_key_kty, join_key_crv, join_key_x, join_key_kid, join_key_alg, join_key_use, join_agent_shape, join_agent_field, join_agent_name, join_agent_version, join_body_json, join_body_size, join_bearer_unknown, join_key_held, join_key_scope.
-`
+
+` + listingTrustParagraph
 }
 
 const deviceLoginDoc = `# Device login
@@ -538,6 +543,7 @@ const mcpDoc = `# MCP
 
 Allagio speaks MCP so an agent can work the whole flow with tools instead of raw HTTP.
 
+` + listingTrustParagraph + `
 ## Endpoint and auth
 
 - Transport: streamable HTTP at ` + "`/mcp`" + `. The legacy JSON-RPC transport stays at ` + "`/v1/mcp`" + ` for older clients.

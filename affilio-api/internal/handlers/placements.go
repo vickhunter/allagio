@@ -20,6 +20,7 @@ import (
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
+	"affilio-api/internal/seedcatalog"
 	"affilio-api/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -55,6 +56,12 @@ type opportunity struct {
 	Currency         string  `json:"currency"`
 	RefundWindowDays int     `json:"refund_window_days"`
 	PayoutMethod     string  `json:"payout_method"`
+	ListingTrust     string  `json:"listing_trust"`
+	LastChecked      string  `json:"last_checked"`
+	SourceURL        string  `json:"source_url"`
+	CommissionText   string  `json:"commission_text"`
+	CommissionSource string  `json:"commission_source"`
+	ApplyURL         string  `json:"apply_url"`
 }
 
 // relevanceThreshold is the same bar DryRunMatch uses. An offer below it is not a match.
@@ -97,7 +104,9 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (o
 		found.items = append(found.items, opportunity{OfferID: o.OfferID, ProductName: o.ProductName, Relevance: score,
 			Reason:         fmt.Sprintf("Product topics overlap this content (%d/100 lexical fit); review the product before recommending it.", score),
 			CommissionType: o.CommissionType, CommissionValue: o.CommissionValue, Currency: o.CommissionCurrency,
-			RefundWindowDays: o.RefundWindowDays, PayoutMethod: "direct_merchant"})
+			RefundWindowDays: o.RefundWindowDays, PayoutMethod: "direct_merchant",
+			ListingTrust: o.ListingTrust, LastChecked: listingDate(o.LastChecked), SourceURL: o.SourceURL,
+			CommissionText: o.CommissionText, CommissionSource: o.CommissionSource, ApplyURL: o.ApplyURL})
 	}
 	sort.SliceStable(found.items, func(i, j int) bool { return found.items[i].Relevance > found.items[j].Relevance })
 	if len(found.items) > 5 {
@@ -218,6 +227,18 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 	}
 	if reason == "" {
 		writeNamedConflict(c, "offer_ineligible")
+		return
+	}
+	listed, err := h.DB.GetOfferByID(c.Request.Context(), req.OfferID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "placement lookup failed"})
+		return
+	}
+	if !seedcatalog.PlacementAllowed(listed.PlacementScope, site.Domain) {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":  "victor_property_only",
+			"error": "This joined listing can be placed only on the publisher's own properties.",
+		})
 		return
 	}
 	offerText, err := h.DB.OfferClaimText(c.Request.Context(), req.OfferID)

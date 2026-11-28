@@ -35,6 +35,12 @@ type previewOfferCard struct {
 	CommissionValue    float64 `json:"commission_value"`
 	CommissionCurrency string  `json:"commission_currency"`
 	LowConfidence      bool    `json:"low_confidence,omitempty"`
+	ListingTrust       string  `json:"listing_trust"`
+	LastChecked        string  `json:"last_checked"`
+	SourceURL          string  `json:"source_url"`
+	CommissionText     string  `json:"commission_text"`
+	CommissionSource   string  `json:"commission_source"`
+	ApplyURL           string  `json:"apply_url"`
 }
 
 type previewSuggestion struct {
@@ -167,6 +173,12 @@ func (h *PreviewHandler) matchPage(c *gin.Context, title, text string) (previewR
 			CommissionType:     offer.CommissionType,
 			CommissionValue:    offer.CommissionValue,
 			CommissionCurrency: offer.CommissionCurrency,
+			ListingTrust:       offer.ListingTrust,
+			LastChecked:        listingDate(offer.LastChecked),
+			SourceURL:          offer.SourceURL,
+			CommissionText:     offer.CommissionText,
+			CommissionSource:   offer.CommissionSource,
+			ApplyURL:           offer.ApplyURL,
 		})
 	}
 	ranked := services.RankPageOffers(text, terms)

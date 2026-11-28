@@ -240,6 +240,8 @@ find_partners reads POST /orp/suggest. A registered product shows up when the ow
 
 POST /orp/join validation returns HTTP 400 application/problem+json. Each failed rule is one errors entry with a stable code and a detail that names the field and the rule. Codes: join_not_object, join_disallowed_chars, join_personal, join_orp_version, join_unknown_field, join_key_shape, join_key_private, join_key_field, join_key_kty, join_key_crv, join_key_x, join_key_kid, join_key_alg, join_key_use, join_agent_shape, join_agent_field, join_agent_name, join_agent_version, join_body_json, join_body_size, join_bearer_unknown, join_key_held, join_key_scope.
 
+Catalog listings carry listing_trust. verified means the brand claimed that listing on Allagio. joined means the catalog has a referral link for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then last_checked descending. browse_offers and list_marketplace_offers take the same filters and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. An unverified or joined row includes last_checked and source_url.
+
 ## Hard checks
 
 `GET /v1/policy/hard-checks` is the single source the UI renders. The response `checks` list is this catalog, in this order. The UI does not keep a second copy.

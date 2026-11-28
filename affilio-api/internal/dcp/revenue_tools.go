@@ -7,6 +7,20 @@ import (
 	"strings"
 )
 
+func withOfferQuery(path string, args map[string]interface{}) string {
+	q := url.Values{}
+	if s, _ := args["q"].(string); strings.TrimSpace(s) != "" {
+		q.Set("q", strings.TrimSpace(s))
+	}
+	if s, _ := args["trust"].(string); strings.TrimSpace(s) != "" {
+		q.Set("trust", strings.TrimSpace(s))
+	}
+	if enc := q.Encode(); enc != "" {
+		return path + "?" + enc
+	}
+	return path
+}
+
 var PreviewTools = []Tool{{
 	Name:        "preview_revenue",
 	Description: "Get up to five relevant native offers for content before registration. Preview only: no writes, publication or financial obligations.",
@@ -16,10 +30,13 @@ var PreviewTools = []Tool{{
 	},
 }, {
 	Name:        "browse_offers",
-	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Use it to see what makers have listed before joining as a publisher or maker.",
-	InputSchema: schema(nil, map[string]interface{}{}),
+	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (a referral link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending.",
+	InputSchema: schema(nil, map[string]interface{}{
+		"q":     str("Optional search text, such as newsletter tools"),
+		"trust": str("Optional listing_trust filter: verified, joined, or unverified"),
+	}),
 	call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-		return c.Do(http.MethodGet, "/v1/offers", nil)
+		return c.Do(http.MethodGet, withOfferQuery("/v1/offers", args), nil)
 	},
 }}
 

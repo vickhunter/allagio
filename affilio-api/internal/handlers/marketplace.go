@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/seedcatalog"
 	"affilio-api/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -24,8 +25,12 @@ func siteIDFrom(c *gin.Context) string {
 // profile (built from its scanned articles); sites without scanned content
 // fall back to recency order with relevance 0.
 func (h *MarketplaceHandler) ListOffers(c *gin.Context) {
+	trust, ok := listingTrustFilter(c)
+	if !ok {
+		return
+	}
 	siteID := siteIDFrom(c)
-	offers, err := h.DB.ListMarketplaceOffers(c.Request.Context(), siteID)
+	offers, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), siteID, c.Query("q"), trust)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load offers"})
 		return
@@ -47,6 +52,7 @@ func (h *MarketplaceHandler) ListOffers(c *gin.Context) {
 		}
 	}
 	order, scores := services.RankOffersForProfile(profile, terms)
+	order = sortByListingTrust(offers, order, scores)
 
 	out := make([]gin.H, 0, len(offers))
 	for _, idx := range order {
@@ -68,6 +74,9 @@ func (h *MarketplaceHandler) ListOffers(c *gin.Context) {
 			"joined":               offer.TrackingCode != nil && offer.CampaignStatus != nil && *offer.CampaignStatus == "active",
 			"review_reason":        nil,
 			"message":              nil,
+		}
+		for k, v := range listingFields(offer) {
+			item[k] = v
 		}
 		if offer.TrackingCode != nil {
 			item["tracking_code"] = *offer.TrackingCode
@@ -93,6 +102,18 @@ func (h *MarketplaceHandler) JoinOffer(c *gin.Context) {
 		return
 	}
 	siteID := siteIDFrom(c)
+	site, err := h.DB.GetSiteByID(c.Request.Context(), siteID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "publisher lookup failed"})
+		return
+	}
+	if !seedcatalog.PlacementAllowed(offer.PlacementScope, site.Domain) {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":  "victor_property_only",
+			"error": "This joined listing can be placed only on the publisher's own properties.",
+		})
+		return
+	}
 	if holdStep(c, h.DB, database.StepLinkChange, ownerForSite(c, h.DB, siteID), siteID, map[string]any{"offer_id": offer.ID}) {
 		return
 	}
