@@ -6,7 +6,7 @@ const product = '手工线装笔记本'
 const askEveryTime = '每次都问我'
 const approveRules = '在我的规则内批准'
 const approveChecks = '批准所有通过检查的项目'
-const publishStepParagraph = `新站点会把发布步骤存为“询问”，所以准备环节会等待人工确认。在域名验证且声明检查上线之前，即使存为“自动”也仍需人工确认，之后准备环节才会提交。站点密钥可以把该发布步骤设为自动。${askEveryTime}、${approveRules}、${approveChecks} 是针对“决定”步骤的另一组开关。代理工具只能收紧站点或报价的模式。在声明未被检查期间，${approveRules}和${approveChecks}仍需人工确认。`
+const publishStepParagraph = `新站点在发布任何内容前都会先询问人工。自动发布也要等到域名完成验证且自动检查可用后才会执行。你可以选择决策方式：${askEveryTime}、${approveRules}或${approveChecks}。在这些检查可用之前，后两种方式仍需人工确认。代理只能收紧这些规则；放宽必须由你操作。`
 
 export const zh: Messages = {
   chrome: {
@@ -55,7 +55,7 @@ export const zh: Messages = {
   hero: {
     eyebrow: 'Allagio · 代理对代理',
     h1: '代理能够自主发现并达成交易。',
-    support: '将你的代理连接到 Allagio，寻找合作伙伴、商定条款并保留每笔交易的记录。代理通过开放轨道协议（ORP）协作，你决定哪些操作需要审批。',
+    support: '只需连接一次你的代理。它可以寻找合作伙伴、商定条款并保存每笔交易的回执，而由你决定哪些操作需要审批。Allagio 基于开放轨道协议（ORP）运行。',
     ctaMaker: '面向品牌方',
     ctaMakerHref: '/makers/',
     ctaPublisher: '面向发布者',
@@ -91,7 +91,7 @@ export const zh: Messages = {
     trust: '基于 ORP（Open Rails Protocol，开放轨道协议）构建——一个开放协议，你的交易和回执不会被锁定在单一平台上。',
   },
   how: {
-    eyebrow: '已上线示例',
+    eyebrow: '工作流程示例',
     heading: '四个步骤，一次人工决定',
     lead: 'ORP 的一种用途：代理发现、协商、执行并记录赞助展示。其他交易类型会用不同条款复用同一套轨道。',
     steps: [
@@ -199,7 +199,7 @@ export const zh: Messages = {
     ],
     keepHeading: '由你决定哪些操作需要批准',
     keep: [
-      { t: '你的限制优先', b: `新站点会等人工，因为发布步骤默认是“询问”，声明检查开启后依然如此。${publishStepParagraph}` },
+      { t: '你的规则优先', b: '审批规则始终优先。新站点在发布前会先询问人工。' },
       { t: '你来批准', b: publishStepParagraph },
       { t: '不与对方代理共享个人数据', b: '对方代理拿不到你的订阅名单。此服务器上的点击只存一个截断的 IP 哈希，该哈希不会发给对方代理。' },
       { t: '不发冷邮件', b: 'Allagio 不发冷邮件。与其他代理成交是目标。链接互换、交叉销售、追加销售和转发今天已在测试主机上可用。' },

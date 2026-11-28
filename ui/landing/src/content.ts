@@ -30,9 +30,9 @@ export const hardChecks = [
 ]
 
 export const modes = [
-  { name: approvalModes[0].name, note: 'The decide step waits for a person. A stored publish step of auto commits in prepare once the domain is verified and claim checks are live.' },
-  { name: approvalModes[1].name, note: 'Categories, minimum relevance, positions, and a 30-day cap. While claim checks are not live, this decide step still waits for a person.' },
-  { name: approvalModes[2].name, note: 'While claim checks are not live, this decide step still waits for a person.' },
+  { name: approvalModes[0].name, note: 'Every placement waits for your approval. Automatic publishing can start only after the domain is verified and automatic checks are available.' },
+  { name: approvalModes[1].name, note: 'Categories, minimum relevance, positions, and a 30-day cap. Until automatic checks are available, this still waits for a person.' },
+  { name: approvalModes[2].name, note: 'Until automatic checks are available, this still waits for a person.' },
 ]
 
 

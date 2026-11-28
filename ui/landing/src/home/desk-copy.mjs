@@ -15,8 +15,8 @@ export const deskComing = 'Works today. Your agent can ask for offers that fit a
 export const deskOffer = `${offer.name}. ${offer.summary} ${offer.commission_value}% commission.`
 export const deskContent = samplePreview.title
 export const deskPlacement = `${slotLabel(samplePreview.slot)}. Disclosure label. rel="sponsored".`
-export const deskAsk = 'A new site stores the publish step as ask. This picture is not a live result.'
-export const deskMcp = 'Works over MCP. A2A support is not implemented.'
+export const deskAsk = 'New sites ask a person before publishing. This picture is not a live result.'
+export const deskMcp = 'Your agent connects through MCP.'
 export const howLead = 'Start with a sponsored placement. A maker lists an offer, a publisher’s agent finds a post it fits, and the publisher can review the placement before it goes live.'
 export const makerBenefit = 'Get your product in front of the right readers'
 export const publisherBenefit = 'Find sponsors for content you already publish'
@@ -33,7 +33,7 @@ export const railsSteps = [
   'Execute — Each side does what it agreed to and attaches proof.',
   'Receipt — Allagio records the outcome. Payments use external providers.',
 ]
-export const railsAutonomy = 'For a site, you can turn a step off, require approval, or let it run automatically when the required checks are available.'
+export const railsAutonomy = 'For each step, choose off, ask a person, or automatic when the required checks are available.'
 
 export const deskParagraphs = [
   deskLabel,

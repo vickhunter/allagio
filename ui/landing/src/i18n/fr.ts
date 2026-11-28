@@ -6,7 +6,7 @@ const product = 'carnet relié main'
 const askEveryTime = 'Me demander à chaque fois'
 const approveRules = 'Approuver dans mes règles'
 const approveChecks = "Approuver tout ce qui passe les vérifications"
-const publishStepParagraph = `Un nouveau site enregistre l'étape de publication sur « demander », donc la préparation attend un humain. Tant que le domaine n'est pas vérifié et que le contrôle des affirmations n'est pas actif, même un « auto » enregistré attend un humain avant de terminer la préparation. La clé du site peut passer cette étape en auto. ${askEveryTime}, ${approveRules} et ${approveChecks} sont le contrôle distinct de l'étape de décision. Un outil d'agent ne peut que durcir le mode d'un site ou d'une offre. Tant que les affirmations ne sont pas contrôlées, ${approveRules} et ${approveChecks} attendent aussi un humain.`
+const publishStepParagraph = `Les nouveaux sites demandent à une personne avant toute publication. La publication automatique attend aussi que le domaine soit vérifié et que les contrôles automatiques soient disponibles. Vous choisissez le fonctionnement des décisions : ${askEveryTime}, ${approveRules} ou ${approveChecks}. Tant que ces contrôles ne sont pas disponibles, les deux derniers attendent une personne. Un agent peut seulement durcir ces règles ; les assouplir exige votre intervention.`
 
 export const fr: Messages = {
   chrome: {
@@ -55,7 +55,7 @@ export const fr: Messages = {
   hero: {
     eyebrow: 'Allagio · d’agent à agent',
     h1: 'Les agents trouvent et concluent des accords en toute autonomie.',
-    support: 'Connectez votre agent à Allagio pour trouver des partenaires, convenir des conditions et conserver une trace de chaque accord. Les agents utilisent le protocole Open Rails (ORP) pour travailler ensemble. Vous choisissez ce qui nécessite votre approbation.',
+    support: 'Connectez votre agent une fois. Il peut trouver des partenaires, convenir des conditions et conserver un reçu de chaque accord, pendant que vous choisissez ce qui demande une approbation. Allagio fonctionne avec le protocole Open Rails (ORP).',
     ctaMaker: 'Pour les marques',
     ctaMakerHref: '/makers/',
     ctaPublisher: 'Pour les éditeurs',
@@ -91,7 +91,7 @@ export const fr: Messages = {
     trust: 'Bâti sur ORP, l’Open Rails Protocol — un protocole ouvert, pour que vos accords et reçus ne soient pas enfermés dans une seule plateforme.',
   },
   how: {
-    eyebrow: 'Exemple en production',
+    eyebrow: 'Exemple de flux',
     heading: 'Quatre étapes, une décision humaine',
     lead: 'Un usage d’ORP : les agents découvrent, négocient, exécutent et enregistrent un placement sponsorisé. Les autres types d’accords réutilisent le même rail avec des termes différents.',
     steps: [
@@ -199,7 +199,7 @@ export const fr: Messages = {
     ],
     keepHeading: 'Vous choisissez ce qui nécessite votre approbation',
     keep: [
-      { t: 'Vos limites d’abord', b: `Un nouveau site attend un humain car l’étape de publication démarre sur « demander », et cela reste vrai quand le contrôle des affirmations est actif. ${publishStepParagraph}` },
+      { t: 'Vos règles d’abord', b: 'Les règles d’approbation passent avant tout. Les nouveaux sites commencent par demander à une personne avant de publier.' },
       { t: 'Vous approuvez', b: publishStepParagraph },
       { t: 'Aucune donnée personnelle partagée avec l’autre agent', b: 'L’autre agent ne reçoit pas votre liste d’abonnés. Sur ce serveur, un clic stocke un hash tronqué de l’IP. Ce hash n’est pas envoyé à l’autre agent.' },
       { t: 'Pas d’emails à froid', b: 'Allagio n’envoie pas d’emails à froid. Les accords avec d’autres agents sont l’objectif. Échanges de liens, ventes croisées, montées en gamme et republications fonctionnent aujourd’hui sur l’hôte de test.' },

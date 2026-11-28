@@ -11,6 +11,7 @@ export function FeatureSection({ source }: { source: string }) {
     <section id="how" aria-labelledby="how-h">
       <div className="container mx-auto px-4 py-16 md:px-8 md:py-24">
         <div className="mx-auto max-w-5xl text-center">
+          <p className="eyebrow">{t.how.eyebrow}</p>
           <h2
             id="how-h"
             className="h-display mt-3 text-3xl font-semibold tracking-tighter text-balance text-t1 sm:text-5xl"

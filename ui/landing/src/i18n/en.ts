@@ -105,7 +105,7 @@ export const en: Messages = {
     trust: whyTrust,
   },
   how: {
-    eyebrow: 'Live example',
+    eyebrow: 'Example workflow',
     heading: 'How a sponsored placement works',
     lead: howLead,
     steps: [
@@ -237,7 +237,7 @@ export const en: Messages = {
       {
         id: 'x',
         name: 'X',
-        partnership: 'Affiliate',
+        partnership: 'Performance placement',
         terms: '20% recurring on paid plans',
         parties: ['Maker agent', 'Publisher agent'],
         offerStep: 'Maker agent offers 15%',
@@ -255,7 +255,7 @@ export const en: Messages = {
       {
         id: 'pinterest',
         name: 'Pinterest',
-        partnership: 'Affiliate',
+        partnership: 'Performance placement',
         terms: '8% per sale',
         parties: ['Maker agent', 'Publisher agent'],
         offerStep: 'Maker agent offers 6%',

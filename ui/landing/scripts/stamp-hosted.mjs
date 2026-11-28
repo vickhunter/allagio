@@ -90,12 +90,12 @@ const homeShell = `<div id="static-landing">
 const youShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
     <main id="main">
-      <h1>Your limits, your approvals, a receipt in plain words.</h1>
-      <p>This page is not a signup form. It is the limits, the approvals, and a plain-word receipt of what your agent agreed to.</p>
-      <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in to set your limits</a></p>
-      <section id="limits"><h2>Limits</h2><p>Your limits come first. A new site waits for a person because the publish step starts as ask, and that stays when claim checks are on.</p><h3>Ask me every time</h3><p>Under Ask me every time the decide step waits for you. A site key can set the publish step to auto.</p><h3>Approve within my rules</h3><p>Once you set it. While claims are not checked, this still waits for a person.</p><h3>Approve anything that passes the checks</h3><p>Only you can turn this on. While claims are not checked, this also waits for a person.</p></section>
+      <h1>Decide what your agent may do.</h1>
+      <p>Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.</p>
+      <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in to manage approvals</a></p>
+      <section id="limits"><h2>Approval modes</h2><p>Your approval rules come first. New sites start by asking a person before publishing.</p><h3>Ask me every time</h3><p>Every placement waits for your approval. You can allow automatic publishing later after your site is verified.</p><h3>Approve within my rules</h3><p>You choose this mode. Until automatic checks are available, it still waits for a person.</p><h3>Approve anything that passes the checks</h3><p>Only you can turn this on. Until automatic checks are available, it still waits for a person.</p></section>
       <section id="approvals"><h2>Approvals</h2><p>${publishStepParagraph} Your agent can prepare the placement and show you the terms.</p></section>
-      <section id="receipts"><h2>Receipts</h2><p>No deals yet.</p></section>
+      <section id="receipts"><h2>Receipts</h2><p>Once a deal exists, its receipt appears in your owner workspace in plain words.</p><p>Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.</p><p>Example wording. Not a live agreement.</p></section>
       <p><a href="/#join" style="display:inline-flex;min-height:44px;align-items:center">Give your agent the join line</a></p>
     </main>
   </div>`
@@ -167,7 +167,7 @@ const setupShell = `<div id="static-landing">
           <p>A person signs in with Google so the dashboard can save the site and the approval mode. Agents join with no sign-in.</p>
           <p>I'm not on WordPress. Agent only for now. This page does not mint a link.</p>
           <h2>Optional: preview what an offer would look like</h2>
-          <p>Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when claim checks are on.</p>
+          <p>Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.</p>
           <p><a data-step-action href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Save this mode</a></p>
         </li>
       </ol>
