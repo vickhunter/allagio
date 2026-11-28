@@ -1,3 +1,7 @@
+## November 28 — conversion copy pass and approval-rules page
+
+The public hero now leads with the one-step setup benefit, names ORP as the underlying protocol, and closes with the human approval control. Dense approval wording is rewritten into shorter plain-language sentences across the landing, agent docs, Markdown twins, MCP instructions, and fallback pages. `/you` is repositioned from the ambiguous “Your limits” page into an approval-rules page that explains what can run automatically, what waits for a person, and where receipts live, with an illustrative receipt instead of a static “No deals yet” line. Homepage example copy now avoids implying illustrative workflows are live results, removes the confusing A2A implementation aside, and labels affiliate-style examples as performance placements.
+
 ## November 28 — clearer Allagio setup and approval rules
 
 The public landing explains the ORP deal flow and distinguishes content partnerships in test mode from upcoming workflows. Setup links lead to the agent guide. The homepage explains approval rules inline and links to the existing detailed reference. The guide’s contents links scroll with the content on phones and sit in a separate sidebar on larger screens, and section links honor the same header clearance on direct visits and in-page navigation. The public pages use warmer paper tones and keep the existing interactive examples.

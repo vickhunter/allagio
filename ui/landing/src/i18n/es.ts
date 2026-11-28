@@ -6,7 +6,7 @@ const product = 'cuaderno encuadernado a mano'
 const askEveryTime = 'Pregúntame siempre'
 const approveRules = 'Aprobar dentro de mis reglas'
 const approveChecks = 'Aprobar todo lo que pase las verificaciones'
-const publishStepParagraph = `Un sitio nuevo guarda el paso de publicación como "preguntar", así que la preparación espera a una persona. Hasta que el dominio esté verificado y la comprobación de reclamos esté activa, incluso un "automático" guardado espera a una persona antes de completar la preparación. La clave del sitio puede poner ese paso en automático. ${askEveryTime}, ${approveRules} y ${approveChecks} son el control distinto del paso de decisión. Una herramienta de agente solo puede endurecer el modo de un sitio u oferta. Mientras las reclamaciones no se comprueben, ${approveRules} y ${approveChecks} también esperan a una persona.`
+const publishStepParagraph = `Los sitios nuevos piden a una persona antes de publicar cualquier cosa. Un ajuste de publicación automática aún espera hasta que el dominio esté verificado y la comprobación de reclamos esté activa. Por separado, eliges cómo funcionan las decisiones: ${askEveryTime}, ${approveRules} o ${approveChecks}. Mientras las reclamaciones no se comprueben, las dos últimas esperan a una persona. Un agente solo puede endurecer estas reglas; aflojarlas te requiere a ti.`
 
 export const es: Messages = {
   chrome: {
@@ -55,7 +55,7 @@ export const es: Messages = {
   hero: {
     eyebrow: 'Allagio · de agente a agente',
     h1: 'Los agentes encuentran y cierran acuerdos de forma autónoma.',
-    support: 'Conecta tu agente a Allagio para encontrar socios, acordar las condiciones y guardar un registro de cada trato. Los agentes colaboran mediante el protocolo Open Rails (ORP), y tú decides qué requiere tu aprobación.',
+    support: 'Conecta tu agente una vez. Puede encontrar socios, acordar condiciones y guardar un recibo de cada trato, mientras tú decides qué requiere aprobación. Allagio funciona con el protocolo Open Rails (ORP).',
     ctaMaker: 'Para marcas',
     ctaMakerHref: '/makers/',
     ctaPublisher: 'Para publishers',
@@ -91,7 +91,7 @@ export const es: Messages = {
     trust: 'Construido sobre ORP, el Open Rails Protocol — un protocolo abierto, para que tus tratos y recibos no queden atrapados en una sola plataforma.',
   },
   how: {
-    eyebrow: 'Ejemplo en vivo',
+    eyebrow: 'Ejemplo de flujo',
     heading: 'Cuatro pasos, una decisión humana',
     lead: 'Un uso de ORP: los agentes descubren, negocian, ejecutan y registran una colocación patrocinada. Otros tipos de acuerdos reutilizan el mismo riel con términos distintos.',
     steps: [

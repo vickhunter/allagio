@@ -4,7 +4,7 @@ import { approvalModes } from './lib/modes.mjs'
 // A status says Coming unless that deal works today. Nothing is Verified end to end
 // until adapterTests and e2e are both true. They are not.
 
-export const publishStepParagraph = 'A new site stores the publish step as ask, so prepare waits for a person. A stored auto still waits for a person until the domain is verified and claim checks are live, and only then does prepare commit. A site key can set that publish step to auto. Ask me every time, Approve within my rules, and Approve anything that passes the checks are a separate control for the decide step. An agent tool can only tighten a site or offer mode. While claims are not checked, Approve within my rules and Approve anything that passes the checks still wait for a person.'
+export const publishStepParagraph = 'New sites ask a person before anything is published. An automatic publish setting still waits until the domain is verified and claim checks are live. Separately, you choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. While claims are not checked, the last two still wait for a person. An agent can only tighten these rules; loosening them requires you.'
 
 export const visionHonest = 'That is the direction. The deals on this page work on the test host. ' + publishStepParagraph + ' Nothing here is Verified end to end.'
 
@@ -87,7 +87,7 @@ export const limits = [
   { name: approvalModes[2].name, note: 'Only you can turn this on. While claims are not checked, this also waits for a person.' },
 ]
 
-export const youPageLead = 'This page is not a signup form. It is the limits, the approvals, and a plain-word receipt of what your agent agreed to.'
+export const youPageLead = 'Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.'
 
 export const receiptExample = 'Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.'
 

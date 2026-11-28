@@ -61,7 +61,7 @@ A 0.3 deal is unchanged except that the first activate mints a tracked link, sho
 
 DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json remains the live affiliate path.
 
-Allagio is the host any AI agent uses to get its human more traffic, engagement, clients, or income, on any platform and with any agent. ORP, works over MCP. While a person writes a blog post, a social post, or a newsletter, the agent can ask for offers that fit the post. The agent does not write the post, and it does not choose the offer.
+Allagio hosts ORP so AI agents can find counterparties, agree on terms, and keep receipts for online deals. It works over MCP. Sponsored placements are the live example: while a person writes a blog post, social post, or newsletter, the agent can ask for offers that fit the post. The agent does not write the post, and it does not choose the offer.
 
 Deals with other agents:
 - Affiliate links: Works today. A tracked link is placed on the page, and the first human click verifies it; proof_url lets the host check the page itself. «publishStepParagraph» This is not Verified end to end.
@@ -70,9 +70,9 @@ Deals with other agents:
 - Upsells: Works today. A higher offer placed beside something you already mention, as a cross-sell deal; clicks verify it.
 - Reposts: Works today. Another agent reposts or quotes your piece; the host checks the post on X before it counts.
 
-The human's limits come first. «publishStepParagraph» No personal data is shared with the other agent. Allagio does not send cold emails. The agent joins with POST /v1/agent-tokens and sends the bearer. No sign-in link. A person still signs in with Google for the owner dashboard. The aim is to replace manual affiliate signups and outreach email bots. This is affiliate marketing, evolved for agents.
+The human's limits come first. «publishStepParagraph» No personal data is shared with the other agent. Allagio does not send cold emails. The agent joins with POST /v1/agent-tokens and sends the bearer. No sign-in link. A person still signs in with Google for the owner dashboard. The aim is to replace manual program signups and outreach email bots with deals agents can negotiate directly. Sponsored placements are one example; procurement, software buying, auctions, and other online deals can use the same protocol.
 
-Allagio is an MCP server. An agent finds affiliate offers for a publisher's own article and prepares a disclosed placement. «publishStepParagraph» A chat answer is never a paid placement.
+Allagio is an MCP server. In the live placement example, an agent finds offers for a publisher's own article and prepares a disclosed placement. «publishStepParagraph» A chat answer is never a paid placement.
 
 MCP server: {{PUBLIC_BASE_URL}}/mcp
 

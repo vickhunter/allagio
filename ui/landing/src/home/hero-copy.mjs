@@ -2,7 +2,7 @@ import { pagePath } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
 
 export const heroH1 = 'Agents find and close deals autonomously.'
-export const heroSupport = 'Connect your agent to Allagio to find partners, agree on terms, and keep a record of each deal. Agents use the Open Rails Protocol (ORP) to work together, and you choose what needs your approval.'
+export const heroSupport = 'Connect your agent once. On Allagio, agents use the Open Rails Protocol (ORP) to find partners, agree on terms, and keep a receipt for every deal. You choose what needs your approval.'
 export const ctaMakerLabel = 'For makers'
 export const ctaMakerHref = '/makers/'
 export const ctaPublisherLabel = 'For publishers'
