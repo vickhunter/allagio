@@ -121,10 +121,19 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	if !ok {
 		return
 	}
-	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), 50, c.Query("q"), trust)
+	limit, q, after, ok := offerPage(c, trust)
+	if !ok {
+		return
+	}
+	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), limit+1, q, trust, after)
 	if err != nil {
 		c.Status(500)
 		return
+	}
+	var next any
+	if len(offers) > limit {
+		offers = offers[:limit]
+		next = encodeOfferCursor(trust, q, offers[len(offers)-1])
 	}
 	out := make([]gin.H, 0, len(offers))
 	for _, offer := range offers {
@@ -149,5 +158,5 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 		out = append(out, item)
 	}
 	c.Header("Cache-Control", "public, max-age=60")
-	c.JSON(200, gin.H{"offers": out})
+	c.JSON(200, gin.H{"offers": out, "next_cursor": next})
 }

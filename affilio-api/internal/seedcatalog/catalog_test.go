@@ -1,6 +1,9 @@
 package seedcatalog
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestQuotedCommissionNotInSource(t *testing.T) {
 	p := Program{
@@ -88,6 +91,50 @@ func TestSkipStatusesAndPartnerWord(t *testing.T) {
 	}
 	if PublicCopy("beehiiv Partner Program") != "beehiiv Program" {
 		t.Fatalf("name %q", PublicCopy("beehiiv Partner Program"))
+	}
+	if got := PublicCopy("Fathom Analytics Partners Program"); got != "Fathom Analytics Program" || strings.Contains(strings.ToLower(got), "partner") {
+		t.Fatalf("fathom %q", got)
+	}
+	for _, name := range []string{"Acme Partners", "Northwind Partners"} {
+		got := PublicCopy(name)
+		if got != strings.TrimSuffix(name, " Partners") || strings.Contains(strings.ToLower(got), "partner") {
+			t.Fatalf("plural %q became %q", name, got)
+		}
+	}
+	if PublicCopy("PartnerStack") != "PartnerStack" {
+		t.Fatal("PartnerStack was stripped")
+	}
+}
+
+func TestSharedPortalClaimKeepsOtherPrograms(t *testing.T) {
+	acme := "https://market.partnerstack.com/page/acme"
+	beta := "https://market.partnerstack.com/page/beta"
+	if SameClaim("https://market.partnerstack.com", acme) || SameClaim("https://market.partnerstack.com", beta) {
+		t.Fatal("portal host alone claims a program")
+	}
+	if !SameClaim(acme, acme) {
+		t.Fatal("program A does not claim itself")
+	}
+	if SameClaim(acme, beta) {
+		t.Fatal("program A claims program B on partnerstack")
+	}
+	if SameClaim("https://partners.dub.co/durable/apply", "https://partners.dub.co/other/apply") {
+		t.Fatal("dub.co slug matched a different program")
+	}
+	if !SameClaim("https://partners.dub.sh/durable/apply", "https://partners.dub.sh/durable") {
+		t.Fatal("dub.sh program slug did not match")
+	}
+	if !SameClaim("https://dash.partnerstack.com/application?company=acme", "https://dash.partnerstack.com/application?company=acme") {
+		t.Fatal("company slug did not match")
+	}
+	if SameClaim("https://dash.partnerstack.com/application?company=acme", "https://dash.partnerstack.com/application?company=beta") {
+		t.Fatal("company slug claimed a different program")
+	}
+	if !SameClaim("https://kit.example", "https://kit.example/affiliates") {
+		t.Fatal("brand domain did not match its listing")
+	}
+	if SameClaim("https://kit.example", "https://other.example/affiliates") {
+		t.Fatal("brand domain matched a different host")
 	}
 }
 

@@ -111,10 +111,11 @@ func ListingTrust(p Program) string {
 	return TrustUnverified
 }
 
-var partnerWord = regexp.MustCompile(`(?i)\bpartner\b`)
+var partnerWord = regexp.MustCompile(`(?i)\bpartners?\b`)
 var httpURL = regexp.MustCompile(`https?://[^\s]+`)
 
-// PublicCopy removes the word partner from text we compose. A verbatim
+// PublicCopy removes the word partner or partners from text we compose.
+// PartnerStack and partnership stay, because the letters continue. A verbatim
 // commission quote is stored as written so the claims check stays intact.
 func PublicCopy(s string) string {
 	s = partnerWord.ReplaceAllString(s, " ")
@@ -174,6 +175,104 @@ func WebsiteHost(raw string) string {
 		return ""
 	}
 	return strings.ToLower(parsed.Hostname())
+}
+
+// sharedPortals are hosts many programs share. A claim has to name the
+// program slug as well as the host. Brand-owned domains stay host-only.
+var sharedPortals = []string{
+	"partnerstack.com",
+	"dub.co",
+	"dub.sh",
+	"impact.com",
+	"awin.com",
+	"getrewardful.com",
+	"firstpromoter.com",
+	"tolt.io",
+	"tapfiliate.com",
+	"shareasale.com",
+	"cj.com",
+}
+
+var genericSlug = map[string]bool{
+	"www": true, "app": true, "ui": true, "dash": true, "market": true,
+	"go": true, "link": true, "track": true, "signup": true, "apply": true,
+	"application": true, "applicants": true, "new": true, "page": true,
+	"partner": true, "partners": true, "affiliate": true, "affiliates": true,
+	"campaign-promo-signup": true, "merchant-profile": true,
+}
+
+func portalDomain(host string) string {
+	host = strings.ToLower(host)
+	for _, domain := range sharedPortals {
+		if host == domain || strings.HasSuffix(host, "."+domain) {
+			return domain
+		}
+	}
+	return ""
+}
+
+// programSlug is the program on a shared portal: the subdomain when it names
+// the program, otherwise the first specific path segment, otherwise the
+// company query. An empty slug means the URL is only the portal host.
+func programSlug(raw string) string {
+	host := WebsiteHost(raw)
+	domain := portalDomain(host)
+	if domain == "" {
+		return ""
+	}
+	if host != domain {
+		labels := strings.Split(strings.TrimSuffix(host, "."+domain), ".")
+		for i := len(labels) - 1; i >= 0; i-- {
+			label := labels[i]
+			if label != "" && !genericSlug[label] {
+				return label
+			}
+		}
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	if parsed.Host == "" && !strings.Contains(raw, "://") {
+		parsed, err = url.Parse("https://" + raw)
+		if err != nil {
+			return ""
+		}
+	}
+	for _, seg := range strings.Split(parsed.EscapedPath(), "/") {
+		seg = strings.ToLower(strings.TrimSpace(seg))
+		if seg == "" || genericSlug[seg] {
+			continue
+		}
+		if cut, _, ok := strings.Cut(seg, "."); ok {
+			seg = cut
+		}
+		return seg
+	}
+	if company := strings.ToLower(strings.TrimSpace(parsed.Query().Get("company"))); company != "" {
+		return company
+	}
+	return ""
+}
+
+// SameClaim reports whether a maker website claims a seeded listing.
+// Brand domains match on the host. Shared portals match on the host and the
+// program slug, so the portal host alone does not verify every program there.
+func SameClaim(claimURL, seedURL string) bool {
+	claimHost := WebsiteHost(claimURL)
+	seedHost := WebsiteHost(seedURL)
+	if claimHost == "" || seedHost == "" || claimHost != seedHost {
+		return false
+	}
+	if portalDomain(claimHost) == "" {
+		return true
+	}
+	claimSlug := programSlug(claimURL)
+	seedSlug := programSlug(seedURL)
+	if claimSlug == "" || seedSlug == "" {
+		return false
+	}
+	return claimSlug == seedSlug
 }
 
 // CommissionQuote is the verbatim payout_quote, otherwise payout, otherwise

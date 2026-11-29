@@ -286,10 +286,90 @@ func TestMakerListClaimsUnverifiedListing(t *testing.T) {
 	assertOfferCards(t, rec.Body.Bytes())
 }
 
+func TestSharedPortalClaimDoesNotFlipOtherProgram(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	programs := []seedcatalog.Program{
+		{
+			ID: "acme-ps", Programma: "Acme", Status: "verified_not_approved",
+			PayoutQuote: "Earn 20% of sales.",
+			Fonte:       "https://market.partnerstack.com/page/acme",
+			ApplyURL:    "https://market.partnerstack.com/page/acme",
+			LastChecked: "2026-10-01",
+		},
+		{
+			ID: "beta-ps", Programma: "Beta", Status: "verified_not_approved",
+			PayoutQuote: "Earn 25% of sales.",
+			Fonte:       "https://market.partnerstack.com/page/beta",
+			ApplyURL:    "https://market.partnerstack.com/page/beta",
+			LastChecked: "2026-10-01",
+		},
+		{
+			ID: "kit-brand", Programma: "Kit", Status: "verified_not_approved",
+			PayoutQuote: "Earn 30% of sales.",
+			Fonte:       "https://kit.example/affiliates",
+			ApplyURL:    "https://kit.example/affiliates",
+			LastChecked: "2026-10-01",
+		},
+	}
+	if _, err := seedcatalog.Apply(context.Background(), db, programs, true); err != nil {
+		t.Fatal(err)
+	}
+	_, makerKey := createTestMaker(t, db)
+	r := newMakerRouter(db)
+	submitListing := func(name, website string) {
+		t.Helper()
+		_, product := doJSON(t, r, http.MethodPost, "/v1/maker/products", makerKey, map[string]interface{}{
+			"name": name, "website_url": website, "product_type": "saas", "primary_category": "tools",
+		})
+		productID, _ := product["id"].(string)
+		if productID == "" {
+			t.Fatalf("product %#v", product)
+		}
+		_, offer := doJSON(t, r, http.MethodPost, "/v1/maker/offers", makerKey, map[string]interface{}{
+			"product_id": productID, "commission_type": "percentage", "commission_value": 20,
+		})
+		offerID, _ := offer["id"].(string)
+		markProductReady(t, db, productID)
+		rec, submit := doJSON(t, r, http.MethodPost, "/v1/maker/offers/"+offerID+"/submit", makerKey, nil)
+		if rec.Code != http.StatusOK || submit["status"] != "listed" {
+			t.Fatalf("submit %s %d %#v", name, rec.Code, submit)
+		}
+	}
+	trustOf := func(id string) string {
+		t.Helper()
+		var trust string
+		if err := db.Pool.QueryRow(context.Background(), `SELECT listing_trust FROM offers WHERE seed_program_id=$1`, id).Scan(&trust); err != nil {
+			t.Fatal(err)
+		}
+		return trust
+	}
+	submitListing("Portal", "https://market.partnerstack.com")
+	if trustOf("acme-ps") != "unverified" || trustOf("beta-ps") != "unverified" {
+		t.Fatal("portal host alone verified a program")
+	}
+	submitListing("Acme", "https://market.partnerstack.com/page/acme")
+	if trustOf("acme-ps") != "verified" {
+		t.Fatal("program A was not claimed")
+	}
+	if trustOf("beta-ps") != "unverified" {
+		t.Fatal("program B on partnerstack was claimed with program A")
+	}
+	submitListing("Kit", "https://kit.example")
+	if trustOf("kit-brand") != "verified" {
+		t.Fatal("brand domain did not claim its listing")
+	}
+	if trustOf("beta-ps") != "unverified" {
+		t.Fatal("brand claim flipped the other portal program")
+	}
+}
+
 func TestListingTrustIsDocumented(t *testing.T) {
 	for _, body := range []string{llmsBody(), llmsFullDocument(), mcpDoc} {
-		if !strings.Contains(body, "listing_trust") || !strings.Contains(body, "trust_unknown") || !strings.Contains(body, "trust=verified") || !strings.Contains(body, "commission_text") || !strings.Contains(body, "commission_source") {
-			t.Fatal("docs omit the offer card fields")
+		for _, needle := range []string{"listing_trust", "trust_unknown", "trust=verified", "commission_text", "commission_source", "next_cursor", "cursor_invalid", "cursor_filter"} {
+			if !strings.Contains(body, needle) {
+				t.Fatal(needle)
+			}
 		}
 	}
 	sawBrowse := false
@@ -297,7 +377,7 @@ func TestListingTrustIsDocumented(t *testing.T) {
 	for _, tool := range dcp.AllTools() {
 		switch tool.Name {
 		case "browse_offers":
-			sawBrowse = strings.Contains(tool.Description, "listing_trust") && strings.Contains(tool.Description, "trust_unknown")
+			sawBrowse = strings.Contains(tool.Description, "listing_trust") && strings.Contains(tool.Description, "trust_unknown") && strings.Contains(tool.Description, "next_cursor") && strings.Contains(tool.Description, "cursor_invalid") && strings.Contains(tool.Description, "cursor_filter")
 		case "list_marketplace_offers":
 			sawMarket = strings.Contains(tool.Description, "listing_trust") && strings.Contains(tool.Description, "trust_unknown")
 		case "list_offers", "list_listings":
