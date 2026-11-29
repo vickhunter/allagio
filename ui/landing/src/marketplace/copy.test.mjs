@@ -7,6 +7,11 @@ import { unverifiedTag } from './trust.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixed = unverifiedTag
+const partnerWord = /\bpartners?\b/i
+
+function outsideFixedTag(text) {
+  return text.split(fixed).join(' ')
+}
 
 function filesUnder(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -25,17 +30,33 @@ test('footer sign-off has no partner or partners', () => {
   const en = readFileSync(resolve(here, '../i18n/en.ts'), 'utf8')
   const tagline = en.match(/tagline: '([^']+)'/)
   assert.ok(tagline)
-  assert.doesNotMatch(tagline[1], /\bpartners?\b/i)
+  assert.doesNotMatch(tagline[1], partnerWord)
   assert.match(tagline[1], /agrees the terms and places the offer/)
+})
+
+test('the fixed tag passes the partner lint and every other partner sentence fails', () => {
+  assert.equal(fixed, 'Listed by Allagio from public program info. Not a partner of Allagio.')
+  assert.match(fixed, partnerWord)
+  assert.doesNotMatch(outsideFixedTag(fixed), partnerWord)
+  const others = [
+    'We find partners for you.',
+    'A partner of Allagio.',
+    'Verified partners.',
+    'Not a partner of Allagio.',
+  ]
+  for (const extra of others) {
+    assert.match(outsideFixedTag(extra), partnerWord, extra)
+    assert.match(outsideFixedTag(`${fixed}\n${extra}`), partnerWord, extra)
+  }
 })
 
 test('marketplace source has no open source, partner, official, or Victor outside the fixed tag', () => {
   const hits = []
   const page = resolve(here, '../../marketplace/index.html')
   for (const path of [...filesUnder(here), page]) {
-    const stripped = readFileSync(path, 'utf8').split(fixed).join(' ')
+    const stripped = outsideFixedTag(readFileSync(path, 'utf8'))
     if (/open[\s-]?source/i.test(stripped)) hits.push(`${relative(here, path)} open source`)
-    if (/\bpartners?\b/i.test(stripped)) hits.push(`${relative(here, path)} partner`)
+    if (partnerWord.test(stripped)) hits.push(`${relative(here, path)} partner`)
     if (/\bofficial\b/i.test(stripped)) hits.push(`${relative(here, path)} official`)
     if (/Victor/.test(stripped)) hits.push(`${relative(here, path)} Victor`)
   }
