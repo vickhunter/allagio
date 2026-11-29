@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -30,15 +31,50 @@ var PreviewTools = []Tool{{
 	},
 }, {
 	Name:        "browse_offers",
-	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending.",
+	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. The cursor carries the q and trust filters. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q or trust is HTTP 400 cursor_filter.",
 	InputSchema: schema(nil, map[string]interface{}{
-		"q":     str("Optional search text, such as newsletter tools"),
-		"trust": str("Optional listing_trust filter: verified, joined, or unverified"),
+		"q":      str("Optional search text, such as newsletter tools"),
+		"trust":  str("Optional listing_trust filter: verified, joined, or unverified"),
+		"limit":  num("Page size from 1 to 100. Default 50."),
+		"cursor": str("Opaque cursor from next_cursor. Reuse it with the same q and trust."),
 	}),
 	call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-		return c.Do(http.MethodGet, withOfferQuery("/v1/offers", args), nil)
+		return c.Do(http.MethodGet, browseOffersPath(args), nil)
 	},
 }}
+
+func browseOffersPath(args map[string]interface{}) string {
+	q := url.Values{}
+	if s, _ := args["q"].(string); strings.TrimSpace(s) != "" {
+		q.Set("q", strings.TrimSpace(s))
+	}
+	if s, _ := args["trust"].(string); strings.TrimSpace(s) != "" {
+		q.Set("trust", strings.TrimSpace(s))
+	}
+	if s, _ := args["cursor"].(string); strings.TrimSpace(s) != "" {
+		q.Set("cursor", strings.TrimSpace(s))
+	}
+	if raw, ok := args["limit"]; ok && raw != nil {
+		switch n := raw.(type) {
+		case float64:
+			q.Set("limit", strconv.FormatFloat(n, 'f', -1, 64))
+		case int:
+			q.Set("limit", strconv.Itoa(n))
+		case int64:
+			q.Set("limit", strconv.FormatInt(n, 10))
+		case string:
+			if strings.TrimSpace(n) != "" {
+				q.Set("limit", strings.TrimSpace(n))
+			}
+		default:
+			q.Set("limit", fmt.Sprint(raw))
+		}
+	}
+	if enc := q.Encode(); enc != "" {
+		return "/v1/offers?" + enc
+	}
+	return "/v1/offers"
+}
 
 var RevenueTools = []Tool{
 	{

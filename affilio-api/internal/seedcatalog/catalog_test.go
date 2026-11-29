@@ -92,6 +92,9 @@ func TestSkipStatusesAndPartnerWord(t *testing.T) {
 	if PublicCopy("beehiiv Partner Program") != "beehiiv Program" {
 		t.Fatalf("name %q", PublicCopy("beehiiv Partner Program"))
 	}
+	if got := PublicCopy("Fathom Analytics Partners Program"); got != "Fathom Analytics Program" || strings.Contains(strings.ToLower(got), "partner") {
+		t.Fatalf("fathom %q", got)
+	}
 	for _, name := range []string{"Acme Partners", "Northwind Partners"} {
 		got := PublicCopy(name)
 		if got != strings.TrimSuffix(name, " Partners") || strings.Contains(strings.ToLower(got), "partner") {

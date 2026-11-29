@@ -90,15 +90,37 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
 	return out, rows.Err()
 }
 
+// PublicOfferCursor is the last row of a public offer page. Date is
+// YYYY-MM-DD, or empty when last_checked is null (those rows sort last).
+// Rank is 0 verified, 1 joined, 2 unverified. ID is the offer id, ascending.
+type PublicOfferCursor struct {
+	Rank int
+	Date string
+	ID   string
+}
+
 // ListPublicOffers returns the listed offers for the public feed: the same
 // offer terms a publisher sees, minus site-scoped fields (ranking, tracking).
 func (d *DB) ListPublicOffers(ctx context.Context, limit int) ([]MarketplaceOffer, error) {
-	return d.SearchPublicOffers(ctx, limit, "", "")
+	return d.SearchPublicOffers(ctx, limit, "", "", nil)
 }
 
-func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust string) ([]MarketplaceOffer, error) {
+func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust string, after *PublicOfferCursor) ([]MarketplaceOffer, error) {
 	if limit <= 0 {
 		limit = 50
+	}
+	if limit > 101 {
+		limit = 101
+	}
+	var has bool
+	var rank int
+	var date string
+	var id any
+	if after != nil {
+		has = true
+		rank = after.Rank
+		date = after.Date
+		id = after.ID
 	}
 	rows, err := d.Pool.Query(ctx, `
 SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_category,''),
@@ -117,10 +139,24 @@ WHERE o.status='listed'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
        OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
+  AND (
+    NOT $4::bool
+    OR (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) > $5
+    OR (
+      (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) = $5
+      AND (
+        COALESCE(o.last_checked, DATE '-infinity') < COALESCE(NULLIF($6::text, '')::date, DATE '-infinity')
+        OR (
+          COALESCE(o.last_checked, DATE '-infinity') = COALESCE(NULLIF($6::text, '')::date, DATE '-infinity')
+          AND o.id > $7::uuid
+        )
+      )
+    )
+  )
 ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
          o.last_checked DESC NULLS LAST,
-         o.created_at DESC
-LIMIT $1`, limit, trust, likePattern(query))
+         o.id ASC
+LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id)
 	if err != nil {
 		return nil, err
 	}

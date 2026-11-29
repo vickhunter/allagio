@@ -366,8 +366,10 @@ func TestSharedPortalClaimDoesNotFlipOtherProgram(t *testing.T) {
 
 func TestListingTrustIsDocumented(t *testing.T) {
 	for _, body := range []string{llmsBody(), llmsFullDocument(), mcpDoc} {
-		if !strings.Contains(body, "listing_trust") || !strings.Contains(body, "trust_unknown") || !strings.Contains(body, "trust=verified") || !strings.Contains(body, "commission_text") || !strings.Contains(body, "commission_source") {
-			t.Fatal("docs omit the offer card fields")
+		for _, needle := range []string{"listing_trust", "trust_unknown", "trust=verified", "commission_text", "commission_source", "next_cursor", "cursor_invalid", "cursor_filter"} {
+			if !strings.Contains(body, needle) {
+				t.Fatal(needle)
+			}
 		}
 	}
 	sawBrowse := false
@@ -375,7 +377,7 @@ func TestListingTrustIsDocumented(t *testing.T) {
 	for _, tool := range dcp.AllTools() {
 		switch tool.Name {
 		case "browse_offers":
-			sawBrowse = strings.Contains(tool.Description, "listing_trust") && strings.Contains(tool.Description, "trust_unknown")
+			sawBrowse = strings.Contains(tool.Description, "listing_trust") && strings.Contains(tool.Description, "trust_unknown") && strings.Contains(tool.Description, "next_cursor") && strings.Contains(tool.Description, "cursor_invalid") && strings.Contains(tool.Description, "cursor_filter")
 		case "list_marketplace_offers":
 			sawMarket = strings.Contains(tool.Description, "listing_trust") && strings.Contains(tool.Description, "trust_unknown")
 		case "list_offers", "list_listings":
