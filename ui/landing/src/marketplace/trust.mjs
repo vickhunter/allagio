@@ -1,16 +1,13 @@
 // Catalog adapter for the public offer shelf (GET /v1/offers).
 //
-// D-156 (not in this branch) is assumed to add these fields on each object
-// in `{offers:[]}`:
-//   listing_trust: "verified" | "joined" | "unverified"
-//   last_checked: RFC3339 or YYYY-MM-DD
-//   source_url, commission_text, commission_source, apply_url
-//     — present for unverified rows. commission_text is quoted verbatim.
-//     commission_source is an https URL or a short plain citation.
-// A row that omits listing_trust, or sends a value outside the three tiers,
-// renders as unverified. D-156 will set maker-listed rows to verified and
-// seeded rows to unverified explicitly.
-// The `trust` query is applied here. The page does not call a second endpoint.
+// GET /v1/offers returns, on every object in `{offers:[]}`:
+//   listing_trust, last_checked (YYYY-MM-DD or ""), source_url,
+//   commission_text, commission_source, apply_url.
+// The server never sends an empty listing_trust. A missing, blank, or unknown
+// value still renders as unverified. Optional trust= is sent on the request.
+// The server orders verified, then joined, then unverified, then last_checked
+// descending, and this adapter keeps that order. trust=verified with no
+// verified rows is an empty list.
 //
 // "Is this yours? Claim it" opens the existing maker check: sign in, then
 // /owner/products, where "Check readiness" runs the assessment
@@ -130,16 +127,9 @@ export function trustFromSearch(search) {
   return TRUSTS.includes(value) ? value : null
 }
 
-// An empty verified tier is omitted. A verified filter with no rows falls
-// through to joined and unverified. Other empty filters stay empty.
-export function visibleOffers(offers, trust) {
-  const sorted = sortOffers(offers)
-  if (!trust) return sorted
-  const picked = sorted.filter((offer) => offer.listing_trust === trust)
-  if (trust === 'verified' && picked.length === 0) {
-    return sorted.filter((offer) => offer.listing_trust !== 'verified')
-  }
-  return picked
+export function offersUrl(search) {
+  const trust = trustFromSearch(search)
+  return trust ? '/v1/offers?trust=' + encodeURIComponent(trust) : '/v1/offers'
 }
 
 export function formatChecked(value) {

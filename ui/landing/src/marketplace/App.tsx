@@ -7,7 +7,7 @@ import {
   filterAll, filterEmptyLine, filterJoined, filterPublic, filterVerified,
   formatChecked, joinedLabel, joinedNote, lastCheckedLabel, loadingLine, makerCheckLabel,
   makerVerifyReturn, pageTitle, productPageLabel, programPageLabel, quotedFromLabel,
-  retryLabel, seeAllLabel, trustFromSearch, unverifiedTag, verifiedLabel, visibleOffers,
+  retryLabel, seeAllLabel, trustFromSearch, unverifiedTag, verifiedLabel,
   type CatalogOffer, type ListingTrust,
 } from '@/marketplace/trust.mjs'
 
@@ -116,7 +116,7 @@ export function App() {
       .then((rows) => {
         if (gone) return
         setOffers(rows)
-        setView(rows.length ? 'ready' : 'empty')
+        setView(rows.length || trustFromSearch(window.location.search) ? 'ready' : 'empty')
       })
       .catch(() => {
         if (!gone) setView('error')
@@ -124,19 +124,7 @@ export function App() {
     return () => { gone = true }
   }, [tick])
 
-  useEffect(() => {
-    if (view !== 'ready') return
-    if (requested !== 'verified') return
-    if (offers.some((offer) => offer.listing_trust === 'verified')) return
-    const params = new URLSearchParams(window.location.search)
-    params.delete('trust')
-    const query = params.toString()
-    window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname)
-  }, [view, offers, requested])
-
-  const visible = visibleOffers(offers, requested)
-  const fellThrough = requested === 'verified' && visible.some((offer) => offer.listing_trust !== 'verified')
-  const active = fellThrough ? null : requested
+  const active = requested
   let primaryAssigned = false
 
   return (
@@ -168,15 +156,15 @@ export function App() {
             <a className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-moss px-4 font-semibold text-white" data-primary-action href={signInHref('/owner/products', source)}>{makerCheckLabel}</a>
           </div>
         ) : null}
-        {view === 'ready' && visible.length === 0 ? (
+        {view === 'ready' && offers.length === 0 ? (
           <div className="mt-4 max-w-xl" role="status">
             <p>{filterEmptyLine}</p>
             <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={filterHref(null)}>{seeAllLabel}</a>
           </div>
         ) : null}
-        {view === 'ready' && visible.length > 0 ? (
+        {view === 'ready' && offers.length > 0 ? (
           <ul className="mt-4 grid gap-3 lg:grid-cols-3">
-            {visible.map((offer) => {
+            {offers.map((offer) => {
               const primaryApply = offer.listing_trust === 'unverified' && Boolean(offer.apply_url) && !primaryAssigned
               if (primaryApply) primaryAssigned = true
               return <li key={offer.id}><OfferCard offer={offer} source={source} primaryApply={primaryApply} /></li>

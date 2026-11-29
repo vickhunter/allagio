@@ -21,6 +21,14 @@ function filesUnder(dir, out = []) {
   return out
 }
 
+test('footer sign-off has no partner or partners', () => {
+  const en = readFileSync(resolve(here, '../i18n/en.ts'), 'utf8')
+  const tagline = en.match(/tagline: '([^']+)'/)
+  assert.ok(tagline)
+  assert.doesNotMatch(tagline[1], /\bpartners?\b/i)
+  assert.match(tagline[1], /agrees the terms and places the offer/)
+})
+
 test('marketplace source has no open source, partner, official, or Victor outside the fixed tag', () => {
   const hits = []
   const page = resolve(here, '../../marketplace/index.html')

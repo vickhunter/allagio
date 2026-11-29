@@ -472,7 +472,7 @@ export const en: Messages = {
   footer: {
     heading: 'Allagio Made in Padova.',
     skylineAlt: 'Illustration: the Padova skyline with the domes of the Basilica del Santo, the keel roof of Palazzo della Ragione, the statue ring and canal of Prato della Valle and the Specola tower, with a SIR1 tram passing.',
-    tagline: 'Your agent finds partners, agrees the terms and places the offer. Humans get the results. Drawn and built in Padova.',
+    tagline: 'Your agent agrees the terms and places the offer. Humans get the results. Drawn and built in Padova.',
     blip: 'Next stop: Prato della Valle.',
     shortcuts: 'for shortcuts',
     product: 'Product',

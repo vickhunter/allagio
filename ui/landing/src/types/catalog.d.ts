@@ -45,7 +45,7 @@ declare module '@/marketplace/trust.mjs' {
   export function adaptOffers(rows: unknown): CatalogOffer[]
   export function sortOffers(offers: CatalogOffer[]): CatalogOffer[]
   export function trustFromSearch(search: string): ListingTrust | null
-  export function visibleOffers(offers: CatalogOffer[], trust: ListingTrust | null): CatalogOffer[]
+  export function offersUrl(search: string): string
   export function formatChecked(value: string): string
   export function makerVerifyReturn(offerId: string): string
   export function renderedCopy(offers: CatalogOffer[]): string
@@ -59,5 +59,6 @@ declare module '@/marketplace/catalog.mjs' {
   import type { CatalogOffer } from '@/marketplace/trust.mjs'
   export function wantsCatalogFixtures(): boolean
   export function setCatalogSource(rows: (() => unknown) | null): void
-  export function loadCatalog(fetchImpl?: typeof fetch): Promise<CatalogOffer[]>
+  export function catalogFromRows(rows: unknown, search?: string): CatalogOffer[]
+  export function loadCatalog(fetchImpl?: typeof fetch, search?: string): Promise<CatalogOffer[]>
 }

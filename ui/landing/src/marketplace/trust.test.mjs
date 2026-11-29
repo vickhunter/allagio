@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalogFixtureRows } from './fixtures.mjs'
-import { loadCatalog } from './catalog.mjs'
+import { catalogFromRows, loadCatalog } from './catalog.mjs'
 import {
-  adaptOffer, adaptOffers, agentLine, makerVerifyReturn, renderedCopy, sortOffers,
-  trustFromSearch, unverifiedTag, visibleOffers,
+  adaptOffer, adaptOffers, agentLine, makerVerifyReturn, offersUrl, renderedCopy, sortOffers,
+  trustFromSearch, unverifiedTag,
 } from './trust.mjs'
 
 const sampleVerified = {
@@ -39,14 +39,18 @@ test('sorts verified, then joined, then unverified, and last_checked descending 
   ])
 })
 
-test('an empty verified tier falls through, including the verified filter', () => {
-  const offers = adaptOffers(catalogFixtureRows())
-  const shown = visibleOffers(offers, null)
+test('fixture mode sorts like the server and an empty verified filter stays empty', () => {
+  const shown = catalogFromRows(catalogFixtureRows(), '')
   assert.equal(shown.some((offer) => offer.listing_trust === 'verified'), false)
-  assert.equal(shown[0].listing_trust, 'joined')
-  const filtered = visibleOffers(offers, 'verified')
-  assert.deepEqual(filtered.map((offer) => offer.id), shown.map((offer) => offer.id))
-  assert.equal(visibleOffers(offers, 'joined').every((offer) => offer.listing_trust === 'joined'), true)
+  assert.deepEqual(shown.map((offer) => offer.id), [
+    'fix_joined_harbor',
+    'fix_joined_lantern',
+    'fix_unverified_pebble',
+    'fix_unverified_cedar',
+    'fix_unverified_kiln',
+  ])
+  assert.deepEqual(catalogFromRows(catalogFixtureRows(), '?trust=verified'), [])
+  assert.equal(catalogFromRows(catalogFixtureRows(), '?trust=joined').every((offer) => offer.listing_trust === 'joined'), true)
 })
 
 test('a missing or unknown listing_trust renders as unverified, and a quoted row keeps the quote', () => {
@@ -77,19 +81,34 @@ test('trust filter and the maker check return path', () => {
   assert.equal(unverifiedTag, 'Listed by Allagio from public program info. Not a partner of Allagio.')
 })
 
-test('loadCatalog reads GET /v1/offers and adapts listing_trust', async () => {
+test('loadCatalog sends trust= and keeps the order GET /v1/offers returns', async () => {
   const seen = []
+  const mixed = [
+    catalogFixtureRows().find((row) => row.offer_id === 'fix_unverified_kiln'),
+    sampleVerified,
+    catalogFixtureRows().find((row) => row.offer_id === 'fix_joined_harbor'),
+  ]
   const stub = (url) => {
     seen.push(url)
     return Promise.resolve({
       ok: true,
-      json: () => Promise.resolve({ offers: catalogFixtureRows() }),
+      json: () => Promise.resolve({ offers: mixed }),
     })
   }
-  const offers = await loadCatalog(stub)
+  const offers = await loadCatalog(stub, '')
   assert.deepEqual(seen, ['/v1/offers'])
-  assert.equal(offers[0].id, 'fix_joined_harbor')
-  assert.equal(offers.some((offer) => offer.listing_trust === 'verified'), false)
+  assert.deepEqual(offers.map((offer) => offer.id), [
+    'fix_unverified_kiln',
+    'fix_verified_sample',
+    'fix_joined_harbor',
+  ])
+  const empty = await loadCatalog(() => {
+    seen.push('/v1/offers?trust=verified')
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({ offers: [] }) })
+  }, '?trust=verified')
+  assert.equal(offersUrl('?trust=verified'), '/v1/offers?trust=verified')
+  assert.deepEqual(seen[1], '/v1/offers?trust=verified')
+  assert.deepEqual(empty, [])
 })
 
 test('rendered catalog copy allows partner only inside the fixed tag', () => {
