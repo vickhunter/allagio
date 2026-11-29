@@ -6,8 +6,9 @@
 // The server never sends an empty listing_trust. A missing, blank, or unknown
 // value still renders as unverified. Optional trust= is sent on the request.
 // The server orders verified, then joined, then unverified, then last_checked
-// descending, and this adapter keeps that order. trust=verified with no
-// verified rows is an empty list.
+// descending (nulls last), then offer id ascending. This adapter keeps that
+// order. trust=verified with no verified rows is an empty list. Pages carry
+// next_cursor; the client does not re-sort a live response.
 //
 // "Is this yours? Claim it" opens the existing maker check: sign in, then
 // /owner/products, where "Check readiness" runs the assessment
@@ -44,6 +45,20 @@ export const claimLabel = 'Is this yours? Claim it'
 export const productPageLabel = 'Product page'
 export const filterEmptyLine = 'Nothing in this list.'
 export const seeAllLabel = 'See every offer'
+export const loadMoreLabel = 'Load more'
+export const loadingMoreLabel = 'Loading more offers.'
+export const moreErrorLine = 'The next page could not load.'
+export const limitErrorLine = 'The page size was refused.'
+
+export function showingLine(count) {
+  const n = Number(count) || 0
+  return `Showing ${n} ${n === 1 ? 'offer' : 'offers'}`
+}
+
+export function endLine(count) {
+  const n = Number(count) || 0
+  return `That's all ${n} ${n === 1 ? 'offer' : 'offers'}.`
+}
 
 export const staticShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
@@ -118,7 +133,11 @@ export function sortOffers(offers) {
   return offers.slice().sort((a, b) => {
     const tier = TRUSTS.indexOf(a.listing_trust) - TRUSTS.indexOf(b.listing_trust)
     if (tier !== 0) return tier
-    return checkedTime(b) - checkedTime(a)
+    const checked = checkedTime(b) - checkedTime(a)
+    if (checked !== 0) return checked
+    if (a.id < b.id) return -1
+    if (a.id > b.id) return 1
+    return 0
   })
 }
 
@@ -127,9 +146,18 @@ export function trustFromSearch(search) {
   return TRUSTS.includes(value) ? value : null
 }
 
-export function offersUrl(search) {
+export function offersUrl(search, cursor) {
+  const params = new URLSearchParams()
+  const source = new URLSearchParams(search || '')
   const trust = trustFromSearch(search)
-  return trust ? '/v1/offers?trust=' + encodeURIComponent(trust) : '/v1/offers'
+  const q = (source.get('q') || '').trim()
+  const limit = source.get('limit')
+  if (q) params.set('q', q)
+  if (trust) params.set('trust', trust)
+  if (limit != null && limit.trim() !== '') params.set('limit', limit.trim())
+  if (cursor) params.set('cursor', cursor)
+  const query = params.toString()
+  return query ? '/v1/offers?' + query : '/v1/offers'
 }
 
 export function formatChecked(value) {
@@ -149,6 +177,7 @@ export function renderedCopy(offers) {
     loadingLine, errorLine, errorNext, retryLabel, emptyLine, emptyNext, makerCheckLabel,
     verifiedLabel, joinedLabel, unverifiedTag, joinedNote, programPageLabel, quotedFromLabel,
     lastCheckedLabel, applyLabel, claimLabel, productPageLabel, filterEmptyLine, seeAllLabel,
+    loadMoreLabel, loadingMoreLabel, moreErrorLine, limitErrorLine, showingLine(100), endLine(100),
     staticShell,
   ]
   for (const offer of offers) {

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Page } from '@/site/Page'
 import { signInHref, useSource } from '@/lib/source'
-import { loadCatalog } from '@/marketplace/catalog.mjs'
+import { appendOffers, continueOffers, fetchOfferPage, retryableOfferError, type OfferPageError } from '@/marketplace/catalog.mjs'
 import {
-  agentLine, applyLabel, claimLabel, emptyLine, emptyNext, errorLine, errorNext,
+  agentLine, applyLabel, claimLabel, emptyLine, emptyNext, endLine, errorLine, errorNext,
   filterAll, filterEmptyLine, filterJoined, filterPublic, filterVerified,
-  formatChecked, joinedLabel, joinedNote, lastCheckedLabel, loadingLine, makerCheckLabel,
-  makerVerifyReturn, pageTitle, productPageLabel, programPageLabel, quotedFromLabel,
-  retryLabel, seeAllLabel, trustFromSearch, unverifiedTag, verifiedLabel,
+  formatChecked, joinedLabel, joinedNote, lastCheckedLabel, limitErrorLine, loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel,
+  makerVerifyReturn, moreErrorLine, pageTitle, productPageLabel, programPageLabel, quotedFromLabel,
+  retryLabel, seeAllLabel, showingLine, trustFromSearch, unverifiedTag, verifiedLabel,
   type CatalogOffer, type ListingTrust,
 } from '@/marketplace/trust.mjs'
 
@@ -67,7 +68,7 @@ function Checked({ value }: { value: string }) {
 function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; source: string; primaryApply: boolean }) {
   const claimHref = signInHref(makerVerifyReturn(offer.id), source)
   return (
-    <div data-offer-card data-offer-id={offer.id} data-trust={offer.listing_trust} className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-s1 p-5 text-t1">
+    <div tabIndex={-1} data-offer-card data-offer-id={offer.id} data-trust={offer.listing_trust} className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-s1 p-5 text-t1">
       <div className="flex flex-col items-start gap-2">
         <h2 className="font-display text-lg font-semibold tracking-tight">{offer.name}</h2>
         <TrustBadge trust={offer.listing_trust} />
@@ -102,27 +103,78 @@ function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; sourc
   )
 }
 
+type More = { phase: 'idle' | 'loading' | 'error'; error: OfferPageError | null; retry: boolean; cursor: string | null }
+
+const idleMore: More = { phase: 'idle', error: null, retry: false, cursor: null }
+
 export function App() {
   const source = useSource()
   const [view, setView] = useState<View>('loading')
   const [offers, setOffers] = useState<CatalogOffer[]>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<OfferPageError | null>(null)
+  const [more, setMore] = useState<More>(idleMore)
   const [tick, setTick] = useState(0)
   const requested = trustFromSearch(window.location.search)
 
   useEffect(() => {
     let gone = false
     setView('loading')
-    loadCatalog()
-      .then((rows) => {
+    setMore(idleMore)
+    setNextCursor(null)
+    fetchOfferPage()
+      .then((page) => {
         if (gone) return
-        setOffers(rows)
-        setView(rows.length || trustFromSearch(window.location.search) ? 'ready' : 'empty')
+        setOffers(page.offers)
+        setNextCursor(page.nextCursor)
+        setLoadError(null)
+        setView(page.offers.length || trustFromSearch(window.location.search) ? 'ready' : 'empty')
       })
-      .catch(() => {
-        if (!gone) setView('error')
+      .catch((error: OfferPageError) => {
+        if (!gone) {
+          setLoadError(error)
+          setView('error')
+        }
       })
     return () => { gone = true }
   }, [tick])
+
+  function takePage(cursor: string | null) {
+    const y = window.scrollY
+    setMore({ phase: 'loading', error: null, retry: false, cursor })
+    continueOffers(fetch, window.location.search, cursor)
+      .then((result) => {
+        let focusId: string | null = null
+        flushSync(() => {
+          if (result.kind === 'page') {
+            if (result.restarted) {
+              setOffers(result.page.offers)
+              focusId = result.page.offers[0]?.id ?? null
+            } else {
+              setOffers((current) => {
+                const next = appendOffers(current, result.page.offers)
+                focusId = next.added[0]?.id ?? null
+                return next.offers
+              })
+            }
+            setNextCursor(result.page.nextCursor)
+            setMore(idleMore)
+            return
+          }
+          if (result.restarted) setNextCursor(null)
+          setMore({
+            phase: 'error',
+            error: result.error,
+            retry: retryableOfferError(result.error),
+            cursor: result.restarted ? null : cursor,
+          })
+        })
+        window.scrollTo(0, y)
+        if (!focusId) return
+        const node = document.querySelector(`[data-offer-id="${CSS.escape(focusId)}"]`)
+        if (node instanceof HTMLElement) node.focus({ preventScroll: true })
+      })
+  }
 
   const active = requested
   let primaryAssigned = false
@@ -146,7 +198,7 @@ export function App() {
           <div className="mt-4 max-w-xl rounded-2xl border border-line bg-s1 p-5" role="alert">
             <p>{errorLine}</p>
             <p className="mt-2 text-sm leading-relaxed text-t2">{errorNext}</p>
-            <button type="button" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-moss px-4 font-semibold text-white" data-primary-action onClick={() => setTick((value) => value + 1)}>{retryLabel}</button>
+            {retryableOfferError(loadError) ? <button type="button" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-moss px-4 font-semibold text-white" data-primary-action onClick={() => setTick((value) => value + 1)}>{retryLabel}</button> : null}
           </div>
         ) : null}
         {view === 'empty' ? (
@@ -170,6 +222,23 @@ export function App() {
               return <li key={offer.id}><OfferCard offer={offer} source={source} primaryApply={primaryApply} /></li>
             })}
           </ul>
+        ) : null}
+        {view === 'ready' && offers.length > 0 ? (
+          <div className="mt-6 flex flex-col items-start gap-3">
+            <p aria-live="polite" className="text-sm text-t2">{showingLine(offers.length)}</p>
+            {nextCursor && more.phase !== 'error' ? (
+              <button type="button" className="keycap" data-load-more disabled={more.phase === 'loading'} onClick={() => takePage(nextCursor)}>
+                <span>{more.phase === 'loading' ? loadingMoreLabel : loadMoreLabel}</span>
+              </button>
+            ) : null}
+            {!nextCursor && more.phase !== 'error' ? <p className="text-sm text-t2">{endLine(offers.length)}</p> : null}
+            {more.phase === 'error' ? (
+              <div role="alert" className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-t1">{more.error && more.error.code === 'limit_invalid' ? limitErrorLine : moreErrorLine}</p>
+                {more.retry ? <button type="button" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" onClick={() => takePage(more.cursor)}>{retryLabel}</button> : null}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </Page>

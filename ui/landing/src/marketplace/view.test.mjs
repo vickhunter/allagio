@@ -126,3 +126,135 @@ test('a stranger sees an offer above the fold, the fixed tag, and the maker chec
     await server.close()
   }
 })
+
+function shelfRow(index) {
+  const trust = index < 7 ? 'verified' : index < 37 ? 'joined' : 'unverified'
+  const day = String((index % 27) + 1).padStart(2, '0')
+  return {
+    offer_id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    product_name: `Example Shelf ${String(index).padStart(3, '0')}`,
+    product_tagline: 'An example listing.',
+    listing_trust: trust,
+    last_checked: `2026-10-${day}`,
+    source_url: trust === 'unverified' ? 'https://programs.example.com/shelf' : '',
+    commission_text: trust === 'unverified' ? 'A share of each referred sale.' : '',
+    commission_source: trust === 'unverified' ? 'https://programs.example.com/shelf/rates' : '',
+    apply_url: trust === 'unverified' ? 'https://programs.example.com/shelf/apply' : '',
+  }
+}
+
+function serverOrder(rows) {
+  return rows.slice().sort((a, b) => {
+    const rank = { verified: 0, joined: 1, unverified: 2 }
+    const tier = rank[a.listing_trust] - rank[b.listing_trust]
+    if (tier !== 0) return tier
+    if (a.last_checked !== b.last_checked) return a.last_checked < b.last_checked ? 1 : -1
+    return a.offer_id < b.offer_id ? -1 : a.offer_id > b.offer_id ? 1 : 0
+  })
+}
+
+function pageBody(url, ordered) {
+  const parsed = new URL(url)
+  const trust = parsed.searchParams.get('trust')
+  const limit = Number(parsed.searchParams.get('limit') || 50)
+  const list = trust ? ordered.filter((row) => row.listing_trust === trust) : ordered
+  const cursor = parsed.searchParams.get('cursor')
+  const start = cursor ? list.findIndex((row) => row.offer_id === cursor) + 1 : 0
+  const slice = list.slice(start, start + limit)
+  const next = start + slice.length < list.length && slice.length ? slice[slice.length - 1].offer_id : null
+  return { offers: slice, next_cursor: next }
+}
+
+test('load more walks every page of a 237-row shelf, resets on a filter, and retries a server error', { timeout: 180_000 }, async () => {
+  assert.ok(chrome, 'chrome is required to render the marketplace')
+  const ordered = serverOrder(Array.from({ length: 237 }, (_, index) => shelfRow(index)))
+  const server = await createServer({
+    root,
+    configFile: resolve(root, 'vite.config.ts'),
+    server: { host: '127.0.0.1', port: 0 },
+    logLevel: 'error',
+  })
+  await server.listen()
+  const address = server.httpServer?.address()
+  assert.ok(address && typeof address === 'object')
+  const base = `http://127.0.0.1:${address.port}/landing-v9/marketplace/`
+  const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--no-sandbox', '--disable-gpu'] })
+  try {
+    for (const viewport of [{ width: 390, height: 844, tag: '390' }, { width: 1440, height: 900, tag: '1440' }]) {
+      const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, reducedMotion: 'reduce' })
+      const page = await context.newPage()
+      await page.route(/\/v1\/offers(\?|$)/, async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(pageBody(route.request().url(), ordered)),
+        })
+      })
+      await page.goto(base, { waitUntil: 'networkidle' })
+      await page.locator('[data-load-more]').waitFor()
+      assert.match(await page.locator('[aria-live="polite"]').innerText(), /Showing 50 offers/)
+      const axe = await new AxeBuilder({ page }).analyze()
+      const serious = axe.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical')
+      assert.deepEqual(serious.map((item) => `${item.id}: ${item.help}`), [], viewport.tag)
+      let guard = 0
+      while (await page.locator('[data-load-more]').count()) {
+        guard += 1
+        assert.ok(guard < 8, 'load more stopped')
+        const before = await page.locator('[data-offer-card]').count()
+        await page.locator('[data-load-more]').scrollIntoViewIfNeeded()
+        const y = await page.evaluate(() => window.scrollY)
+        await page.locator('[data-load-more]').click()
+        await page.waitForFunction((count) => document.querySelectorAll('[data-offer-card]').length > count, before)
+        assert.equal(await page.evaluate(() => window.scrollY), y, `scroll held on ${viewport.tag}`)
+        if (before === 50) {
+          const active = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-offer-id'))
+          assert.equal(active, ordered[50].offer_id)
+        }
+      }
+      const ids = await page.locator('[data-offer-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-offer-id')))
+      assert.equal(new Set(ids).size, 237)
+      assert.deepEqual(ids, ordered.map((row) => row.offer_id))
+      assert.match(await page.locator('#main').innerText(), /That's all 237 offers/)
+      const [request] = await Promise.all([
+        page.waitForRequest((req) => req.url().includes('/v1/offers')),
+        page.getByRole('link', { name: 'Joined', exact: true }).click(),
+      ])
+      const reset = new URL(request.url())
+      assert.equal(reset.searchParams.get('trust'), 'joined')
+      assert.equal(reset.searchParams.has('cursor'), false)
+      await page.locator('[data-offer-card]').first().waitFor()
+      const joined = await page.locator('[data-offer-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-trust')))
+      assert.deepEqual(joined, ordered.filter((row) => row.listing_trust === 'joined').map(() => 'joined'))
+      await context.close()
+
+      const errorContext = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, reducedMotion: 'reduce' })
+      const errorPage = await errorContext.newPage()
+      let failed = false
+      await errorPage.route(/\/v1\/offers(\?|$)/, async (route) => {
+        const url = route.request().url()
+        if (url.includes('cursor=') && !failed) {
+          failed = true
+          await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"unavailable"}' })
+          return
+        }
+        const first = ordered.slice(0, 2)
+        const body = url.includes('cursor=')
+          ? { offers: [ordered[2]], next_cursor: null }
+          : { offers: first, next_cursor: 'page-2' }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+      })
+      await errorPage.goto(base, { waitUntil: 'networkidle' })
+      await errorPage.locator('[data-load-more]').click()
+      await errorPage.getByRole('alert').waitFor()
+      assert.equal(await errorPage.locator('[data-offer-card]').count(), 2)
+      assert.equal(await errorPage.getByRole('button', { name: 'Retry' }).count(), 1)
+      await errorPage.getByRole('button', { name: 'Retry' }).click()
+      await errorPage.waitForFunction(() => document.querySelectorAll('[data-offer-card]').length === 3)
+      assert.equal(await errorPage.locator('[data-load-more]').count(), 0)
+      await errorContext.close()
+    }
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
