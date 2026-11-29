@@ -263,7 +263,10 @@ func (h *OffersHandler) listOffer(c *gin.Context, offer *database.Offer, product
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
 		return
 	}
-	if err := h.DB.VerifySeedListingsByHost(c.Request.Context(), seedcatalog.WebsiteHost(product.WebsiteURL)); err != nil {
+	claimURL := product.WebsiteURL
+	if err := h.DB.VerifySeedListings(c.Request.Context(), claimURL, func(seedURL string) bool {
+		return seedcatalog.SameClaim(claimURL, seedURL)
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
 		return
 	}
