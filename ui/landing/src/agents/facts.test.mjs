@@ -182,7 +182,7 @@ test('public agent copy stays on the documented words', () => {
   assert.match(blob, /rate limit exceeded/)
   assert.match(blob, /preview rate limit exceeded/)
   assert.match(blob, /invalid payload/)
-  assert.match(blob, /fetch failed/)
+  assert.match(blob, /unreadable/)
   assert.match(blob, /claim_check_unavailable/)
   assert.match(blob, /Not checked yet/)
   const placing = aloneToday.find((item) => item.title === 'Placing an offer')

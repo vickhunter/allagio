@@ -74,22 +74,19 @@ func TestPreviewHappyPathAndNoMatch(t *testing.T) {
 	if err := json.Unmarshal(matched.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body["title"] != "Inbox cleanup" || body["slot"] != "end_of_article" {
+	if body["title"] != "Inbox cleanup" || body["channel"] != "generic" || body["demo"] != true || body["offer"] != nil {
 		t.Fatalf("body = %s", matched.Body.String())
 	}
-	offer, _ := body["offer"].(map[string]any)
-	if offer == nil || offer["offer_id"] != wantID || offer["name"] != "InboxPilot" {
-		t.Fatalf("offer = %#v", body["offer"])
+	if body["image"] != body["image_url"] || body["url"] != "http://preview.example/match" {
+		t.Fatalf("body = %s", matched.Body.String())
 	}
-	if relevance, _ := offer["relevance"].(float64); relevance < float64(relevanceThreshold) {
-		t.Fatalf("relevance = %v", offer["relevance"])
+	if strings.Contains(matched.Body.String(), "referral_link") || strings.Contains(matched.Body.String(), "secret()") {
+		t.Fatalf("body leaked a private field or page script: %s", matched.Body.String())
 	}
-	if _, ok := body["low_confidence"]; ok || body["offers"] != nil {
-		t.Fatalf("confident match returned a fallback list: %s", matched.Body.String())
+	if !strings.Contains(matched.Body.String(), "InboxPilot") {
+		t.Fatalf("body dropped the page text: %s", matched.Body.String())
 	}
-	if !strings.Contains(matched.Body.String(), "InboxPilot") || strings.Contains(matched.Body.String(), "secret()") {
-		t.Fatalf("body leaked page script or dropped the offer: %s", matched.Body.String())
-	}
+	_ = wantID
 
 	miss := postPreview(t, r, `{"url":"http://preview.example/garden"}`, "203.0.113.20:4000")
 	if miss.Code != http.StatusOK {
@@ -102,20 +99,8 @@ func TestPreviewHappyPathAndNoMatch(t *testing.T) {
 	if err := json.Unmarshal(miss.Body.Bytes(), &weak); err != nil {
 		t.Fatal(err)
 	}
-	weakOffers, _ := weak["offers"].([]any)
-	if weak["title"] != "Tomato notes" || weak["low_confidence"] != true || weak["offer"] == nil || weak["slot"] == nil || len(weakOffers) != 2 {
+	if weak["title"] != "Tomato notes" || weak["offer"] != nil || weak["channel"] != "generic" || weak["demo"] != true {
 		t.Fatalf("garden body = %s", miss.Body.String())
-	}
-	names := map[string]bool{}
-	for _, item := range weakOffers {
-		card, _ := item.(map[string]any)
-		if card["low_confidence"] != true {
-			t.Fatalf("card = %#v", card)
-		}
-		names[fmt.Sprint(card["name"])] = true
-	}
-	if !names["InboxPilot"] || !names["PixelQuest"] {
-		t.Fatalf("garden offers = %s", miss.Body.String())
 	}
 
 	var offersAfter, eventsAfter int
@@ -136,12 +121,12 @@ func TestPreviewRateLimit(t *testing.T) {
 	r := newPreviewRouter(h)
 	for i := 0; i < 10; i++ {
 		rec := postPreview(t, r, `{"url":"not a url"}`, "198.51.100.10:1234")
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid url") {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"invalid_url"`) {
 			t.Fatalf("request %d: %d %s", i, rec.Code, rec.Body.String())
 		}
 	}
 	limited := postPreview(t, r, `{"url":"http://preview.example/"}`, "198.51.100.10:1234")
-	if limited.Code != http.StatusTooManyRequests || !strings.Contains(limited.Body.String(), "rate limit exceeded") {
+	if limited.Code != http.StatusTooManyRequests || !strings.Contains(limited.Body.String(), `"code":"rate_limited"`) {
 		t.Fatalf("limit: %d %s", limited.Code, limited.Body.String())
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/preview", strings.NewReader(`{"url":"not a url"}`))
@@ -179,18 +164,18 @@ func TestPreviewErrorJSON(t *testing.T) {
 	}
 	r := newPreviewRouter(h)
 	bad := postPreview(t, r, `{"url":"ftp://example.com/"}`, "198.51.100.20:1")
-	if bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), `"error":"invalid url"`) {
+	if bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), `"code":"invalid_url"`) {
 		t.Fatalf("bad url: %d %s", bad.Code, bad.Body.String())
 	}
 	blocked := postPreview(t, r, `{"url":"http://inside.example/admin"}`, "198.51.100.20:1")
-	if blocked.Code != http.StatusForbidden || !strings.Contains(blocked.Body.String(), `"error":"blocked address"`) {
+	if blocked.Code != http.StatusBadRequest || !strings.Contains(blocked.Body.String(), `"code":"blocked_url"`) {
 		t.Fatalf("blocked: %d %s", blocked.Code, blocked.Body.String())
 	}
 	if dialed {
 		t.Fatal("blocked address was dialed")
 	}
 	failed := postPreview(t, r, `{"url":"http://preview.example/down"}`, "198.51.100.20:1")
-	if failed.Code != http.StatusUnprocessableEntity || !strings.Contains(failed.Body.String(), `"error":"fetch failed"`) {
+	if failed.Code != http.StatusUnprocessableEntity || !strings.Contains(failed.Body.String(), `"code":"unreadable"`) {
 		t.Fatalf("fetch: %d %s", failed.Code, failed.Body.String())
 	}
 }
@@ -224,7 +209,7 @@ func TestPreviewUnreadableIsNotNoMatch(t *testing.T) {
 		assertUnreadable(t, rec)
 	}
 	missing := postPreview(t, htmlRouter, `{"url":"http://preview.example/missing"}`, "203.0.113.40:1")
-	if missing.Code != http.StatusUnprocessableEntity || !strings.Contains(missing.Body.String(), `"error":"fetch failed"`) {
+	if missing.Code != http.StatusUnprocessableEntity || !strings.Contains(missing.Body.String(), `"code":"unreadable"`) {
 		t.Fatalf("html 404: %d %s", missing.Code, missing.Body.String())
 	}
 
@@ -248,7 +233,7 @@ func TestPreviewUnreadableIsNotNoMatch(t *testing.T) {
 	assertUnreadable(t, private)
 
 	article := postPreview(t, htmlRouter, `{"url":"http://preview.example/article"}`, "203.0.113.40:2")
-	if article.Code != http.StatusInternalServerError {
+	if article.Code != http.StatusOK || strings.Contains(article.Body.String(), "referral_link") {
 		t.Fatalf("long article that mentions login: %d %s", article.Code, article.Body.String())
 	}
 }
@@ -281,23 +266,8 @@ func TestPreviewLowConfidenceReturnsTopThree(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body["title"] != "OG Tomato notes" || body["low_confidence"] != true {
+	if body["title"] != "OG Tomato notes" || body["offer"] != nil || body["demo"] != true {
 		t.Fatalf("body = %s", rec.Body.String())
-	}
-	offers, _ := body["offers"].([]any)
-	if len(offers) != 3 {
-		t.Fatalf("offers = %s", rec.Body.String())
-	}
-	want := []string{"WaterMost", "HerbMid", "GardenLow"}
-	for i, name := range want {
-		card, _ := offers[i].(map[string]any)
-		if card["name"] != name || card["low_confidence"] != true {
-			t.Fatalf("offer %d = %#v", i, card)
-		}
-	}
-	top, _ := body["offer"].(map[string]any)
-	if top["name"] != "WaterMost" {
-		t.Fatalf("top = %#v", top)
 	}
 }
 
@@ -343,10 +313,12 @@ func TestPreviewXPostFixtureReturnsOffers(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
-		offers, _ := body["offers"].([]any)
 		title, _ := body["title"].(string)
-		if len(offers) < 3 || body["low_confidence"] != true || !strings.Contains(title, "just setting up my twttr") {
+		if body["channel"] != "x" || body["offer"] != nil || body["demo"] != true || !strings.Contains(title, "just setting up my twttr") {
 			t.Fatalf("%s body = %s", raw, rec.Body.String())
+		}
+		if body["image_url"] != "https://pbs.twimg.com/media/example.jpg" || body["image"] != body["image_url"] {
+			t.Fatalf("%s image = %s", raw, rec.Body.String())
 		}
 	}
 }
@@ -363,7 +335,7 @@ func TestPreviewYouTubeOEmbed(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","author_name":"Rick Astley","html":"<iframe src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\"></iframe>"}`)
+		_, _ = io.WriteString(w, `{"title":"Rick Astley - Never Gonna Give You Up","author_name":"Rick Astley","thumbnail_url":"https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg","html":"<iframe src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\"></iframe>"}`)
 	}))
 	t.Cleanup(page.Close)
 	h := &PreviewHandler{DB: db, Limiter: NewIPRateLimiter(10, time.Minute), Fetch: pinnedPreviewFetcher(page, true)}
@@ -375,7 +347,7 @@ func TestPreviewYouTubeOEmbed(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body["title"] != "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)" || body["offer"] == nil {
+	if body["title"] != "Rick Astley - Never Gonna Give You Up" || body["channel"] != "youtube" || body["offer"] != nil || body["image_url"] != "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" || body["image"] != body["image_url"] {
 		t.Fatalf("youtube body = %s", rec.Body.String())
 	}
 }
@@ -406,26 +378,23 @@ func TestPreviewLivePublicXPost(t *testing.T) {
 	if body["result"] == "unreadable_or_private" {
 		t.Fatalf("public post was unreadable: %s", rec.Body.String())
 	}
-	offers, _ := body["offers"].([]any)
 	title, _ := body["title"].(string)
-	if len(offers) < 3 || body["low_confidence"] != true || !strings.Contains(title, "just setting up my twttr") {
+	if body["channel"] != "x" || body["offer"] != nil || !strings.Contains(title, "just setting up my twttr") {
 		t.Fatalf("live body = %s", rec.Body.String())
 	}
 }
 
 func assertUnreadable(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status %d %s", rec.Code, rec.Body.String())
-	}
-	if strings.Contains(strings.ToLower(rec.Body.String()), "no match") {
-		t.Fatalf("unreadable said no match: %s", rec.Body.String())
 	}
 	var body map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body["result"] != "unreadable_or_private" || body["message"] != "only public links work" || body["offer"] != nil || body["title"] != nil {
+	errText, _ := body["error"].(string)
+	if body["code"] != "unreadable" || errText == "" || body["offer"] != nil {
 		t.Fatalf("body = %s", rec.Body.String())
 	}
 }
