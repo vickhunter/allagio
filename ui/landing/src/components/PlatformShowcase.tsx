@@ -6,7 +6,7 @@ import { EmptyPreviewCard, PlatformPostFrame } from '@/components/platform-frame
 import { PostPreview } from '@/components/PostPreview'
 import { useLocale } from '@/i18n'
 import type { PreviewGroups } from '@/lib/preview-groups.mjs'
-import type { ShowcaseId, ShowcaseMock, ShowcasePlatform } from '@/i18n/messages'
+import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
 const tabIcons: Record<ShowcaseId, typeof AtSign> = {
   x: AtSign,
@@ -30,14 +30,11 @@ function mockFromPreview(preview: PreviewGroups, fallback: ShowcaseMock): Showca
   }
 }
 
-function SlotPanel({ platform }: { platform: ShowcasePlatform }) {
+function SlotPanel() {
   const { t } = useLocale()
   return (
-    <div className="flex h-full flex-col justify-center rounded-2xl border border-line bg-s1 p-6">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{t.showcase.slotKicker}</p>
-      <p className="mt-2 font-display text-2xl font-bold leading-tight text-t1">{t.showcase.slotHeading}</p>
-      <p className="mt-3 text-[15px] leading-relaxed text-t2">{t.showcase.slotBody}</p>
-      <p className="mt-4 text-sm text-t2">On {platform.name}</p>
+    <div data-slot-panel className="rounded-2xl border border-line bg-s1 p-6">
+      <p className="text-[15px] leading-relaxed text-t1">{t.showcase.slotNote}</p>
     </div>
   )
 }
@@ -114,8 +111,8 @@ export function PlatformShowcase() {
         <div key={platform.id} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
           {drawnMock
             ? <PlatformPostFrame platform={platform.id} mock={drawnMock} />
-            : <EmptyPreviewCard channel={platform.id} prompt={t.showcase.emptyPrompt} offer={platform.mock.offer} />}
-          <SlotPanel platform={platform} />
+            : <EmptyPreviewCard channel={platform.id} prompt={t.showcase.emptyPrompt} />}
+          <SlotPanel />
         </div>
       </div>
     </div>

@@ -8,9 +8,7 @@ declare module '@/home/preview-section.mjs' {
   }
   export const showcaseCopy: {
     tabsLabel: string
-    slotKicker: string
-    slotHeading: string
-    slotBody: string
+    slotNote: string
     emptyPrompt: string
     unsupported: string
     unsupportedNext: string

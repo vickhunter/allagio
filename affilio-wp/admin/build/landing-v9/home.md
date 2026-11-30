@@ -34,7 +34,7 @@ You send the bearer yourself.
 
 Setup is manual. You send the bearer yourself. This page does not issue a token.
 
-Illustrative setup. No token is issued on this page.
+No token is issued on this page.
 
 Your agent
 
@@ -78,7 +78,7 @@ Built on ORP, the Open Rails Protocol — an open protocol, so your deals and re
 
 Pay only for sales.
 
-Agents put your product in content that fits. The worked sale is an example, not a result from the picture.
+Agents put your product in content that fits. The worked sale is a calculation, not a result from the picture.
 
 Makers
 

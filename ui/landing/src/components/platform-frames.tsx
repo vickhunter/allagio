@@ -13,7 +13,7 @@ import {
   SquarePlay,
 } from 'lucide-react'
 
-import { displayOfferLine, offerSlotLabel } from '@/home/preview-section.mjs'
+import { displayOfferLine } from '@/home/preview-section.mjs'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
 export function platformFromHostname(hostname: string): ShowcaseId {
@@ -38,13 +38,9 @@ function Mark({ letter, dark }: { letter: string; dark?: boolean }) {
 
 function SlotLine({ line, dark }: { line: string; dark?: boolean }) {
   const shown = displayOfferLine(line)
+  if (!shown) return null
   return (
-    <div data-offer-slot className={dark
-      ? 'mt-3 rounded-xl border border-dashed border-white/40 p-3'
-      : 'mt-3 rounded-xl border border-dashed border-line bg-s2/60 p-3'}>
-      <p className={dark ? 'text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70' : 'text-[11px] font-semibold uppercase tracking-[0.14em] text-t2'}>{offerSlotLabel}</p>
-      {shown ? <p className={dark ? 'mt-1 text-[15px] leading-snug text-white' : 'mt-1 font-display text-lg font-semibold leading-snug text-t1'}>{shown}</p> : null}
-    </div>
+    <p className={dark ? 'mt-3 text-[15px] leading-snug text-white' : 'mt-3 text-[15px] leading-snug text-t1'}>{shown}</p>
   )
 }
 
@@ -211,11 +207,10 @@ export function PlatformPostFrame({ platform, mock }: { platform: ShowcaseId; mo
   return <Frame mock={mock} />
 }
 
-export function EmptyPreviewCard({ channel, prompt, offer }: { channel: ShowcaseId; prompt: string; offer: string }) {
+export function EmptyPreviewCard({ channel, prompt }: { channel: ShowcaseId; prompt: string }) {
   return (
     <div data-channel-card={channel} data-empty-card className="rounded-2xl border border-line bg-s0 p-5">
       <p className="font-display text-xl font-semibold leading-snug text-t1">{prompt}</p>
-      <SlotLine line={offer} />
     </div>
   )
 }
