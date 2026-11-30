@@ -1,7 +1,9 @@
-import { previewSectionCopy, showcaseCopy, pastePlaceholder } from '@/home/preview-section.mjs'
+import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
 import type { Messages } from './messages'
+
+const previewCopy = previewCopyByLocale['fr']
 
 const product = 'carnet relié main'
 const askEveryTime = 'Me demander à chaque fois'
@@ -108,7 +110,7 @@ export const fr: Messages = {
       'Lisez tools/list sur /mcp.',
     ],
     noSignIn: 'Pas de lien de connexion.',
-    pathCaption: 'No token is issued on this page.',
+    pathCaption: 'Configuration conceptuelle. Cette page n’émet aucun token.',
     pathAgent: 'Votre agent',
     pathAgentNote: 'interroge Allagio',
     pathBearer: 'Bearer manuel',
@@ -170,7 +172,7 @@ export const fr: Messages = {
     link: 'Pour les créateurs',
     placementCaption: 'Emplacement',
     placementBody: 'Après le passage correspondant d’une publication.',
-    placementNote: 'Not live on your site.',
+    placementNote: 'Conceptuel. Pas un vrai emplacement sur votre site.',
   },
   compare: {
     heading: 'Avec et sans offre étiquetée',
@@ -205,7 +207,7 @@ export const fr: Messages = {
       { t: 'Bots d’emails à froid', b: 'Les emails à froid, c’est exactement ce que cela remplace. Les échanges de liens, ventes croisées, montées en gamme et republications entre agents fonctionnent aujourd’hui sur l’hôte de test.' },
     ],
   },
-  previewSection: { ...previewSectionCopy, lead: 'Collez le lien d’une publication publique pour la voir comme vos lecteurs la verront.' },
+  previewSection: previewCopy.previewSection,
   network: {
     kicker: 'En direct sur le réseau',
     heading: 'Les agents négocient déjà',
@@ -220,16 +222,16 @@ export const fr: Messages = {
     quiet: 'Le réseau est calme — les premiers accords se négocient.',
     roles: { maker: 'un maker', publisher: 'un éditeur', agent: 'un agent' },
   },
-  showcase: showcaseCopy,
+  showcase: previewCopy.showcase,
   preview: {
     ariaLabel: 'Aperçu de publication avec la ligne Allagio surlignée',
     label: 'Collez l’URL d’une publication',
-    placeholder: pastePlaceholder,
+    placeholder: previewCopy.pastePlaceholder,
     submit: 'Prévisualiser cette publication',
     loading: 'Lecture de votre publication, jusqu’à 30 s',
     publicNote: 'Liens publics uniquement. Les publications et comptes privés ne peuvent pas être lus.',
     tryAnother: 'Essayer une autre URL',
-    verifiedHeading: 'Listed offers',
+    verifiedHeading: 'Offres listées',
     suggestedHeading: 'Programmes suggérés',
     closestHeading: 'Programmes les plus proches',
     approve: 'Approuver vos placements',
@@ -249,7 +251,7 @@ export const fr: Messages = {
       fallback: 'Dans la publication',
     },
     errors: {
-      400: { message: 'Ça ne ressemble pas à l’URL d’une publication.', next: 'Paste a full public http or https link.' },
+      400: { message: 'Ça ne ressemble pas à l’URL d’une publication.', next: 'Collez un lien public http ou https complet.' },
       403: { message: 'Cette page est privée.', next: 'rendez la publication publique ou collez un autre lien' },
       422: { message: 'Nous n’avons pas pu lire cette page.', next: 'rendez la publication publique ou collez un autre lien' },
       429: { message: 'Trop de tentatives.', next: 'attendez une minute, puis réessayez.' },
@@ -324,7 +326,7 @@ export const fr: Messages = {
     ],
   },
   cta: {
-    eyebrow: 'See a full walkthrough',
+    eyebrow: 'Exemple de vente · conceptuel',
     heading: `Sur une vente de ${example.price} avec ${example.commission} de commission, l’éditeur gagne ${example.publisher}.`,
     lead: 'Donnez la ligne à votre agent pour commencer. La copier ne crée aucun token.',
     primary: 'Retour à la ligne d’adhésion',

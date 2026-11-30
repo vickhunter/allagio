@@ -1,3 +1,7 @@
+## November 30 — D-158 preview review fixes
+
+A no-match preview now has no suggestion object on the client, even when the current endpoint sends its legacy generic suggestion; the drawn card keeps the offer slot empty and carries "No listed offer matches this post yet." A filled offer line is paired with a separate localized "Sponsored, via Allagio" disclosure. The pasted URL's host is classified before the selected tab: X and YouTube links must use their matching tabs, generic pages are accepted by Newsletter, Blog, and Podcast, unsupported social hosts stop before the API call, and mismatches name the tab to use. Unsupported social hosts use exact-domain or dot-suffix matching. Preview/showcase copy is localized through locale builders for Spanish, French, Hindi, and Chinese instead of inheriting English strings. The landing copy lint also scans JSX text nodes. No backend change. No deploy.
+
 ## November 30 — D-158 preview lead names the reader
 
 The preview lead is "Paste a public post link to see it as your readers will." When nothing listed matches, the line is "No listed offer matches this post yet." The same two sentences are translated in Spanish, French, Hindi, and Chinese. "would sit" and "highlighted line" stay out of the public copy. No deploy.

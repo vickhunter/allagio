@@ -7,10 +7,10 @@ import { adaptPreview, groupsFixtureBody, includeUnverifiedFixture, readNotifyIn
 import { useLocale } from '@/i18n'
 import type { ErrorCopy, ShowcaseId } from '@/i18n/messages'
 import { PlatformPostFrame, platformFromHostname } from '@/components/platform-frames'
-import { channelUnsupported } from '@/home/preview-section.mjs'
+import { previewUrlDecision, showcaseMockFromPreview } from '@/home/preview-section.mjs'
 
 // Signed-out preview. The URL stays in the field. previewFixture skips the network.
-type Phase = 'idle' | 'loading' | 'ready' | 'unread' | 'error' | 'unsupported'
+type Phase = 'idle' | 'loading' | 'ready' | 'unread' | 'error' | 'unsupported' | 'mismatch'
 
 const outlineClass = 'inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-line-strong bg-s0 px-5 text-center font-semibold text-t1 transition-colors duration-150 hover:bg-s2 disabled:text-t1 sm:w-auto'
 const barWidth = ['w-full', 'w-11/12', 'w-4/5', 'w-3/4']
@@ -108,15 +108,14 @@ function SuggestedCard({ program }: { program: UnverifiedProgram }) {
 
 function PostCard({ preview, platform }: { preview: PreviewGroups; platform: ShowcaseId }) {
   const { t } = useLocale()
-  const suggestion = preview.suggestion
-  const mock = {
-    author: preview.author || t.preview.postFallback,
+  const mock = showcaseMockFromPreview(preview, {
+    author: t.preview.postFallback,
     handle: '',
-    title: preview.title,
-    body: preview.excerpt || '',
-    offer: suggestion?.line || preview.title,
-    meta: suggestion?.note || '',
-  }
+    title: '',
+    body: '',
+    offer: '',
+    meta: '',
+  }, t.preview.closestLead)
   return (
     <article className="mt-3" aria-label={t.preview.ariaLabel}>
       <PlatformPostFrame platform={platform} mock={mock} />
@@ -184,6 +183,7 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
   const [errorCode, setErrorCode] = useState<number | null>(null)
   const [readFailure, setReadFailure] = useState<ReadFailure | null>(null)
   const [note, setNote] = useState<'saved' | 'failed' | null>(null)
+  const [mismatchPlatform, setMismatchPlatform] = useState<'x' | 'youtube' | 'page' | null>(null)
   const [paused, setPaused] = useState(false)
   const [pauseNonce, setPauseNonce] = useState(0)
   const [resultTab, setResultTab] = useState<ShowcaseId | null>(null)
@@ -210,6 +210,7 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
     setErrorCode(null)
     setReadFailure(null)
     setNote(null)
+    setMismatchPlatform(null)
   }
 
   async function onSubmit(event: FormEvent) {
@@ -226,16 +227,27 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
       setPhase('error')
       return
     }
-    if (channel && channelUnsupported(channel, value)) {
+    const decision = previewUrlDecision(channel, value)
+    if (decision.state === 'unsupported') {
+      stopFlight()
+      resetResult()
+      setResultTab(channel ?? null)
+      if (channel) onDrawn?.(channel, null)
+      setPhase('unsupported')
+      return
+    }
+    if (decision.state === 'mismatch' && channel) {
       stopFlight()
       resetResult()
       setResultTab(channel)
       onDrawn?.(channel, null)
-      setPhase('unsupported')
+      setMismatchPlatform(decision.platform === 'x' || decision.platform === 'youtube' ? decision.platform : 'page')
+      setPhase('mismatch')
       return
     }
     stopFlight()
-    setPlatform(channel || platformFromHostname(parsedUrl.hostname))
+    const detected = decision.platform === 'x' || decision.platform === 'youtube' ? decision.platform : platformFromHostname(parsedUrl.hostname)
+    setPlatform(channel || detected)
     setResultTab(channel ?? null)
     const mine = ticket.current
     const controller = new AbortController()
@@ -318,6 +330,11 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
           <div data-unsupported>
             <p>{t.showcase.unsupported}</p>
             <p className="mt-1">{t.showcase.unsupportedNext}</p>
+          </div>
+        )}
+        {showing && phase === 'mismatch' && mismatchPlatform && (
+          <div data-url-mismatch>
+            <p>{mismatchPlatform === 'x' ? t.showcase.mismatchX : mismatchPlatform === 'youtube' ? t.showcase.mismatchYouTube : t.showcase.mismatchPage}</p>
           </div>
         )}
         {showing && phase === 'error' && copy && (

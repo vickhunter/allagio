@@ -3,7 +3,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { channelUnsupported, displayOfferLine, sectionCopy, sectionFailsCopyLint, showcaseCopy } from './preview-section.mjs'
+import { channelUnsupported, detectLinkPlatform, displayOfferLine, previewSectionCopy, previewUrlDecision, sectionCopy, sectionFailsCopyLint, showcaseCopy, showcaseMockFromPreview, sponsoredSlotParts, unsupportedSocialHost } from './preview-section.mjs'
+import { previewCopyByLocale } from './preview-locale-copy.mjs'
+import { adaptPreview, closestLead } from '../lib/preview-groups.mjs'
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const bannedPlaceholders = [
@@ -18,6 +20,7 @@ const bannedPlaceholders = [
   'Issue title',
   'Episode title',
   'The offer sits here.',
+  'The offer sits on this line.',
   "'Author'",
   '"Author"',
 ]
@@ -67,11 +70,138 @@ test('placeholder authors, captions, and titles do not return', () => {
   }
 })
 
-test('instagram, pinterest, tiktok, and linkedin are not read', () => {
-  assert.equal(channelUnsupported('instagram', 'https://www.victormotricala.it/ai/post'), true)
-  assert.equal(channelUnsupported('pinterest', 'https://x.com/VictorMotricala/status/1'), true)
-  assert.equal(channelUnsupported('tiktok', 'https://example.test/post'), true)
+test('unsupported social hosts use exact registrable domains or dot suffixes', () => {
+  assert.equal(unsupportedSocialHost('notlinkedin.com'), false)
+  assert.equal(unsupportedSocialHost('linkedin.com.evil.test'), false)
+  assert.equal(unsupportedSocialHost('www.linkedin.com'), true)
+  assert.equal(unsupportedSocialHost('m.tiktok.com'), true)
+  assert.equal(unsupportedSocialHost('www.pinterest.co.uk'), true)
+  assert.equal(unsupportedSocialHost('pinterest.ph'), true)
+  assert.equal(unsupportedSocialHost('pinterest.ru'), true)
+  assert.equal(unsupportedSocialHost('pinterest.com.evil.test'), false)
   assert.equal(channelUnsupported('blog', 'https://www.linkedin.com/feed/update/1'), true)
-  assert.equal(channelUnsupported('x', 'https://x.com/VictorMotricala/status/1'), false)
-  assert.equal(channelUnsupported('blog', 'https://www.victormotricala.it/ai/connettori-plugin-claude'), false)
+  assert.equal(channelUnsupported('blog', 'https://notlinkedin.com/post'), false)
+  assert.equal(channelUnsupported('blog', 'https://linkedin.com.evil.test/post'), false)
+})
+
+test('the pasted URL platform is detected before the selected tab', () => {
+  const cases = [
+    ['blog', 'https://x.com/someone/status/1', 'mismatch', 'x'],
+    ['x', 'https://journal.test/post', 'mismatch', 'page'],
+    ['instagram', 'https://x.com/someone/status/1', 'mismatch', 'x'],
+    ['x', 'https://www.instagram.com/p/1', 'unsupported', 'unsupported'],
+    ['newsletter', 'https://journal.test/post', 'ok', 'page'],
+    ['blog', 'https://journal.test/post', 'ok', 'page'],
+    ['podcast', 'https://journal.test/post', 'ok', 'page'],
+    ['x', 'https://twitter.com/someone/status/1', 'ok', 'x'],
+    ['youtube', 'https://youtu.be/abc', 'ok', 'youtube'],
+  ]
+  for (const [tab, url, state, platform] of cases) {
+    assert.deepEqual(previewUrlDecision(tab, url), { state, platform }, `${tab} ${url}`)
+  }
+  assert.equal(detectLinkPlatform('https://www.youtube.com/watch?v=abc'), 'youtube')
+})
+
+test('a real no-match response maps to an empty offer slot and the no-match note', () => {
+  const result = adaptPreview({ title: 'Sourdough timing', text: 'A crumb and a starter.', offer: null, offers: [], slot: null })
+  assert.equal(result.kind, 'closest')
+  assert.equal(result.suggestion, null)
+  assert.equal(result.verified.length, 0)
+  assert.equal(result.suggested.length, 0)
+  const mock = showcaseMockFromPreview(result, { author: '', handle: '', title: '', body: '', offer: '', meta: '' }, closestLead)
+  assert.equal(mock.offer, '')
+  assert.equal(displayOfferLine(mock.offer), '')
+  assert.equal(mock.emptyNote, 'No listed offer matches this post yet.')
+})
+
+test('the live generic no-match suggestion is suppressed before drawing the card', () => {
+  const result = adaptPreview({
+    title: 'Sourdough timing',
+    text: 'A crumb and a starter.',
+    offer: null,
+    offers: [],
+    slot: null,
+    suggestion: {
+      kind: 'partner_mention',
+      name: 'Suggested partner',
+      line: 'Sponsored — a partner whose product fits this post would take this line.',
+      note: 'No listed program matched; a matching partner could fill this slot.',
+    },
+  })
+  assert.equal(result.kind, 'closest')
+  assert.equal(result.suggestion, null)
+  const mock = showcaseMockFromPreview(result, { author: '', handle: '', title: '', body: '', offer: '', meta: '' }, closestLead)
+  assert.equal(mock.offer, '')
+  assert.equal(mock.emptyNote, 'No listed offer matches this post yet.')
+})
+
+test('the sponsored disclosure is separate from a filled offer and absent when empty', () => {
+  assert.deepEqual(sponsoredSlotParts('Sponsored — Field Notes: a pocket notebook.', 'Sponsored, via Allagio'), {
+    label: 'Sponsored, via Allagio',
+    line: 'Field Notes: a pocket notebook.',
+  })
+  assert.equal(sponsoredSlotParts('', 'Sponsored, via Allagio'), null)
+})
+
+function sourceValue(source, key) {
+  const match = source.match(new RegExp(`${key}: '((?:\\\\'|[^'])*)'`))
+  return match ? match[1].replace(/\\'/g, "'") : ''
+}
+
+test('localized preview and showcase copy does not fall back to English', () => {
+  const englishSection = Object.values(previewSectionCopy)
+  const englishShowcase = [
+    showcaseCopy.tabsLabel,
+    showcaseCopy.slotNote,
+    showcaseCopy.emptyPrompt,
+    showcaseCopy.unsupported,
+    showcaseCopy.unsupportedNext,
+    showcaseCopy.mismatchX,
+    showcaseCopy.mismatchYouTube,
+    showcaseCopy.mismatchPage,
+  ]
+  const brands = new Set(['X', 'Pinterest', 'Instagram', 'TikTok', 'YouTube'])
+  for (const locale of ['es', 'fr', 'hi', 'zh']) {
+    const copy = previewCopyByLocale[locale]
+    assert.equal(copy.pastePlaceholder === 'Paste a public post link', false, `${locale} placeholder`)
+    for (const [index, value] of Object.values(copy.previewSection).entries()) {
+      assert.equal(value === englishSection[index], false, `${locale} previewSection ${index}`)
+    }
+    const localizedShowcase = [
+      copy.showcase.tabsLabel,
+      copy.showcase.slotNote,
+      copy.showcase.emptyPrompt,
+      copy.showcase.unsupported,
+      copy.showcase.unsupportedNext,
+      copy.showcase.mismatchX,
+      copy.showcase.mismatchYouTube,
+      copy.showcase.mismatchPage,
+    ]
+    for (const [index, value] of localizedShowcase.entries()) {
+      assert.equal(value === englishShowcase[index], false, `${locale} showcase ${index}`)
+    }
+    for (const platform of copy.showcase.platforms) {
+      if (brands.has(platform.name)) continue
+      assert.equal(platform.name === 'Newsletter' || platform.name === 'Blog' || platform.name === 'Podcast', false, `${locale} ${platform.id}`)
+    }
+
+    const source = readFileSync(join(srcRoot, 'i18n', `${locale}.ts`), 'utf8')
+    for (const key of ['pathCaption', 'placementNote', 'verifiedHeading']) {
+      assert.notEqual(sourceValue(source, key), '', `${locale} ${key}`)
+    }
+    assert.equal(sourceValue(source, 'closestLead') === closestLead, false, `${locale} closestLead`)
+    assert.equal(sourceValue(source, 'sponsored') === 'Sponsored, via Allagio', false, `${locale} sponsored`)
+    const expected = {
+      es: ['Ofertas listadas', 'Ejemplo de venta · solo conceptual'],
+      fr: ['Offres listées', 'Exemple de vente · conceptuel'],
+      hi: ['सूचीबद्ध ऑफ़र', 'बिक्री का उदाहरण · सैद्धांतिक'],
+      zh: ['已列出的报价', '成交示例 · 仅示意'],
+    }[locale]
+    assert.equal(sourceValue(source, 'verifiedHeading'), expected[0], `${locale} verifiedHeading`)
+    const ctaBlock = source.slice(source.indexOf('  cta: {'))
+    const ctaEyebrow = sourceValue(ctaBlock, 'eyebrow')
+    assert.equal(ctaEyebrow, expected[1], `${locale} cta eyebrow`)
+    assert.equal(ctaEyebrow === 'See a full walkthrough', false, `${locale} cta eyebrow`)
+    assert.equal(source.includes('Paste a full public http or https link.'), false, `${locale} 400 guidance`)
+  }
 })

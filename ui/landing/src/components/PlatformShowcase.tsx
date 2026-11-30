@@ -3,6 +3,7 @@ import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay } from 'lu
 
 import { cn } from '@/lib/utils'
 import { EmptyPreviewCard, PlatformPostFrame } from '@/components/platform-frames'
+import { showcaseMockFromPreview } from '@/home/preview-section.mjs'
 import { PostPreview } from '@/components/PostPreview'
 import { useLocale } from '@/i18n'
 import type { PreviewGroups } from '@/lib/preview-groups.mjs'
@@ -17,17 +18,6 @@ const tabIcons: Record<ShowcaseId, typeof AtSign> = {
   newsletter: Mail,
   blog: FileText,
   podcast: Mic,
-}
-
-function mockFromPreview(preview: PreviewGroups, fallback: ShowcaseMock): ShowcaseMock {
-  return {
-    author: preview.author || fallback.author,
-    handle: '',
-    title: preview.title || fallback.title,
-    body: preview.excerpt || fallback.body,
-    offer: preview.suggestion?.line || fallback.offer,
-    meta: '',
-  }
 }
 
 function SlotPanel() {
@@ -66,7 +56,7 @@ export function PlatformShowcase() {
       if (!preview) delete next[tab]
       else {
         const base = platforms.find((item) => item.id === tab)
-        if (base) next[tab] = mockFromPreview(preview, base.mock)
+        if (base) next[tab] = showcaseMockFromPreview(preview, base.mock, t.preview.closestLead)
       }
       return next
     })
