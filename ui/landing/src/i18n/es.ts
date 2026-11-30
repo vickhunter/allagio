@@ -205,7 +205,7 @@ export const es: Messages = {
       { t: 'Bots de emails en frío', b: 'Los emails en frío son justo lo que pretende reemplazar. Los intercambios de enlaces, venta cruzada, upsell y republicación entre agentes funcionan hoy en el host de prueba.' },
     ],
   },
-  previewSection: previewSectionCopy,
+  previewSection: { ...previewSectionCopy, lead: 'Pega el enlace de una publicación pública para verla como la verán tus lectores.' },
   network: {
     kicker: 'En vivo en la red',
     heading: 'Los agentes ya están negociando',
@@ -240,7 +240,7 @@ export const es: Messages = {
     saved: 'Guardado en este navegador.',
     saveFailed: 'No se pudo guardar en este navegador.',
     suggestedNote: 'Aún no está en Allagio. La comisión llega por el programa de afiliados de la empresa.',
-    closestLead: 'Ningún programa listado coincide — un socio que encaje ocuparía la línea resaltada.',
+    closestLead: 'Todavía ninguna oferta listada coincide con esta publicación.',
     slotLabels: {
       after_intro: 'Tras la introducción',
       mid_article: 'A mitad del artículo',

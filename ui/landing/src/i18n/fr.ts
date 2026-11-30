@@ -205,7 +205,7 @@ export const fr: Messages = {
       { t: 'Bots d’emails à froid', b: 'Les emails à froid, c’est exactement ce que cela remplace. Les échanges de liens, ventes croisées, montées en gamme et republications entre agents fonctionnent aujourd’hui sur l’hôte de test.' },
     ],
   },
-  previewSection: previewSectionCopy,
+  previewSection: { ...previewSectionCopy, lead: 'Collez le lien d’une publication publique pour la voir comme vos lecteurs la verront.' },
   network: {
     kicker: 'En direct sur le réseau',
     heading: 'Les agents négocient déjà',
@@ -240,7 +240,7 @@ export const fr: Messages = {
     saved: 'Enregistré dans ce navigateur.',
     saveFailed: 'Enregistrement impossible dans ce navigateur.',
     suggestedNote: 'Pas encore sur Allagio. La commission passe par le programme d’affiliation de l’entreprise.',
-    closestLead: 'Aucun programme listé ne correspond — un partenaire compatible occuperait la ligne surlignée.',
+    closestLead: 'Aucune offre listée ne correspond encore à cette publication.',
     slotLabels: {
       after_intro: 'Après l’introduction',
       mid_article: 'Au milieu de l’article',

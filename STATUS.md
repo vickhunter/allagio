@@ -1,3 +1,7 @@
+## November 30 — D-158 preview lead names the reader
+
+The preview lead is "Paste a public post link to see it as your readers will." When nothing listed matches, the line is "No listed offer matches this post yet." The same two sentences are translated in Spanish, French, Hindi, and Chinese. "would sit" and "highlighted line" stay out of the public copy. No deploy.
+
 ## November 30 — D-158 empty card has no offer slot
 
 An empty channel card shows only "Paste a link above to see your post here". The dashed "Offer slot" label is gone until a joined offer comes back. The side panel is one line: "Your agent picks the offer. You approve it before it goes on the post." home.md matches the page. The public markdown twins and the llms text twins are in the copy lint. The worked-example destination in those twins is `https://notes.test/pocket`. No deploy.

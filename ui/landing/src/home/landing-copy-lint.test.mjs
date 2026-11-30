@@ -26,6 +26,8 @@ const phrases = [
   [/Post title/, 'Post title'],
   [/Issue title/, 'Issue title'],
   [/Episode title/, 'Episode title'],
+  [/would sit/i, 'would sit'],
+  [/highlighted line/i, 'highlighted line'],
 ]
 
 const literals = /`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/gs
