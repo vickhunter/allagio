@@ -240,7 +240,7 @@ export const fr: Messages = {
     saved: 'Enregistré dans ce navigateur.',
     saveFailed: 'Enregistrement impossible dans ce navigateur.',
     suggestedNote: 'Pas encore sur Allagio. La commission passe par le programme d’affiliation de l’entreprise.',
-    closestLead: 'Aucun programme listé ne correspond — un partenaire compatible occuperait la ligne surlignée.',
+    closestLead: 'Aucun programme ne correspond. Un produit adapté occuperait la ligne surlignée.',
     slotLabels: {
       after_intro: 'Après l’introduction',
       mid_article: 'Au milieu de l’article',

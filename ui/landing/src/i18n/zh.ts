@@ -240,7 +240,7 @@ export const zh: Messages = {
     saved: '已保存在此浏览器。',
     saveFailed: '无法在此浏览器保存。',
     suggestedNote: '还没加入 Allagio。佣金走该公司自己的联盟项目。',
-    closestLead: '没有已列出的项目能对上——匹配的伙伴会占据高亮的那一行。',
+    closestLead: '没有项目能对上。合适的产品会占据高亮的那一行。',
     slotLabels: {
       after_intro: '引言之后',
       mid_article: '文章中部',

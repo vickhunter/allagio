@@ -4697,69 +4697,77 @@
         "tags": [
           "Tracking"
         ],
-        "summary": "Preview where an offer would sit on a public post URL",
+        "summary": "Read a public post URL into one preview card",
         "responses": {
           "200": {
-            "description": "Preview: title, author, excerpt, page image, suggested placement",
+            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "title": {
-                      "type": "string"
+                    "channel": {
+                      "type": "string",
+                      "enum": ["x", "blog", "youtube", "generic"]
                     },
                     "author": {
                       "type": "string"
                     },
-                    "excerpt": {
+                    "text": {
                       "type": "string"
+                    },
+                    "image_url": {
+                      "type": "string",
+                      "description": "Absolute http(s) image, or empty"
                     },
                     "image": {
                       "type": "string",
-                      "format": "uri",
-                      "description": "og:image / twitter:image or oEmbed thumbnail, absolute http(s) only"
+                      "description": "Same value as image_url"
+                    },
+                    "url": {
+                      "type": "string"
                     },
                     "demo": {
-                      "type": "boolean",
-                      "description": "Always true — previews are examples, never live placements"
+                      "type": "boolean"
+                    },
+                    "title": {
+                      "type": "string"
                     },
                     "offer": {
                       "type": "object",
-                      "description": "Best-matching offer card",
-                      "nullable": true
-                    },
-                    "offers": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
+                      "nullable": true,
+                      "properties": {
+                        "id": {"type": "string"},
+                        "name": {"type": "string"},
+                        "blurb": {"type": "string"},
+                        "listing_trust": {"type": "string"},
+                        "apply_url": {"type": "string"}
                       }
-                    },
-                    "slot": {
-                      "type": "string",
-                      "nullable": true
-                    },
-                    "suggestion": {
-                      "type": "object"
                     }
                   },
                   "required": [
-                    "title",
+                    "channel",
+                    "author",
+                    "text",
+                    "image_url",
+                    "image",
+                    "url",
                     "demo",
-                    "suggestion"
+                    "title",
+                    "offer"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "{error}"
+            "description": "{\"code\":\"invalid_url\"|\"blocked_url\",\"error\":\"...\"}"
           },
-          "404": {
-            "description": "Unreadable"
+          "422": {
+            "description": "{\"code\":\"unreadable\"|\"channel_unsupported\",\"error\":\"...\",\"channel?\":\"instagram|linkedin|pinterest|tiktok\"}"
           },
           "429": {
-            "description": "Rate limited"
+            "description": "{\"code\":\"rate_limited\",\"error\":\"too many previews\"}"
           }
         },
         "requestBody": {

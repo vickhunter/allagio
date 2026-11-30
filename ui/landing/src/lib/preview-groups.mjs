@@ -220,7 +220,7 @@ function fallbackSuggestion(offer) {
     const blurb = offer.blurb ? ` ${offer.blurb}` : ''
     return { kind: 'mention', name: offer.name, line: `${offer.name}.${blurb}`.trim(), note: 'Closest listed offer.' }
   }
-  return { kind: 'mention', name: 'Offer', line: 'The offer sits on this line.', note: 'No listed offer matched. Paste another public post, or check again later.' }
+  return { kind: 'mention', name: 'Offer', line: 'A fitting product would take this line.', note: 'No listed offer matched. Paste another public post, or check again later.' }
 }
 
 export function adaptPreview(body, options = {}) {

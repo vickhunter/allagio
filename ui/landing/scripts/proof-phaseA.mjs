@@ -79,7 +79,7 @@ await page.route('**/api/preview', (route) => route.fulfill({
     demo: true,
     offer: { name: 'Baron Fig', verified: true },
     slot: 'mid_article',
-    suggestion: { kind: 'partner_mention', name: 'Baron Fig', line: 'Sponsored — Baron Fig: pocket notebooks for field notes.', note: 'Closest listed offer.' },
+    suggestion: { kind: 'mention', name: 'Baron Fig', line: 'Sponsored — Baron Fig: pocket notebooks for field notes.', note: 'Closest matching offer.' },
   }),
 }))
 await page.goto(origin + '/', { waitUntil: 'domcontentloaded' })

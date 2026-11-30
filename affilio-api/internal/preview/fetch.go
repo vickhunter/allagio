@@ -36,7 +36,18 @@ var (
 	ErrFetch = errors.New("fetch failed")
 	// ErrUnreadable is a private post, a login wall, or a page with no text.
 	ErrUnreadable = errors.New("unreadable or private")
+	// ErrUnsupported is a host the preview does not fetch.
+	ErrUnsupported = errors.New("channel unsupported")
 )
+
+// ChannelError is a host the preview recognizes and does not fetch.
+type ChannelError struct {
+	Channel string
+}
+
+func (e *ChannelError) Error() string { return "channel unsupported" }
+
+func (e *ChannelError) Unwrap() error { return ErrUnsupported }
 
 const (
 	kindHTML    = "html"
@@ -46,10 +57,12 @@ const (
 
 // Page is the title and visible text of a public HTML page.
 type Page struct {
-	Title  string
-	Text   string
-	Author string
-	Image  string
+	Title   string
+	Text    string
+	Author  string
+	Image   string
+	URL     string
+	Channel string
 }
 
 // Document is the raw body of one public response.
@@ -66,6 +79,55 @@ type Fetcher struct {
 	LookupIP        func(ctx context.Context, host string) ([]net.IP, error)
 	DialContext     func(ctx context.Context, network, address string) (net.Conn, error)
 	TLSClientConfig *tls.Config
+	// UseCache keeps a short-lived copy of a successful public preview.
+	// Tests leave it false. The live server turns it on.
+	UseCache bool
+}
+
+const previewCacheTTL = 45 * time.Second
+
+type previewCacheEntry struct {
+	page    Page
+	expires time.Time
+}
+
+type previewCache struct {
+	mu    sync.Mutex
+	items map[string]previewCacheEntry
+}
+
+var livePreviewCache = &previewCache{items: map[string]previewCacheEntry{}}
+
+func (c *previewCache) get(key string, now time.Time) (Page, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	item, ok := c.items[key]
+	if !ok || !now.Before(item.expires) {
+		if ok {
+			delete(c.items, key)
+		}
+		return Page{}, false
+	}
+	return item.page, true
+}
+
+func (c *previewCache) set(key string, page Page, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.items) >= 64 {
+		for stored, item := range c.items {
+			if !now.Before(item.expires) {
+				delete(c.items, stored)
+			}
+		}
+	}
+	if len(c.items) >= 64 {
+		for stored := range c.items {
+			delete(c.items, stored)
+			break
+		}
+	}
+	c.items[key] = previewCacheEntry{page: page, expires: now.Add(previewCacheTTL)}
 }
 
 // Fetch downloads rawURL and returns its title and main text.
@@ -80,10 +142,19 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
+	if channel, unsupported := unsupportedChannel(pageURL.Hostname()); unsupported {
+		return Page{Channel: channel}, &ChannelError{Channel: channel}
+	}
+	cacheKey := pageURL.String()
+	if f.UseCache {
+		if cached, ok := livePreviewCache.get(cacheKey, time.Now()); ok {
+			return cached, nil
+		}
+	}
 	target, kind := embedTarget(pageURL)
 	pins := &pinSet{hosts: map[string]net.IP{}}
 	if err = f.admit(ctx, pins, target); err != nil {
-		return Page{}, err
+		return Page{Channel: channelFor(pageURL, kind, "")}, err
 	}
 
 	client := f.client(pins)
@@ -106,40 +177,61 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 512))
 			resp.Body.Close()
 		}
-		return Page{}, classify(err)
+		return Page{Channel: channelFor(pageURL, kind, "")}, classify(err)
 	}
 	defer resp.Body.Close()
 	if unreadableStatus(kind, resp.StatusCode) {
-		return Page{}, ErrUnreadable
+		return Page{Channel: channelFor(pageURL, kind, "")}, ErrUnreadable
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Page{}, ErrFetch
+		return Page{Channel: channelFor(pageURL, kind, "")}, ErrFetch
 	}
 	if resp.ContentLength > maxBody {
-		return Page{}, ErrFetch
+		return Page{Channel: channelFor(pageURL, kind, "")}, ErrFetch
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil || len(body) > maxBody {
-		return Page{}, ErrFetch
+		return Page{Channel: channelFor(pageURL, kind, "")}, ErrFetch
 	}
 	if kind == kindHTML {
 		if !htmlContent(resp.Header.Get("Content-Type")) {
-			return Page{}, ErrFetch
+			return Page{Channel: channelFor(pageURL, kind, "")}, ErrFetch
 		}
 		page, err := pageFromHTML(string(body))
 		if err != nil {
-			return Page{}, err
+			page.Channel = channelFor(pageURL, kind, string(body))
+			return page, err
 		}
-		page.Image = pageImageURL(string(body), resp.Request.URL.String())
-		return page, nil
+		final := pageURL
+		if resp.Request != nil && resp.Request.URL != nil && hostSafe(pageURL, resp.Request.URL) {
+			final = resp.Request.URL
+		}
+		page.Image = pageImageURL(string(body), final.String())
+		page.URL = final.String()
+		page.Channel = channelFor(pageURL, kind, string(body))
+		return f.remember(cacheKey, page), nil
 	}
 	if !jsonContent(resp.Header.Get("Content-Type")) {
 		if htmlContent(resp.Header.Get("Content-Type")) {
-			return Page{}, ErrUnreadable
+			return Page{Channel: channelFor(pageURL, kind, "")}, ErrUnreadable
 		}
-		return Page{}, ErrFetch
+		return Page{Channel: channelFor(pageURL, kind, "")}, ErrFetch
 	}
-	return pageFromOEmbed(kind, body)
+	page, err := pageFromOEmbed(kind, body)
+	if err != nil {
+		page.Channel = channelFor(pageURL, kind, "")
+		return page, err
+	}
+	page.URL = pageURL.String()
+	page.Channel = channelFor(pageURL, kind, "")
+	return f.remember(cacheKey, page), nil
+}
+
+func (f Fetcher) remember(key string, page Page) Page {
+	if f.UseCache && key != "" {
+		livePreviewCache.set(key, page, time.Now())
+	}
+	return page
 }
 
 // FetchDocument downloads rawURL and returns the response body.
@@ -424,7 +516,7 @@ var (
 	}
 	// Reserved IPv6 ranges the predicates miss.
 	blockedV6Nets = []*net.IPNet{
-		mustCIDR("64:ff9b::/96"), // NAT64 — v4 space in disguise
+		mustCIDR("64:ff9b::/96"),  // NAT64 — v4 space in disguise
 		mustCIDR("2001:db8::/32"), // documentation range
 		mustCIDR("100::/64"),      // discard-only
 	}
@@ -539,6 +631,83 @@ func normalizeParagraphs(raw string) string {
 	return text
 }
 
+func unsupportedChannel(host string) (string, bool) {
+	switch {
+	case hostIs(host, "instagram.com"):
+		return "instagram", true
+	case hostIs(host, "linkedin.com", "lnkd.in"):
+		return "linkedin", true
+	case pinterestHost(host):
+		return "pinterest", true
+	case hostIs(host, "tiktok.com"):
+		return "tiktok", true
+	default:
+		return "", false
+	}
+}
+
+func pinterestHost(host string) bool {
+	host = hostKey(host)
+	if hostIs(host, "pinterest.com", "pin.it") {
+		return true
+	}
+	labels := strings.Split(host, ".")
+	for i, label := range labels {
+		if label != "pinterest" {
+			continue
+		}
+		rest := labels[i+1:]
+		if len(rest) == 1 || (len(rest) == 2 && len(rest[1]) == 2) {
+			return true
+		}
+	}
+	return false
+}
+
+func channelFor(page *url.URL, kind, raw string) string {
+	switch kind {
+	case kindTwitter:
+		return "x"
+	case kindYouTube:
+		return "youtube"
+	default:
+		if articlePage(raw, page) {
+			return "blog"
+		}
+		return "generic"
+	}
+}
+
+func articlePage(raw string, page *url.URL) bool {
+	if raw != "" {
+		metas := readMeta(raw)
+		og := strings.ToLower(firstMeta(metas, "og:type"))
+		if og == "article" || strings.HasPrefix(og, "article.") {
+			return true
+		}
+		if articlePattern.MatchString(raw) {
+			return true
+		}
+	}
+	if page == nil {
+		return false
+	}
+	path := strings.Trim(page.EscapedPath(), "/")
+	return strings.Contains(path, "/")
+}
+
+func hostSafe(original, final *url.URL) bool {
+	if original == nil || final == nil {
+		return false
+	}
+	if final.Scheme != "http" && final.Scheme != "https" {
+		return false
+	}
+	a := strings.TrimPrefix(hostKey(original.Hostname()), "www.")
+	b := strings.TrimPrefix(hostKey(final.Hostname()), "www.")
+	return a != "" && a == b
+}
+
 func embedTarget(page *url.URL) (string, string) {
 	host := page.Hostname()
 	switch {
@@ -588,10 +757,7 @@ func pageImageURL(raw, rawURL string) string {
 	if err != nil || resolved == nil {
 		return ""
 	}
-	if resolved.Scheme != "https" && resolved.Scheme != "http" {
-		return ""
-	}
-	return resolved.String()
+	return publicImageURL(resolved.String())
 }
 
 func pageFromHTML(raw string) (Page, error) {
@@ -603,7 +769,12 @@ func pageFromHTML(raw string) (Page, error) {
 	if title != "" && !strings.Contains(text, title) {
 		text = strings.TrimSpace(text + " " + title)
 	}
-	return Page{Title: title, Text: text}, nil
+	metas := readMeta(raw)
+	author := firstMeta(metas, "author")
+	if author == "" {
+		author = firstMeta(metas, "article:author")
+	}
+	return Page{Title: title, Text: text, Author: author}, nil
 }
 
 func pageFromOEmbed(kind string, body []byte) (Page, error) {
@@ -619,11 +790,12 @@ func pageFromOEmbed(kind string, body []byte) (Page, error) {
 	thumbnail := publicImageURL(doc.ThumbnailURL)
 	if kind == kindYouTube {
 		title := cleanLine(doc.Title)
-		text := strings.TrimSpace(title + "\n\n" + cleanLine(doc.AuthorName))
+		author := cleanLine(doc.AuthorName)
+		text := strings.TrimSpace(title + "\n\n" + author)
 		if title == "" || strings.TrimSpace(text) == "" {
 			return Page{}, ErrUnreadable
 		}
-		return Page{Title: title, Text: text, Image: thumbnail}, nil
+		return Page{Title: title, Text: text, Author: author, Image: thumbnail}, nil
 	}
 	_, text := extractPage(doc.HTML)
 	text = strings.TrimSpace(text)
@@ -641,7 +813,7 @@ func pageFromOEmbed(kind string, body []byte) (Page, error) {
 	if title == "" {
 		title = author
 	}
-	return Page{Title: title, Text: text, Author: author}, nil
+	return Page{Title: title, Text: text, Author: author, Image: thumbnail}, nil
 }
 
 var (
@@ -739,7 +911,10 @@ func publicImageURL(raw string) string {
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return ""
 	}
-	return raw
+	if ip := net.ParseIP(parsed.Hostname()); ip != nil && blockedIP(ip) {
+		return ""
+	}
+	return parsed.String()
 }
 
 func loginWall(raw string) bool {

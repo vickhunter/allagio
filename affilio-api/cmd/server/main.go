@@ -22,6 +22,7 @@ import (
 	"affilio-api/internal/middleware"
 	"affilio-api/internal/migrations"
 	"affilio-api/internal/orp"
+	"affilio-api/internal/preview"
 	"affilio-api/internal/services"
 	"affilio-api/internal/version"
 
@@ -182,6 +183,7 @@ func main() {
 	preview := &handlers.PreviewHandler{
 		DB:      db,
 		Limiter: handlers.NewIPRateLimiter(10, time.Minute),
+		Fetch:   preview.Fetcher{UseCache: true},
 	}
 	r.POST("/api/preview", preview.Preview)
 	r.GET("/.well-known/dcp.json", handlers.ServeDCPDiscovery(cfg.PublicBaseURL))

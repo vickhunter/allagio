@@ -198,7 +198,7 @@ export const deviceSignIn = {
 export const rates = [
   { route: '/mcp', limit: '240 a minute', over: '429 rate limit exceeded' },
   { route: '/v1/mcp', limit: '240 a minute', over: '429' },
-  { route: 'POST /api/preview', limit: '10 a minute', over: '429 {"error":"rate limit exceeded"}' },
+  { route: 'POST /api/preview', limit: '10 a minute', over: '429 {"code":"rate_limited","error":"too many previews"}' },
   { route: 'POST /v1/revenue/preview', limit: '30 a minute', over: '429 preview rate limit exceeded' },
   { route: 'POST /v1/device/code and POST /v1/device/token', limit: '30 a minute', over: '429' },
   { route: 'POST /v1/agent-tokens and POST /v1/agent-accounts', limit: '8 a minute and 30 a day, shared', over: '429 {"error":"rate limit exceeded"}' },
@@ -215,7 +215,7 @@ export const errors = [
   { when: '403', see: 'wrong scope, a project key on a session-only route, blocked address, or origin not allowed' },
   { when: '404', see: 'unknown id' },
   { when: '422 hard check', see: '{check_id, check_text}: disclosure, rel_sponsored, claims_from_offer, copy_length (140), one_per_post, relevance_min, offer_live, revoke_path, cap' },
-  { when: 'Preview 422', see: 'fetch failed' },
+  { when: 'Preview 422', see: 'unreadable, or channel_unsupported for Instagram, LinkedIn, Pinterest, and TikTok' },
   { when: '409', see: '{reason, message}: window_expired, paused, not_failed, device_used, account_exists, not_approvable, not_undone, nothing_to_ack, offer_ineligible, offer_unavailable, placement_unavailable, receipt_mismatch, receipt_recorded, publisher_missing, restore_refused, one_per_post' },
   { when: 'Unknown 409 or 422', see: 'The server text, with a generic fallback' },
   { when: 'Device poll 400', see: 'authorization_pending, slow_down, expired, or access_denied' },
@@ -238,7 +238,7 @@ export const aloneToday = [
   },
   {
     title: 'Matching on English pages',
-    body: 'POST /api/preview takes {"url":"..."} and scores the fetched page text by lexical token overlap. The tokenizer drops English stopwords and strips the English suffixes ing, ed, and s. It writes nothing.',
+    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, url, and demo. channel is x, blog, youtube, or generic. image repeats image_url. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. It writes nothing.',
   },
   {
     title: 'Recording a sale and a refund',
