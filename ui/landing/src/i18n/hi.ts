@@ -108,7 +108,7 @@ export const hi: Messages = {
       '/mcp पर tools/list पढ़ें।',
     ],
     noSignIn: 'कोई साइन-इन लिंक नहीं।',
-    pathCaption: 'सैद्धांतिक सेटअप। इस पेज पर कोई टोकन जारी नहीं होता।',
+    pathCaption: 'No token is issued on this page.',
     pathAgent: 'आपका एजेंट',
     pathAgentNote: 'Allagio से पूछता है',
     pathBearer: 'मैन्युअल bearer',
@@ -170,7 +170,7 @@ export const hi: Messages = {
     link: 'पब्लिशर्स',
     placementCaption: 'प्लेसमेंट',
     placementBody: 'पोस्ट के मिलते हुए हिस्से के बाद।',
-    placementNote: 'सैद्धांतिक। आपकी साइट पर कोई लाइव प्लेसमेंट नहीं।',
+    placementNote: 'Not live on your site.',
   },
   compare: {
     heading: 'लेबल किए गए ऑफ़र के साथ और बिना',
@@ -235,7 +235,6 @@ export const hi: Messages = {
     approve: 'अपने प्लेसमेंट मंज़ूर करें',
     sponsored: 'प्रायोजित, Allagio के माध्यम से',
     unverified: 'असत्यापित',
-    demo: 'डेमो',
     postFallback: 'पोस्ट',
     notify: 'जब कोई मैच जुड़े तब मुझे सूचित करें',
     saved: 'इस ब्राउज़र में सहेजा गया।',
@@ -250,7 +249,7 @@ export const hi: Messages = {
       fallback: 'पोस्ट में',
     },
     errors: {
-      400: { message: 'यह पोस्ट URL जैसा नहीं लगता।', next: 'https://example.com/your-post जैसा कोई लिंक आज़माएँ।' },
+      400: { message: 'यह पोस्ट URL जैसा नहीं लगता।', next: 'Paste a full public http or https link.' },
       403: { message: 'वह पेज निजी है।', next: 'पोस्ट को सार्वजनिक करें या दूसरा लिंक चिपकाएँ' },
       422: { message: 'हम वह पेज नहीं पढ़ पाए।', next: 'पोस्ट को सार्वजनिक करें या दूसरा लिंक चिपकाएँ' },
       429: { message: 'बहुत अधिक कोशिशें।', next: 'एक मिनट रुकें, फिर दोबारा कोशिश करें।' },
@@ -325,7 +324,7 @@ export const hi: Messages = {
     ],
   },
   cta: {
-    eyebrow: 'बिक्री का उदाहरण · सैद्धांतिक',
+    eyebrow: 'See a full walkthrough',
     heading: `${example.price} की बिक्री पर ${example.commission} कमीशन में, पब्लिशर ${example.publisher} कमाता है।`,
     lead: 'शुरू करने के लिए अपने एजेंट को यह पंक्ति दें। इसे कॉपी करने से टोकन नहीं बनता।',
     primary: 'जॉइन लाइन पर वापस जाएँ',

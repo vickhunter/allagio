@@ -15,9 +15,11 @@ const emptyMock = {
   handle: '',
   title: '',
   body: '',
-  offer: 'The offer sits here.',
+  offer: '',
   meta: '',
 }
+
+export const offerSlotLabel = 'Offer slot'
 
 export const showcaseCopy = {
   tabsLabel: 'Channels',
@@ -50,6 +52,7 @@ export function sectionCopy() {
     showcaseCopy.slotHeading,
     showcaseCopy.slotBody,
     showcaseCopy.emptyPrompt,
+    offerSlotLabel,
     showcaseCopy.unsupported,
     showcaseCopy.unsupportedNext,
   ]
@@ -73,12 +76,13 @@ export function channelUnsupported(tab, url) {
   return unsupportedHosts.some((item) => host === item || host.endsWith(`.${item}`) || host.includes(item))
 }
 
-// The live endpoint prefixes a placement with "Sponsored —". The card shows the
-// offer, or the empty slot when the line is the generic partner sentence.
+// The live endpoint prefixes a placement with "Sponsored —". A named offer
+// keeps its line. An empty line or the generic partner sentence stays blank,
+// and the slot shows only its label.
 export function displayOfferLine(line) {
   const text = String(line || '').trim()
-  if (!text) return 'The offer sits here.'
+  if (!text) return ''
   const stripped = text.replace(/^sponsored\s*[·—:-]\s*/i, '').trim()
-  if (/\bpartners?\b/i.test(stripped) || !stripped) return 'The offer sits here.'
+  if (/\bpartners?\b/i.test(stripped) || !stripped) return ''
   return stripped
 }

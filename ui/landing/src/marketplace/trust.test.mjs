@@ -23,7 +23,9 @@ test('fixture shelf has every tier represented and verified is empty', () => {
   assert.equal(rows.some((row) => row.listing_trust === 'verified'), false)
   for (const row of rows) {
     if (row.commission_text) assert.doesNotMatch(row.commission_text, /\d/)
-    assert.match(row.product_name, /^Example /)
+    assert.equal(typeof row.product_name, 'string')
+    assert.ok(row.product_name.length > 0)
+    assert.equal(String(row.source_url || '').includes('example.com'), false)
   }
 })
 

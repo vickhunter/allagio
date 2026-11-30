@@ -89,7 +89,7 @@ function LivePanel() {
     <Card className="anim-fade relative bg-s1/95 [animation-delay:150ms]">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <p className="text-sm font-semibold">Digest · journalwithme.blog</p>
-        <button type="button" onClick={() => { setPaused((p) => !p); track('demo_pause') }} className="inline-flex min-h-11 min-w-11 items-center rounded-md px-2 font-mono text-[11px] uppercase text-t2 transition-colors duration-150 hover:bg-s2" aria-pressed={paused}>{paused ? 'Play' : 'Pause'} demo</button>
+        <button type="button" onClick={() => { setPaused((p) => !p); track('demo_pause') }} className="inline-flex min-h-11 min-w-11 items-center rounded-md px-2 font-mono text-[11px] uppercase text-t2 transition-colors duration-150 hover:bg-s2" aria-pressed={paused}>{paused ? 'Play' : 'Pause'} motion</button>
       </div>
       <div className="px-5 pb-2 pt-6">
         <div className="relative mx-6 h-10" aria-hidden="true">
@@ -110,7 +110,7 @@ function LivePanel() {
           <li key={s.k} aria-hidden="true" className="flex items-center gap-3 rounded-xl border border-dashed border-line px-4 py-3 text-sm"><span className="h-3 w-16 rounded bg-s2" /><span className="h-3 flex-1 rounded bg-s2/70" /></li>
         ))}
       </ul>
-      <p className="border-t border-line px-5 py-3 text-[12px] text-t2">Example data. Approved by policy: “Approve anything that passes the checks”.</p>
+      <p className="border-t border-line px-5 py-3 text-[12px] text-t2">Recorded steps. Approved by policy: “Approve anything that passes the checks”.</p>
     </Card>
   )
 }

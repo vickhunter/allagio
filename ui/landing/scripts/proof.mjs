@@ -168,7 +168,7 @@ async function showPreview(page, origin, route, fixture, width, summary, outDir,
     if (!hrefs.length || hrefs.some((href) => /\/v1\/go|[?&]via=/.test(href))) throw new Error('no-match suggested href ' + hrefs.join(','))
   } else {
     const copy = {
-      400: ["That doesn't look like a post URL.", 'Try one like https://example.com/your-post.'],
+      400: ["That doesn't look like a post URL.", 'Paste a full public http or https link.'],
       403: ['That page is private.', 'Make the post public or paste another link'],
       422: ["We couldn't read that page.", 'Make the post public or paste another link'],
       429: ['Too many tries.', 'Wait a minute, then try again.'],
@@ -209,7 +209,7 @@ async function walkPreview(browser, origin, width, summary, outDir) {
   await page.getByLabel('Paste a post URL').fill('notaurl')
   await page.getByRole('button', { name: 'Preview this post' }).click()
   await page.getByText("That doesn't look like a post URL.", { exact: true }).waitFor()
-  await page.getByText('Try one like https://example.com/your-post.', { exact: true }).waitFor()
+  await page.getByText('Paste a full public http or https link.', { exact: true }).waitFor()
   if (posts.count !== 0) throw new Error('invalid URL called /api/preview')
   for (const route of ['/', '/publishers/setup']) {
     for (const fixture of ['success', 'nomatch', '400', '403', '422', '429']) {

@@ -23,7 +23,7 @@ const afterBar = {
 export const previewErrors = {
   400: {
     message: "That doesn't look like a post URL.",
-    next: 'Try one like https://example.com/your-post.',
+    next: 'Paste a full public http or https link.',
   },
   403: {
     message: 'That page is private.',
@@ -87,7 +87,7 @@ export const samplePreview = {
     name: 'Field Notes',
     summary: 'A pocket notebook for the habit.',
     category: 'notes',
-    website_url: 'https://example.com/notes',
+    website_url: 'https://notes.test/pocket',
     relevance: 80,
     reason: 'Product topics overlap this content.',
     commission_type: 'percentage',

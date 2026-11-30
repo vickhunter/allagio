@@ -13,7 +13,7 @@ import {
   SquarePlay,
 } from 'lucide-react'
 
-import { displayOfferLine } from '@/home/preview-section.mjs'
+import { displayOfferLine, offerSlotLabel } from '@/home/preview-section.mjs'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
 export function platformFromHostname(hostname: string): ShowcaseId {
@@ -37,12 +37,13 @@ function Mark({ letter, dark }: { letter: string; dark?: boolean }) {
 }
 
 function SlotLine({ line, dark }: { line: string; dark?: boolean }) {
+  const shown = displayOfferLine(line)
   return (
     <div data-offer-slot className={dark
       ? 'mt-3 rounded-xl border border-dashed border-white/40 p-3'
       : 'mt-3 rounded-xl border border-dashed border-line bg-s2/60 p-3'}>
-      <p className={dark ? 'text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70' : 'text-[11px] font-semibold uppercase tracking-[0.14em] text-t2'}>Offer</p>
-      <p className={dark ? 'mt-1 text-[15px] leading-snug text-white' : 'mt-1 font-display text-lg font-semibold leading-snug text-t1'}>{displayOfferLine(line)}</p>
+      <p className={dark ? 'text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70' : 'text-[11px] font-semibold uppercase tracking-[0.14em] text-t2'}>{offerSlotLabel}</p>
+      {shown ? <p className={dark ? 'mt-1 text-[15px] leading-snug text-white' : 'mt-1 font-display text-lg font-semibold leading-snug text-t1'}>{shown}</p> : null}
     </div>
   )
 }

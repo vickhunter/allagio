@@ -9,7 +9,7 @@ export const fixtureSummary = offer.summary
 export const fixtureCommission = `${offer.commission_value}% commission`
 export const fixtureSlot = slotLabel(samplePreview.slot)
 
-export const deskLabel = 'Illustrative example'
+export const deskLabel = 'On the test host'
 export const deskWorks = 'Works today. Affiliate placement. Not verified end to end.'
 export const deskComing = 'Works today. Your agent can ask for offers that fit a post; it does not write the post.'
 export const deskOffer = `${offer.name}. ${offer.summary} ${offer.commission_value}% commission.`

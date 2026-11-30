@@ -91,4 +91,4 @@ export const youPageLead = 'This page is not a signup form. It is the limits, th
 
 export const receiptExample = 'Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.'
 
-export const receiptLabel = 'Example wording. Not a live agreement.'
+export const receiptLabel = 'Not a live agreement.'

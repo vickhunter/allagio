@@ -17,6 +17,7 @@ const bannedPlaceholders = [
   'Post title',
   'Issue title',
   'Episode title',
+  'The offer sits here.',
   "'Author'",
   '"Author"',
 ]
@@ -42,9 +43,9 @@ test('preview section copy allows the disclosure and fails partner, official, op
   }
 })
 
-test('a generic partner sentence becomes the empty slot, and a named offer keeps its name', () => {
-  assert.equal(displayOfferLine(''), 'The offer sits here.')
-  assert.equal(displayOfferLine('Sponsored — a partner whose product fits this post would take this line.'), 'The offer sits here.')
+test('a generic partner sentence stays blank, and a named offer keeps its name', () => {
+  assert.equal(displayOfferLine(''), '')
+  assert.equal(displayOfferLine('Sponsored — a partner whose product fits this post would take this line.'), '')
   assert.equal(displayOfferLine('Sponsored — Field Notes: a pocket notebook.'), 'Field Notes: a pocket notebook.')
 })
 
@@ -56,7 +57,7 @@ test('placeholder authors, captions, and titles do not return', () => {
     assert.equal(platform.mock.title, '')
     assert.equal(platform.mock.body, '')
     assert.equal(platform.mock.meta, '')
-    assert.equal(platform.mock.offer, 'The offer sits here.')
+    assert.equal(platform.mock.offer, '')
   }
   for (const path of sourceFiles(srcRoot)) {
     const text = readFileSync(path, 'utf8')

@@ -108,7 +108,7 @@ export const fr: Messages = {
       'Lisez tools/list sur /mcp.',
     ],
     noSignIn: 'Pas de lien de connexion.',
-    pathCaption: 'Configuration conceptuelle. Cette page n’émet aucun token.',
+    pathCaption: 'No token is issued on this page.',
     pathAgent: 'Votre agent',
     pathAgentNote: 'interroge Allagio',
     pathBearer: 'Bearer manuel',
@@ -170,7 +170,7 @@ export const fr: Messages = {
     link: 'Pour les créateurs',
     placementCaption: 'Emplacement',
     placementBody: 'Après le passage correspondant d’une publication.',
-    placementNote: 'Conceptuel. Pas un vrai emplacement sur votre site.',
+    placementNote: 'Not live on your site.',
   },
   compare: {
     heading: 'Avec et sans offre étiquetée',
@@ -235,7 +235,6 @@ export const fr: Messages = {
     approve: 'Approuver vos placements',
     sponsored: 'Sponsorisé, via Allagio',
     unverified: 'Non vérifié',
-    demo: 'Démo',
     postFallback: 'Publication',
     notify: 'M’avertir quand une correspondance arrive',
     saved: 'Enregistré dans ce navigateur.',
@@ -250,7 +249,7 @@ export const fr: Messages = {
       fallback: 'Dans la publication',
     },
     errors: {
-      400: { message: 'Ça ne ressemble pas à l’URL d’une publication.', next: 'Essayez un lien comme https://example.com/your-post.' },
+      400: { message: 'Ça ne ressemble pas à l’URL d’une publication.', next: 'Paste a full public http or https link.' },
       403: { message: 'Cette page est privée.', next: 'rendez la publication publique ou collez un autre lien' },
       422: { message: 'Nous n’avons pas pu lire cette page.', next: 'rendez la publication publique ou collez un autre lien' },
       429: { message: 'Trop de tentatives.', next: 'attendez une minute, puis réessayez.' },
@@ -325,7 +324,7 @@ export const fr: Messages = {
     ],
   },
   cta: {
-    eyebrow: 'Exemple de vente · conceptuel',
+    eyebrow: 'See a full walkthrough',
     heading: `Sur une vente de ${example.price} avec ${example.commission} de commission, l’éditeur gagne ${example.publisher}.`,
     lead: 'Donnez la ligne à votre agent pour commencer. La copier ne crée aucun token.',
     primary: 'Retour à la ligne d’adhésion',

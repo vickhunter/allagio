@@ -27,7 +27,7 @@ type DealExample = {
   }
 }
 
-const label = 'Illustrative, test mode, not legal advice.'
+const label = 'Test mode. Not legal advice.'
 
 function example(slug: string, file: string) {
   const schema = catalog.schemas.find((item) => item.version === '0.4' && item.slug === slug)
@@ -116,7 +116,7 @@ export function ManyPage({ hostLine }: { hostLine: string }) {
       <p className="mt-4 text-lg leading-8">ORP 0.4 adds seats. A valid 0.3 message stays valid. A plain 0.3 deal is still two parties. {hostLine} {noMoney}</p>
       <p className="mt-3 text-sm text-t2">{label}</p>
       <h2 className="h-display mt-10 text-2xl">Three parties</h2>
-      <p className="mt-3 text-[16px] leading-7 text-t2">The referral example is three required seats. The deal state in the file is {chain.body.state}. All three are signed.</p>
+      <p className="mt-3 text-[16px] leading-7 text-t2">The referral file has three required seats. The deal state in the file is {chain.body.state}. All three are signed.</p>
       <svg viewBox="0 0 720 180" role="img" aria-labelledby="chain-title chain-desc" className="mt-4 aspect-[720/180] h-auto w-full max-w-3xl">
         <title id="chain-title">Three-party referral chain</title>
         <desc id="chain-desc">{desc}</desc>

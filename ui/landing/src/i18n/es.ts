@@ -108,7 +108,7 @@ export const es: Messages = {
       'Lee tools/list en /mcp.',
     ],
     noSignIn: 'Sin enlace de inicio de sesión.',
-    pathCaption: 'Configuración conceptual. Esta página no emite ningún token.',
+    pathCaption: 'No token is issued on this page.',
     pathAgent: 'Tu agente',
     pathAgentNote: 'le pregunta a Allagio',
     pathBearer: 'Bearer manual',
@@ -170,7 +170,7 @@ export const es: Messages = {
     link: 'Para creadores',
     placementCaption: 'Colocación',
     placementBody: 'Tras la parte coincidente de una publicación.',
-    placementNote: 'Conceptual. No es una colocación real en tu sitio.',
+    placementNote: 'Not live on your site.',
   },
   compare: {
     heading: 'Con y sin una oferta etiquetada',
@@ -235,7 +235,6 @@ export const es: Messages = {
     approve: 'Aprobar tus colocaciones',
     sponsored: 'Patrocinado, vía Allagio',
     unverified: 'Sin verificar',
-    demo: 'Demostración',
     postFallback: 'Publicación',
     notify: 'Avísame cuando haya una coincidencia',
     saved: 'Guardado en este navegador.',
@@ -250,7 +249,7 @@ export const es: Messages = {
       fallback: 'En la publicación',
     },
     errors: {
-      400: { message: 'Eso no parece la URL de una publicación.', next: 'Prueba un enlace como https://example.com/your-post.' },
+      400: { message: 'Eso no parece la URL de una publicación.', next: 'Paste a full public http or https link.' },
       403: { message: 'Esa página es privada.', next: 'haz la publicación pública o pega otro enlace' },
       422: { message: 'No pudimos leer esa página.', next: 'haz la publicación pública o pega otro enlace' },
       429: { message: 'Demasiados intentos.', next: 'espera un minuto e inténtalo de nuevo.' },
@@ -325,7 +324,7 @@ export const es: Messages = {
     ],
   },
   cta: {
-    eyebrow: 'Ejemplo de venta · solo conceptual',
+    eyebrow: 'See a full walkthrough',
     heading: `En una venta de ${example.price} con ${example.commission} de comisión, el publisher gana ${example.publisher}.`,
     lead: 'Dale la línea a tu agente para empezar. Copiarla no crea ningún token.',
     primary: 'Volver a la línea de unión',

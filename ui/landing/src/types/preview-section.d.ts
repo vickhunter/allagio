@@ -23,5 +23,6 @@ declare module '@/home/preview-section.mjs' {
   export function sectionCopy(): string
   export function sectionFailsCopyLint(text: string): boolean
   export function channelUnsupported(tab: string, url: string): boolean
+  export const offerSlotLabel: string
   export function displayOfferLine(line: string): string
 }

@@ -6,7 +6,7 @@ import { example } from '@/content'
 // plus a slow step highlight that walks the tiles in order (feature-slideshow idea, rebuilt by hand).
 // Reduced motion or "Pause motion": everything visible and static, no highlight walk.
 const steps = [
-  { n: 1, icon: Package, tone: 'maker', title: 'A maker adds a product', body: `They describe what they sell and set a commission, for example ${example.commission} of each sale.` },
+  { n: 1, icon: Package, tone: 'maker', title: 'A maker adds a product', body: `They describe what they sell and set a commission of ${example.commission} of each sale.` },
   { n: 2, icon: Bot, tone: 'setup', title: 'An agent checks the fit', body: 'It reads the product and the publisher’s posts, finds a post where the product really fits, and runs the checks.' },
   { n: 3, icon: PanelTop, tone: 'pub', title: 'One labelled box in a matching post', body: 'Their site shows one offer box, clearly marked as sponsored, inside that post.' },
   { n: 4, icon: ShoppingCart, tone: 'pub', title: 'A reader buys', body: 'A reader clicks the box and buys the product on the maker’s own site.' },

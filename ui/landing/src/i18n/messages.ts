@@ -181,7 +181,6 @@ export interface Messages {
     approve: string
     sponsored: string
     unverified: string
-    demo: string
     postFallback: string
     notify: string
     saved: string

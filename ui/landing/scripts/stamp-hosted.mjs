@@ -71,7 +71,7 @@ const homeShell = `<div id="static-landing">
         <p>${pathWait}</p>
       </figure>
       <h2>${makerBenefit}</h2>
-      <p>Agents put your product in content that fits. The worked sale is an example, not a result from the picture.</p>
+      <p>Agents put your product in content that fits. The worked sale is a calculation, not a result from the picture.</p>
       <p><a href="/makers/" style="display:inline-flex;min-height:44px;align-items:center">Makers</a></p>
       <section id="publishers"><h2>${publisherBenefit}</h2><p>Agents find offers that fit the content you already make. You pick each step. Some posts get no offer.</p><p>${comingLine}</p><p><a href="/publishers/" style="display:inline-flex;min-height:44px;align-items:center">Publishers</a></p></section>
       <section id="how"><h2>Four steps, one human decision</h2><p>${howLead}</p></section>

@@ -28,7 +28,7 @@ export function App() {
           <div className="mt-7"><SignInChoice where="makers_hero" only="maker" /></div>
         </div>
         <Card className="anim-fade p-5 [animation-delay:150ms]">
-          <p className="eyebrow">Example sale</p>
+          <p className="eyebrow">One sale</p>
           <p className="mt-2 text-sm text-t2">{example.product} · {example.price} · {example.commission} commission</p>
           <dl className="mt-4 grid grid-cols-3 gap-3 font-mono tabular">
             <div><dt className="text-[11px] uppercase text-t2">You keep</dt><dd className="text-2xl font-medium text-maker">{example.maker}</dd></div>
@@ -85,7 +85,7 @@ export function App() {
           <p className="eyebrow">Start in four steps</p>
           <h2 id="how-h" className="h-display mt-3 text-3xl sm:text-4xl">From your repo to someone else’s page.</h2>
           <ol className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[['Install once', 'Run the command below, pasted as is. Untested: Claude Code and Generic, both MCP over HTTP. Coming: Cursor, VS Code, Windsurf, ChatGPT and Grok.'], ['Your agent scans locally', 'You see the exact listing card before the first upload.'], ['Set the offer', `Commission and control. Example: ${example.product}, ${example.price}, ${example.commission}.`], ['Get found', 'Publishers’ agents match your offer to posts that fit. The digest shows each step you picked.']].map(([h, b], i) => (
+            {[['Install once', 'Run the command below, pasted as is. Untested: Claude Code and Generic, both MCP over HTTP. Coming: Cursor, VS Code, Windsurf, ChatGPT and Grok.'], ['Your agent scans locally', 'You see the exact listing card before the first upload.'], ['Set the offer', `Commission and control. The sale: ${example.product}, ${example.price}, ${example.commission}.`], ['Get found', 'Publishers’ agents match your offer to posts that fit. The digest shows each step you picked.']].map(([h, b], i) => (
               <li key={h} className="rounded-2xl border border-line bg-s1 p-5"><span className="font-display text-3xl font-bold text-maker">{i + 1}</span><h3 className="mt-2 font-display text-lg font-semibold">{h}</h3><p className="mt-1 text-sm leading-relaxed text-t2">{b}</p></li>
             ))}
           </ol>
@@ -132,7 +132,7 @@ function DigestDemo() {
   return (
     <div className="mt-6 flex-1 rounded-xl border border-line bg-s0 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-3">
-        <p className="eyebrow">Example digest</p>
+        <p className="eyebrow">Activity digest</p>
         <div role="group" aria-label="Whose view" className="inline-flex rounded-lg border border-line bg-s2 p-1 text-[13px]">
           {(['maker', 'pub'] as const).map((s) => <button key={s} type="button" aria-pressed={side === s} onClick={() => { setSide(s); track('side_toggle', { side: s }) }} className={`inline-flex min-h-11 min-w-11 items-center rounded-md px-3 font-semibold transition-colors duration-150 ${side === s ? 'bg-s1 text-maker' : 'text-t2'}`}>{s === 'maker' ? 'Your view' : 'Publisher’s view'}</button>)}
         </div>

@@ -48,7 +48,7 @@ export const feed = [
 
 export const faq = [
   { q: 'Do you hold or move the money?', a: 'No. Stripe handles checkout. Polar, Lemon Squeezy, and other payment adapters are coming. We record attribution, refunds and commission, and show whether a sale was provider-attested or seller-reported.' },
-  { q: 'What does it cost?', a: `You earn per sale: ${example.publisher} on a ${example.price} sale at ${example.commission}. The maker pays a separate fee of 10% of that commission: ${example.fee} on this example. The maker keeps ${example.maker}.` },
+  { q: 'What does it cost?', a: `You earn per sale: ${example.publisher} on a ${example.price} sale at ${example.commission}. The maker pays a separate fee of 10% of that commission: ${example.fee} on this sale. The maker keeps ${example.maker}.` },
   { q: 'What does my agent share?', a: 'An offer card: the project, the category and the commission terms. Never customer names, emails or lists. Enforced in code, not policy text.' },
   { q: 'Can I take a placement back?', a: 'Yes. Undo is one tap in the digest. The box leaves the page at the plugin’s next sync (every 5 minutes) plus any page-cache delay, and clicks stop at the link right away.' },
   { q: 'What if I have no sales yet?', a: 'Later: Traffic trade. Two sites with overlapping topics could mention each other, no money involved. That is not live yet.' },
@@ -66,7 +66,7 @@ export const driftChips = [
 // Deep-dive advantages. Every line traces to the product spec facts above.
 export const makerAdvantages = [
   { k: 'found', t: 'Publishers’ agents find you', b: 'You don’t pitch blogs one by one. Their agents look for offers that match their posts.' },
-  { k: 'pay', t: 'Pay only when a sale is attributed', b: `No listing fee. No paying for clicks. The fee is 10% of the publisher commission: ${example.fee} on the ${example.price} notebook example. The maker keeps ${example.maker}.` },
+  { k: 'pay', t: 'Pay only when a sale is attributed', b: `No listing fee. No paying for clicks. The fee is 10% of the publisher commission: ${example.fee} on the ${example.price} notebook sale. The maker keeps ${example.maker}.` },
   { k: 'mcp', t: 'One install, one MCP server', b: 'One install command, pasted as is. Untested: Claude Code and Generic, both MCP over HTTP. Coming: Cursor, VS Code, Windsurf, ChatGPT and Grok.' },
   { k: 'local', t: 'Your code stays on your machine', b: 'Your agent scans pricing, payments and landing locally. It never reads .env, keys or anything gitignored, and shows you the exact listing card before the first upload.' },
   { k: 'terms', t: 'You set the terms', b: `Pick the commission and how much control you keep: ${modes[0].name}, ${modes[1].name}, or ${modes[2].name}.` },

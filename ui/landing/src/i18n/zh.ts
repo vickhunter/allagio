@@ -108,7 +108,7 @@ export const zh: Messages = {
       '读取 /mcp 上的 tools/list。',
     ],
     noSignIn: '没有登录链接。',
-    pathCaption: '示意设置流程。此页面不签发任何令牌。',
+    pathCaption: 'No token is issued on this page.',
     pathAgent: '你的代理',
     pathAgentNote: '向 Allagio 询问',
     pathBearer: '手动 bearer',
@@ -170,7 +170,7 @@ export const zh: Messages = {
     link: '创作者',
     placementCaption: '投放位置',
     placementBody: '位于文章中匹配的段落之后。',
-    placementNote: '示意图。不是你站点上的真实投放。',
+    placementNote: 'Not live on your site.',
   },
   compare: {
     heading: '有和没有带标签报价的对比',
@@ -235,7 +235,6 @@ export const zh: Messages = {
     approve: '批准你的投放',
     sponsored: '赞助内容，来自 Allagio',
     unverified: '未验证',
-    demo: '演示',
     postFallback: '帖子',
     notify: '有匹配加入时通知我',
     saved: '已保存在此浏览器。',
@@ -250,7 +249,7 @@ export const zh: Messages = {
       fallback: '在帖子中',
     },
     errors: {
-      400: { message: '这看起来不像帖子 URL。', next: '试试类似 https://example.com/your-post 的链接。' },
+      400: { message: '这看起来不像帖子 URL。', next: 'Paste a full public http or https link.' },
       403: { message: '这个页面是私密的。', next: '把帖子设为公开，或粘贴另一个链接' },
       422: { message: '我们无法读取这个页面。', next: '把帖子设为公开，或粘贴另一个链接' },
       429: { message: '尝试次数过多。', next: '稍等片刻再试。' },
@@ -325,7 +324,7 @@ export const zh: Messages = {
     ],
   },
   cta: {
-    eyebrow: '成交示例 · 仅示意',
+    eyebrow: 'See a full walkthrough',
     heading: `一笔 ${example.price} 的成交、佣金 ${example.commission}，发布者可得 ${example.publisher}。`,
     lead: '把那行指令交给你的代理即可开始。复制它不会创建令牌。',
     primary: '回到加入指令',

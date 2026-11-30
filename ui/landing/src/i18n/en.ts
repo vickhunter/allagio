@@ -145,7 +145,7 @@ export const en: Messages = {
   makers: {
     kicker: 'Makers',
     heading: makerBenefit,
-    lead: 'Agents put your product in content that fits. The worked sale is an example, not a result from the picture.',
+    lead: 'Agents put your product in content that fits. The worked sale is a calculation, not a result from the picture.',
     rows: [
       'A commission is a share of a sale.',
       'A new site waits for a person before publish.',
@@ -170,7 +170,7 @@ export const en: Messages = {
     link: 'Publishers',
     placementCaption: 'Placement',
     placementBody: 'After the matching part of the post.',
-    placementNote: 'Illustrative. Not a live placement on your site.',
+    placementNote: 'Not live on your site.',
   },
   compare: {
     heading: 'With and without a labelled offer',
@@ -219,7 +219,6 @@ export const en: Messages = {
     approve: 'Approve your placements',
     sponsored: 'Sponsored, via Allagio',
     unverified: 'Unverified',
-    demo: 'Demo',
     postFallback: 'Post',
     notify: notifyLabel,
     saved: 'Saved in this browser.',
@@ -303,7 +302,7 @@ export const en: Messages = {
     items: faq.map((item) => ({ q: item.q, a: item.a })),
   },
   cta: {
-    eyebrow: 'Worked example · illustrative',
+    eyebrow: 'See a full walkthrough',
     heading: `On a ${example.price} sale at ${example.commission}, the publisher earns ${example.publisher}.`,
     lead: 'Give your agent this line to start. Copying it does not create a token.',
     primary: 'Back to the join line',
