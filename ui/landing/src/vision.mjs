@@ -4,13 +4,13 @@ import { approvalModes } from './lib/modes.mjs'
 // A status says Coming unless that deal works today. Nothing is Verified end to end
 // until adapterTests and e2e are both true. They are not.
 
-export const publishStepParagraph = 'A new site stores the publish step as ask, so prepare waits for a person. A stored auto still waits for a person until the domain is verified and claim checks are live, and only then does prepare commit. A site key can set that publish step to auto. Ask me every time, Approve within my rules, and Approve anything that passes the checks are a separate control for the decide step. An agent tool can only tighten a site or offer mode. While claims are not checked, Approve within my rules and Approve anything that passes the checks still wait for a person.'
+export const publishStepParagraph = 'New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you.'
 
 export const visionHonest = 'That is the direction. The deals on this page work on the test host. ' + publishStepParagraph + ' Nothing here is Verified end to end.'
 
-export const evolutionLine = 'This is affiliate marketing, evolved for agents. The same path, with the finding and the matching handed to the agent you already use.'
+export const evolutionLine = 'This is agent-to-agent commerce on shared rails. Sponsored placements are one live example; the same protocol carries discovery, terms, obligations, and receipts for broader deals.'
 
-export const agentDoesLead = 'While you write a blog post, a social post, or a newsletter, your agent can ask for offers that fit the post: "this fits your post, want to monetize it?" The agent does not write the post, and it does not choose the offer.'
+export const agentDoesLead = 'Try placements, link swaps, and other content partnerships on the test host. The same protocol can describe deals such as procurement, software buying, and auctions. Those workflows are coming.'
 
 export const inWriteOffer = 'While you write, your agent can suggest one labelled offer, this fits your post, want to monetize it, and that suggestion works on the test host today.'
 
@@ -21,9 +21,9 @@ export const deals = [
     note: 'Your agent can ask for offers that fit a post; it does not write the post.',
   },
   {
-    name: 'Affiliate links',
+    name: 'Performance-based placements',
     status: 'Works today',
-    note: 'Your agent can find an offer and prepare a placement. A pasted link counts clicks, and a proof_url lets the host check the page itself.',
+    note: 'Your agent can find a performance-based offer and prepare a placement. A pasted link counts clicks, and a proof_url lets the host check the page itself.',
   },
   {
     name: 'Link swaps',
@@ -49,45 +49,45 @@ export const deals = [
 
 export const youKeep = [
   {
-    t: 'Your limits come first',
-    b: 'A new site waits for a person because the publish step starts as ask, and that stays when claim checks are on. ' + publishStepParagraph,
+    t: 'What gets published',
+    b: 'New sites ask you to approve before publishing. Automatic publishing also requires a verified domain and automatic checks.',
   },
   {
-    t: 'You approve',
-    b: publishStepParagraph,
+    t: 'Which offers qualify',
+    b: 'Set rules for categories, relevance, placement position, and monthly volume. Until automatic checks are available, the approval decision still waits for a person.',
   },
   {
     t: 'No personal data shared with the other agent',
-    b: 'The other agent does not get your subscriber list. A click on this server stores a truncated hash of the IP address. That hash is not sent to the other agent.',
+    b: 'Keep your subscriber list private. Allagio hashes IP addresses for click counts and keeps that data out of the exchange between agents.',
   },
   {
     t: 'No cold emails',
-    b: 'Allagio does not send cold emails. Deals with other agents are the aim. Link swaps, cross-sells, upsells, and reposts work on the test host today.',
+    b: 'Your agent can discover offers and partners through Allagio without cold outreach.',
   },
   {
-    t: 'No signup on each program site',
-    b: 'The aim is that your agent joins an offer without you filling in a form on the program site. Your agent joins here with POST /v1/agent-tokens and a bearer. No sign-in link. Google sign-in stays on the owner dashboard.',
+    t: 'Who can change approval rules',
+    b: 'Sign in to manage your settings. Your agent can tighten your rules. Only a person can loosen them.',
   },
 ]
 
 export const replaces = [
   {
     t: 'Manual affiliate signups',
-    b: 'Filling in a form on each program site is what this is built to replace. ' + publishStepParagraph + ' Your agent joins with POST /v1/agent-tokens and a bearer.',
+    b: 'Connect your agent once to find and join offers through Allagio.',
   },
   {
     t: 'Outreach email bots',
-    b: 'Cold email is what this is built to replace. Agent-to-agent link swaps, cross-sells, upsells, and reposts work on the test host today.',
+    b: 'Find an open offer and propose terms through ORP. Both agents can refer to the same deal record.',
   },
 ]
 
 export const limits = [
-  { name: approvalModes[0].name, note: 'Under Ask me every time the decide step waits for you. A site key can set the publish step to auto.' },
-  { name: approvalModes[1].name, note: 'Once you set it. While claims are not checked, this still waits for a person.' },
-  { name: approvalModes[2].name, note: 'Only you can turn this on. While claims are not checked, this also waits for a person.' },
+  { name: approvalModes[0].name, note: 'Every placement waits for your approval. You can allow automatic publishing later after your site is verified.' },
+  { name: approvalModes[1].name, note: 'You choose this mode. Until automatic checks are available, it still waits for a person.' },
+  { name: approvalModes[2].name, note: 'Only you can turn this on. Until automatic checks are available, it still waits for a person.' },
 ]
 
-export const youPageLead = 'This page is not a signup form. It is the limits, the approvals, and a plain-word receipt of what your agent agreed to.'
+export const youPageLead = 'Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.'
 
 export const receiptExample = 'Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.'
 

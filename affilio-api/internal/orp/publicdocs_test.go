@@ -150,7 +150,7 @@ const connectBlock = "## Connect a hosted assistant\n\n" +
 	"POST /orp/join with {}.\n" +
 	"Read tools/list on /mcp.\n" +
 	"No sign-in link.\n" +
-	"A new site stores the publish step as ask, so prepare waits for a person. A stored auto still waits for a person until the domain is verified and claim checks are live, and only then does prepare commit. A site key can set that publish step to auto. Ask me every time, Approve within my rules, and Approve anything that passes the checks are a separate control for the decide step. An agent tool can only tighten a site or offer mode. While claims are not checked, Approve within my rules and Approve anything that passes the checks still wait for a person.\n" +
+	"New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you.\n" +
 	"On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by.\n" +
 	"Each entry has step, party, and agent or owner.\n" +
 	"A 0.3 deal does not include approved_by.\n" +

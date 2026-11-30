@@ -149,7 +149,7 @@ func TestColdAgentEntrance(t *testing.T) {
 
 	you := httptest.NewRecorder()
 	r.ServeHTTP(you, httptest.NewRequest(http.MethodGet, "/you.md", nil))
-	if you.Code != http.StatusOK || !strings.Contains(you.Header().Get("Content-Type"), "text/markdown") || !strings.Contains(you.Body.String(), "## Connect a hosted assistant") || !strings.Contains(you.Body.String(), "Your limits, your approvals, a receipt in plain words.") {
+	if you.Code != http.StatusOK || !strings.Contains(you.Header().Get("Content-Type"), "text/markdown") || !strings.Contains(you.Body.String(), "## Connect a hosted assistant") || !strings.Contains(you.Body.String(), "Decide what your agent may do.") {
 		t.Fatalf("you.md %d %q %s", you.Code, you.Header().Get("Content-Type"), you.Body.String())
 	}
 	assertPublicDocHeaders(t, you)

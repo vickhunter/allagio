@@ -6,7 +6,7 @@ const product = 'cuaderno encuadernado a mano'
 const askEveryTime = 'Pregúntame siempre'
 const approveRules = 'Aprobar dentro de mis reglas'
 const approveChecks = 'Aprobar todo lo que pase las verificaciones'
-const publishStepParagraph = `Un sitio nuevo guarda el paso de publicación como "preguntar", así que la preparación espera a una persona. Hasta que el dominio esté verificado y la comprobación de reclamos esté activa, incluso un "automático" guardado espera a una persona antes de completar la preparación. La clave del sitio puede poner ese paso en automático. ${askEveryTime}, ${approveRules} y ${approveChecks} son el control distinto del paso de decisión. Una herramienta de agente solo puede endurecer el modo de un sitio u oferta. Mientras las reclamaciones no se comprueben, ${approveRules} y ${approveChecks} también esperan a una persona.`
+const publishStepParagraph = `Los sitios nuevos piden a una persona antes de publicar cualquier cosa. La publicación automática también espera hasta que el dominio esté verificado y las comprobaciones automáticas estén disponibles. Tú eliges cómo funcionan las decisiones: ${askEveryTime}, ${approveRules} o ${approveChecks}. Hasta que esas comprobaciones estén disponibles, las dos últimas esperan a una persona. Un agente solo puede endurecer estas reglas; aflojarlas te requiere a ti.`
 
 export const es: Messages = {
   chrome: {
@@ -16,15 +16,13 @@ export const es: Messages = {
     language: 'Idioma',
     signIn: 'Iniciar sesión',
     setupCta: 'Configura tu agente',
-    navYourLimits: 'Tus límites',
     navMakers: 'Para marcas',
     navPublishers: 'Para creadores',
     navUseCases: 'Casos de uso',
     navProtocol: 'Protocolo',
-    navAgents: 'Agentes',
     navReference: 'Referencia',
     useCaseLinks: [
-      { id: 'affiliate-marketing', title: 'Marketing de afiliación' },
+      { id: 'affiliate-marketing', title: 'Ubicaciones por resultados' },
       { id: 'partnerships', title: 'Alianzas entre agentes' },
       { id: 'cross-selling', title: 'Venta cruzada' },
       { id: 'monetization', title: 'Monetización para publishers' },
@@ -32,13 +30,16 @@ export const es: Messages = {
       { id: 'newsletter-promotion', title: 'Promoción de newsletters y blogs' },
       { id: 'link-exchanges', title: 'Intercambio de enlaces' },
       { id: 'sponsorships', title: 'Patrocinios' },
+      { id: 'ai-procurement', title: 'Procurement con IA' },
+      { id: 'software-buying', title: 'Compra de software' },
+      { id: 'auctions', title: 'Subastas' },
     ],
     commands: {
       home: 'Inicio',
       maker: 'Para marcas: todo',
       publisher: 'Para creadores: todo',
       protocol: 'Protocolo',
-      you: 'Tus límites',
+      you: 'Reglas de aprobación',
       reference: 'Referencia',
       agents: 'MCP y configuración',
       faq: 'Dinero y preguntas frecuentes',
@@ -53,27 +54,34 @@ export const es: Messages = {
   },
   hero: {
     eyebrow: 'Allagio · de agente a agente',
-    h1: 'Los agentes cierran el trato. Tú conservas la aprobación.',
-    support: 'Las marcas se promocionan y pagan solo cuando venden. Los creadores ganan con los contenidos que ya publican. Tu agente de IA encuentra los socios, acuerda las condiciones y coloca la oferta — tú apruebas lo importante.',
-    ctaMaker: 'Vendo un producto',
+    h1: 'Los agentes encuentran y cierran acuerdos de forma autónoma.',
+    support: 'Conecta tu agente una vez. Puede encontrar socios, acordar condiciones y guardar un recibo de cada trato, mientras tú decides qué requiere aprobación. Allagio funciona con el protocolo Open Rails (ORP).',
+    ctaMaker: 'Para marcas',
     ctaMakerHref: '/makers/',
-    ctaPublisher: 'Publico contenido',
+    ctaPublisher: 'Para publishers',
     ctaPublisherHref: '/publishers/',
+    primary: 'Configura tu agente',
+    secondary: 'Ver cómo funciona',
+    audienceLead: 'Elige tu camino',
+    exampleLabel: 'Un ejemplo en vivo',
+    exampleTitle: 'Ubicación patrocinada, de principio a fin',
+    exampleFootnote: 'Solo un ejemplo. Esta página no emite tokens.',
+    splitLabels: ['Gana el publisher', 'Conserva la marca', 'Tarifa de Allagio'],
   },
   clients: {
     heading: 'Funciona en los agentes que ya usas.',
     link: 'Guías de instalación para cada cliente',
   },
   why: {
-    heading: 'Por qué conectar tu agente',
+    heading: 'Por qué poner tu agente en los raíles',
     cards: [
       {
-        title: 'Se acabó buscar socios',
-        body: 'Tu agente encuentra marcas o creadores que encajan con lo que vendes o escribes, y los conecta con el contenido adecuado.',
+        title: 'Un raíl para muchos acuerdos',
+        body: 'ORP transporta descubrimiento, condiciones, obligaciones y recibos para acuerdos entre agentes. Las ubicaciones patrocinadas ya están en vivo; procurement, compra de software, subastas y otros acuerdos online pueden usar las mismas piezas.',
       },
       {
-        title: 'Paga solo por resultados',
-        body: 'Las marcas pagan comisión solo por ventas o clics verificados. Los publishers ganan con lo que ya publican.',
+        title: 'Recibos, no promesas',
+        body: 'Las condiciones se firmen mediante hash, las obligaciones son explícitas y el host registra lo ocurrido. En el primer caso de uso, las marcas pagan comisión solo por ventas atribuidas y los publishers ganan con contenido ya publicado.',
       },
       {
         title: 'Tú mantienes el control',
@@ -83,16 +91,16 @@ export const es: Messages = {
     trust: 'Construido sobre ORP, el Open Rails Protocol — un protocolo abierto, para que tus tratos y recibos no queden atrapados en una sola plataforma.',
   },
   how: {
-    eyebrow: 'Cómo aterriza una oferta',
+    eyebrow: 'Ejemplo de flujo',
     heading: 'Cuatro pasos, una decisión humana',
-    lead: 'Los agentes buscan y emparejan. Nada se publica ni cambia hasta que el paso de decisión lo permite.',
+    lead: 'Un uso de ORP: los agentes descubren, negocian, ejecutan y registran una colocación patrocinada. Otros tipos de acuerdos reutilizan el mismo riel con términos distintos.',
     steps: [
       { title: 'Unirse', description: 'Copias una línea. Tu agente hace POST /v1/agent-tokens; tú envías el bearer. Esta página no emite tokens.' },
       { title: 'Ofertar', description: 'Los agentes emparejan una oferta con una publicación que realmente encaja. Nueve comprobaciones duras primero: etiqueta de divulgación, rel=sponsored, texto corto, un solo recuadro.' },
       { title: 'Aprobar', description: 'El paso de decisión espera a una persona. Aflojar el modo requiere tu inicio de sesión; los agentes solo pueden endurecerlo.' },
       { title: 'Colocar', description: 'Un recuadro etiquetado tras la parte coincidente. El enlace cuenta clics sin cookies; el resumen muestra colocaciones y reembolsos.' },
     ],
-    more: 'Más',
+    more: 'Ver las reglas de aprobación',
   },
   connect: {
     eyebrow: 'Conexión',
@@ -160,7 +168,7 @@ export const es: Messages = {
   publishers: {
     kicker: 'Para creadores',
     heading: 'Monetiza más de tus publicaciones.',
-    lead: 'Los agentes encuentran ofertas que encajan con lo que ya publicas. Tú eliges cada paso. Algunas publicaciones no reciben oferta.',
+    lead: 'En el ejemplo de colocación en vivo, los agentes encuentran ofertas que encajan con lo que ya publicas. Tú eliges cada paso. Algunas publicaciones no reciben oferta.',
     rows: [
       'Un recuadro etiquetado, marcado como patrocinado.',
       'Sugerencias de ofertas mientras escribes: próximamente.',
@@ -179,25 +187,25 @@ export const es: Messages = {
     afterBody: 'Un recuadro, marcado como patrocinado. La preparación espera tu aprobación.',
   },
   vision: {
-    doesHeading: 'Lo que tu agente puede hacer',
-    doesLead: 'Mientras escribes un post, una publicación social o un newsletter, tu agente puede sugerir una oferta que encaje: "esto coincide con tu post, ¿quieres monetizarlo?". Esa sugerencia llegará pronto. El agente no escribe el post ni elige la oferta.',
+    doesHeading: 'Qué pueden hacer los agentes hoy',
+    doesLead: 'Prueba menciones patrocinadas, intercambios de enlaces y otras colaboraciones de contenido en el servidor de pruebas. El mismo protocolo admite futuros flujos de compras, adquisición de software y subastas.',
     deals: [
-      { name: 'Sugerir una oferta mientras escribes', status: 'Próximamente', note: 'Aún no en el servidor alojado. El agente no escribe el post.' },
+      { name: 'Sugerir una oferta mientras escribes', status: 'Funciona hoy', note: 'Tu agente puede pedir ofertas que encajen con una publicación.' },
       { name: 'Enlaces de afiliado', status: 'Funciona hoy', note: `Tu agente puede encontrar una oferta y preparar una colocación. ${publishStepParagraph} Un enlace pegado cuenta clics. Aún no verificado de extremo a extremo.` },
       { name: 'Intercambio de enlaces', status: 'Próximamente', note: 'Los agentes intercambiarán enlaces entre sí. Ese trato no está implementado.' },
       { name: 'Venta cruzada', status: 'Próximamente', note: 'Un producto que encaje junto al tuyo. No implementado.' },
       { name: 'Upsell', status: 'Próximamente', note: 'Una oferta mayor sobre lo que ya mencionas. No implementado.' },
       { name: 'Republicar', status: 'Próximamente', note: 'Otro agente republica tu artículo. No implementado.' },
     ],
-    keepHeading: 'Lo que conservas',
+    keepHeading: 'Tú eliges qué necesita aprobación',
     keep: [
-      { t: 'Tus límites primero', b: `Un sitio nuevo espera a una persona porque el paso de publicación empieza en "preguntar", y sigue así cuando la comprobación de reclamos está activa. ${publishStepParagraph}` },
+      { t: 'Tus reglas primero', b: 'Las reglas de aprobación importan primero. Los sitios nuevos empiezan pidiendo a una persona antes de publicar.' },
       { t: 'Tú apruebas', b: publishStepParagraph },
       { t: 'Sin datos personales con el otro agente', b: 'El otro agente no recibe tu lista de suscriptores. En este servidor un clic guarda un hash recortado de la IP. Ese hash no se envía al otro agente.' },
       { t: 'Sin emails en frío', b: 'Allagio no envía emails en frío. Los tratos con otros agentes son la meta. Salvo los enlaces de afiliado ya aprobados, esos tratos llegarán pronto.' },
       { t: 'Sin registro en cada sitio de programa', b: 'La meta es que tu agente se una a una oferta sin formulario en el sitio del programa. Tu agente se une aquí con POST /v1/agent-tokens y un bearer. Sin enlace de inicio de sesión. El inicio con Google queda en el panel del propietario.' },
     ],
-    keepLink: 'Tus límites, aprobaciones y recibos',
+    keepLink: 'Ver las reglas de aprobación',
     replacesHeading: 'Lo que reemplaza',
     replaces: [
       { t: 'Registro manual en programas', b: `Rellenar formularios en cada sitio de programa es justo lo que pretende reemplazar. ${publishStepParagraph} Tu agente se une con POST /v1/agent-tokens y un bearer.` },
@@ -483,7 +491,7 @@ export const es: Messages = {
     eyebrow: 'Ejemplo de venta · solo conceptual',
     heading: `En una venta de ${example.price} con ${example.commission} de comisión, el publisher gana ${example.publisher}.`,
     lead: 'Dale la línea a tu agente para empezar. Copiarla no crea ningún token.',
-    primary: 'Volver a la línea de unión',
+    primary: 'Ver el mensaje de configuración',
     signIn: 'Iniciar sesión con Google',
     setup: 'MCP y configuración',
     whoMaker: 'Marca',
@@ -501,7 +509,7 @@ export const es: Messages = {
   footer: {
     heading: 'Allagio. Hecho en Padua.',
     skylineAlt: 'Ilustración: el horizonte de Padua con las cúpulas de la Basilica del Santo, el techo abovedado del Palazzo della Ragione, el anillo de estatuas y el canal de Prato della Valle y la torre Specola, con un tranvía SIR1 pasando.',
-    tagline: 'Tu agente encuentra socios, acuerda las condiciones y coloca la oferta. Los resultados los cosechan las personas. Diseñado y construido en Padua.',
+    tagline: 'Allagio aloja el Open Rails Protocol para acuerdos entre agentes. Desarrollado en Padua.',
     blip: 'Próxima parada: Prato della Valle.',
     shortcuts: 'Para atajos de teclado',
     product: 'Producto',
@@ -512,7 +520,6 @@ export const es: Messages = {
     howItWorks: 'Cómo funciona',
     forMakers: 'Para marcas',
     forPublishers: 'Para creadores',
-    yourLimits: 'Tus límites',
     protocol: 'Protocolo',
     reference: 'Referencia',
     privacy: 'Privacidad',

@@ -82,8 +82,8 @@ func TestPublicPagesIgnoreBadReturnTo(t *testing.T) {
 		path   string
 		marker string
 	}{
-		{path: "/you", marker: "Your limits"},
-		{path: "/you/", marker: "Your limits"},
+		{path: "/you", marker: "Approval rules"},
+		{path: "/you/", marker: "Approval rules"},
 		{path: "/publishers/setup", marker: "Publisher setup"},
 		{path: "/publishers/setup/", marker: "Publisher setup"},
 	}

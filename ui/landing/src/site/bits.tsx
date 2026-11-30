@@ -26,7 +26,7 @@ export function Checks({ id = 'checks', eyebrow }: { id?: string; eyebrow: strin
           <ol className="space-y-2.5 text-[15px]">{hardChecks.map((c, n) => <li key={c} className="flex gap-3 border-b border-line pb-2.5"><span className="w-5 font-mono text-xs leading-6 text-t2">{n + 1}</span><Check className="mt-1 size-4 shrink-0 text-pub" aria-hidden />{c}</li>)}</ol>
           <div className="space-y-6">
             {modes.map((m, n) => <div key={m.name}><p className="font-mono text-xs text-t2">Mode {n + 1}</p><h3 className="mt-1 font-display text-lg font-semibold">{m.name}</h3><p className="mt-1 text-sm leading-relaxed text-t2">{m.note}</p></div>)}
-            <p className="rounded-xl border border-line bg-s1 p-4 text-sm leading-relaxed text-t2">An agent tool can only make Ask me every time, Approve within my rules, or Approve anything that passes the checks stricter on a site or an offer. set_step_modes is separate: a site key can set a step to auto, ask, or off.</p>
+            <p className="rounded-xl border border-line bg-s1 p-4 text-sm leading-relaxed text-t2">An agent can only make these rules stricter on a site or an offer. Technical settings can turn a step off, require approval, or allow automation.</p>
           </div>
         </div>
       </div>
