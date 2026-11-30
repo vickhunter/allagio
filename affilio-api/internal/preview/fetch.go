@@ -18,6 +18,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	xhtml "golang.org/x/net/html"
 )
 
 const (
@@ -568,17 +571,16 @@ func blockedIP(ip net.IP) bool {
 }
 
 var (
-	paragraphPattern = regexp.MustCompile(`(?is)<p\b[^>]*>(.*?)</p>`)
-	titlePattern     = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-	headPattern      = regexp.MustCompile(`(?is)<head\b[^>]*>.*?</head>`)
-	mainPattern      = regexp.MustCompile(`(?is)<main\b[^>]*>(.*?)</main>`)
-	articlePattern   = regexp.MustCompile(`(?is)<article\b[^>]*>(.*?)</article>`)
-	commentPattern   = regexp.MustCompile(`(?s)<!--.*?-->`)
-	dropPattern      = regexp.MustCompile(`(?is)<(script|style|noscript|nav|header|footer|form|svg|iframe|template)\b[^>]*>.*?</(script|style|noscript|nav|header|footer|form|svg|iframe|template)>`)
-	scriptPattern    = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
-	stylePattern     = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
-	breakPattern     = regexp.MustCompile(`(?i)</\s*(p|div|h[1-6]|li|section|article|main|blockquote|tr)\b[^>]*>|<\s*br\s*/?\s*>`)
-	tagPattern       = regexp.MustCompile(`(?s)<[^>]+>`)
+	titlePattern   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	headPattern    = regexp.MustCompile(`(?is)<head\b[^>]*>.*?</head>`)
+	mainPattern    = regexp.MustCompile(`(?is)<main\b[^>]*>(.*?)</main>`)
+	articlePattern = regexp.MustCompile(`(?is)<article\b[^>]*>(.*?)</article>`)
+	commentPattern = regexp.MustCompile(`(?s)<!--.*?-->`)
+	dropPattern    = regexp.MustCompile(`(?is)<(script|style|noscript|nav|header|footer|form|svg|iframe|template)\b[^>]*>.*?</(script|style|noscript|nav|header|footer|form|svg|iframe|template)>`)
+	scriptPattern  = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
+	stylePattern   = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
+	breakPattern   = regexp.MustCompile(`(?i)</\s*(p|div|h[1-6]|li|section|article|main|blockquote|tr)\b[^>]*>|<\s*br\s*/?\s*>`)
+	tagPattern     = regexp.MustCompile(`(?s)<[^>]+>`)
 )
 
 func extractPage(raw string) (string, string) {
@@ -801,123 +803,192 @@ func blogPreviewText(raw string) string {
 
 func capPreviewText(text string, limit int) string {
 	text = strings.Join(strings.Fields(text), " ")
+	if limit <= 0 {
+		return ""
+	}
 	runes := []rune(text)
 	if len(runes) <= limit {
 		return text
 	}
 	cut := string(runes[:limit])
 	if i := strings.LastIndex(cut, " "); i > 0 {
-		cut = cut[:i]
+		return strings.TrimSpace(cut[:i])
 	}
-	return strings.TrimSpace(cut)
+	if runes[limit] == ' ' {
+		return cut
+	}
+	if limit == 1 {
+		return "…"
+	}
+	return string(runes[:limit-1]) + "…"
 }
 
 func firstBlogParagraph(raw string) string {
-	kept := keepArticleHTML(raw)
-	var first string
-	for _, match := range paragraphPattern.FindAllStringSubmatch(kept, -1) {
-		text := cleanLine(match[1])
-		if text == "" {
-			continue
-		}
-		if first == "" {
-			first = text
-		}
-		if len(strings.Fields(text)) >= 8 {
-			return text
-		}
+	doc, err := xhtml.Parse(strings.NewReader(raw))
+	if err != nil {
+		return ""
 	}
-	return first
+	scope := firstScopedElement(doc, "article")
+	if scope == nil {
+		scope = firstScopedElement(doc, "main")
+	}
+	if scope == nil {
+		scope = firstRoleMain(doc)
+	}
+	if scope == nil {
+		scope = firstScopedElement(doc, "body")
+	}
+	if scope == nil {
+		scope = doc
+	}
+	text, _ := firstParagraphText(scope)
+	return text
 }
 
-// keepArticleHTML drops nav, aside, header, footer, role=navigation, and
-// elements whose class or id marks a table of contents, share row, byline,
-// meta line, or progress bar. The remaining markup is the article body.
-func keepArticleHTML(raw string) string {
-	raw = commentPattern.ReplaceAllString(raw, " ")
-	raw = stripScriptAndStyle(raw)
+// firstScopedElement finds the first element with name in document order.
+// Chrome subtrees do not supply the article scope: a template or related-posts
+// card that itself uses <article> must not capture the fallback.
+func firstScopedElement(node *xhtml.Node, name string) *xhtml.Node {
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return nil
+		}
+		if strings.EqualFold(node.Data, name) {
+			return node
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if found := firstScopedElement(child, name); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func firstRoleMain(node *xhtml.Node) *xhtml.Node {
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return nil
+		}
+		if roleToken(node, "main") {
+			return node
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if found := firstRoleMain(child); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// firstParagraphText returns the first non-empty paragraph in the scoped
+// subtree. Chrome is skipped structurally, so a short real paragraph is not
+// discarded in favor of a later long one.
+func firstParagraphText(node *xhtml.Node) (string, bool) {
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return "", false
+		}
+		if strings.EqualFold(node.Data, "p") {
+			text := elementText(node)
+			if text == "" || timeOnlyParagraph(node) {
+				return "", false
+			}
+			return text, true
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if text, ok := firstParagraphText(child); ok {
+			return text, true
+		}
+	}
+	return "", false
+}
+
+// timeOnlyParagraph reports whether every non-whitespace, non-punctuation
+// character of visible paragraph text belongs to a time element. Such a
+// paragraph is a date line; an inline time inside a sentence is content.
+func timeOnlyParagraph(node *xhtml.Node) bool {
+	timeText := false
+	outsideText := false
+	var walk func(*xhtml.Node, bool)
+	walk = func(current *xhtml.Node, inTime bool) {
+		if current.Type == xhtml.TextNode {
+			for _, r := range current.Data {
+				if unicode.IsSpace(r) || unicode.IsPunct(r) {
+					continue
+				}
+				if inTime {
+					timeText = true
+				} else {
+					outsideText = true
+				}
+			}
+			return
+		}
+		if current.Type != xhtml.ElementNode && current.Type != xhtml.DocumentNode {
+			return
+		}
+		if current.Type == xhtml.ElementNode {
+			if chromeNode(current) {
+				return
+			}
+			if strings.EqualFold(current.Data, "time") {
+				inTime = true
+			}
+		}
+		for child := current.FirstChild; child != nil; child = child.NextSibling {
+			walk(child, inTime)
+		}
+	}
+	walk(node, false)
+	return timeText && !outsideText
+}
+
+// elementText is the visible text of one element after inert and chrome
+// descendants are removed. The parser has already resolved character
+// references, and Fields normalizes the remaining whitespace.
+func elementText(node *xhtml.Node) string {
 	var out strings.Builder
-	skip := 0
-	for i := 0; i < len(raw); {
-		lt := strings.IndexByte(raw[i:], '<')
-		if lt < 0 {
-			if skip == 0 {
-				out.WriteString(raw[i:])
-			}
-			break
-		}
-		if skip == 0 {
-			out.WriteString(raw[i : i+lt])
-		}
-		i += lt
-		gt := strings.IndexByte(raw[i:], '>')
-		if gt < 0 {
-			break
-		}
-		tag := raw[i : i+gt+1]
-		i += gt + 1
-		name, closing, self := splitTag(tag)
-		if name == "" || self || voidHTML(name) {
-			continue
-		}
-		if closing {
-			if skip > 0 {
-				skip--
-				continue
-			}
-			out.WriteString(tag)
-			continue
-		}
-		if skip > 0 || chromeElement(tag, name) {
-			skip++
-			continue
-		}
-		out.WriteString(tag)
-	}
-	return out.String()
+	writeElementText(node, &out)
+	return strings.Join(strings.Fields(out.String()), " ")
 }
 
-func splitTag(tag string) (name string, closing, self bool) {
-	if len(tag) < 3 || tag[0] != '<' || tag[len(tag)-1] != '>' {
-		return "", false, false
+func writeElementText(node *xhtml.Node, out *strings.Builder) {
+	if node.Type == xhtml.TextNode {
+		out.WriteString(node.Data)
+		return
 	}
-	inner := strings.TrimSpace(tag[1 : len(tag)-1])
-	if inner == "" || inner[0] == '!' || inner[0] == '?' {
-		return "", false, true
+	if node.Type != xhtml.ElementNode && node.Type != xhtml.DocumentNode {
+		return
 	}
-	if inner[0] == '/' {
-		closing = true
-		inner = strings.TrimSpace(inner[1:])
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return
+		}
+		if strings.EqualFold(node.Data, "br") {
+			out.WriteByte(' ')
+			return
+		}
 	}
-	if strings.HasSuffix(inner, "/") {
-		self = true
-		inner = strings.TrimSpace(strings.TrimSuffix(inner, "/"))
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		writeElementText(child, out)
 	}
-	name = inner
-	if i := strings.IndexAny(name, " \t\r\n"); i >= 0 {
-		name = name[:i]
-	}
-	return strings.ToLower(name), closing, self
 }
 
-func voidHTML(name string) bool {
-	switch name {
-	case "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr":
-		return true
-	default:
+func chromeNode(node *xhtml.Node) bool {
+	if node.Type != xhtml.ElementNode {
 		return false
 	}
-}
-
-func chromeElement(tag, name string) bool {
-	switch name {
-	case "nav", "aside", "header", "footer":
+	switch strings.ToLower(node.Data) {
+	case "nav", "aside", "header", "footer", "form", "dialog", "template", "noscript", "script", "style", "svg", "iframe":
 		return true
 	}
-	if strings.EqualFold(attrValue(tag, "role"), "navigation") {
+	if roleToken(node, "navigation") {
 		return true
 	}
-	return chromeTokens(attrValue(tag, "class")) || chromeTokens(attrValue(tag, "id"))
+	return chromeTokens(nodeAttr(node, "class")) || chromeTokens(nodeAttr(node, "id"))
 }
 
 func chromeTokens(value string) bool {
@@ -929,37 +1000,51 @@ func chromeTokens(value string) bool {
 	return false
 }
 
+// chromeClassToken matches complete class tokens, or complete hyphen/underscore
+// separated token parts. It deliberately does not substring-match: "protocol"
+// is not a TOC and "metadataish" is not automatically post meta.
 func chromeClassToken(token string) bool {
-	token = strings.ToLower(token)
-	parts := strings.FieldsFunc(token, func(r rune) bool { return r == '-' || r == '_' })
-	if len(parts) == 0 {
-		parts = []string{token}
+	token = strings.ToLower(strings.TrimSpace(token))
+	token = strings.ReplaceAll(token, "_", "-")
+	if token == "" {
+		return false
 	}
-	for _, part := range parts {
-		switch part {
-		case "toc", "share", "byline", "meta", "progress":
-			return true
-		}
-		if strings.HasSuffix(part, "meta") || strings.Contains(part, "toc") || strings.Contains(part, "byline") {
+	switch token {
+	case "toc", "table-of-contents", "tableofcontents", "share", "byline", "meta", "progress", "reading-progress", "readingprogress",
+		"postmeta", "entrymeta", "comments", "comment", "cookie", "newsletter", "related", "date", "published", "posted":
+		return true
+	}
+	for _, marker := range []string{"toc", "table-of-contents", "share", "byline", "meta", "progress", "cookie", "newsletter", "related", "comments", "comment", "date", "published", "posted"} {
+		if separatedToken(token, marker) {
 			return true
 		}
 	}
 	return false
 }
 
-func attrValue(tag, name string) string {
-	for _, match := range attrPattern.FindAllStringSubmatch(tag, -1) {
-		if !strings.EqualFold(match[1], name) {
-			continue
+// separatedToken reports a marker at a hyphen boundary, never inside another
+// word. It catches suffixes and prefixes such as post-meta and toc-container
+// without matching the toc inside protocol.
+func separatedToken(token, marker string) bool {
+	return strings.HasPrefix(token, marker+"-") ||
+		strings.HasSuffix(token, "-"+marker) ||
+		strings.Contains(token, "-"+marker+"-")
+}
+
+func roleToken(node *xhtml.Node, want string) bool {
+	for _, role := range strings.Fields(nodeAttr(node, "role")) {
+		if strings.EqualFold(role, want) {
+			return true
 		}
-		value := match[3]
-		if value == "" {
-			value = match[4]
+	}
+	return false
+}
+
+func nodeAttr(node *xhtml.Node, name string) string {
+	for _, attr := range node.Attr {
+		if strings.EqualFold(attr.Key, name) {
+			return attr.Val
 		}
-		if value == "" {
-			value = match[5]
-		}
-		return html.UnescapeString(value)
 	}
 	return ""
 }
