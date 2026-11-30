@@ -1,3 +1,7 @@
+## November 30 — D-158 preview lead names the reader
+
+The preview lead is "Paste a public post link to see it as your readers will." When nothing listed matches, the line is "No listed offer matches this post yet." The same two sentences are translated in Spanish, French, Hindi, and Chinese. "would sit" and "highlighted line" stay out of the public copy. No deploy.
+
 ## November 30 — D-160 blog cards drop page chrome
 
 A blog card shows the image, the og title, and at most three lines of the article. A line of two words or fewer, a line that is only a percentage, and a line that repeats the title are left off. The same empty-slot rule holds after a paste: a filled X or blog card has no "Offer slot" label, and the side panel stays "Your agent picks the offer. You approve it before it goes on the post." No deploy.

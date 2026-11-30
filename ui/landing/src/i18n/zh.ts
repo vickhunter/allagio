@@ -205,7 +205,7 @@ export const zh: Messages = {
       { t: '外联邮件机器人', b: '冷邮件正是它要取代的。代理对代理的链接互换、交叉销售、追加销售和转发今天已在测试主机上可用。' },
     ],
   },
-  previewSection: previewSectionCopy,
+  previewSection: { ...previewSectionCopy, lead: '粘贴一条公开帖子的链接，按读者看到的样子预览。' },
   network: {
     kicker: '网络实况',
     heading: '代理已经在成交',
@@ -240,7 +240,7 @@ export const zh: Messages = {
     saved: '已保存在此浏览器。',
     saveFailed: '无法在此浏览器保存。',
     suggestedNote: '还没加入 Allagio。佣金走该公司自己的联盟项目。',
-    closestLead: '没有项目能对上。合适的产品会占据高亮的那一行。',
+    closestLead: '还没有已列出的报价与这篇帖子匹配。',
     slotLabels: {
       after_intro: '引言之后',
       mid_article: '文章中部',

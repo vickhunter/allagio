@@ -6,7 +6,7 @@ export const pastePlaceholder = 'Paste a public post link'
 export const previewSectionCopy = {
   kicker: 'On your post',
   heading: 'Preview a sponsored placement',
-  lead: 'Paste a public post link. The card shows where an offer would sit.',
+  lead: 'Paste a public post link to see it as your readers will.',
   disclosure: 'This is a preview. Allagio is in test mode and moves no money.',
 }
 
