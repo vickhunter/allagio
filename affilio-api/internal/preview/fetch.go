@@ -18,6 +18,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	xhtml "golang.org/x/net/html"
 )
 
 const (
@@ -209,6 +212,11 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 		page.Image = pageImageURL(string(body), final.String())
 		page.URL = final.String()
 		page.Channel = channelFor(pageURL, kind, string(body))
+		if page.Channel == "blog" {
+			if text := blogPreviewText(string(body)); text != "" {
+				page.Text = text
+			}
+		}
 		return f.remember(cacheKey, page), nil
 	}
 	if !jsonContent(resp.Header.Get("Content-Type")) {
@@ -777,6 +785,270 @@ func pageFromHTML(raw string) (Page, error) {
 	return Page{Title: title, Text: text, Author: author}, nil
 }
 
+// blogPreviewText is the card copy for a blog. It prefers og:description,
+// then the meta description, then the first real paragraph of the article.
+// Navigation, the table of contents, share rows, the byline, and progress
+// chrome are removed by element, not by the words they happen to contain.
+func blogPreviewText(raw string) string {
+	metas := readMeta(raw)
+	text := firstMeta(metas, "og:description")
+	if text == "" {
+		text = firstMeta(metas, "description")
+	}
+	if text == "" {
+		text = firstBlogParagraph(raw)
+	}
+	return capPreviewText(text, 280)
+}
+
+func capPreviewText(text string, limit int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	if limit <= 0 {
+		return ""
+	}
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	cut := string(runes[:limit])
+	if i := strings.LastIndex(cut, " "); i > 0 {
+		return strings.TrimSpace(cut[:i])
+	}
+	if runes[limit] == ' ' {
+		return cut
+	}
+	if limit == 1 {
+		return "…"
+	}
+	return string(runes[:limit-1]) + "…"
+}
+
+func firstBlogParagraph(raw string) string {
+	doc, err := xhtml.Parse(strings.NewReader(raw))
+	if err != nil {
+		return ""
+	}
+	scope := firstScopedElement(doc, "article")
+	if scope == nil {
+		scope = firstScopedElement(doc, "main")
+	}
+	if scope == nil {
+		scope = firstRoleMain(doc)
+	}
+	if scope == nil {
+		scope = firstScopedElement(doc, "body")
+	}
+	if scope == nil {
+		scope = doc
+	}
+	text, _ := firstParagraphText(scope)
+	return text
+}
+
+// firstScopedElement finds the first element with name in document order.
+// Chrome subtrees do not supply the article scope: a template or related-posts
+// card that itself uses <article> must not capture the fallback.
+func firstScopedElement(node *xhtml.Node, name string) *xhtml.Node {
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return nil
+		}
+		if strings.EqualFold(node.Data, name) {
+			return node
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if found := firstScopedElement(child, name); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func firstRoleMain(node *xhtml.Node) *xhtml.Node {
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return nil
+		}
+		if roleToken(node, "main") {
+			return node
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if found := firstRoleMain(child); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+// firstParagraphText returns the first non-empty paragraph in the scoped
+// subtree. Chrome is skipped structurally, so a short real paragraph is not
+// discarded in favor of a later long one.
+func firstParagraphText(node *xhtml.Node) (string, bool) {
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return "", false
+		}
+		if strings.EqualFold(node.Data, "p") {
+			text := elementText(node)
+			if text == "" || timeOnlyParagraph(node) {
+				return "", false
+			}
+			return text, true
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if text, ok := firstParagraphText(child); ok {
+			return text, true
+		}
+	}
+	return "", false
+}
+
+// timeOnlyParagraph reports whether every non-whitespace, non-punctuation
+// character of visible paragraph text belongs to a time element. Such a
+// paragraph is a date line; an inline time inside a sentence is content.
+func timeOnlyParagraph(node *xhtml.Node) bool {
+	timeText := false
+	outsideText := false
+	var walk func(*xhtml.Node, bool)
+	walk = func(current *xhtml.Node, inTime bool) {
+		if current.Type == xhtml.TextNode {
+			for _, r := range current.Data {
+				if unicode.IsSpace(r) || unicode.IsPunct(r) {
+					continue
+				}
+				if inTime {
+					timeText = true
+				} else {
+					outsideText = true
+				}
+			}
+			return
+		}
+		if current.Type != xhtml.ElementNode && current.Type != xhtml.DocumentNode {
+			return
+		}
+		if current.Type == xhtml.ElementNode {
+			if chromeNode(current) {
+				return
+			}
+			if strings.EqualFold(current.Data, "time") {
+				inTime = true
+			}
+		}
+		for child := current.FirstChild; child != nil; child = child.NextSibling {
+			walk(child, inTime)
+		}
+	}
+	walk(node, false)
+	return timeText && !outsideText
+}
+
+// elementText is the visible text of one element after inert and chrome
+// descendants are removed. The parser has already resolved character
+// references, and Fields normalizes the remaining whitespace.
+func elementText(node *xhtml.Node) string {
+	var out strings.Builder
+	writeElementText(node, &out)
+	return strings.Join(strings.Fields(out.String()), " ")
+}
+
+func writeElementText(node *xhtml.Node, out *strings.Builder) {
+	if node.Type == xhtml.TextNode {
+		out.WriteString(node.Data)
+		return
+	}
+	if node.Type != xhtml.ElementNode && node.Type != xhtml.DocumentNode {
+		return
+	}
+	if node.Type == xhtml.ElementNode {
+		if chromeNode(node) {
+			return
+		}
+		if strings.EqualFold(node.Data, "br") {
+			out.WriteByte(' ')
+			return
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		writeElementText(child, out)
+	}
+}
+
+func chromeNode(node *xhtml.Node) bool {
+	if node.Type != xhtml.ElementNode {
+		return false
+	}
+	switch strings.ToLower(node.Data) {
+	case "nav", "aside", "header", "footer", "form", "dialog", "template", "noscript", "script", "style", "svg", "iframe":
+		return true
+	}
+	if roleToken(node, "navigation") {
+		return true
+	}
+	return chromeTokens(nodeAttr(node, "class")) || chromeTokens(nodeAttr(node, "id"))
+}
+
+func chromeTokens(value string) bool {
+	for _, token := range strings.Fields(value) {
+		if chromeClassToken(token) {
+			return true
+		}
+	}
+	return false
+}
+
+// chromeClassToken matches complete class tokens, or complete hyphen/underscore
+// separated token parts. It deliberately does not substring-match: "protocol"
+// is not a TOC and "metadataish" is not automatically post meta.
+func chromeClassToken(token string) bool {
+	token = strings.ToLower(strings.TrimSpace(token))
+	token = strings.ReplaceAll(token, "_", "-")
+	if token == "" {
+		return false
+	}
+	switch token {
+	case "toc", "table-of-contents", "tableofcontents", "share", "byline", "meta", "progress", "reading-progress", "readingprogress",
+		"postmeta", "entrymeta", "comments", "comment", "cookie", "newsletter", "related", "date", "published", "posted":
+		return true
+	}
+	for _, marker := range []string{"toc", "table-of-contents", "share", "byline", "meta", "progress", "cookie", "newsletter", "related", "comments", "comment", "date", "published", "posted"} {
+		if separatedToken(token, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// separatedToken reports a marker at a hyphen boundary, never inside another
+// word. It catches suffixes and prefixes such as post-meta and toc-container
+// without matching the toc inside protocol.
+func separatedToken(token, marker string) bool {
+	return strings.HasPrefix(token, marker+"-") ||
+		strings.HasSuffix(token, "-"+marker) ||
+		strings.Contains(token, "-"+marker+"-")
+}
+
+func roleToken(node *xhtml.Node, want string) bool {
+	for _, role := range strings.Fields(nodeAttr(node, "role")) {
+		if strings.EqualFold(role, want) {
+			return true
+		}
+	}
+	return false
+}
+
+func nodeAttr(node *xhtml.Node, name string) string {
+	for _, attr := range node.Attr {
+		if strings.EqualFold(attr.Key, name) {
+			return attr.Val
+		}
+	}
+	return ""
+}
+
 func pageFromOEmbed(kind string, body []byte) (Page, error) {
 	var doc struct {
 		Title        string `json:"title"`
@@ -897,8 +1169,12 @@ func firstMeta(metas map[string][]string, key string) string {
 	return values[0]
 }
 
-// publicImageURL keeps only absolute http(s) image URLs; anything else
-// (relative paths, data: URIs, other schemes) returns empty.
+// publicImageURL keeps only absolute http(s) image URLs on public-looking
+// hostnames. Image hosts are deliberately not resolved: a browser image load
+// is made by the reader's browser, not by this server, so it is not server-
+// side SSRF. Literal IPs are dropped in every form rather than classified,
+// as are localhost-style names, userinfo, non-default ports, and non-http(s)
+// schemes.
 func publicImageURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || len(raw) > 2048 {
@@ -908,13 +1184,85 @@ func publicImageURL(raw string) string {
 	if err != nil || parsed.Host == "" {
 		return ""
 	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
 		return ""
 	}
-	if ip := net.ParseIP(parsed.Hostname()); ip != nil && blockedIP(ip) {
+	if parsed.User != nil {
 		return ""
+	}
+	port := parsed.Port()
+	if port != "" && ((scheme == "http" && port != "80") || (scheme == "https" && port != "443")) {
+		return ""
+	}
+	host := canonicalImageHost(parsed.Hostname())
+	if host == "" || ipLiteralHost(host) || localhostImageName(host) {
+		return ""
+	}
+	parsed.Host = host
+	if port != "" {
+		parsed.Host = host + ":" + port
 	}
 	return parsed.String()
+}
+
+func canonicalImageHost(host string) string {
+	return strings.Trim(strings.ToLower(strings.TrimSpace(host)), ".")
+}
+
+func localhostImageName(host string) bool {
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") ||
+		host == "local" || strings.HasSuffix(host, ".local") ||
+		host == "internal" || strings.HasSuffix(host, ".internal")
+}
+
+// ipLiteralHost recognizes canonical IPs plus the non-canonical IPv4 forms a
+// browser may interpret as an address: one to four numeric parts, with decimal,
+// octal, or hexadecimal parts. IPv4-mapped IPv6 is covered by net.ParseIP.
+func ipLiteralHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return true
+	}
+	if strings.Contains(host, ":") {
+		return true
+	}
+	parts := strings.Split(host, ".")
+	if len(parts) > 4 {
+		return false
+	}
+	for _, part := range parts {
+		if !numericIPv4Part(part) {
+			return false
+		}
+	}
+	return true
+}
+
+func numericIPv4Part(part string) bool {
+	if part == "" {
+		return false
+	}
+	lower := strings.ToLower(part)
+	if strings.HasPrefix(lower, "0x") {
+		if len(lower) == 2 {
+			return false
+		}
+		for _, r := range lower[2:] {
+			if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+				return false
+			}
+		}
+		return true
+	}
+	for _, r := range lower {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func loginWall(raw string) bool {

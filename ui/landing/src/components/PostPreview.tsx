@@ -8,6 +8,7 @@ import { useLocale } from '@/i18n'
 import type { ErrorCopy, ShowcaseId } from '@/i18n/messages'
 import { PlatformPostFrame, platformFromHostname } from '@/components/platform-frames'
 import { previewView } from '@/home/preview-contract.mjs'
+import { decisionMismatchCopy, previewUrlDecision, showcaseMockFromPreview } from '@/home/preview-section.mjs'
 
 // Signed-out preview. The URL stays in the field. previewFixture skips the network.
 type Phase = 'idle' | 'loading' | 'ready' | 'unread' | 'error' | 'unsupported' | 'mismatch'
@@ -136,15 +137,14 @@ function SuggestedCard({ program }: { program: UnverifiedProgram }) {
 
 function PostCard({ preview, platform }: { preview: PreviewGroups; platform: ShowcaseId }) {
   const { t } = useLocale()
-  const suggestion = preview.suggestion
-  const mock = {
-    author: preview.author || t.preview.postFallback,
+  const mock = showcaseMockFromPreview(preview, {
+    author: t.preview.postFallback,
     handle: '',
-    title: preview.title,
-    body: preview.excerpt || '',
-    offer: suggestion?.line || preview.title,
-    meta: suggestion?.note || '',
-  }
+    title: '',
+    body: '',
+    offer: '',
+    meta: '',
+  }, t.preview.closestLead)
   return (
     <article className="mt-3" aria-label={t.preview.ariaLabel}>
       <PlatformPostFrame platform={platform} mock={mock} />
@@ -253,7 +253,7 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
       resetResult()
       setResultTab(channel ?? null)
       if (channel) {
-        const view = previewView(channel, 400, { code: 'invalid_url' })
+        const view = previewView(channel, 400, { code: 'invalid_url' }, t.preview.wire)
         onDrawn?.(channel, null)
         setNotice(view.lines)
         setPhase(view.kind === 'unsupported' ? 'unsupported' : 'error')
@@ -263,8 +263,32 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
       setPhase('error')
       return
     }
+    const decision = previewUrlDecision(channel, value)
+    if (decision.state === 'unsupported') {
+      stopFlight()
+      resetResult()
+      setResultTab(channel ?? null)
+      if (channel) {
+        onDrawn?.(channel, null)
+        const copy = t.preview.wire.errors.channel_unsupported
+        setNotice([copy.message, copy.next])
+      }
+      setPhase('unsupported')
+      return
+    }
+    if (decision.state === 'mismatch' && channel) {
+      stopFlight()
+      resetResult()
+      setResultTab(channel)
+      onDrawn?.(channel, null)
+      const copy = decisionMismatchCopy(decision.platform, t.preview.wire)
+      setNotice([copy.message, copy.next])
+      setPhase('mismatch')
+      return
+    }
     stopFlight()
-    setPlatform(channel || platformFromHostname(parsedUrl.hostname))
+    const detected = decision.platform === 'x' || decision.platform === 'youtube' ? decision.platform : platformFromHostname(parsedUrl.hostname)
+    setPlatform(channel || detected)
     setResultTab(channel ?? null)
     const mine = ticket.current
     const controller = new AbortController()
@@ -274,7 +298,7 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
     if (channel) {
       const result = await requestPreview(value, controller.signal)
       if (ticket.current !== mine) return
-      const view = previewView(channel, result.status, result.body)
+      const view = previewView(channel, result.status, result.body, t.preview.wire)
       if (view.kind === 'card' && view.card) {
         onDrawn?.(channel, view.card)
         setPhase('ready')
@@ -360,7 +384,7 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
       <div id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" aria-busy={phase === 'loading'} className="mt-4 break-words text-[15px] leading-relaxed text-t1 empty:mt-0">
         {showing && phase === 'loading' && <p>{t.preview.loading}</p>}
         {showing && channel && phase !== 'loading' && phase !== 'ready' && notice.length > 0 && (
-          <div data-unsupported={phase === 'unsupported' ? 'true' : undefined} data-channel-mismatch={phase === 'mismatch' ? 'true' : undefined} data-preview-issue={phase === 'error' ? 'true' : undefined}>
+          <div data-unsupported={phase === 'unsupported' ? 'true' : undefined} data-url-mismatch={phase === 'mismatch' ? 'true' : undefined} data-channel-mismatch={phase === 'mismatch' ? 'true' : undefined} data-preview-issue={phase === 'error' ? 'true' : undefined}>
             {notice.map((line, index) => <p key={`${index}-${line}`} className={index ? 'mt-1' : undefined}>{line}</p>)}
           </div>
         )}

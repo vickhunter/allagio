@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
 import AxeBuilder from '@axe-core/playwright'
 import { showCardTitle } from './preview-contract.mjs'
 
@@ -11,52 +13,83 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(resolve(root, 'package.json'))
 const { chromium } = require('playwright-core')
 const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
-const origin = 'http://127.0.0.1:8080/'
 const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
-const blogUrl = 'https://www.victormotricala.it/ai/connettori-plugin-claude'
+const blogUrl = 'https://journal.test/ai/connectors'
+const unreadableUrl = 'https://journal.test/unreadable'
 const instagramUrl = 'https://www.instagram.com/p/example'
 const blockedUrl = 'http://127.0.0.1/post'
 
-// The D-156 programs file is not in this tree. The committed fixture joins
-// ElevenLabs only. These two responses stand in for that joined catalog:
-// plain apply pages, no referral query.
-const joinedCatalog = {
-  x: {
-    id: 'elevenlabs-creator-affiliate',
-    name: 'ElevenLabs Creator Affiliate Program',
-    blurb: 'Voice generation for creators.',
-    listing_trust: 'joined',
-    apply_url: 'https://elevenlabs.io/affiliates',
-  },
-  blog: {
-    id: 'brevo-affiliate',
-    name: 'Brevo Affiliate Program',
-    blurb: 'Email and CRM for publishers.',
-    listing_trust: 'joined',
-    apply_url: 'https://www.brevo.com/affiliates/',
-  },
+const joinedOffer = {
+  id: 'elevenlabs-creator-affiliate',
+  name: 'ElevenLabs Creator Affiliate Program',
+  blurb: 'Voice generation for creators.',
+  listing_trust: 'joined',
+  apply_url: 'https://elevenlabs.io/affiliates',
 }
 
-async function withJoinedOffer(route) {
-  const request = route.request()
-  const payload = JSON.parse(request.postData() || '{}')
-  const url = String(payload.url || '')
-  const program = url.includes('x.com') || url.includes('twitter.com') ? joinedCatalog.x : url.includes('victormotricala.it') ? joinedCatalog.blog : null
-  if (!program) {
-    await route.continue()
-    return
+function cardPayload(overrides) {
+  return {
+    channel: 'x',
+    author: 'Victor Motricala',
+    text: 'June: "stay tuned."\n\nNovember: it is live.',
+    title: 'June: "stay tuned."',
+    image_url: '',
+    image: '',
+    url: xUrl,
+    demo: true,
+    offer: null,
+    ...overrides,
   }
-  const upstream = await fetch(`${origin}api/preview`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: request.postData(),
+}
+
+const joinedCard = cardPayload({ offer: joinedOffer })
+const noMatchCard = cardPayload({
+  channel: 'blog',
+  author: 'Post author',
+  title: 'Connectors for Claude',
+  text: 'The article opening paragraph is the clean server preview text.',
+  url: blogUrl,
+})
+
+function readBody(req) {
+  return new Promise((resolveBody, reject) => {
+    let raw = ''
+    req.on('data', (chunk) => { raw += chunk })
+    req.on('end', () => resolveBody(raw))
+    req.on('error', reject)
   })
-  const raw = await upstream.text()
-  let body
-  try { body = JSON.parse(raw) } catch { body = null }
-  if (upstream.status === 200 && body && typeof body === 'object') body.offer = program
-  await route.fulfill({ status: upstream.status, contentType: 'application/json', body: body ? JSON.stringify(body) : raw })
-  return body
+}
+
+function apiStub(requests) {
+  return async (req, res) => {
+    if (req.method !== 'POST') {
+      res.statusCode = 405
+      res.end('method not allowed')
+      return
+    }
+    const raw = await readBody(req)
+    let payload = {}
+    try { payload = JSON.parse(raw || '{}') } catch { payload = {} }
+    requests.push(String(payload.url || ''))
+    const url = String(payload.url || '')
+    let status = 200
+    let body
+    if (url === xUrl) body = joinedCard
+    else if (url === blogUrl) body = noMatchCard
+    else if (url === unreadableUrl) {
+      status = 422
+      body = { code: 'unreadable', error: 'that page could not be read', channel: 'blog' }
+    } else if (url === blockedUrl) {
+      status = 400
+      body = { code: 'blocked_url', error: 'blocked address' }
+    } else {
+      status = 422
+      body = { code: 'unreadable', error: 'unstubbed preview url', channel: 'generic' }
+    }
+    res.statusCode = status
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify(body))
+  }
 }
 
 async function shot(page, name) {
@@ -67,8 +100,8 @@ async function shot(page, name) {
     const y = heading.getBoundingClientRect().top + window.scrollY - top
     window.scrollTo(0, Math.max(0, y))
   })
-  await page.waitForTimeout(150)
-  await page.locator('#post-preview').screenshot({ path: `/opt/cursor/artifacts/${name}.png` })
+  await page.waitForTimeout(100)
+  await page.locator('#post-preview').screenshot({ path: join(tmpdir(), `d160-preview-wire-${process.pid}-${name}.png`) })
 }
 
 async function paste(page, url) {
@@ -81,10 +114,24 @@ async function paste(page, url) {
   return response
 }
 
-test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000 }, async () => {
-  assert.ok(chrome, 'chrome is required')
-  const probe = await fetch(origin).catch(() => null)
-  assert.ok(probe && probe.ok, 'the local server must be serving the landing')
+test('hermetic preview tabs follow the contract at 390 and 1440', { timeout: 180_000, skip: chrome ? false : 'system Chrome not present; skipping preview wire browser test' }, async () => {
+  const requests = []
+  const server = await createServer({
+    root,
+    configFile: resolve(root, 'vite.config.ts'),
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+    plugins: [{
+      name: 'preview-api-stub',
+      configureServer(viteServer) {
+        viteServer.middlewares.use('/api/preview', apiStub(requests))
+      },
+    }],
+    logLevel: 'error',
+  })
+  await server.listen()
+  const address = server.httpServer?.address()
+  assert.ok(address && typeof address === 'object')
+  const origin = `http://127.0.0.1:${address.port}/landing-v9/`
   const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu', '--no-sandbox'] })
   try {
     for (const viewport of [
@@ -93,13 +140,9 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
     ]) {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
       const page = await context.newPage()
-      const seen = {}
-      await page.route('**/api/preview', async (route) => {
-        const body = await withJoinedOffer(route)
-        if (body && body.channel) seen[body.channel] = body
-      })
       await page.goto(origin, { waitUntil: 'networkidle' })
       const tablist = page.getByRole('tablist', { name: 'Channels' })
+
       await tablist.getByRole('tab', { name: 'X' }).click()
       const xResponse = await paste(page, xUrl)
       assert.equal(xResponse.status(), 200)
@@ -107,23 +150,13 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
       await xCard.waitFor()
       const xText = await xCard.innerText()
       assert.match(xText, /Victor Motricala|stay tuned/i)
-      assert.equal(xText.includes('The post text sits here.'), false)
       assert.match(xText, /ElevenLabs Creator Affiliate Program/)
-      assert.equal(xText.includes('Example Shelf'), false)
-      assert.equal(await xCard.locator(`a[href="${joinedCatalog.x.apply_url}"]`).count(), 1)
-      const xBody = seen.x
-      assert.equal(showCardTitle('x', xBody.title, xBody.text), false)
-      assert.equal(await xCard.locator('.font-display').count(), 1)
-      if (xBody.title) assert.ok(xText.split(xBody.title).length - 1 <= 1)
+      assert.equal(await xCard.locator(`a[href="${joinedOffer.apply_url}"]`).count(), 1)
+      assert.equal(showCardTitle('x', joinedCard.title, joinedCard.text), false)
       assert.equal(xText.includes('Offer slot'), false)
       assert.equal(xText.includes('Where an offer would sit'), false)
-      assert.equal(xText.includes('The marked line is the slot'), false)
-      const panel = await page.locator('[data-slot-panel]').innerText()
-      assert.match(panel, /Your agent picks the offer\. You approve it before it goes on the post\./)
-      assert.equal(panel.includes('Where an offer would sit'), false)
-      assert.equal(panel.includes('The marked line is the slot'), false)
-      assert.equal(await page.locator('[data-post-preview]').count(), 1)
-      await shot(page, `d160-x-${viewport.tag}`)
+      assert.equal(await xCard.locator('[data-no-match-note]').count(), 0)
+      await shot(page, `x-${viewport.tag}`)
 
       await tablist.getByRole('tab', { name: 'Blog' }).click()
       const blogResponse = await paste(page, blogUrl)
@@ -131,42 +164,39 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
       const blogCard = page.locator('[data-pasted-card][data-channel-card="blog"]')
       await blogCard.waitFor()
       const blogText = await blogCard.innerText()
-      assert.match(blogText, /Connettori/)
-      assert.match(blogText, /Brevo Affiliate Program/)
-      assert.equal(blogText.includes('Example Shelf'), false)
-      assert.equal(await blogCard.locator(`a[href="${joinedCatalog.blog.apply_url}"]`).count(), 1)
-      const blogBody = seen.blog
-      if (showCardTitle('blog', blogBody.title, blogBody.text)) assert.match(blogText, new RegExp(blogBody.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-      assert.equal(blogText.includes('Offer slot'), false)
-      assert.equal(blogText.includes('Where an offer would sit'), false)
-      assert.equal(blogText.includes('The marked line is the slot'), false)
+      assert.match(blogText, /Connectors for Claude/)
+      assert.match(blogText, /clean server preview text/)
+      assert.equal(blogText.includes('15 min di lettura'), false)
+      assert.equal(blogText.includes('27 Nov 2026'), false)
+      assert.equal(await blogCard.locator('[data-sponsored-placement]').count(), 0)
+      assert.equal(await blogCard.locator('[data-no-match-note]').textContent(), 'No listed offer matches this post yet.')
       const blogLines = (await blogCard.locator('[data-card-text]').innerText()).split(/\n+/).map((line) => line.trim()).filter(Boolean)
-      assert.ok(blogLines.length > 0 && blogLines.length <= 3)
-      for (const chrome of ['Indice', 'Condividi', 'Autore', 'Data', 'Lettura']) assert.equal(blogLines.includes(chrome), false, chrome)
-      assert.equal(blogLines.some((line) => !/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(line) && /\d+\s*%/.test(line)), false)
-      assert.equal(blogLines.includes(blogBody.title), false)
-      assert.equal(await blogCard.locator('img').count(), 1)
-      assert.equal(await page.locator('[data-pasted-card][data-channel-card="x"]').count(), 0)
-      await shot(page, `d160-blog-${viewport.tag}`)
+      assert.deepEqual(blogLines, ['The article opening paragraph is the clean server preview text.'])
+      await shot(page, `blog-${viewport.tag}`)
 
+      const unreadableResponse = await paste(page, unreadableUrl)
+      assert.equal(unreadableResponse.status(), 422)
+      const issue = page.locator('[data-preview-issue]')
+      await page.getByText('That page could not be read.').waitFor()
+      assert.match(await issue.innerText(), /could not be read/)
+      assert.equal(await page.locator('[data-pasted-card]').count(), 0, 'an unreadable result clears the drawn card')
+
+      const blocked = await paste(page, blockedUrl)
+      assert.equal(blocked.status(), 400)
+      await page.getByText('That address is not public.').waitFor()
+      assert.match(await issue.innerText(), /not public/)
+      assert.match(await issue.innerText(), /Paste a public post link/)
+      await shot(page, `400-${viewport.tag}`)
+
+      const beforeUnsupported = requests.length
       await tablist.getByRole('tab', { name: 'Instagram' }).click()
-      const igResponse = await paste(page, instagramUrl)
-      assert.equal(igResponse.status(), 422)
+      await page.getByLabel('Paste a post URL').fill(instagramUrl)
+      await page.getByRole('button', { name: 'Preview this post' }).click()
       const unsupported = page.locator('[data-unsupported]')
       await unsupported.waitFor()
       assert.match(await unsupported.innerText(), /can't be read yet/)
-      assert.equal(await page.locator('[data-pasted-card]').count(), 0)
-      await shot(page, `d160-instagram-${viewport.tag}`)
-
-      await tablist.getByRole('tab', { name: 'X' }).click()
-      const blocked = await paste(page, blockedUrl)
-      assert.equal(blocked.status(), 400)
-      const issue = page.locator('[data-preview-issue]')
-      await issue.waitFor()
-      assert.match(await issue.innerText(), /not public/)
-      assert.match(await issue.innerText(), /Paste a public post link/)
-      assert.equal(await page.locator('[data-pasted-card]').count(), 0)
-      await shot(page, `d160-400-${viewport.tag}`)
+      assert.equal(requests.length, beforeUnsupported)
+      await shot(page, `instagram-${viewport.tag}`)
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
       assert.equal(overflow, true)
@@ -175,7 +205,12 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
       assert.deepEqual(serious.map((item) => `${item.id}: ${item.help}`), [])
       await context.close()
     }
+    assert.deepEqual(requests.filter((url) => url === xUrl).length, 2)
+    assert.deepEqual(requests.filter((url) => url === blogUrl).length, 2)
+    assert.deepEqual(requests.filter((url) => url === unreadableUrl).length, 2)
+    assert.deepEqual(requests.filter((url) => url === blockedUrl).length, 2)
   } finally {
     await browser.close()
+    await server.close()
   }
 })

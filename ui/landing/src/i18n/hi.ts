@@ -1,7 +1,9 @@
-import { previewSectionCopy, showcaseCopy, pastePlaceholder } from '@/home/preview-section.mjs'
+import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
 import type { Messages } from './messages'
+
+const previewCopy = previewCopyByLocale['hi']
 
 const product = 'हाथ से बंधी नोटबुक'
 const askEveryTime = 'हर बार मुझसे पूछें'
@@ -108,7 +110,7 @@ export const hi: Messages = {
       '/mcp पर tools/list पढ़ें।',
     ],
     noSignIn: 'कोई साइन-इन लिंक नहीं।',
-    pathCaption: 'No token is issued on this page.',
+    pathCaption: 'सैद्धांतिक सेटअप। इस पेज पर कोई टोकन जारी नहीं होता।',
     pathAgent: 'आपका एजेंट',
     pathAgentNote: 'Allagio से पूछता है',
     pathBearer: 'मैन्युअल bearer',
@@ -170,7 +172,7 @@ export const hi: Messages = {
     link: 'पब्लिशर्स',
     placementCaption: 'प्लेसमेंट',
     placementBody: 'पोस्ट के मिलते हुए हिस्से के बाद।',
-    placementNote: 'Not live on your site.',
+    placementNote: 'सैद्धांतिक। आपकी साइट पर कोई लाइव प्लेसमेंट नहीं।',
   },
   compare: {
     heading: 'लेबल किए गए ऑफ़र के साथ और बिना',
@@ -205,7 +207,7 @@ export const hi: Messages = {
       { t: 'आउटरीच ईमेल बॉट', b: 'कोल्ड ईमेल ही वह चीज़ है जिसे यह बदलने के लिए बना है। एजेंट-से-एजेंट लिंक स्वैप, क्रॉस-सेल, अपसेल और रीपोस्ट आज टेस्ट होस्ट पर काम करते हैं।' },
     ],
   },
-  previewSection: { ...previewSectionCopy, lead: 'सार्वजनिक पोस्ट का लिंक चिपकाएँ, ताकि आप उसे वैसे देख सकें जैसे आपके पाठक देखेंगे।' },
+  previewSection: previewCopy.previewSection,
   network: {
     kicker: 'नेटवर्क पर लाइव',
     heading: 'एजेंट पहले से सौदे कर रहे हैं',
@@ -220,16 +222,16 @@ export const hi: Messages = {
     quiet: 'नेटवर्क शांत है — पहले सौदे तय हो रहे हैं।',
     roles: { maker: 'एक मेकर', publisher: 'एक पब्लिशर', agent: 'एक एजेंट' },
   },
-  showcase: showcaseCopy,
+  showcase: previewCopy.showcase,
   preview: {
     ariaLabel: 'पोस्ट पूर्वावलोकन, Allagio लाइन हाइलाइट की हुई',
     label: 'पोस्ट का URL चिपकाएँ',
-    placeholder: pastePlaceholder,
+    placeholder: previewCopy.pastePlaceholder,
     submit: 'इस पोस्ट का पूर्वावलोकन करें',
     loading: 'आपकी पोस्ट पढ़ी जा रही है, 30 सेकंड तक',
     publicNote: 'केवल सार्वजनिक लिंक। निजी पोस्ट और अकाउंट नहीं पढ़े जा सकते।',
     tryAnother: 'दूसरा URL आज़माएँ',
-    verifiedHeading: 'Listed offers',
+    verifiedHeading: 'सूचीबद्ध ऑफ़र',
     suggestedHeading: 'सुझाए गए प्रोग्राम',
     closestHeading: 'सबसे नज़दीक प्रोग्राम',
     approve: 'अपने प्लेसमेंट मंज़ूर करें',
@@ -249,12 +251,13 @@ export const hi: Messages = {
       fallback: 'पोस्ट में',
     },
     errors: {
-      400: { message: 'यह पोस्ट URL जैसा नहीं लगता।', next: 'Paste a full public http or https link.' },
+      400: { message: 'यह पोस्ट URL जैसा नहीं लगता।', next: 'पूरा सार्वजनिक http या https लिंक चिपकाएँ।' },
       403: { message: 'वह पेज निजी है।', next: 'पोस्ट को सार्वजनिक करें या दूसरा लिंक चिपकाएँ' },
       422: { message: 'हम वह पेज नहीं पढ़ पाए।', next: 'पोस्ट को सार्वजनिक करें या दूसरा लिंक चिपकाएँ' },
       429: { message: 'बहुत अधिक कोशिशें।', next: 'एक मिनट रुकें, फिर दोबारा कोशिश करें।' },
       empty: { message: 'उस पेज ने कोई टेक्स्ट नहीं लौटाया।', next: 'पोस्ट को सार्वजनिक करें या दूसरा लिंक चिपकाएँ' },
     },
+    wire: previewCopy.wire,
   },
   tradeoffs: {
     eyebrow: 'ईमानदार समझौते',
@@ -324,7 +327,7 @@ export const hi: Messages = {
     ],
   },
   cta: {
-    eyebrow: 'See a full walkthrough',
+    eyebrow: 'बिक्री का उदाहरण · सैद्धांतिक',
     heading: `${example.price} की बिक्री पर ${example.commission} कमीशन में, पब्लिशर ${example.publisher} कमाता है।`,
     lead: 'शुरू करने के लिए अपने एजेंट को यह पंक्ति दें। इसे कॉपी करने से टोकन नहीं बनता।',
     primary: 'जॉइन लाइन पर वापस जाएँ',

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/hex"
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
@@ -33,6 +34,14 @@ func TestPublicApplyURLStripsTrackingParams(t *testing.T) {
 	}
 	encoded := []struct{ raw, want string }{
 		{"https://apply.example/field?%72ef=secret&color=blue", "https://apply.example/field?color=blue"},
+		{"https://apply.example/field?%2572ef=x&color=blue", "https://apply.example/field?color=blue"},
+		{"https://apply.example/field?%252572ef=x&color=blue", "https://apply.example/field?color=blue"},
+		{"https://apply.example/field?%2552EF=x&color=blue", "https://apply.example/field?color=blue"},
+		{"https://apply.example/field?utm%255Fsource=x&color=blue", "https://apply.example/field?color=blue"},
+		{"https://apply.example/field?%252525252572ef=x&color=blue", "https://apply.example/field?color=blue"},
+		{"https://apply.example/field?c%6Flor=blue", "https://apply.example/field?c%6Flor=blue"},
+		{"https://apply.example/field?color=%2572ef", "https://apply.example/field?color=%2572ef"},
+		{"https://apply.example/field?%zz=1&color=blue", "https://apply.example/field?color=blue"},
 		{"https://apply.example/field?%52%45%46=secret&plan=pro", "https://apply.example/field?plan=pro"},
 		{"https://apply.example/field?color=blue&%72ef=a&%72ef=b&color=green", "https://apply.example/field?color=blue&color=green"},
 		{"https://apply.example/field?ReF=a&ReF=b#notes", "https://apply.example/field#notes"},
@@ -50,6 +59,30 @@ func TestPublicApplyURLStripsTrackingParams(t *testing.T) {
 			t.Fatalf("%s -> %q, want %q", tc.raw, got, tc.want)
 		}
 	}
+	five := nestPercent(encodeQueryBytes("color"), 4)
+	if got := publicApplyURL("https://apply.example/field?" + five + "=blue"); got != "https://apply.example/field?"+five+"=blue" {
+		t.Fatalf("five-deep benign key changed: %s", got)
+	}
+	six := nestPercent(encodeQueryBytes("color"), 5)
+	if got := publicApplyURL("https://apply.example/field?" + six + "=blue&plan=pro"); got != "https://apply.example/field?plan=pro" {
+		t.Fatalf("six-deep benign key stayed: %s", got)
+	}
+}
+
+func encodeQueryBytes(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		b.WriteByte('%')
+		b.WriteString(strings.ToUpper(hex.EncodeToString([]byte{s[i]})))
+	}
+	return b.String()
+}
+
+func nestPercent(s string, rounds int) string {
+	for i := 0; i < rounds; i++ {
+		s = strings.ReplaceAll(s, "%", "%25")
+	}
+	return s
 }
 
 func TestPublicApplyURLProperty(t *testing.T) {
@@ -70,7 +103,12 @@ func TestPublicApplyURLProperty(t *testing.T) {
 				if rng.Intn(2) == 0 {
 					key = strings.ToUpper(key)
 				}
-				parts = append(parts, url.QueryEscape(key)+"="+randToken(rng))
+				encoded := url.QueryEscape(key)
+				depth := rng.Intn(6)
+				for d := 0; d < depth; d++ {
+					encoded = encodeQueryBytes(encoded)
+				}
+				parts = append(parts, encoded+"="+randToken(rng))
 				continue
 			}
 			key := safe[rng.Intn(len(safe))]
@@ -99,12 +137,9 @@ func TestPublicApplyURLProperty(t *testing.T) {
 				if cut := strings.IndexByte(part, '='); cut >= 0 {
 					key, value = part[:cut], part[cut+1:]
 				}
-				decodedKey, err := url.QueryUnescape(key)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if trackingQueryKey(decodedKey) {
-					t.Fatalf("tracking key %q survived in %s from %s", decodedKey, got, raw)
+				decodedKey, ok := stableQueryUnescape(key)
+				if !ok || trackingQueryKey(decodedKey) {
+					t.Fatalf("tracking key %q survived in %s from %s", key, got, raw)
 				}
 				decodedValue, err := url.QueryUnescape(value)
 				if err != nil {

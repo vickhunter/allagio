@@ -26,8 +26,15 @@ const tabs = [
   ['Podcast', 'podcast'],
 ]
 const placeholderCopy = ['Author', 'The post text sits here.', 'The caption sits here.', 'The pin text sits here.', 'Pin title', 'Video title', 'Post title', 'Episode title']
+const joinedOffer = {
+  id: 'field-notes',
+  name: 'Field Notes',
+  blurb: 'A pocket notebook for the habit.',
+  listing_trust: 'joined',
+  apply_url: 'https://apply.example/field-notes',
+}
 
-function previewBody(channel, text) {
+function previewBody(channel, text, overrides = {}) {
   return {
     channel,
     author: 'Post author',
@@ -37,7 +44,8 @@ function previewBody(channel, text) {
     image: '',
     url: 'https://notes.test/post',
     demo: true,
-    offer: null,
+    offer: joinedOffer,
+    ...overrides,
   }
 }
 
@@ -46,7 +54,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
   const server = await createServer({
     root,
     configFile: resolve(root, 'vite.config.ts'),
-    server: { host: '127.0.0.1', port: 0 },
+    server: { host: '127.0.0.1', port: 0, hmr: false },
     logLevel: 'error',
   })
   await server.listen()
@@ -65,8 +73,8 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         const body = JSON.parse(route.request().postData() || '{}')
         const onX = String(body.url).includes('x.com')
         const payload = onX
-          ? { ...previewBody('x', 'June: "stay tuned."\n\nNovember: it is live.'), title: 'June: "stay tuned."' }
-          : { ...previewBody('blog', 'The article opens with a different sentence.'), title: 'Connectors for Claude' }
+          ? { ...previewBody('x', 'June: "stay tuned."\n\nNovember: it is live.'), title: 'June: "stay tuned."', url: xUrl }
+          : { ...previewBody('blog', 'The article opens with a different sentence.'), title: 'Connectors for Claude', url: 'https://notes.test/article' }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -128,6 +136,10 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       const xText = await xCard.innerText()
       assert.equal(xText.split('June: "stay tuned."').length - 1, 1)
       assert.match(xText, /Post author/)
+      assert.equal(await xCard.locator('[data-sponsored-placement]').count(), 1)
+      assert.equal(await xCard.locator('[data-sponsored-label]').textContent(), 'Sponsored')
+      assert.match(await xCard.locator('[data-sponsored-placement]').innerText(), /Field Notes/)
+      assert.equal(await xCard.locator(`a[href="${joinedOffer.apply_url}"]`).count(), 1)
       assert.equal(xText.includes('The post text sits here.'), false)
       assert.equal(xText.includes('Offer slot'), false)
       assert.equal(xText.includes('Where an offer would sit'), false)
@@ -141,6 +153,8 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       const blogCard = page.locator('[data-pasted-card][data-channel-card="blog"]')
       await blogCard.waitFor()
       assert.match(await blogCard.innerText(), /Connectors for Claude/)
+      assert.match(await blogCard.innerText(), /The article opens with a different sentence\./)
+      assert.equal(await blogCard.locator('[data-sponsored-label]').textContent(), 'Sponsored')
       assert.equal(await page.locator('[data-post-preview]').count(), 1)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
       assert.equal(overflow, true)
@@ -155,10 +169,15 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     let calls = 0
     await page.route('**/api/preview', async (route) => {
       calls += 1
+      const body = JSON.parse(route.request().postData() || '{}')
+      const generic = String(body.url).includes('journal.test')
+      const payload = generic
+        ? { ...previewBody('generic', 'A public web page card.'), title: 'A public page', url: String(body.url) }
+        : { ...previewBody('instagram', 'This must not render.'), title: 'Fake success card', url: String(body.url || 'https://www.instagram.com/p/example') }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ ...previewBody('instagram', 'This must not render.'), title: 'Fake success card' }),
+        body: JSON.stringify(payload),
       })
     })
     await page.goto(base, { waitUntil: 'networkidle' })
@@ -173,6 +192,29 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     assert.equal((await instagramCard.innerText()).includes('Offer slot'), false)
     assert.equal((await instagramCard.innerText()).includes('The offer sits here.'), false)
     assert.equal(await page.getByText('Fake success card').count(), 0)
+
+    await page.getByLabel('Paste a post URL').fill(xUrl)
+    await page.getByRole('button', { name: 'Preview this post' }).click()
+    await page.locator('[data-url-mismatch]').waitFor()
+    assert.match(await page.locator('[data-url-mismatch]').innerText(), /fits the X tab/)
+
+    await page.getByRole('tab', { name: 'Blog' }).click()
+    await page.getByLabel('Paste a post URL').fill(xUrl)
+    await page.getByRole('button', { name: 'Preview this post' }).click()
+    await page.locator('[data-url-mismatch]').waitFor()
+    assert.match(await page.locator('[data-url-mismatch]').innerText(), /fits the X tab/)
+
+    await page.getByRole('tab', { name: 'X' }).click()
+    await page.getByLabel('Paste a post URL').fill('https://journal.test/post')
+    await page.getByRole('button', { name: 'Preview this post' }).click()
+    await page.locator('[data-url-mismatch]').waitFor()
+    assert.match(await page.locator('[data-url-mismatch]').innerText(), /fits the Blog tab/)
+
+    await page.getByRole('tab', { name: 'X' }).click()
+    await page.getByLabel('Paste a post URL').fill('https://www.instagram.com/p/example')
+    await page.getByRole('button', { name: 'Preview this post' }).click()
+    await page.locator('[data-unsupported]').waitFor()
+    assert.equal(calls, 0)
     for (const [name, id, url] of [
       ['Pinterest', 'pinterest', 'https://www.pinterest.com/pin/1'],
       ['TikTok', 'tiktok', 'https://www.tiktok.com/@name/video/1'],
@@ -195,7 +237,36 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     assert.match(await blogCard.innerText(), /Paste a link above to see your post here/)
     assert.equal((await blogCard.innerText()).includes('Offer slot'), false)
     assert.equal(await page.getByText('Fake success card').count(), 0)
-    assert.equal(calls, 4)
+    assert.equal(calls, 0)
+
+    for (const name of ['Newsletter', 'Podcast']) {
+      await page.getByRole('tab', { name }).click()
+      await page.getByLabel('Paste a post URL').fill('https://journal.test/post')
+      await page.getByRole('button', { name: 'Preview this post' }).click()
+      const card = page.locator('[data-pasted-card][data-channel-card="generic"]')
+      await card.waitFor()
+      assert.match(await card.innerText(), /A public web page card\./)
+    }
+    assert.equal(calls, 2)
+
+    await page.unroute('**/api/preview')
+    await page.route('**/api/preview', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...previewBody('blog', 'A crumb and a starter.', { offer: null }), title: 'Sourdough timing', url: 'https://journal.test/no-match' }),
+      })
+    })
+    await page.getByRole('tab', { name: 'Blog' }).click()
+    await page.getByLabel('Paste a post URL').fill('https://journal.test/no-match')
+    await page.getByRole('button', { name: 'Preview this post' }).click()
+    await page.getByText('No listed offer matches this post yet.').first().waitFor()
+    const noMatchCard = page.locator('[data-pasted-card][data-channel-card="blog"]')
+    assert.equal(await noMatchCard.locator('[data-sponsored-placement]').count(), 0)
+    assert.equal(await noMatchCard.locator('[data-no-match-note]').textContent(), 'No listed offer matches this post yet.')
+    assert.equal((await noMatchCard.innerText()).includes('The offer sits on this line.'), false)
+    assert.equal((await noMatchCard.innerText()).toLowerCase().includes('partner'), false)
+    assert.equal((await noMatchCard.innerText()).includes('Field Notes'), false)
     await context.close()
   } finally {
     await browser.close()

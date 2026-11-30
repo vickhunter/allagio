@@ -3,12 +3,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import * as ts from 'typescript'
 
 const landing = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = join(landing, '../..')
 const build = join(repo, 'affilio-wp/admin/build')
 
-const phrases = [
+const placeholderPhrases = [
   [/illustrative/i, 'Illustrative'],
   [/example\.com/i, 'example.com'],
   [/\bexample\b/i, 'Example'],
@@ -30,20 +31,79 @@ const phrases = [
   [/highlighted line/i, 'highlighted line'],
 ]
 
-const literals = /`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/gs
+const phrases = placeholderPhrases
 
-function stringsOf(source) {
+function sourceFileFor(path, source) {
+  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : path.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS
+  return ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind)
+}
+
+function subtractRange(ranges, cut) {
+  const kept = []
+  for (const [start, end] of ranges) {
+    if (cut[1] <= start || cut[0] >= end) {
+      kept.push([start, end])
+      continue
+    }
+    if (cut[0] > start) kept.push([start, cut[0]])
+    if (cut[1] < end) kept.push([cut[1], end])
+  }
+  return kept
+}
+
+function expressionMasks(expression, file) {
+  let ranges = [[expression.getStart(file) + 1, expression.end - 1]]
+  const nestedExpressions = []
+  function visit(node) {
+    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+      ranges = subtractRange(ranges, [node.getStart(file), node.end])
+    }
+    if (ts.isJsxExpression(node)) nestedExpressions.push(node)
+    ts.forEachChild(node, visit)
+  }
+  ts.forEachChild(expression, visit)
+  for (const nested of nestedExpressions) ranges.push(...expressionMasks(nested, file))
+  return ranges
+}
+
+function maskJsxExpressions(source, file) {
+  const ranges = []
+  function visit(node) {
+    if (ts.isJsxExpression(node)) ranges.push(...expressionMasks(node, file))
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  const chars = [...source]
+  for (const [start, end] of ranges) {
+    for (let i = start; i < end; i += 1) {
+      if (chars[i] !== '\n') chars[i] = ' '
+    }
+  }
+  return chars.join('')
+}
+
+function stringsOf(source, path) {
+  const file = sourceFileFor(path, source)
   const found = []
-  for (const match of source.matchAll(literals)) {
-    const visible = match[0].replace(/\$\{[^}]*\}/g, '').replace(/\.example\b/gi, '')
-    found.push(visible)
+  function visit(node) {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
+      const visible = source.slice(node.getStart(file), node.end).replace(/\$\{[^}]*\}/g, '').replace(/\.example\b/gi, '')
+      found.push(visible)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  if (path.endsWith('.tsx')) {
+    for (const match of maskJsxExpressions(source, file).matchAll(/>([^<>{}]+)</g)) {
+      found.push(match[1])
+    }
   }
   return found
 }
 
-function hits(source) {
+function hits(source, path) {
   const bad = []
-  for (const text of stringsOf(source)) {
+  for (const text of stringsOf(source, path)) {
     for (const [pattern, label] of phrases) {
       if (pattern.test(text)) bad.push(label)
     }
@@ -93,9 +153,9 @@ function scrub(source) {
     .replace(/\bsample\s*\(/g, 'tick(')
 }
 
-function rawHits(source) {
+function rawHits(source, rules = phrases) {
   const bad = []
-  for (const [pattern, label] of phrases) {
+  for (const [pattern, label] of rules) {
     pattern.lastIndex = 0
     if (pattern.test(source)) bad.push(label)
   }
@@ -114,7 +174,7 @@ test('landing copy has no illustrative, example, demo, sample, or placeholder st
   const failures = []
   for (const path of source) {
     const body = readFileSync(path, 'utf8')
-    const labels = /\.(html|md|txt)$/.test(path) ? rawHits(scrub(body)) : hits(body)
+    const labels = /\.(html|md|txt)$/.test(path) ? rawHits(scrub(body)) : hits(body, path)
     if (labels.length) failures.push(`${relative(repo, path)}: ${labels.join(', ')}`)
   }
   for (const path of built) {
@@ -129,4 +189,19 @@ test('the unused preview.demo key stays deleted', () => {
     const text = readFileSync(join(landing, 'src/i18n', name), 'utf8')
     assert.equal(/\n\s*demo\s*:/.test(text), false, name)
   }
+})
+
+test('the copy lint scans JSX text nodes', () => {
+  const labels = hits('<p>Illustrative example</p>', 'selftest.tsx')
+  assert.ok(labels.includes('Illustrative'))
+  assert.ok(labels.includes('Example'))
+})
+
+
+test('the copy lint ignores comparison operators in non-TSX sources', () => {
+  assert.deepEqual(hits('if (a > 0 && body.demo !== true && b < 2)', 'selftest.mjs'), [])
+})
+
+test('the copy lint ignores comparison operators inside JSX expressions', () => {
+  assert.deepEqual(hits('<div>{a > 0 && body.demo !== true && b < 2}</div>', 'selftest.tsx'), [])
 })

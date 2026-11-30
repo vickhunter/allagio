@@ -1,23 +1,11 @@
 // Turns a POST /api/preview response into the one state a channel tab may show.
 
-import { mismatchCopy, previewIssueCopy } from './preview-section.mjs'
+import { localizedMismatchCopy, previewWireCopy } from './preview-section.mjs'
 
 export const previewCodes = ['invalid_url', 'blocked_url', 'unreadable', 'channel_unsupported', 'rate_limited', 'preview_failed']
 
 const unsupportedChannels = new Set(['instagram', 'linkedin', 'pinterest', 'tiktok'])
-
-const tabName = {
-  x: 'X',
-  blog: 'Blog',
-  youtube: 'YouTube',
-  instagram: 'Instagram',
-  pinterest: 'Pinterest',
-  tiktok: 'TikTok',
-  linkedin: 'LinkedIn',
-  newsletter: 'Newsletter',
-  podcast: 'Podcast',
-  generic: 'Blog',
-}
+const knownChannels = new Set(['x', 'youtube', 'blog', 'generic', ...unsupportedChannels])
 
 export function absoluteHttp(value) {
   const raw = String(value || '').trim()
@@ -26,6 +14,33 @@ export function absoluteHttp(value) {
   try { parsed = new URL(raw) } catch { return '' }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
   if (parsed.username || parsed.password) return ''
+  return parsed.toString()
+}
+
+function localhostish(host) {
+  const name = host.toLowerCase().replace(/\.+$/, '')
+  return name === 'localhost' || name.endsWith('.localhost') || name === 'local' || name.endsWith('.local') || name === 'internal' || name.endsWith('.internal')
+}
+
+function ipLiteral(host) {
+  const name = host.toLowerCase()
+  return name.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(name)
+}
+
+// Browser image loads are not server-side SSRF: the browser connects from the
+// reader's network, so hostnames are not resolved here. Even so, literal IPs,
+// localhost-style names, credentials, non-default ports, and non-http(s)
+// schemes are never rendered as preview images.
+export function safeImageUrl(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  let parsed
+  try { parsed = new URL(raw) } catch { return '' }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+  if (parsed.username || parsed.password) return ''
+  if (parsed.port) return ''
+  const host = parsed.hostname.toLowerCase()
+  if (!host || ipLiteral(host) || localhostish(host)) return ''
   return parsed.toString()
 }
 
@@ -39,7 +54,7 @@ export function tabForChannel(channel) {
 export function channelFitsTab(tab, channel) {
   if (tab === 'x') return channel === 'x'
   if (tab === 'youtube') return channel === 'youtube'
-  if (tab === 'blog') return channel === 'blog' || channel === 'generic'
+  if (tab === 'blog' || tab === 'newsletter' || tab === 'podcast') return channel === 'blog' || channel === 'generic'
   return false
 }
 
@@ -62,63 +77,41 @@ export function parseOffer(raw) {
   }
 }
 
+export function normalizeCardText(channel, text) {
+  const value = String(text || '').trim()
+  if (channel === 'blog' || channel === 'generic') return value.replace(/\s+/g, ' ')
+  return value
+}
+
 // showCardTitle is false when the title is the opening of the post. X has no
 // separate title, so those cards show the author and the text. A blog card
 // keeps a real og title that is not that opening line.
 export function showCardTitle(channel, title, text) {
-  const heading = textOf(title)
+  const heading = textOf(title).replace(/\s+/g, ' ')
   if (!heading || channel === 'x') return false
-  const source = channel === 'blog' || channel === 'generic' ? blogCardText(title, text) : textOf(text)
-  const body = source.replace(/\s+/g, ' ')
-  const flat = heading.replace(/\s+/g, ' ')
+  const body = normalizeCardText(channel, text).replace(/\s+/g, ' ')
   if (!body) return true
-  if (body === flat || body.startsWith(`${flat} `)) return false
+  if (body === heading || body.startsWith(`${heading} `)) return false
   return true
-}
-
-function isBarePercent(line) {
-  if (/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(line)) return false
-  return /\d+(?:[.,]\d+)?\s*%/.test(line)
-}
-
-function repeatsTitle(line, title) {
-  const heading = title.replace(/\s+/g, ' ').trim()
-  if (!heading) return false
-  return line.replace(/\s+/g, ' ').trim().localeCompare(heading, undefined, { sensitivity: 'accent' }) === 0
-}
-
-// A blog card shows the image, the og title, and at most three lines of the
-// article. Page chrome is a short line, a bare percentage, or the title again.
-export function blogCardLines(title, text) {
-  const heading = textOf(title)
-  const kept = []
-  for (const raw of String(text || '').split(/\n+/)) {
-    const line = raw.trim()
-    if (!line) continue
-    if (line.split(/\s+/).filter(Boolean).length <= 2) continue
-    if (isBarePercent(line)) continue
-    if (repeatsTitle(line, heading)) continue
-    kept.push(line)
-    if (kept.length === 3) break
-  }
-  return kept
-}
-
-export function blogCardText(title, text) {
-  return blogCardLines(title, text).join('\n')
 }
 
 export function parsePreviewCard(body) {
   if (!body || typeof body !== 'object') return null
+  if (body.demo !== true) return null
   const channel = textOf(body.channel)
-  if (!channel) return null
+  if (!knownChannels.has(channel)) return null
+  const url = absoluteHttp(body.url)
+  if (!url) return null
+  const rawImageUrl = textOf(body.image_url)
+  const rawImage = textOf(body.image)
+  if ('image_url' in body && 'image' in body && rawImageUrl !== rawImage) return null
   return {
     channel,
     author: textOf(body.author),
     text: textOf(body.text),
     title: textOf(body.title),
-    imageUrl: absoluteHttp(body.image_url || body.image),
-    url: absoluteHttp(body.url),
+    imageUrl: safeImageUrl(rawImageUrl || rawImage),
+    url,
     offer: parseOffer(body.offer),
   }
 }
@@ -126,46 +119,47 @@ export function parsePreviewCard(body) {
 export function parsePreviewIssue(status, body) {
   const code = body && typeof body === 'object' && typeof body.code === 'string' ? body.code : ''
   const channel = body && typeof body === 'object' ? textOf(body.channel) : ''
-  if (previewIssueCopy[code]) return { code, channel }
+  if (previewWireCopy.errors[code]) return { code, channel }
   if (status === 429) return { code: 'rate_limited', channel }
   if (status >= 500) return { code: 'preview_failed', channel }
   if (status === 400) return { code: 'invalid_url', channel }
   return { code: 'unreadable', channel }
 }
 
-export function previewView(tab, status, body) {
+function issueLines(wire, code) {
+  const copy = wire.errors[code] || wire.errors.unreadable
+  return [copy.message, copy.next]
+}
+
+export function previewView(tab, status, body, wire = previewWireCopy) {
   if (unsupportedChannels.has(tab)) {
-    const copy = previewIssueCopy.channel_unsupported
-    return { kind: 'unsupported', lines: [copy.message, copy.next], card: null, applyUrl: '' }
+    return { kind: 'unsupported', lines: issueLines(wire, 'channel_unsupported'), card: null, applyUrl: '' }
   }
   if (status !== 200) {
     const issue = parsePreviewIssue(status, body)
     if (issue.code === 'channel_unsupported') {
-      const copy = previewIssueCopy.channel_unsupported
-      return { kind: 'unsupported', lines: [copy.message, copy.next], card: null, applyUrl: '' }
+      return { kind: 'unsupported', lines: issueLines(wire, 'channel_unsupported'), card: null, applyUrl: '' }
     }
-    const copy = previewIssueCopy[issue.code]
-    return { kind: 'error', code: issue.code, lines: [copy.message, copy.next], card: null, applyUrl: '' }
+    return { kind: 'error', code: issue.code, lines: issueLines(wire, issue.code), card: null, applyUrl: '' }
   }
   const card = parsePreviewCard(body)
   if (!card) {
-    const copy = previewIssueCopy.unreadable
-    return { kind: 'error', code: 'unreadable', lines: [copy.message, copy.next], card: null, applyUrl: '' }
+    return { kind: 'error', code: 'unreadable', lines: issueLines(wire, 'unreadable'), card: null, applyUrl: '' }
   }
   if (unsupportedChannels.has(card.channel)) {
-    const copy = previewIssueCopy.channel_unsupported
-    return { kind: 'unsupported', lines: [copy.message, copy.next], card: null, applyUrl: '' }
+    return { kind: 'unsupported', lines: issueLines(wire, 'channel_unsupported'), card: null, applyUrl: '' }
   }
   if (!channelFitsTab(tab, card.channel)) {
-    const name = tabName[tabForChannel(card.channel)] || 'Blog'
-    const copy = mismatchCopy(name)
+    const key = card.channel === 'x' ? 'x' : card.channel === 'youtube' ? 'youtube' : 'blog'
+    const copy = localizedMismatchCopy(wire, key)
     return { kind: 'mismatch', lines: [copy.message, copy.next], card: null, applyUrl: '' }
   }
   const lines = []
   if (card.author) lines.push(card.author)
   if (showCardTitle(card.channel, card.title, card.text)) lines.push(card.title)
-  if (card.channel === 'blog' || card.channel === 'generic') lines.push(...blogCardLines(card.title, card.text))
-  else if (card.text) lines.push(card.text)
-  if (card.offer) lines.push('Sponsored', card.offer.name, card.offer.blurb)
+  const text = normalizeCardText(card.channel, card.text)
+  if (text) lines.push(text)
+  if (card.offer) lines.push(wire.sponsored, card.offer.name, card.offer.blurb)
+  else lines.push(wire.noMatch)
   return { kind: 'card', lines, card, applyUrl: card.offer ? card.offer.applyUrl : '', imageUrl: card.imageUrl }
 }

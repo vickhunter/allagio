@@ -1,7 +1,7 @@
 // English dictionary — the source of truth for the Messages type. Values are
 // composed from the existing copy modules so this file cannot drift from the
 // strings the tests pin.
-import { previewSectionCopy, showcaseCopy, pastePlaceholder } from '@/home/preview-section.mjs'
+import { previewSectionCopy, previewWireCopy, showcaseCopy, pastePlaceholder } from '@/home/preview-section.mjs'
 import { example, faq, feed } from '@/content'
 import {
   comingLine,
@@ -239,6 +239,7 @@ export const en: Messages = {
       429: previewErrorCopy(429),
       empty: { message: 'That page returned no text.', next: readNext },
     },
+    wire: previewWireCopy,
   },
   tradeoffs: {
     eyebrow: 'Honest trade-offs',

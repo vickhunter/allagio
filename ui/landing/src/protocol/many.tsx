@@ -78,7 +78,7 @@ function Seats({ parties }: { parties: Seat[] }) {
   return (
     <div tabIndex={0} className="mt-3 max-w-full overflow-x-auto">
       <table className="w-full border-collapse text-left text-sm">
-        <caption className="sr-only">Seats in this example</caption>
+        <caption className="sr-only">Seats in this walkthrough</caption>
         <thead>
           <tr className="border-b border-line-strong">
             <th scope="col" className="py-2 pr-3 font-semibold">Party</th>
@@ -173,7 +173,7 @@ export function FivePartyWalkthrough() {
       <Seats parties={parsed.body.parties} />
       <CopyBlock label={found.name} code={found.json} />
       <h3 className="h-display mt-8 text-xl">When the facilitator leaves</h3>
-      <p className="mt-3 text-[16px] leading-7 text-t2">The leave example state is {left.body.state}. vacancies is {left.body.vacancies?.join(', ')}. The deal stays pending until the required replacement seated for that vacancy signs. An original seat of the same role does not clear it.</p>
+      <p className="mt-3 text-[16px] leading-7 text-t2">The leave walkthrough state is {left.body.state}. vacancies is {left.body.vacancies?.join(', ')}. The deal stays pending until the required replacement seated for that vacancy signs. An original seat of the same role does not clear it.</p>
       <Seats parties={left.body.parties} />
       <CopyBlock label={leftFile.name} code={leftFile.json} />
     </section>

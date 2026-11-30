@@ -68,26 +68,39 @@ await shot(390, '/', 'showcase-390.png', 1200)
 
 // pasted-link result card with stubbed API incl. image + demo
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+await page.route('https://images.example/shot-img.png', (route) => route.fulfill({
+  status: 200,
+  contentType: 'image/png',
+  body: pixel,
+}))
 await page.route('**/api/preview', (route) => route.fulfill({
   status: 200,
   contentType: 'application/json',
   body: JSON.stringify({
+    channel: 'blog',
+    url: 'https://journal.example/field-notes',
     title: 'How I keep a field journal',
     author: 'R. Iyer',
-    excerpt: 'A pocket notebook, one rule per page, and ten quiet minutes each morning.',
-    image: `${origin}/shot-img.png`,
+    text: 'A pocket notebook, one rule per page, and ten quiet minutes each morning.',
+    image_url: 'https://images.example/shot-img.png',
+    image: 'https://images.example/shot-img.png',
     demo: true,
-    offer: { name: 'Baron Fig', verified: true },
-    slot: 'mid_article',
-    suggestion: { kind: 'mention', name: 'Baron Fig', line: 'Sponsored — Baron Fig: pocket notebooks for field notes.', note: 'Closest matching offer.' },
+    offer: {
+      id: 'baron-fig',
+      name: 'Baron Fig',
+      blurb: 'Pocket notebooks for field notes.',
+      listing_trust: 'joined',
+      apply_url: 'https://apply.example/baron-fig',
+    },
   }),
 }))
 await page.goto(origin + '/', { waitUntil: 'domcontentloaded' })
 await page.locator('#post-preview').scrollIntoViewIfNeeded()
+await page.getByRole('tab', { name: 'Blog' }).click()
 await page.locator('input[name="post-url"]').fill('https://journal.example/field-notes')
 await page.locator('[data-post-preview] form button[type="submit"]').click()
 console.log('preview submitted')
-await page.waitForSelector('[data-post-preview] article', { timeout: 15000 })
+await page.waitForSelector('[data-pasted-card][data-channel-card="blog"]', { timeout: 15000 })
 await page.locator('[data-post-preview] [role="status"]').scrollIntoViewIfNeeded()
 await page.waitForTimeout(900)
 await page.screenshot({ path: join(outDir, 'preview-1440.png') })

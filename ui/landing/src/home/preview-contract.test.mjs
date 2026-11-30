@@ -3,8 +3,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { blogCardLines, previewView, showCardTitle } from './preview-contract.mjs'
-import { sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
+import { normalizeCardText, parsePreviewCard, previewView, safeImageUrl, showCardTitle } from './preview-contract.mjs'
+import { previewWireCopy, sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
@@ -44,7 +44,7 @@ test('a title that opens the text is not drawn, and a blog keeps its og title', 
   }))
   assert.equal(showCardTitle('x', 'June: "stay tuned."', xText), false)
   assert.equal(showCardTitle('x', 'A different headline', xText), false)
-  assert.deepEqual(xView.lines, ['Victor Motricala', xText])
+  assert.deepEqual(xView.lines, ['Victor Motricala', xText, previewWireCopy.noMatch])
   assert.equal(xView.lines.filter((line) => line === 'June: "stay tuned."').length, 0)
   assert.equal(xView.lines.includes('Offer slot'), false)
 
@@ -57,86 +57,46 @@ test('a title that opens the text is not drawn, and a blog keeps its og title', 
     author: 'Victor Motricala',
   }))
   assert.equal(showCardTitle('blog', blogTitle, blogText), true)
-  assert.deepEqual(blogView.lines, ['Victor Motricala', blogTitle, blogText])
+  assert.deepEqual(blogView.lines, ['Victor Motricala', blogTitle, blogText, previewWireCopy.noMatch])
   assert.equal(blogView.lines.includes('Offer slot'), false)
 
   const opening = 'The article opens with this sentence.'
-  const repeated = previewView('blog', 200, cardBody({
-    channel: 'blog',
-    title: opening,
-    text: `${opening}\n\nThe rest of the post.`,
-    author: 'Victor Motricala',
-  }))
-  assert.equal(showCardTitle('blog', opening, `${opening}\n\nThe rest of the post.`), true)
-  assert.equal(repeated.lines.filter((line) => line === opening).length, 1)
-  assert.equal(repeated.lines.includes('The rest of the post.'), true)
+  assert.equal(showCardTitle('blog', opening, `${opening}\n\nThe rest of the post.`), false)
 })
 
-const blogChromeTitle = 'Connettori Claude e plugin: quali attivare e come funzionano'
-const blogChrome = `${blogChromeTitle}
-
-Indice
-
-░░░░░░░░░░░░░░░░░░░░ 0%
-
-15 min di lettura
-
-Condividi
-
-ai
-
-${blogChromeTitle}
-
-Cosa sono i connettori e i plugin di Claude, come funzionano con MCP, quali attivare per il marketing e cosa include il piano Free.
-
-Autore
-
-Victor Motricala
-
-Data
-
-27 Nov 2026
-
-Lettura
-
-15 min
-
-Indice
-
-Aggiornato il 27 novembre 2026
-
-I connettori di Claude sono i collegamenti che fanno leggere e usare a Claude i tuoi strumenti di lavoro.`
-
-test('a blog card drops page chrome and keeps at most three lines', () => {
-  const lines = blogCardLines(blogChromeTitle, blogChrome)
-  assert.equal(lines.length <= 3, true)
-  assert.deepEqual(lines, [
-    '15 min di lettura',
-    'Cosa sono i connettori e i plugin di Claude, come funzionano con MCP, quali attivare per il marketing e cosa include il piano Free.',
-    '27 Nov 2026',
-  ])
-  for (const chrome of ['Indice', 'Condividi', 'ai', 'Autore', 'Victor Motricala', 'Data', 'Lettura', '15 min', '0%', blogChromeTitle]) {
-    assert.equal(lines.includes(chrome), false, chrome)
-  }
+test('a blog card renders the clean server text, never client-extracted reading time or dates', () => {
+  const title = 'Connettori Claude e plugin: quali attivare e come funzionano'
+  const article = 'I connettori di Claude sono i collegamenti che fanno leggere e usare a Claude i tuoi strumenti di lavoro.'
+  const messyServerText = ` ${article}\n\n   continua nella stessa anteprima `
   const view = previewView('blog', 200, cardBody({
     channel: 'blog',
-    title: blogChromeTitle,
-    text: blogChrome,
+    title,
+    text: messyServerText,
     author: 'Victor Motricala',
     image_url: 'https://images.example/cover.jpg',
+    image: 'https://images.example/cover.jpg',
   }))
+  assert.equal(view.kind, 'card')
+  assert.equal(normalizeCardText('blog', messyServerText), `${article} continua nella stessa anteprima`)
+  assert.deepEqual(view.lines, [
+    'Victor Motricala',
+    title,
+    `${article} continua nella stessa anteprima`,
+    previewWireCopy.noMatch,
+  ])
   assert.equal(view.card.imageUrl, 'https://images.example/cover.jpg')
-  assert.equal(view.lines.includes(blogChromeTitle), true)
-  assert.equal(view.lines.filter((line) => line === blogChromeTitle).length, 1)
-  assert.equal(view.lines.includes('Offer slot'), false)
-  assert.equal(view.lines.includes('Indice'), false)
+  for (const chrome of ['15 min di lettura', '27 Nov 2026', 'Indice', 'Condividi']) {
+    assert.equal(view.lines.includes(chrome), false, chrome)
+    assert.equal(view.lines.join('\n').includes(chrome), false, chrome)
+  }
 })
 
-test('a missing offer leaves the slot and never invents a link', () => {
+test('a missing offer leaves an empty slot with the no-match note and never invents a link', () => {
   const view = previewView('blog', 200, cardBody({ channel: 'blog', offer: null, image_url: '', image: '' }))
   assert.equal(view.kind, 'card')
   assert.equal(view.lines.includes('Sponsored'), false)
   assert.equal(view.lines.includes('Offer slot'), false)
+  assert.equal(view.lines.at(-1), previewWireCopy.noMatch)
   assert.equal(view.applyUrl, '')
   assert.equal(view.card.imageUrl, '')
 })
@@ -149,6 +109,28 @@ test('an offer that is not joined does not draw a sponsored line', () => {
   assert.equal(view.card.offer, null)
   assert.equal(view.applyUrl, '')
   assert.equal(view.lines.includes('Sponsored'), false)
+})
+
+test('newsletter and podcast tabs accept the same blog and generic web pages as the blog tab', () => {
+  for (const tab of ['blog', 'newsletter', 'podcast']) {
+    for (const channel of ['blog', 'generic']) {
+      const view = previewView(tab, 200, cardBody({ channel, title: 'A public page', text: 'A page paragraph.' }))
+      assert.equal(view.kind, 'card', `${tab} ${channel}`)
+      assert.equal(view.card.channel, channel)
+    }
+  }
+})
+
+test('x and youtube urls in newsletter and podcast tabs give mismatch guidance for the right tab', () => {
+  for (const tab of ['newsletter', 'podcast']) {
+    for (const [channel, name] of [['x', 'X'], ['youtube', 'YouTube']]) {
+      const view = previewView(tab, 200, cardBody({ channel }))
+      assert.equal(view.kind, 'mismatch', `${tab} ${channel}`)
+      assert.equal(view.card, null)
+      assert.match(view.lines[0], new RegExp(`${name} tab`))
+      assert.match(view.lines[1], new RegExp(`Switch to ${name}`))
+    }
+  }
 })
 
 test('instagram, linkedin, pinterest, and tiktok stay unsupported with no card', () => {
@@ -189,6 +171,50 @@ test('each preview error has its own next step', () => {
     assert.match(view.lines[0], message, body.code)
     assert.match(view.lines[1], next, body.code)
   }
+})
+
+test('the card contract requires demo, a valid url, a known channel, and matching image fields', () => {
+  assert.ok(parsePreviewCard(cardBody()))
+  for (const [name, overrides] of [
+    ['demo false', { demo: false }],
+    ['demo missing', { demo: undefined }],
+    ['bad url', { url: 'notaurl' }],
+    ['ftp url', { url: 'ftp://example.com/post' }],
+    ['userinfo url', { url: 'https://user@example.com/post' }],
+    ['unknown channel', { channel: 'mastodon' }],
+    ['image mismatch', { image_url: 'https://images.example/one.jpg', image: 'https://images.example/two.jpg' }],
+  ]) {
+    assert.equal(parsePreviewCard(cardBody(overrides)), null, name)
+  }
+})
+
+test('preview image urls reject literals, localhost names, userinfo, non-default ports, and bad schemes', () => {
+  for (const raw of [
+    'http://127.0.0.1/secret.png',
+    'http://2130706433/secret.png',
+    'http://0x7f000001/secret.png',
+    'http://0177.0.0.1/secret.png',
+    'http://127.0.0.1./secret.png',
+    'http://[::1]/secret.png',
+    'http://[2001:4860:4860::8888]/cover.png',
+    'http://[::ffff:127.0.0.1]/secret.png',
+    'http://192.168.1.20/secret.png',
+    'https://203.0.113.9/cover.jpg',
+    'data:image/gif;base64,aaaa',
+    'ftp://cdn.example/cover.jpg',
+    'https://user@cdn.example/cover.jpg',
+    'https://cdn.example:444/cover.jpg',
+    'http://cdn.example:8080/cover.jpg',
+    'https://localhost/cover.jpg',
+    'https://app.localhost/cover.jpg',
+    'https://printer.local/cover.jpg',
+    'https://service.internal/cover.jpg',
+  ]) {
+    assert.equal(safeImageUrl(raw), '', raw)
+  }
+  assert.equal(safeImageUrl('https://cdn.example/cover.jpg'), 'https://cdn.example/cover.jpg')
+  assert.equal(safeImageUrl('https://cdn.example:443/cover.jpg'), 'https://cdn.example/cover.jpg')
+  assert.equal(safeImageUrl('http://cdn.example:80/cover.jpg'), 'http://cdn.example/cover.jpg')
 })
 
 test('section copy still fails partner, official, open source, Victor, Example, and Demo', () => {

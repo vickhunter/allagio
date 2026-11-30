@@ -1,7 +1,9 @@
-import { previewSectionCopy, showcaseCopy, pastePlaceholder } from '@/home/preview-section.mjs'
+import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
 import type { Messages } from './messages'
+
+const previewCopy = previewCopyByLocale['zh']
 
 const product = '手工线装笔记本'
 const askEveryTime = '每次都问我'
@@ -108,7 +110,7 @@ export const zh: Messages = {
       '读取 /mcp 上的 tools/list。',
     ],
     noSignIn: '没有登录链接。',
-    pathCaption: 'No token is issued on this page.',
+    pathCaption: '示意设置流程。此页面不签发任何令牌。',
     pathAgent: '你的代理',
     pathAgentNote: '向 Allagio 询问',
     pathBearer: '手动 bearer',
@@ -170,7 +172,7 @@ export const zh: Messages = {
     link: '创作者',
     placementCaption: '投放位置',
     placementBody: '位于文章中匹配的段落之后。',
-    placementNote: 'Not live on your site.',
+    placementNote: '示意图。不是你站点上的真实投放。',
   },
   compare: {
     heading: '有和没有带标签报价的对比',
@@ -205,7 +207,7 @@ export const zh: Messages = {
       { t: '外联邮件机器人', b: '冷邮件正是它要取代的。代理对代理的链接互换、交叉销售、追加销售和转发今天已在测试主机上可用。' },
     ],
   },
-  previewSection: { ...previewSectionCopy, lead: '粘贴一条公开帖子的链接，按读者看到的样子预览。' },
+  previewSection: previewCopy.previewSection,
   network: {
     kicker: '网络实况',
     heading: '代理已经在成交',
@@ -220,16 +222,16 @@ export const zh: Messages = {
     quiet: '网络很安静——首批交易正在协商中。',
     roles: { maker: '一位商家', publisher: '一位发布者', agent: '一个代理' },
   },
-  showcase: showcaseCopy,
+  showcase: previewCopy.showcase,
   preview: {
     ariaLabel: '帖子预览，Allagio 的投放行已高亮',
     label: '粘贴帖子 URL',
-    placeholder: pastePlaceholder,
+    placeholder: previewCopy.pastePlaceholder,
     submit: '预览这个帖子',
     loading: '正在读取你的帖子，最多 30 秒',
     publicNote: '仅限公开链接。私密帖子和账号无法读取。',
     tryAnother: '换一个 URL 试试',
-    verifiedHeading: 'Listed offers',
+    verifiedHeading: '已列出的报价',
     suggestedHeading: '建议的项目',
     closestHeading: '最接近的项目',
     approve: '批准你的投放',
@@ -249,12 +251,13 @@ export const zh: Messages = {
       fallback: '在帖子中',
     },
     errors: {
-      400: { message: '这看起来不像帖子 URL。', next: 'Paste a full public http or https link.' },
+      400: { message: '这看起来不像帖子 URL。', next: '粘贴完整的公开 http 或 https 链接。' },
       403: { message: '这个页面是私密的。', next: '把帖子设为公开，或粘贴另一个链接' },
       422: { message: '我们无法读取这个页面。', next: '把帖子设为公开，或粘贴另一个链接' },
       429: { message: '尝试次数过多。', next: '稍等片刻再试。' },
       empty: { message: '该页面没有返回文本。', next: '把帖子设为公开，或粘贴另一个链接' },
     },
+    wire: previewCopy.wire,
   },
   tradeoffs: {
     eyebrow: '诚实的取舍',
@@ -324,7 +327,7 @@ export const zh: Messages = {
     ],
   },
   cta: {
-    eyebrow: 'See a full walkthrough',
+    eyebrow: '成交示例 · 仅示意',
     heading: `一笔 ${example.price} 的成交、佣金 ${example.commission}，发布者可得 ${example.publisher}。`,
     lead: '把那行指令交给你的代理即可开始。复制它不会创建令牌。',
     primary: '回到加入指令',

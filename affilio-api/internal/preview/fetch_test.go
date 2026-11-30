@@ -730,12 +730,44 @@ func TestPreviewCacheReusesAPublicPage(t *testing.T) {
 	}
 }
 
-func TestPublicImageDropsPrivateTargets(t *testing.T) {
-	if publicImageURL("http://127.0.0.1/secret.png") != "" || publicImageURL("data:image/gif;base64,aaaa") != "" {
-		t.Fatal("private or data image was kept")
+func TestPublicImageDropsUnsafeTargets(t *testing.T) {
+	drop := []string{
+		"http://127.0.0.1/secret.png",
+		"http://2130706433/secret.png",         // decimal 127.0.0.1
+		"http://0x7f000001/secret.png",         // hex 127.0.0.1
+		"http://0177.0.0.1/secret.png",         // octal 127.0.0.1
+		"http://127.0.0.1./secret.png",         // trailing-dot IPv4
+		"http://[::1]/secret.png",              // loopback IPv6
+		"http://[::ffff:127.0.0.1]/secret.png", // IPv4-mapped IPv6
+		"http://192.168.1.20/secret.png",       // public-lookup literal IPs are all dropped
+		"http://203.0.113.9/secret.png",
+		"data:image/gif;base64,aaaa",
+		"ftp://cdn.example/cover.jpg",
+		"https://user@cdn.example/cover.jpg",
+		"https://user:pass@cdn.example/cover.jpg",
+		"https://cdn.example:444/cover.jpg",
+		"http://cdn.example:8080/cover.jpg",
+		"https://localhost/cover.jpg",
+		"https://app.localhost/cover.jpg",
+		"https://printer.local/cover.jpg",
+		"https://service.internal/cover.jpg",
 	}
-	if publicImageURL("https://cdn.example/cover.jpg") != "https://cdn.example/cover.jpg" {
-		t.Fatal("public image was dropped")
+	for _, raw := range drop {
+		if got := publicImageURL(raw); got != "" {
+			t.Errorf("publicImageURL(%q) = %q, want empty", raw, got)
+		}
+	}
+	keep := map[string]string{
+		"https://cdn.example/cover.jpg":          "https://cdn.example/cover.jpg",
+		"https://CDN.EXAMPLE./cover.jpg":         "https://cdn.example/cover.jpg",
+		"http://cdn.example:80/cover.jpg":        "http://cdn.example:80/cover.jpg",
+		"https://cdn.example:443/cover.jpg":      "https://cdn.example:443/cover.jpg",
+		"https://images.example/a%20b/cover.jpg": "https://images.example/a%20b/cover.jpg",
+	}
+	for raw, want := range keep {
+		if got := publicImageURL(raw); got != want {
+			t.Errorf("publicImageURL(%q) = %q, want %q", raw, got, want)
+		}
 	}
 }
 

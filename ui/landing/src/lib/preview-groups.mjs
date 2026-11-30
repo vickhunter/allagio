@@ -191,7 +191,7 @@ export function groupPreview(body, options = {}) {
     }
   }
   const kind = verified.length || suggested.length ? 'groups' : 'closest'
-  const suggestion = asSuggestion(body && body.suggestion) || fallbackSuggestion(offers[0])
+  const suggestion = verified.length ? asSuggestion(body && body.suggestion) || fallbackSuggestion(verified[0]) : null
   return {
     title,
     author: textOf(body && body.author),
@@ -220,7 +220,7 @@ function fallbackSuggestion(offer) {
     const blurb = offer.blurb ? ` ${offer.blurb}` : ''
     return { kind: 'mention', name: offer.name, line: `${offer.name}.${blurb}`.trim(), note: 'Closest listed offer.' }
   }
-  return { kind: 'mention', name: 'Offer', line: 'A fitting product would take this line.', note: 'No listed offer matched. Paste another public post, or check again later.' }
+  return null
 }
 
 export function adaptPreview(body, options = {}) {

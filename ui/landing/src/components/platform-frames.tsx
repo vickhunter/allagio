@@ -13,14 +13,15 @@ import {
   SquarePlay,
 } from 'lucide-react'
 
-import { displayOfferLine, offerCta, sponsoredLabel } from '@/home/preview-section.mjs'
-import { blogCardText, showCardTitle, type previewView } from '@/home/preview-contract.mjs'
+import { sponsoredSlotParts } from '@/home/preview-section.mjs'
+import { normalizeCardText, showCardTitle, type previewView } from '@/home/preview-contract.mjs'
+import { useLocale } from '@/i18n'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
 export function platformFromHostname(hostname: string): ShowcaseId {
   const host = hostname.toLowerCase()
   if (/(^|\.)(x\.com|twitter\.com)$/.test(host)) return 'x'
-  if (host.includes('pinterest.') || /(^|\.)pin\.it$/.test(host)) return 'pinterest'
+  if (/(^|\.)pinterest\.com$/.test(host) || /(^|\.)pin\.it$/.test(host)) return 'pinterest'
   if (/(^|\.)instagram\.com$/.test(host)) return 'instagram'
   if (/(^|\.)tiktok\.com$/.test(host)) return 'tiktok'
   if (/(^|\.)youtube\.com$/.test(host) || /(^|\.)youtu\.be$/.test(host)) return 'youtube'
@@ -37,11 +38,20 @@ function Mark({ letter, dark }: { letter: string; dark?: boolean }) {
   )
 }
 
-function SlotLine({ line, dark }: { line: string; dark?: boolean }) {
-  const shown = displayOfferLine(line)
-  if (!shown) return null
+function SlotLine({ line, emptyNote, dark }: { line: string; emptyNote?: string; dark?: boolean }) {
+  const { t } = useLocale()
+  const parts = sponsoredSlotParts(line, t.preview.sponsored)
+  if (!parts) {
+    if (!emptyNote) return null
+    return (
+      <p data-no-match-note className={dark ? 'mt-3 text-[13px] leading-snug text-white/80' : 'mt-3 text-[13px] leading-snug text-t2'}>{emptyNote}</p>
+    )
+  }
   return (
-    <p className={dark ? 'mt-3 text-[15px] leading-snug text-white' : 'mt-3 text-[15px] leading-snug text-t1'}>{shown}</p>
+    <div data-sponsored-placement className={dark ? 'mt-3 rounded-lg border border-white/25 bg-white/10 p-2.5' : 'mt-3 rounded-lg border border-pub/30 bg-pub-soft/60 p-2.5'}>
+      <span data-sponsored-label className={dark ? 'text-[10px] font-semibold uppercase tracking-wider text-white/80' : 'text-[10px] font-semibold uppercase tracking-wider text-pub'}>{parts.label}</span>
+      <p className={dark ? 'mt-1 text-[13px] leading-snug text-white' : 'mt-1 text-[13px] leading-snug text-t1'}>{parts.line}</p>
+    </div>
   )
 }
 
@@ -54,7 +64,7 @@ function XFrame({ mock }: { mock: ShowcaseMock }) {
         <span className="ml-auto font-display text-lg font-bold text-t1" aria-hidden="true">𝕏</span>
       </div>
       {mock.body ? <p className="mt-4 text-[17px] leading-relaxed text-t1">{mock.body}</p> : null}
-      <SlotLine line={mock.offer} />
+      <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
       <div className="mt-4 flex items-center justify-between text-t2" aria-hidden="true">
         <MessageCircle className="h-4 w-4" />
         <Repeat2 className="h-4 w-4" />
@@ -74,7 +84,7 @@ function PinterestFrame({ mock }: { mock: ShowcaseMock }) {
       </div>
       <p className="mt-3 font-display text-2xl font-bold leading-tight text-t1">{mock.title}</p>
       <p className="mt-2 text-[15px] leading-relaxed text-t2">{mock.body}</p>
-      <SlotLine line={mock.offer} />
+      <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
     </div>
   )
 }
@@ -88,7 +98,7 @@ function InstagramFrame({ mock }: { mock: ShowcaseMock }) {
       </div>
       <div className="p-4">
         <p className="font-display text-xl font-bold leading-snug text-t1">{mock.body}</p>
-        <SlotLine line={mock.offer} />
+        <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
         <div className="mt-4 flex items-center gap-4 text-t1" aria-hidden="true">
           <Heart className="h-5 w-5" />
           <MessageCircle className="h-5 w-5" />
@@ -112,7 +122,7 @@ function TikTokFrame({ mock }: { mock: ShowcaseMock }) {
       <div className="relative pr-10">
         <p className="font-display text-lg font-bold text-white">{mock.author}</p>
         <p className="mt-2 text-[15px] leading-snug text-white">{mock.body}</p>
-        <SlotLine line={mock.offer} dark />
+        <SlotLine line={mock.offer} emptyNote={mock.emptyNote} dark />
         <p className="mt-3 flex items-center gap-1.5 text-xs text-white/80">
           <Music2 className="h-3.5 w-3.5" aria-hidden="true" />Sound
         </p>
@@ -134,7 +144,7 @@ function YouTubeFrame({ mock }: { mock: ShowcaseMock }) {
           <p className="truncate text-sm font-semibold text-t1">{mock.author}</p>
         </div>
         {mock.body ? <p className="mt-3 text-[15px] leading-relaxed text-t2">{mock.body}</p> : null}
-        <SlotLine line={mock.offer} />
+        <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
       </div>
     </div>
   )
@@ -150,7 +160,7 @@ function NewsletterFrame({ mock }: { mock: ShowcaseMock }) {
       <div className="p-5">
         <p className="font-display text-2xl font-bold leading-tight text-t1">{mock.title}</p>
         <p className="mt-3 text-[15px] leading-relaxed text-t1">{mock.body}</p>
-        <SlotLine line={mock.offer} />
+        <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
       </div>
     </div>
   )
@@ -162,7 +172,7 @@ function BlogFrame({ mock }: { mock: ShowcaseMock }) {
       <p className="text-[13px] text-t2">{mock.author}</p>
       <p className="mt-1 font-display text-2xl font-bold leading-tight text-t1">{mock.title}</p>
       <p className="mt-3 text-[16px] leading-relaxed text-t1">{mock.body}</p>
-      <SlotLine line={mock.offer} />
+      <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
     </div>
   )
 }
@@ -187,7 +197,7 @@ function PodcastFrame({ mock }: { mock: ShowcaseMock }) {
           <div key={i} className="w-1 rounded-full bg-t1/70" style={{ height: `${height}px` }} />
         ))}
       </div>
-      <SlotLine line={mock.offer} />
+      <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
     </div>
   )
 }
@@ -219,9 +229,12 @@ function shownText(text: string) {
 }
 
 export function PastedPreviewCard({ card }: { card: PastedCard }) {
+  const { t } = useLocale()
+  const wire = t.preview.wire
   const showTitle = showCardTitle(card.channel, card.title, card.text)
   const blog = card.channel === 'blog' || card.channel === 'generic'
-  const text = blog ? blogCardText(card.title, card.text) : (card.text ? shownText(card.text) : '')
+  const normalized = normalizeCardText(card.channel, card.text)
+  const text = blog ? normalized : (normalized ? shownText(normalized) : '')
   return (
     <article data-channel-card={card.channel} data-pasted-card className="min-w-0 rounded-2xl border border-line bg-s0 p-5">
       {card.imageUrl ? <img src={card.imageUrl} alt="" className="mb-4 max-h-72 w-full rounded-xl object-cover" /> : null}
@@ -229,13 +242,17 @@ export function PastedPreviewCard({ card }: { card: PastedCard }) {
       {showTitle ? <p className="mt-2 font-display text-2xl font-bold leading-tight text-t1">{card.title}</p> : null}
       {text ? <p data-card-text className={blog ? 'mt-3 line-clamp-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1' : 'mt-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1'}>{text}</p> : null}
       {card.offer ? (
-        <div data-sponsored className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{sponsoredLabel}</p>
+        <div data-sponsored data-sponsored-placement className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
+          <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
           <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{card.offer.name}</p>
           <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb}</p>
-          {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{offerCta}</a> : null}
+          {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
         </div>
-      ) : null}
+      ) : (
+        <div data-empty-offer-slot className="mt-4 rounded-xl border border-dashed border-line bg-s2/40 p-3">
+          <p data-no-match-note className="text-[13px] leading-snug text-t2">{wire.noMatch}</p>
+        </div>
+      )}
     </article>
   )
 }

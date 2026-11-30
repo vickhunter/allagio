@@ -100,6 +100,40 @@ test('shows closest programs and stores a local notify intent when nothing match
   assert.equal(again.length, 2)
 })
 
+test('a no-match response never synthesizes or keeps a suggestion line', () => {
+  const bodies = [
+    { title: 'Sourdough timing', text: 'A crumb and a starter.', offer: null, offers: [], slot: null },
+    {
+      title: 'Sourdough timing',
+      text: 'A crumb and a starter.',
+      offer: null,
+      offers: [],
+      slot: null,
+      suggestion: {
+        kind: 'partner_mention',
+        name: 'Suggested partner',
+        line: 'Sponsored — a partner whose product fits this post would take this line.',
+        note: 'No listed program matched.',
+      },
+    },
+    {
+      title: 'Sourdough timing',
+      text: 'A crumb and a starter.',
+      offer: null,
+      offers: [],
+      slot: null,
+      suggestion: { kind: 'mention', name: 'Offer', line: 'The offer sits on this line.', note: 'legacy fallback' },
+    },
+  ]
+  for (const body of bodies) {
+    const result = adaptPreview(body)
+    assert.equal(result.kind, 'closest')
+    assert.equal(result.suggestion, null)
+    assert.equal(result.verified.length, 0)
+    assert.equal(result.slot, null)
+  }
+})
+
 test('drops go links and tracking params without caring about case, and strips userinfo', () => {
   const grouped = adaptPreview({
     title: 'Notes',
