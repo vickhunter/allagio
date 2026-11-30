@@ -1,6 +1,6 @@
 // Turns a POST /api/preview response into the one state a channel tab may show.
 
-import { mismatchCopy, offerSlotLabel, previewIssueCopy } from './preview-section.mjs'
+import { mismatchCopy, previewIssueCopy } from './preview-section.mjs'
 
 export const previewCodes = ['invalid_url', 'blocked_url', 'unreadable', 'channel_unsupported', 'rate_limited', 'preview_failed']
 
@@ -68,11 +68,44 @@ export function parseOffer(raw) {
 export function showCardTitle(channel, title, text) {
   const heading = textOf(title)
   if (!heading || channel === 'x') return false
-  const body = textOf(text).replace(/\s+/g, ' ')
+  const source = channel === 'blog' || channel === 'generic' ? blogCardText(title, text) : textOf(text)
+  const body = source.replace(/\s+/g, ' ')
   const flat = heading.replace(/\s+/g, ' ')
   if (!body) return true
   if (body === flat || body.startsWith(`${flat} `)) return false
   return true
+}
+
+function isBarePercent(line) {
+  if (/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(line)) return false
+  return /\d+(?:[.,]\d+)?\s*%/.test(line)
+}
+
+function repeatsTitle(line, title) {
+  const heading = title.replace(/\s+/g, ' ').trim()
+  if (!heading) return false
+  return line.replace(/\s+/g, ' ').trim().localeCompare(heading, undefined, { sensitivity: 'accent' }) === 0
+}
+
+// A blog card shows the image, the og title, and at most three lines of the
+// article. Page chrome is a short line, a bare percentage, or the title again.
+export function blogCardLines(title, text) {
+  const heading = textOf(title)
+  const kept = []
+  for (const raw of String(text || '').split(/\n+/)) {
+    const line = raw.trim()
+    if (!line) continue
+    if (line.split(/\s+/).filter(Boolean).length <= 2) continue
+    if (isBarePercent(line)) continue
+    if (repeatsTitle(line, heading)) continue
+    kept.push(line)
+    if (kept.length === 3) break
+  }
+  return kept
+}
+
+export function blogCardText(title, text) {
+  return blogCardLines(title, text).join('\n')
 }
 
 export function parsePreviewCard(body) {
@@ -131,8 +164,8 @@ export function previewView(tab, status, body) {
   const lines = []
   if (card.author) lines.push(card.author)
   if (showCardTitle(card.channel, card.title, card.text)) lines.push(card.title)
-  if (card.text) lines.push(card.text)
+  if (card.channel === 'blog' || card.channel === 'generic') lines.push(...blogCardLines(card.title, card.text))
+  else if (card.text) lines.push(card.text)
   if (card.offer) lines.push('Sponsored', card.offer.name, card.offer.blurb)
-  else lines.push(offerSlotLabel)
   return { kind: 'card', lines, card, applyUrl: card.offer ? card.offer.applyUrl : '', imageUrl: card.imageUrl }
 }

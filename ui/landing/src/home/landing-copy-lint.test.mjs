@@ -87,6 +87,7 @@ function scrub(source) {
     .replace(/\.example\b/gi, '')
     .replace(/\bdemo\s*:/g, '')
     .replace(/\.demo\b/g, '')
+    .replace(/\band demo\b/g, 'and flag')
     .replace(/\bsample\s*\(/g, 'tick(')
 }
 

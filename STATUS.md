@@ -1,3 +1,7 @@
+## November 30 — D-160 blog cards drop page chrome
+
+A blog card shows the image, the og title, and at most three lines of the article. A line of two words or fewer, a line that is only a percentage, and a line that repeats the title are left off. The same empty-slot rule holds after a paste: a filled X or blog card has no "Offer slot" label, and the side panel stays "Your agent picks the offer. You approve it before it goes on the post." No deploy.
+
 ## November 30 — D-160 preview cards follow the paste contract
 
 Each channel tab posts the pasted URL to `POST /api/preview` and draws one card from that response. X and blog show the author, text, and image when the server sends them. A title that repeats the opening of the text is not drawn again. An X card shows the author and the text. A blog card keeps its og title. A sponsored block appears only when `offer.listing_trust` is `joined`, using the offer name and blurb. The link on that block is the server `apply_url`. A response with no joined offer shows no offer block and no link. Instagram, Pinterest, TikTok, and LinkedIn keep "This channel can't be read yet." and the empty card. A URL for another channel does not draw a success card in the wrong tab; the message names the tab that fits. Each error code has its own line and next step. The side panel is one line: "Your agent picks the offer. You approve it before it goes on the post." No referral link is hardcoded. No deploy.

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { previewView, showCardTitle } from './preview-contract.mjs'
+import { blogCardLines, previewView, showCardTitle } from './preview-contract.mjs'
 import { sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -44,8 +44,9 @@ test('a title that opens the text is not drawn, and a blog keeps its og title', 
   }))
   assert.equal(showCardTitle('x', 'June: "stay tuned."', xText), false)
   assert.equal(showCardTitle('x', 'A different headline', xText), false)
-  assert.deepEqual(xView.lines, ['Victor Motricala', xText, 'Offer slot'])
+  assert.deepEqual(xView.lines, ['Victor Motricala', xText])
   assert.equal(xView.lines.filter((line) => line === 'June: "stay tuned."').length, 0)
+  assert.equal(xView.lines.includes('Offer slot'), false)
 
   const blogTitle = 'Connectors for Claude'
   const blogText = 'The article opens with a different sentence.'
@@ -56,7 +57,8 @@ test('a title that opens the text is not drawn, and a blog keeps its og title', 
     author: 'Victor Motricala',
   }))
   assert.equal(showCardTitle('blog', blogTitle, blogText), true)
-  assert.deepEqual(blogView.lines, ['Victor Motricala', blogTitle, blogText, 'Offer slot'])
+  assert.deepEqual(blogView.lines, ['Victor Motricala', blogTitle, blogText])
+  assert.equal(blogView.lines.includes('Offer slot'), false)
 
   const opening = 'The article opens with this sentence.'
   const repeated = previewView('blog', 200, cardBody({
@@ -65,16 +67,76 @@ test('a title that opens the text is not drawn, and a blog keeps its og title', 
     text: `${opening}\n\nThe rest of the post.`,
     author: 'Victor Motricala',
   }))
-  assert.equal(showCardTitle('blog', opening, `${opening}\n\nThe rest of the post.`), false)
-  assert.equal(repeated.lines.includes(opening), false)
-  assert.equal(repeated.lines[1].startsWith(opening), true)
+  assert.equal(showCardTitle('blog', opening, `${opening}\n\nThe rest of the post.`), true)
+  assert.equal(repeated.lines.filter((line) => line === opening).length, 1)
+  assert.equal(repeated.lines.includes('The rest of the post.'), true)
+})
+
+const blogChromeTitle = 'Connettori Claude e plugin: quali attivare e come funzionano'
+const blogChrome = `${blogChromeTitle}
+
+Indice
+
+░░░░░░░░░░░░░░░░░░░░ 0%
+
+15 min di lettura
+
+Condividi
+
+ai
+
+${blogChromeTitle}
+
+Cosa sono i connettori e i plugin di Claude, come funzionano con MCP, quali attivare per il marketing e cosa include il piano Free.
+
+Autore
+
+Victor Motricala
+
+Data
+
+27 Nov 2026
+
+Lettura
+
+15 min
+
+Indice
+
+Aggiornato il 27 novembre 2026
+
+I connettori di Claude sono i collegamenti che fanno leggere e usare a Claude i tuoi strumenti di lavoro.`
+
+test('a blog card drops page chrome and keeps at most three lines', () => {
+  const lines = blogCardLines(blogChromeTitle, blogChrome)
+  assert.equal(lines.length <= 3, true)
+  assert.deepEqual(lines, [
+    '15 min di lettura',
+    'Cosa sono i connettori e i plugin di Claude, come funzionano con MCP, quali attivare per il marketing e cosa include il piano Free.',
+    '27 Nov 2026',
+  ])
+  for (const chrome of ['Indice', 'Condividi', 'ai', 'Autore', 'Victor Motricala', 'Data', 'Lettura', '15 min', '0%', blogChromeTitle]) {
+    assert.equal(lines.includes(chrome), false, chrome)
+  }
+  const view = previewView('blog', 200, cardBody({
+    channel: 'blog',
+    title: blogChromeTitle,
+    text: blogChrome,
+    author: 'Victor Motricala',
+    image_url: 'https://images.example/cover.jpg',
+  }))
+  assert.equal(view.card.imageUrl, 'https://images.example/cover.jpg')
+  assert.equal(view.lines.includes(blogChromeTitle), true)
+  assert.equal(view.lines.filter((line) => line === blogChromeTitle).length, 1)
+  assert.equal(view.lines.includes('Offer slot'), false)
+  assert.equal(view.lines.includes('Indice'), false)
 })
 
 test('a missing offer leaves the slot and never invents a link', () => {
   const view = previewView('blog', 200, cardBody({ channel: 'blog', offer: null, image_url: '', image: '' }))
   assert.equal(view.kind, 'card')
   assert.equal(view.lines.includes('Sponsored'), false)
-  assert.equal(view.lines.at(-1), 'Offer slot')
+  assert.equal(view.lines.includes('Offer slot'), false)
   assert.equal(view.applyUrl, '')
   assert.equal(view.card.imageUrl, '')
 })

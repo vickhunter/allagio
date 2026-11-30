@@ -115,14 +115,14 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
       assert.equal(showCardTitle('x', xBody.title, xBody.text), false)
       assert.equal(await xCard.locator('.font-display').count(), 1)
       if (xBody.title) assert.ok(xText.split(xBody.title).length - 1 <= 1)
+      assert.equal(xText.includes('Offer slot'), false)
+      assert.equal(xText.includes('Where an offer would sit'), false)
+      assert.equal(xText.includes('The marked line is the slot'), false)
+      const panel = await page.locator('[data-slot-panel]').innerText()
+      assert.match(panel, /Your agent picks the offer\. You approve it before it goes on the post\./)
+      assert.equal(panel.includes('Where an offer would sit'), false)
+      assert.equal(panel.includes('The marked line is the slot'), false)
       assert.equal(await page.locator('[data-post-preview]').count(), 1)
-      if (viewport.tag === '1440') {
-        const slot = page.locator('[data-slot-panel]')
-        const slotBox = await slot.boundingBox()
-        const headingBox = await slot.getByText('Where an offer would sit').boundingBox()
-        assert.ok(slotBox && headingBox)
-        assert.ok(headingBox.y - slotBox.y < 80, `slot heading sits ${headingBox.y - slotBox.y}px below the panel`)
-      }
       await shot(page, `d160-x-${viewport.tag}`)
 
       await tablist.getByRole('tab', { name: 'Blog' }).click()
@@ -137,6 +137,15 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
       assert.equal(await blogCard.locator(`a[href="${joinedCatalog.blog.apply_url}"]`).count(), 1)
       const blogBody = seen.blog
       if (showCardTitle('blog', blogBody.title, blogBody.text)) assert.match(blogText, new RegExp(blogBody.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+      assert.equal(blogText.includes('Offer slot'), false)
+      assert.equal(blogText.includes('Where an offer would sit'), false)
+      assert.equal(blogText.includes('The marked line is the slot'), false)
+      const blogLines = (await blogCard.locator('[data-card-text]').innerText()).split(/\n+/).map((line) => line.trim()).filter(Boolean)
+      assert.ok(blogLines.length > 0 && blogLines.length <= 3)
+      for (const chrome of ['Indice', 'Condividi', 'Autore', 'Data', 'Lettura']) assert.equal(blogLines.includes(chrome), false, chrome)
+      assert.equal(blogLines.some((line) => !/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(line) && /\d+\s*%/.test(line)), false)
+      assert.equal(blogLines.includes(blogBody.title), false)
+      assert.equal(await blogCard.locator('img').count(), 1)
       assert.equal(await page.locator('[data-pasted-card][data-channel-card="x"]').count(), 0)
       await shot(page, `d160-blog-${viewport.tag}`)
 
