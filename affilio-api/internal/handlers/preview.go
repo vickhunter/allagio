@@ -241,7 +241,10 @@ func publicHTTPURL(parsed *url.URL) bool {
 }
 
 // stripTrackingQuery drops referral and campaign keys. Other keys stay in
-// their original order and encoding. A key is decoded once, so %72ef is ref.
+// their original order and encoding. A key is percent-decoded until it stops
+// changing, at most five times, so %2572ef is ref. A key that is still
+// changing after five decodes, or that fails to decode, is dropped. Values
+// are not decoded: nothing matches on them.
 func stripTrackingQuery(raw string) string {
 	if raw == "" {
 		return ""
@@ -256,16 +259,34 @@ func stripTrackingQuery(raw string) string {
 		if i := strings.IndexByte(part, '='); i >= 0 {
 			key = part[:i]
 		}
-		decoded, err := url.QueryUnescape(key)
-		if err != nil {
-			decoded = key
-		}
-		if trackingQueryKey(decoded) || trackingQueryKey(key) {
+		decoded, ok := stableQueryUnescape(key)
+		if !ok || trackingQueryKey(decoded) {
 			continue
 		}
 		kept = append(kept, part)
 	}
 	return strings.Join(kept, "&")
+}
+
+// stableQueryUnescape percent-decodes raw until the result stops changing.
+// Five rounds is the cap. A sixth change, or a decoding error, fails closed.
+func stableQueryUnescape(raw string) (string, bool) {
+	current := raw
+	for i := 0; i < 5; i++ {
+		next, err := url.QueryUnescape(current)
+		if err != nil {
+			return "", false
+		}
+		if next == current {
+			return current, true
+		}
+		current = next
+	}
+	next, err := url.QueryUnescape(current)
+	if err != nil || next != current {
+		return "", false
+	}
+	return current, true
 }
 
 func trackingQueryKey(key string) bool {
