@@ -64,11 +64,13 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       await page.route('**/api/preview', async (route) => {
         const body = JSON.parse(route.request().postData() || '{}')
         const onX = String(body.url).includes('x.com')
-        const text = onX ? 'The public X post text.' : 'The public blog text.'
+        const payload = onX
+          ? { ...previewBody('x', 'June: "stay tuned."\n\nNovember: it is live.'), title: 'June: "stay tuned."' }
+          : { ...previewBody('blog', 'The article opens with a different sentence.'), title: 'Connectors for Claude' }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(previewBody(onX ? 'x' : 'blog', text)),
+          body: JSON.stringify(payload),
         })
       })
       await page.goto(base, { waitUntil: 'networkidle' })
@@ -118,10 +120,25 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         })(),
       ])
       assert.equal(JSON.parse(request.postData() || '{}').url, xUrl)
-      await page.getByText('The public X post text.').waitFor()
-      const xCard = page.locator('[data-channel-card="x"]')
-      assert.match(await xCard.innerText(), /The public X post text\./)
-      assert.equal(await xCard.innerText().then((text) => text.includes('The post text sits here.')), false)
+      await page.getByText('November: it is live.').waitFor()
+      const xCard = page.locator('[data-pasted-card][data-channel-card="x"]')
+      const xText = await xCard.innerText()
+      assert.equal(xText.split('June: "stay tuned."').length - 1, 1)
+      assert.match(xText, /Post author/)
+      assert.equal(xText.includes('The post text sits here.'), false)
+      if (viewport.tag === '1440') {
+        const slot = page.locator('[data-slot-panel]')
+        const slotBox = await slot.boundingBox()
+        const headingBox = await slot.getByText('Where an offer would sit').boundingBox()
+        assert.ok(slotBox && headingBox)
+        assert.ok(headingBox.y - slotBox.y < 80, `slot heading sits ${headingBox.y - slotBox.y}px below the panel`)
+      }
+      await tablist.getByRole('tab', { name: 'Blog' }).click()
+      await field.fill('https://notes.test/article')
+      await page.getByRole('button', { name: 'Preview this post' }).click()
+      const blogCard = page.locator('[data-pasted-card][data-channel-card="blog"]')
+      await blogCard.waitFor()
+      assert.match(await blogCard.innerText(), /Connectors for Claude/)
       assert.equal(await page.locator('[data-post-preview]').count(), 1)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
       assert.equal(overflow, true)

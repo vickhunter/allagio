@@ -10,6 +10,7 @@ declare module '@/home/preview-contract.mjs' {
     listingTrust: 'joined'
     applyUrl: string
   } | null
+  export function showCardTitle(channel: string, title: string, text: string): boolean
   export function parsePreviewCard(body: unknown): {
     channel: string
     author: string

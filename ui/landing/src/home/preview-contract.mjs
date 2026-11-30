@@ -62,6 +62,19 @@ export function parseOffer(raw) {
   }
 }
 
+// showCardTitle is false when the title is the opening of the post. X has no
+// separate title, so those cards show the author and the text. A blog card
+// keeps a real og title that is not that opening line.
+export function showCardTitle(channel, title, text) {
+  const heading = textOf(title)
+  if (!heading || channel === 'x') return false
+  const body = textOf(text).replace(/\s+/g, ' ')
+  const flat = heading.replace(/\s+/g, ' ')
+  if (!body) return true
+  if (body === flat || body.startsWith(`${flat} `)) return false
+  return true
+}
+
 export function parsePreviewCard(body) {
   if (!body || typeof body !== 'object') return null
   const channel = textOf(body.channel)
@@ -117,7 +130,7 @@ export function previewView(tab, status, body) {
   }
   const lines = []
   if (card.author) lines.push(card.author)
-  if (card.title && card.title !== card.text) lines.push(card.title)
+  if (showCardTitle(card.channel, card.title, card.text)) lines.push(card.title)
   if (card.text) lines.push(card.text)
   if (card.offer) lines.push('Sponsored', card.offer.name, card.offer.blurb)
   else lines.push(offerSlotLabel)

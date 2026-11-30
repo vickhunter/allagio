@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 
 import { displayOfferLine, offerCta, offerSlotLabel, sponsoredLabel } from '@/home/preview-section.mjs'
-import type { previewView } from '@/home/preview-contract.mjs'
+import { showCardTitle, type previewView } from '@/home/preview-contract.mjs'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
 export function platformFromHostname(hostname: string): ShowcaseId {
@@ -223,7 +223,7 @@ function shownText(text: string) {
 }
 
 export function PastedPreviewCard({ card }: { card: PastedCard }) {
-  const showTitle = Boolean(card.title && card.title !== card.text)
+  const showTitle = showCardTitle(card.channel, card.title, card.text)
   const text = card.text ? shownText(card.text) : ''
   return (
     <article data-channel-card={card.channel} data-pasted-card className="min-w-0 rounded-2xl border border-line bg-s0 p-5">

@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
+import { showCardTitle } from './preview-contract.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(resolve(root, 'package.json'))
@@ -15,6 +16,48 @@ const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
 const blogUrl = 'https://www.victormotricala.it/ai/connettori-plugin-claude'
 const instagramUrl = 'https://www.instagram.com/p/example'
 const blockedUrl = 'http://127.0.0.1/post'
+
+// The D-156 programs file is not in this tree. The committed fixture joins
+// ElevenLabs only. These two responses stand in for that joined catalog:
+// plain apply pages, no referral query.
+const joinedCatalog = {
+  x: {
+    id: 'elevenlabs-creator-affiliate',
+    name: 'ElevenLabs Creator Affiliate Program',
+    blurb: 'Voice generation for creators.',
+    listing_trust: 'joined',
+    apply_url: 'https://elevenlabs.io/affiliates',
+  },
+  blog: {
+    id: 'brevo-affiliate',
+    name: 'Brevo Affiliate Program',
+    blurb: 'Email and CRM for publishers.',
+    listing_trust: 'joined',
+    apply_url: 'https://www.brevo.com/affiliates/',
+  },
+}
+
+async function withJoinedOffer(route) {
+  const request = route.request()
+  const payload = JSON.parse(request.postData() || '{}')
+  const url = String(payload.url || '')
+  const program = url.includes('x.com') || url.includes('twitter.com') ? joinedCatalog.x : url.includes('victormotricala.it') ? joinedCatalog.blog : null
+  if (!program) {
+    await route.continue()
+    return
+  }
+  const upstream = await fetch(`${origin}api/preview`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: request.postData(),
+  })
+  const raw = await upstream.text()
+  let body
+  try { body = JSON.parse(raw) } catch { body = null }
+  if (upstream.status === 200 && body && typeof body === 'object') body.offer = program
+  await route.fulfill({ status: upstream.status, contentType: 'application/json', body: body ? JSON.stringify(body) : raw })
+  return body
+}
 
 async function shot(page, name) {
   await page.evaluate(() => {
@@ -50,6 +93,11 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
     ]) {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
       const page = await context.newPage()
+      const seen = {}
+      await page.route('**/api/preview', async (route) => {
+        const body = await withJoinedOffer(route)
+        if (body && body.channel) seen[body.channel] = body
+      })
       await page.goto(origin, { waitUntil: 'networkidle' })
       const tablist = page.getByRole('tablist', { name: 'Channels' })
       await tablist.getByRole('tab', { name: 'X' }).click()
@@ -60,7 +108,21 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
       const xText = await xCard.innerText()
       assert.match(xText, /Victor Motricala|stay tuned/i)
       assert.equal(xText.includes('The post text sits here.'), false)
+      assert.match(xText, /ElevenLabs Creator Affiliate Program/)
+      assert.equal(xText.includes('Example Shelf'), false)
+      assert.equal(await xCard.locator(`a[href="${joinedCatalog.x.apply_url}"]`).count(), 1)
+      const xBody = seen.x
+      assert.equal(showCardTitle('x', xBody.title, xBody.text), false)
+      assert.equal(await xCard.locator('.font-display').count(), 1)
+      if (xBody.title) assert.ok(xText.split(xBody.title).length - 1 <= 1)
       assert.equal(await page.locator('[data-post-preview]').count(), 1)
+      if (viewport.tag === '1440') {
+        const slot = page.locator('[data-slot-panel]')
+        const slotBox = await slot.boundingBox()
+        const headingBox = await slot.getByText('Where an offer would sit').boundingBox()
+        assert.ok(slotBox && headingBox)
+        assert.ok(headingBox.y - slotBox.y < 80, `slot heading sits ${headingBox.y - slotBox.y}px below the panel`)
+      }
       await shot(page, `d160-x-${viewport.tag}`)
 
       await tablist.getByRole('tab', { name: 'Blog' }).click()
@@ -68,7 +130,13 @@ test('live preview tabs follow the contract at 390 and 1440', { timeout: 180_000
       assert.equal(blogResponse.status(), 200)
       const blogCard = page.locator('[data-pasted-card][data-channel-card="blog"]')
       await blogCard.waitFor()
-      assert.match(await blogCard.innerText(), /Connettori/)
+      const blogText = await blogCard.innerText()
+      assert.match(blogText, /Connettori/)
+      assert.match(blogText, /Brevo Affiliate Program/)
+      assert.equal(blogText.includes('Example Shelf'), false)
+      assert.equal(await blogCard.locator(`a[href="${joinedCatalog.blog.apply_url}"]`).count(), 1)
+      const blogBody = seen.blog
+      if (showCardTitle('blog', blogBody.title, blogBody.text)) assert.match(blogText, new RegExp(blogBody.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       assert.equal(await page.locator('[data-pasted-card][data-channel-card="x"]').count(), 0)
       await shot(page, `d160-blog-${viewport.tag}`)
 

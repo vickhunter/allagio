@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { previewView } from './preview-contract.mjs'
+import { previewView, showCardTitle } from './preview-contract.mjs'
 import { sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -33,6 +33,41 @@ test('a joined offer is the only sponsored line, and the CTA is the server apply
   assert.equal(view.applyUrl, 'https://apply.example/field')
   assert.equal(view.card.imageUrl, 'https://images.example/post.jpg')
   assert.equal(view.card.offer.applyUrl, 'https://apply.example/field')
+})
+
+test('a title that opens the text is not drawn, and a blog keeps its og title', () => {
+  const xText = 'June: "stay tuned."\n\nNovember: it is live.'
+  const xView = previewView('x', 200, cardBody({
+    title: 'June: "stay tuned."',
+    text: xText,
+    author: 'Victor Motricala',
+  }))
+  assert.equal(showCardTitle('x', 'June: "stay tuned."', xText), false)
+  assert.equal(showCardTitle('x', 'A different headline', xText), false)
+  assert.deepEqual(xView.lines, ['Victor Motricala', xText, 'Offer slot'])
+  assert.equal(xView.lines.filter((line) => line === 'June: "stay tuned."').length, 0)
+
+  const blogTitle = 'Connectors for Claude'
+  const blogText = 'The article opens with a different sentence.'
+  const blogView = previewView('blog', 200, cardBody({
+    channel: 'blog',
+    title: blogTitle,
+    text: blogText,
+    author: 'Victor Motricala',
+  }))
+  assert.equal(showCardTitle('blog', blogTitle, blogText), true)
+  assert.deepEqual(blogView.lines, ['Victor Motricala', blogTitle, blogText, 'Offer slot'])
+
+  const opening = 'The article opens with this sentence.'
+  const repeated = previewView('blog', 200, cardBody({
+    channel: 'blog',
+    title: opening,
+    text: `${opening}\n\nThe rest of the post.`,
+    author: 'Victor Motricala',
+  }))
+  assert.equal(showCardTitle('blog', opening, `${opening}\n\nThe rest of the post.`), false)
+  assert.equal(repeated.lines.includes(opening), false)
+  assert.equal(repeated.lines[1].startsWith(opening), true)
 })
 
 test('a missing offer leaves the slot and never invents a link', () => {

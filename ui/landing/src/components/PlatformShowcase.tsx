@@ -24,7 +24,7 @@ const tabIcons: Record<ShowcaseId, typeof AtSign> = {
 function SlotPanel({ platform }: { platform: ShowcasePlatform }) {
   const { t } = useLocale()
   return (
-    <div className="flex h-full flex-col justify-center rounded-2xl border border-line bg-s1 p-6">
+    <div data-slot-panel className="flex flex-col justify-start rounded-2xl border border-line bg-s1 p-6">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{t.showcase.slotKicker}</p>
       <p className="mt-2 font-display text-2xl font-bold leading-tight text-t1">{t.showcase.slotHeading}</p>
       <p className="mt-3 text-[15px] leading-relaxed text-t2">{t.showcase.slotBody}</p>
