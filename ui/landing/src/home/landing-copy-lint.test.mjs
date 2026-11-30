@@ -70,6 +70,11 @@ const stampedPages = new Set([
   'marketplace.html',
 ])
 
+function publicTwin(name, path) {
+  if (name === 'NOTICES.md' || path.includes('/fonts/')) return false
+  return /\.(md|txt)$/.test(name)
+}
+
 function landingBuild(name, path) {
   const rel = relative(build, path)
   if (stampedPages.has(rel)) return true
@@ -97,13 +102,16 @@ function rawHits(source) {
 test('landing copy has no illustrative, example, demo, sample, or placeholder strings', () => {
   const source = [
     ...walk(join(landing, 'src'), (name) => /\.(mjs|ts|tsx)$/.test(name) && !name.endsWith('.test.mjs')),
-    ...walk(join(landing, 'public'), (name) => /\.(html|js|mjs)$/.test(name)),
+    ...walk(join(landing, 'public'), (name, path) => !path.includes('/fonts/') && name !== 'NOTICES.md' && /\.(html|js|mjs|md|txt)$/.test(name)),
   ]
-  const built = walk(build, landingBuild)
+  const built = [
+    ...walk(build, landingBuild),
+    ...walk(join(build, 'landing-v9'), publicTwin),
+  ]
   const failures = []
   for (const path of source) {
     const body = readFileSync(path, 'utf8')
-    const labels = path.endsWith('.html') ? rawHits(scrub(body)) : hits(body)
+    const labels = /\.(html|md|txt)$/.test(path) ? rawHits(scrub(body)) : hits(body)
     if (labels.length) failures.push(`${relative(repo, path)}: ${labels.join(', ')}`)
   }
   for (const path of built) {

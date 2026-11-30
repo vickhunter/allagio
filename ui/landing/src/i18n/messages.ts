@@ -159,9 +159,7 @@ export interface Messages {
   }
   showcase: {
     tabsLabel: string
-    slotKicker: string
-    slotHeading: string
-    slotBody: string
+    slotNote: string
     emptyPrompt: string
     unsupported: string
     unsupportedNext: string

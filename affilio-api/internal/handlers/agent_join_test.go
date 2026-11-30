@@ -814,7 +814,7 @@ func TestLLMsNamesORPTestDeal(t *testing.T) {
 		"POST /orp/join",
 		"{origin}/orp/proof/<deal>",
 		"hello then discover then a directed offer (to) then accept by the second party then activate then execute then proof",
-		`{"id":"place","by":"acceptor","action":"place","destination":"https://example.com/notes","proof":["proof_url"]}`,
+		`{"id":"place","by":"acceptor","action":"place","destination":"https://notes.test/pocket","proof":["proof_url"]}`,
 		"obligation is the id from step 3",
 		"The acceptor is the second party",
 		"HTTP 403 forbidden",

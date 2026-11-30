@@ -23,9 +23,7 @@ export const offerSlotLabel = 'Offer slot'
 
 export const showcaseCopy = {
   tabsLabel: 'Channels',
-  slotKicker: 'Placement',
-  slotHeading: 'Where an offer would sit',
-  slotBody: 'The marked line is the slot. Your agent places the offer. You approve it before it goes on the post.',
+  slotNote: 'Your agent picks the offer. You approve it before it goes on the post.',
   emptyPrompt: 'Paste a link above to see your post here',
   unsupported: "This channel can't be read yet.",
   unsupportedNext: 'Paste a public post from X, YouTube, a newsletter, a blog, or a podcast.',
@@ -85,9 +83,7 @@ export function sectionCopy() {
     pastePlaceholder,
     ...Object.values(previewSectionCopy),
     showcaseCopy.tabsLabel,
-    showcaseCopy.slotKicker,
-    showcaseCopy.slotHeading,
-    showcaseCopy.slotBody,
+    showcaseCopy.slotNote,
     showcaseCopy.emptyPrompt,
     offerSlotLabel,
     showcaseCopy.unsupported,
