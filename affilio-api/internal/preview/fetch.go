@@ -209,6 +209,11 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 		page.Image = pageImageURL(string(body), final.String())
 		page.URL = final.String()
 		page.Channel = channelFor(pageURL, kind, string(body))
+		if page.Channel == "blog" {
+			if text := blogPreviewText(string(body)); text != "" {
+				page.Text = text
+			}
+		}
 		return f.remember(cacheKey, page), nil
 	}
 	if !jsonContent(resp.Header.Get("Content-Type")) {
@@ -563,16 +568,17 @@ func blockedIP(ip net.IP) bool {
 }
 
 var (
-	titlePattern   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-	headPattern    = regexp.MustCompile(`(?is)<head\b[^>]*>.*?</head>`)
-	mainPattern    = regexp.MustCompile(`(?is)<main\b[^>]*>(.*?)</main>`)
-	articlePattern = regexp.MustCompile(`(?is)<article\b[^>]*>(.*?)</article>`)
-	commentPattern = regexp.MustCompile(`(?s)<!--.*?-->`)
-	dropPattern    = regexp.MustCompile(`(?is)<(script|style|noscript|nav|header|footer|form|svg|iframe|template)\b[^>]*>.*?</(script|style|noscript|nav|header|footer|form|svg|iframe|template)>`)
-	scriptPattern  = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
-	stylePattern   = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
-	breakPattern   = regexp.MustCompile(`(?i)</\s*(p|div|h[1-6]|li|section|article|main|blockquote|tr)\b[^>]*>|<\s*br\s*/?\s*>`)
-	tagPattern     = regexp.MustCompile(`(?s)<[^>]+>`)
+	paragraphPattern = regexp.MustCompile(`(?is)<p\b[^>]*>(.*?)</p>`)
+	titlePattern     = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	headPattern      = regexp.MustCompile(`(?is)<head\b[^>]*>.*?</head>`)
+	mainPattern      = regexp.MustCompile(`(?is)<main\b[^>]*>(.*?)</main>`)
+	articlePattern   = regexp.MustCompile(`(?is)<article\b[^>]*>(.*?)</article>`)
+	commentPattern   = regexp.MustCompile(`(?s)<!--.*?-->`)
+	dropPattern      = regexp.MustCompile(`(?is)<(script|style|noscript|nav|header|footer|form|svg|iframe|template)\b[^>]*>.*?</(script|style|noscript|nav|header|footer|form|svg|iframe|template)>`)
+	scriptPattern    = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
+	stylePattern     = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
+	breakPattern     = regexp.MustCompile(`(?i)</\s*(p|div|h[1-6]|li|section|article|main|blockquote|tr)\b[^>]*>|<\s*br\s*/?\s*>`)
+	tagPattern       = regexp.MustCompile(`(?s)<[^>]+>`)
 )
 
 func extractPage(raw string) (string, string) {
@@ -775,6 +781,187 @@ func pageFromHTML(raw string) (Page, error) {
 		author = firstMeta(metas, "article:author")
 	}
 	return Page{Title: title, Text: text, Author: author}, nil
+}
+
+// blogPreviewText is the card copy for a blog. It prefers og:description,
+// then the meta description, then the first real paragraph of the article.
+// Navigation, the table of contents, share rows, the byline, and progress
+// chrome are removed by element, not by the words they happen to contain.
+func blogPreviewText(raw string) string {
+	metas := readMeta(raw)
+	text := firstMeta(metas, "og:description")
+	if text == "" {
+		text = firstMeta(metas, "description")
+	}
+	if text == "" {
+		text = firstBlogParagraph(raw)
+	}
+	return capPreviewText(text, 280)
+}
+
+func capPreviewText(text string, limit int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	cut := string(runes[:limit])
+	if i := strings.LastIndex(cut, " "); i > 0 {
+		cut = cut[:i]
+	}
+	return strings.TrimSpace(cut)
+}
+
+func firstBlogParagraph(raw string) string {
+	kept := keepArticleHTML(raw)
+	var first string
+	for _, match := range paragraphPattern.FindAllStringSubmatch(kept, -1) {
+		text := cleanLine(match[1])
+		if text == "" {
+			continue
+		}
+		if first == "" {
+			first = text
+		}
+		if len(strings.Fields(text)) >= 8 {
+			return text
+		}
+	}
+	return first
+}
+
+// keepArticleHTML drops nav, aside, header, footer, role=navigation, and
+// elements whose class or id marks a table of contents, share row, byline,
+// meta line, or progress bar. The remaining markup is the article body.
+func keepArticleHTML(raw string) string {
+	raw = commentPattern.ReplaceAllString(raw, " ")
+	raw = stripScriptAndStyle(raw)
+	var out strings.Builder
+	skip := 0
+	for i := 0; i < len(raw); {
+		lt := strings.IndexByte(raw[i:], '<')
+		if lt < 0 {
+			if skip == 0 {
+				out.WriteString(raw[i:])
+			}
+			break
+		}
+		if skip == 0 {
+			out.WriteString(raw[i : i+lt])
+		}
+		i += lt
+		gt := strings.IndexByte(raw[i:], '>')
+		if gt < 0 {
+			break
+		}
+		tag := raw[i : i+gt+1]
+		i += gt + 1
+		name, closing, self := splitTag(tag)
+		if name == "" || self || voidHTML(name) {
+			continue
+		}
+		if closing {
+			if skip > 0 {
+				skip--
+				continue
+			}
+			out.WriteString(tag)
+			continue
+		}
+		if skip > 0 || chromeElement(tag, name) {
+			skip++
+			continue
+		}
+		out.WriteString(tag)
+	}
+	return out.String()
+}
+
+func splitTag(tag string) (name string, closing, self bool) {
+	if len(tag) < 3 || tag[0] != '<' || tag[len(tag)-1] != '>' {
+		return "", false, false
+	}
+	inner := strings.TrimSpace(tag[1 : len(tag)-1])
+	if inner == "" || inner[0] == '!' || inner[0] == '?' {
+		return "", false, true
+	}
+	if inner[0] == '/' {
+		closing = true
+		inner = strings.TrimSpace(inner[1:])
+	}
+	if strings.HasSuffix(inner, "/") {
+		self = true
+		inner = strings.TrimSpace(strings.TrimSuffix(inner, "/"))
+	}
+	name = inner
+	if i := strings.IndexAny(name, " \t\r\n"); i >= 0 {
+		name = name[:i]
+	}
+	return strings.ToLower(name), closing, self
+}
+
+func voidHTML(name string) bool {
+	switch name {
+	case "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr":
+		return true
+	default:
+		return false
+	}
+}
+
+func chromeElement(tag, name string) bool {
+	switch name {
+	case "nav", "aside", "header", "footer":
+		return true
+	}
+	if strings.EqualFold(attrValue(tag, "role"), "navigation") {
+		return true
+	}
+	return chromeTokens(attrValue(tag, "class")) || chromeTokens(attrValue(tag, "id"))
+}
+
+func chromeTokens(value string) bool {
+	for _, token := range strings.Fields(value) {
+		if chromeClassToken(token) {
+			return true
+		}
+	}
+	return false
+}
+
+func chromeClassToken(token string) bool {
+	token = strings.ToLower(token)
+	parts := strings.FieldsFunc(token, func(r rune) bool { return r == '-' || r == '_' })
+	if len(parts) == 0 {
+		parts = []string{token}
+	}
+	for _, part := range parts {
+		switch part {
+		case "toc", "share", "byline", "meta", "progress":
+			return true
+		}
+		if strings.HasSuffix(part, "meta") || strings.Contains(part, "toc") || strings.Contains(part, "byline") {
+			return true
+		}
+	}
+	return false
+}
+
+func attrValue(tag, name string) string {
+	for _, match := range attrPattern.FindAllStringSubmatch(tag, -1) {
+		if !strings.EqualFold(match[1], name) {
+			continue
+		}
+		value := match[3]
+		if value == "" {
+			value = match[4]
+		}
+		if value == "" {
+			value = match[5]
+		}
+		return html.UnescapeString(value)
+	}
+	return ""
 }
 
 func pageFromOEmbed(kind string, body []byte) (Page, error) {

@@ -4714,7 +4714,8 @@
                       "type": "string"
                     },
                     "text": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "For a blog, og:description, otherwise the meta description, otherwise the first article paragraph. Whitespace-normalized and capped at about 280 characters. Other channels keep the fetched text."
                     },
                     "image_url": {
                       "type": "string",
