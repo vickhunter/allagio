@@ -15,7 +15,17 @@ const banned = [
   'Lumen', 'PASTA10', 'SoundKit', 'Ledger', 'Parcel', '$2M', '2,314', 'Founders Talking',
   'Deskgram', 'ALLAGIO · EXAMPLE', 'EXAMPLE WORKFLOW', 'EXAMPLE SALE', 'ILLUSTRATIVE DEAL',
 ]
-const tabs = ['X', 'Pinterest', 'Instagram', 'TikTok', 'YouTube', 'Newsletter', 'Blog', 'Podcast']
+const tabs = [
+  ['X', 'x'],
+  ['Pinterest', 'pinterest'],
+  ['Instagram', 'instagram'],
+  ['TikTok', 'tiktok'],
+  ['YouTube', 'youtube'],
+  ['Newsletter', 'newsletter'],
+  ['Blog', 'blog'],
+  ['Podcast', 'podcast'],
+]
+const placeholderCopy = ['Author', 'The post text sits here.', 'The caption sits here.', 'The pin text sits here.', 'Pin title', 'Video title', 'Post title', 'Episode title']
 
 function previewBody(title, excerpt) {
   return {
@@ -69,7 +79,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       assert.equal(await field.getAttribute('placeholder'), 'Paste a public post link')
       const tablist = page.getByRole('tablist', { name: 'Channels' })
       assert.equal(await tablist.count(), 1)
-      for (const name of tabs) {
+      for (const [name, id] of tabs) {
         const tab = tablist.getByRole('tab', { name })
         await tab.click()
         assert.equal(await tab.getAttribute('aria-selected'), 'true')
@@ -79,6 +89,14 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         for (const word of banned) assert.equal(text.includes(word), false, `${name} ${viewport.tag} ${word}`)
         const blobs = await panel.locator('[class*="blur"], [class*="bg-linear"], [class*="bg-gradient"]').count()
         assert.equal(blobs, 0, `${name} blob`)
+        const card = panel.locator(`[data-empty-card][data-channel-card="${id}"]`)
+        assert.equal(await card.count(), 1)
+        const cardText = await card.innerText()
+        assert.match(cardText, /Paste a link above to see your post here/)
+        assert.match(cardText, /The offer sits here\./)
+        for (const phrase of placeholderCopy) assert.equal(cardText.includes(phrase), false, `${name} ${phrase}`)
+        assert.equal(await card.locator('svg').count(), 0, `${name} icon row`)
+        assert.match(text, /Where an offer would sit/)
       }
       await tablist.getByRole('tab', { name: 'X' }).click()
       await page.keyboard.press('ArrowRight')

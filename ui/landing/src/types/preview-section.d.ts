@@ -11,6 +11,7 @@ declare module '@/home/preview-section.mjs' {
     slotKicker: string
     slotHeading: string
     slotBody: string
+    emptyPrompt: string
     unsupported: string
     unsupportedNext: string
     platforms: {

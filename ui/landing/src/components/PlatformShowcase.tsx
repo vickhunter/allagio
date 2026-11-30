@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
-import { PlatformPostFrame } from '@/components/platform-frames'
+import { EmptyPreviewCard, PlatformPostFrame } from '@/components/platform-frames'
 import { PostPreview } from '@/components/PostPreview'
 import { useLocale } from '@/i18n'
 import type { PreviewGroups } from '@/lib/preview-groups.mjs'
@@ -48,7 +48,7 @@ export function PlatformShowcase() {
   const [active, setActive] = useState(0)
   const [drawn, setDrawn] = useState<Partial<Record<ShowcaseId, ShowcaseMock>>>({})
   const platform = platforms[active]
-  const mock = drawn[platform.id] || platform.mock
+  const drawnMock = drawn[platform.id]
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const last = platforms.length - 1
@@ -112,7 +112,9 @@ export function PlatformShowcase() {
       </div>
       <div id="showcase-panel" role="tabpanel" aria-labelledby={`showcase-tab-${platform.id}`} className="mt-5">
         <div key={platform.id} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
-          <PlatformPostFrame platform={platform.id} mock={mock} />
+          {drawnMock
+            ? <PlatformPostFrame platform={platform.id} mock={drawnMock} />
+            : <EmptyPreviewCard channel={platform.id} prompt={t.showcase.emptyPrompt} offer={platform.mock.offer} />}
           <SlotPanel platform={platform} />
         </div>
       </div>

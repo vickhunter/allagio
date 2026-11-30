@@ -10,31 +10,32 @@ export const previewSectionCopy = {
   disclosure: 'This is a preview. Allagio is in test mode and moves no money.',
 }
 
-const slot = (author, title, body) => ({
-  author,
+const emptyMock = {
+  author: '',
   handle: '',
-  title,
-  body,
+  title: '',
+  body: '',
   offer: 'The offer sits here.',
   meta: '',
-})
+}
 
 export const showcaseCopy = {
   tabsLabel: 'Channels',
   slotKicker: 'Placement',
   slotHeading: 'Where an offer would sit',
   slotBody: 'The marked line is the slot. Your agent places the offer. You approve it before it goes on the post.',
+  emptyPrompt: 'Paste a link above to see your post here',
   unsupported: "This channel can't be read yet.",
   unsupportedNext: 'Paste a public post from X, YouTube, a newsletter, a blog, or a podcast.',
   platforms: [
-    { id: 'x', name: 'X', mock: slot('Author', '', 'The post text sits here.') },
-    { id: 'pinterest', name: 'Pinterest', mock: slot('Author', 'Pin title', 'The pin text sits here.') },
-    { id: 'instagram', name: 'Instagram', mock: slot('Author', '', 'The caption sits here.') },
-    { id: 'tiktok', name: 'TikTok', mock: slot('Author', '', 'The caption sits here.') },
-    { id: 'youtube', name: 'YouTube', mock: slot('Channel', 'Video title', 'The description sits here.') },
-    { id: 'newsletter', name: 'Newsletter', mock: slot('Newsletter', 'Issue title', 'The issue text sits here.') },
-    { id: 'blog', name: 'Blog', mock: slot('Author', 'Post title', 'The post text sits here.') },
-    { id: 'podcast', name: 'Podcast', mock: slot('Show', 'Episode title', '') },
+    { id: 'x', name: 'X', mock: emptyMock },
+    { id: 'pinterest', name: 'Pinterest', mock: emptyMock },
+    { id: 'instagram', name: 'Instagram', mock: emptyMock },
+    { id: 'tiktok', name: 'TikTok', mock: emptyMock },
+    { id: 'youtube', name: 'YouTube', mock: emptyMock },
+    { id: 'newsletter', name: 'Newsletter', mock: emptyMock },
+    { id: 'blog', name: 'Blog', mock: emptyMock },
+    { id: 'podcast', name: 'Podcast', mock: emptyMock },
   ],
 }
 
@@ -48,6 +49,7 @@ export function sectionCopy() {
     showcaseCopy.slotKicker,
     showcaseCopy.slotHeading,
     showcaseCopy.slotBody,
+    showcaseCopy.emptyPrompt,
     showcaseCopy.unsupported,
     showcaseCopy.unsupportedNext,
   ]

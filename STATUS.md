@@ -1,6 +1,6 @@
 ## November 30 — D-158 preview section absorbs the paste field
 
-The landing section "Preview a sponsored placement" holds the paste field on every channel tab. The separate "Try it on your own post" block is gone. Pasting calls `POST /api/preview` and redraws the card in the current tab. Instagram, Pinterest, TikTok, and LinkedIn show "This channel can't be read yet." and do not draw a success card. Default cards are the channel chrome and a placement slot: no example or demo eyebrow, no gradient stand-in, and no invented person, handle, count, or brand. One line at the top of the section says this is a preview and that Allagio is in test mode and moves no money. No backend change. No deploy.
+The landing section "Preview a sponsored placement" holds the paste field on every channel tab. The separate "Try it on your own post" block is gone. Pasting calls `POST /api/preview` and redraws the card in the current tab. Instagram, Pinterest, TikTok, and LinkedIn show "This channel can't be read yet." and do not draw a success card. Before a link is pasted, every tab's card is one line, "Paste a link above to see your post here", plus the marked offer slot. It has no author row, avatar, body, or engagement icons. The side panel still says where an offer would sit. One line at the top of the section says this is a preview and that Allagio is in test mode and moves no money. No backend change. No deploy.
 
 ## November 29 — D-157b offer shelf loads the next page
 

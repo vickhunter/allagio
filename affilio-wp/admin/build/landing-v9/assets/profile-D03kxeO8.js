@@ -1,1 +1,0 @@
-import{d as e,l as t}from"./Page-Dn01_77F.js";import{t as n}from"./Directory-Ckcyumrs.js";var r=e();t(`profile`,(0,r.jsx)(n,{}));

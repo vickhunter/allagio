@@ -162,6 +162,7 @@ export interface Messages {
     slotKicker: string
     slotHeading: string
     slotBody: string
+    emptyPrompt: string
     unsupported: string
     unsupportedNext: string
     platforms: ShowcasePlatform[]

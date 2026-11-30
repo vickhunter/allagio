@@ -209,3 +209,12 @@ export function PlatformPostFrame({ platform, mock }: { platform: ShowcaseId; mo
   const Frame = frames[platform] ?? frames.blog
   return <Frame mock={mock} />
 }
+
+export function EmptyPreviewCard({ channel, prompt, offer }: { channel: ShowcaseId; prompt: string; offer: string }) {
+  return (
+    <div data-channel-card={channel} data-empty-card className="rounded-2xl border border-line bg-s0 p-5">
+      <p className="font-display text-xl font-semibold leading-snug text-t1">{prompt}</p>
+      <SlotLine line={offer} />
+    </div>
+  )
+}
