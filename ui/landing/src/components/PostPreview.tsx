@@ -7,10 +7,11 @@ import { adaptPreview, groupsFixtureBody, includeUnverifiedFixture, readNotifyIn
 import { useLocale } from '@/i18n'
 import type { ErrorCopy, ShowcaseId } from '@/i18n/messages'
 import { PlatformPostFrame, platformFromHostname } from '@/components/platform-frames'
-import { channelUnsupported } from '@/home/preview-section.mjs'
+import { previewView } from '@/home/preview-contract.mjs'
 
 // Signed-out preview. The URL stays in the field. previewFixture skips the network.
-type Phase = 'idle' | 'loading' | 'ready' | 'unread' | 'error' | 'unsupported'
+type Phase = 'idle' | 'loading' | 'ready' | 'unread' | 'error' | 'unsupported' | 'mismatch'
+type PreviewCard = NonNullable<ReturnType<typeof previewView>['card']>
 
 const outlineClass = 'inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-line-strong bg-s0 px-5 text-center font-semibold text-t1 transition-colors duration-150 hover:bg-s2 disabled:text-t1 sm:w-auto'
 const barWidth = ['w-full', 'w-11/12', 'w-4/5', 'w-3/4']
@@ -31,6 +32,33 @@ function failureCopy(reason: ReadFailure, errors: Record<string, ErrorCopy>) {
       const unexpected: never = reason
       return unexpected
     }
+  }
+}
+
+async function requestPreview(url: string, signal: AbortSignal): Promise<{ status: number; body: unknown }> {
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(), previewTimeoutMs)
+  const onAbort = () => timeout.abort()
+  signal.addEventListener('abort', onAbort)
+  try {
+    const response = await fetch('/api/preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ url }),
+      cache: 'no-store',
+      signal: timeout.signal,
+    })
+    const raw = await response.text()
+    let body: unknown = null
+    if (raw) {
+      try { body = JSON.parse(raw) } catch { body = null }
+    }
+    return { status: response.status, body }
+  } catch {
+    return { status: 500, body: { code: 'preview_failed', error: 'preview failed' } }
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', onAbort)
   }
 }
 
@@ -170,7 +198,7 @@ function GroupsView({ preview, approveHref, statusId, titleLevel }: { preview: P
   )
 }
 
-export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?: 2 | 3; channel?: ShowcaseId; onDrawn?: (tab: ShowcaseId, preview: PreviewGroups | null) => void }) {
+export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?: 2 | 3; channel?: ShowcaseId; onDrawn?: (tab: ShowcaseId, card: PreviewCard | null) => void }) {
   const source = useSource()
   const { t } = useLocale()
   const id = useId()
@@ -184,6 +212,7 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
   const [errorCode, setErrorCode] = useState<number | null>(null)
   const [readFailure, setReadFailure] = useState<ReadFailure | null>(null)
   const [note, setNote] = useState<'saved' | 'failed' | null>(null)
+  const [notice, setNotice] = useState<string[]>([])
   const [paused, setPaused] = useState(false)
   const [pauseNonce, setPauseNonce] = useState(0)
   const [resultTab, setResultTab] = useState<ShowcaseId | null>(null)
@@ -210,6 +239,7 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
     setErrorCode(null)
     setReadFailure(null)
     setNote(null)
+    setNotice([])
   }
 
   async function onSubmit(event: FormEvent) {
@@ -222,16 +252,15 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
       stopFlight()
       resetResult()
       setResultTab(channel ?? null)
+      if (channel) {
+        const view = previewView(channel, 400, { code: 'invalid_url' })
+        onDrawn?.(channel, null)
+        setNotice(view.lines)
+        setPhase(view.kind === 'unsupported' ? 'unsupported' : 'error')
+        return
+      }
       setErrorCode(400)
       setPhase('error')
-      return
-    }
-    if (channel && channelUnsupported(channel, value)) {
-      stopFlight()
-      resetResult()
-      setResultTab(channel)
-      onDrawn?.(channel, null)
-      setPhase('unsupported')
       return
     }
     stopFlight()
@@ -242,11 +271,28 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
     flight.current = controller
     resetResult()
     setPhase('loading')
+    if (channel) {
+      const result = await requestPreview(value, controller.signal)
+      if (ticket.current !== mine) return
+      const view = previewView(channel, result.status, result.body)
+      if (view.kind === 'card' && view.card) {
+        onDrawn?.(channel, view.card)
+        setPhase('ready')
+        return
+      }
+      onDrawn?.(channel, null)
+      setNotice(view.lines)
+      setPhase(view.kind === 'unsupported' ? 'unsupported' : view.kind === 'mismatch' ? 'mismatch' : 'error')
+      if (view.code === 'rate_limited') {
+        setPaused(true)
+        setPauseNonce((n) => n + 1)
+      }
+      return
+    }
     try {
       const result = await loadPreview(value, controller.signal)
       if (ticket.current !== mine) return
       setPreview(result)
-      if (channel) onDrawn?.(channel, result.readFailure ? null : result)
       if (result.readFailure) {
         setReadFailure(result.readFailure)
         setPhase('unread')
@@ -261,7 +307,6 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
         setPhase('unread')
         return
       }
-      if (channel) onDrawn?.(channel, null)
       setErrorCode(code)
       setPhase('error')
       if (code === 429) {
@@ -314,13 +359,18 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
       </form>
       <div id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" aria-busy={phase === 'loading'} className="mt-4 break-words text-[15px] leading-relaxed text-t1 empty:mt-0">
         {showing && phase === 'loading' && <p>{t.preview.loading}</p>}
-        {showing && phase === 'unsupported' && (
+        {showing && channel && phase !== 'loading' && phase !== 'ready' && notice.length > 0 && (
+          <div data-unsupported={phase === 'unsupported' ? 'true' : undefined} data-channel-mismatch={phase === 'mismatch' ? 'true' : undefined} data-preview-issue={phase === 'error' ? 'true' : undefined}>
+            {notice.map((line, index) => <p key={`${index}-${line}`} className={index ? 'mt-1' : undefined}>{line}</p>)}
+          </div>
+        )}
+        {showing && !channel && phase === 'unsupported' && (
           <div data-unsupported>
             <p>{t.showcase.unsupported}</p>
             <p className="mt-1">{t.showcase.unsupportedNext}</p>
           </div>
         )}
-        {showing && phase === 'error' && copy && (
+        {showing && !channel && phase === 'error' && copy && (
           <div>
             <p>{copy.message}</p>
             <p className="mt-1">{copy.next}</p>

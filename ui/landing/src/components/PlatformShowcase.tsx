@@ -2,11 +2,13 @@ import { useState, type KeyboardEvent } from 'react'
 import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
-import { EmptyPreviewCard, PlatformPostFrame } from '@/components/platform-frames'
+import { EmptyPreviewCard, PastedPreviewCard } from '@/components/platform-frames'
 import { PostPreview } from '@/components/PostPreview'
 import { useLocale } from '@/i18n'
-import type { PreviewGroups } from '@/lib/preview-groups.mjs'
-import type { ShowcaseId, ShowcaseMock, ShowcasePlatform } from '@/i18n/messages'
+import type { previewView } from '@/home/preview-contract.mjs'
+import type { ShowcaseId, ShowcasePlatform } from '@/i18n/messages'
+
+type PastedCard = NonNullable<ReturnType<typeof previewView>['card']>
 
 const tabIcons: Record<ShowcaseId, typeof AtSign> = {
   x: AtSign,
@@ -17,17 +19,6 @@ const tabIcons: Record<ShowcaseId, typeof AtSign> = {
   newsletter: Mail,
   blog: FileText,
   podcast: Mic,
-}
-
-function mockFromPreview(preview: PreviewGroups, fallback: ShowcaseMock): ShowcaseMock {
-  return {
-    author: preview.author || fallback.author,
-    handle: '',
-    title: preview.title || fallback.title,
-    body: preview.excerpt || fallback.body,
-    offer: preview.suggestion?.line || fallback.offer,
-    meta: '',
-  }
 }
 
 function SlotPanel({ platform }: { platform: ShowcasePlatform }) {
@@ -46,9 +37,9 @@ export function PlatformShowcase() {
   const { t } = useLocale()
   const platforms = t.showcase.platforms
   const [active, setActive] = useState(0)
-  const [drawn, setDrawn] = useState<Partial<Record<ShowcaseId, ShowcaseMock>>>({})
+  const [drawn, setDrawn] = useState<Partial<Record<ShowcaseId, PastedCard>>>({})
   const platform = platforms[active]
-  const drawnMock = drawn[platform.id]
+  const drawnCard = drawn[platform.id]
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const last = platforms.length - 1
@@ -63,14 +54,11 @@ export function PlatformShowcase() {
     document.getElementById(`showcase-tab-${platforms[next].id}`)?.focus()
   }
 
-  function onDrawn(tab: ShowcaseId, preview: PreviewGroups | null) {
+  function onDrawn(tab: ShowcaseId, card: PastedCard | null) {
     setDrawn((current) => {
       const next = { ...current }
-      if (!preview) delete next[tab]
-      else {
-        const base = platforms.find((item) => item.id === tab)
-        if (base) next[tab] = mockFromPreview(preview, base.mock)
-      }
+      if (!card) delete next[tab]
+      else next[tab] = card
       return next
     })
   }
@@ -112,8 +100,8 @@ export function PlatformShowcase() {
       </div>
       <div id="showcase-panel" role="tabpanel" aria-labelledby={`showcase-tab-${platform.id}`} className="mt-5">
         <div key={platform.id} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
-          {drawnMock
-            ? <PlatformPostFrame platform={platform.id} mock={drawnMock} />
+          {drawnCard
+            ? <PastedPreviewCard card={drawnCard} />
             : <EmptyPreviewCard channel={platform.id} prompt={t.showcase.emptyPrompt} offer={platform.mock.offer} />}
           <SlotPanel platform={platform} />
         </div>

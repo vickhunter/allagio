@@ -13,7 +13,8 @@ import {
   SquarePlay,
 } from 'lucide-react'
 
-import { displayOfferLine, offerSlotLabel } from '@/home/preview-section.mjs'
+import { displayOfferLine, offerCta, offerSlotLabel, sponsoredLabel } from '@/home/preview-section.mjs'
+import type { previewView } from '@/home/preview-contract.mjs'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
 export function platformFromHostname(hostname: string): ShowcaseId {
@@ -209,6 +210,37 @@ const frames: Record<ShowcaseId, (props: { mock: ShowcaseMock }) => ReactNode> =
 export function PlatformPostFrame({ platform, mock }: { platform: ShowcaseId; mock: ShowcaseMock }) {
   const Frame = frames[platform] ?? frames.blog
   return <Frame mock={mock} />
+}
+
+type PastedCard = NonNullable<ReturnType<typeof previewView>['card']>
+
+function shownText(text: string) {
+  const value = text.trim()
+  if (value.length <= 700) return value
+  const cut = value.slice(0, 700)
+  const last = cut.lastIndexOf(' ')
+  return `${(last > 400 ? cut.slice(0, last) : cut).trimEnd()}…`
+}
+
+export function PastedPreviewCard({ card }: { card: PastedCard }) {
+  const showTitle = Boolean(card.title && card.title !== card.text)
+  const text = card.text ? shownText(card.text) : ''
+  return (
+    <article data-channel-card={card.channel} data-pasted-card className="min-w-0 rounded-2xl border border-line bg-s0 p-5">
+      {card.imageUrl ? <img src={card.imageUrl} alt="" className="mb-4 max-h-72 w-full rounded-xl object-cover" /> : null}
+      {card.author ? <p className="text-sm font-semibold text-t1">{card.author}</p> : null}
+      {showTitle ? <p className="mt-2 font-display text-2xl font-bold leading-tight text-t1">{card.title}</p> : null}
+      {text ? <p className="mt-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1">{text}</p> : null}
+      {card.offer ? (
+        <div data-sponsored className="mt-4 rounded-xl border border-dashed border-line bg-s2/60 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{sponsoredLabel}</p>
+          <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{card.offer.name}</p>
+          <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb}</p>
+          {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{offerCta}</a> : null}
+        </div>
+      ) : <SlotLine line="" />}
+    </article>
+  )
 }
 
 export function EmptyPreviewCard({ channel, prompt, offer }: { channel: ShowcaseId; prompt: string; offer: string }) {

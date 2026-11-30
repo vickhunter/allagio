@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { previewView } from './preview-contract.mjs'
+import { sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
+
+function cardBody(overrides = {}) {
+  return {
+    channel: 'x',
+    author: 'Post author',
+    text: 'The public post text.',
+    title: 'The public post text.',
+    image_url: 'https://images.example/post.jpg',
+    image: 'https://images.example/post.jpg',
+    url: xUrl,
+    demo: true,
+    offer: null,
+    ...overrides,
+  }
+}
+
+test('a joined offer is the only sponsored line, and the CTA is the server apply url', () => {
+  const view = previewView('x', 200, cardBody({
+    offer: { id: 'offer-1', name: 'Field Notes', blurb: 'A pocket notebook.', listing_trust: 'joined', apply_url: 'https://apply.example/field' },
+  }))
+  assert.equal(view.kind, 'card')
+  assert.deepEqual(view.lines, ['Post author', 'The public post text.', 'Sponsored', 'Field Notes', 'A pocket notebook.'])
+  assert.equal(view.applyUrl, 'https://apply.example/field')
+  assert.equal(view.card.imageUrl, 'https://images.example/post.jpg')
+  assert.equal(view.card.offer.applyUrl, 'https://apply.example/field')
+})
+
+test('a missing offer leaves the slot and never invents a link', () => {
+  const view = previewView('blog', 200, cardBody({ channel: 'blog', offer: null, image_url: '', image: '' }))
+  assert.equal(view.kind, 'card')
+  assert.equal(view.lines.includes('Sponsored'), false)
+  assert.equal(view.lines.at(-1), 'Offer slot')
+  assert.equal(view.applyUrl, '')
+  assert.equal(view.card.imageUrl, '')
+})
+
+test('an offer that is not joined does not draw a sponsored line', () => {
+  const view = previewView('x', 200, cardBody({
+    offer: { id: 'offer-1', name: 'Field Notes', blurb: 'A pocket notebook.', listing_trust: 'unverified', apply_url: 'https://apply.example/field' },
+  }))
+  assert.equal(view.kind, 'card')
+  assert.equal(view.card.offer, null)
+  assert.equal(view.applyUrl, '')
+  assert.equal(view.lines.includes('Sponsored'), false)
+})
+
+test('instagram, linkedin, pinterest, and tiktok stay unsupported with no card', () => {
+  for (const [tab, channel] of [['instagram', 'instagram'], ['pinterest', 'pinterest'], ['tiktok', 'tiktok'], ['blog', 'linkedin']]) {
+    const view = previewView(tab, 422, { code: 'channel_unsupported', error: 'that channel cannot be previewed', channel })
+    assert.equal(view.kind, 'unsupported', tab)
+    assert.match(view.lines[0], /can't be read yet/)
+    assert.match(view.lines[1], /Paste a public post/)
+    assert.equal(view.card, null)
+  }
+  const forced = previewView('instagram', 200, cardBody({ channel: 'instagram', title: 'Fake success card' }))
+  assert.equal(forced.kind, 'unsupported')
+  assert.equal(forced.card, null)
+  assert.equal(forced.lines.join('\n').includes('Fake success card'), false)
+})
+
+test('a blog url on the x tab names the blog tab and draws no card', () => {
+  const view = previewView('x', 200, cardBody({ channel: 'blog', text: 'A blog post.' }))
+  assert.equal(view.kind, 'mismatch')
+  assert.equal(view.card, null)
+  assert.match(view.lines[0], /Blog tab/)
+  assert.match(view.lines[1], /Switch to Blog/)
+  assert.equal(view.lines.join('\n').includes('A blog post.'), false)
+})
+
+test('each preview error has its own next step', () => {
+  const cases = [
+    [400, { code: 'invalid_url' }, /post URL/, /http or https/],
+    [400, { code: 'blocked_url' }, /not public/, /public post link/],
+    [422, { code: 'unreadable' }, /could not be read/, /different public post/],
+    [429, { code: 'rate_limited' }, /Too many tries/, /Wait a minute/],
+    [500, { code: 'preview_failed' }, /did not load/, /Try the same link again/],
+  ]
+  for (const [status, body, message, next] of cases) {
+    const view = previewView('x', status, body)
+    assert.equal(view.kind, 'error', body.code)
+    assert.equal(view.card, null)
+    assert.match(view.lines[0], message, body.code)
+    assert.match(view.lines[1], next, body.code)
+  }
+})
+
+test('section copy still fails partner, official, open source, Victor, Example, and Demo', () => {
+  const text = sectionCopy()
+  assert.equal(sectionFailsCopyLint(text), false)
+  assert.equal(/\bExample\b|\bDemo\b/i.test(text), false)
+  for (const extra of ['a partner', 'our partners', 'an official post', 'open source', 'Victor', 'Example', 'Demo']) {
+    assert.equal(sectionFailsCopyLint(`${text}\n${extra}`) || /\bExample\b|\bDemo\b/i.test(extra), true, extra)
+  }
+})
+
+function filesUnder(dir, out = []) {
+  if (!statSync(dir, { throwIfNoEntry: false })) return out
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) filesUnder(path, out)
+    else if (/\.(html|js|mjs|css)$/.test(name)) out.push(path)
+  }
+  return out
+}
+
+test('the hosted bundle and preview source have no referral or ref= link', () => {
+  const paths = [
+    ...filesUnder(join(root, 'affilio-wp/admin/build')),
+    join(root, 'ui/landing/src/home/preview-contract.mjs'),
+    join(root, 'ui/landing/src/home/preview-section.mjs'),
+    join(root, 'ui/landing/src/components/PostPreview.tsx'),
+    join(root, 'ui/landing/src/components/platform-frames.tsx'),
+    join(root, 'ui/landing/src/components/PlatformShowcase.tsx'),
+  ]
+  const banned = /referral_link|(?:\?|&)ref=/i
+  for (const path of paths) {
+    const text = readFileSync(path, 'utf8')
+    assert.equal(banned.test(text), false, path)
+  }
+})

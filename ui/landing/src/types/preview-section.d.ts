@@ -24,5 +24,9 @@ declare module '@/home/preview-section.mjs' {
   export function sectionFailsCopyLint(text: string): boolean
   export function channelUnsupported(tab: string, url: string): boolean
   export const offerSlotLabel: string
+  export const sponsoredLabel: string
+  export const offerCta: string
+  export const previewIssueCopy: Record<string, { message: string; next: string }>
+  export function mismatchCopy(tabName: string): { message: string; next: string }
   export function displayOfferLine(line: string): string
 }

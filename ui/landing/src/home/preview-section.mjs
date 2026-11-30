@@ -41,7 +41,44 @@ export const showcaseCopy = {
   ],
 }
 
-const bannedSection = /\bpartners?\b|\bofficial\b|open[\s-]?source|\bVictor\b/i
+export const sponsoredLabel = 'Sponsored'
+export const offerCta = 'See the offer'
+
+export const previewIssueCopy = {
+  invalid_url: {
+    message: "That doesn't look like a post URL.",
+    next: 'Paste a full public http or https link.',
+  },
+  blocked_url: {
+    message: 'That address is not public.',
+    next: 'Paste a public post link.',
+  },
+  unreadable: {
+    message: 'That page could not be read.',
+    next: 'Paste a different public post.',
+  },
+  channel_unsupported: {
+    message: "This channel can't be read yet.",
+    next: 'Paste a public post from X, YouTube, a newsletter, a blog, or a podcast.',
+  },
+  rate_limited: {
+    message: 'Too many tries.',
+    next: 'Wait a minute, then try again.',
+  },
+  preview_failed: {
+    message: 'The preview did not load.',
+    next: 'Try the same link again.',
+  },
+}
+
+export function mismatchCopy(tabName) {
+  return {
+    message: `This link fits the ${tabName} tab.`,
+    next: `Switch to ${tabName} and paste it there.`,
+  }
+}
+
+const bannedSection = /\bpartners?\b|\bofficial\b|open[\s-]?source|\bVictor\b|\bExample\b|\bDemo\b/i
 
 export function sectionCopy() {
   const lines = [
@@ -55,7 +92,14 @@ export function sectionCopy() {
     offerSlotLabel,
     showcaseCopy.unsupported,
     showcaseCopy.unsupportedNext,
+    sponsoredLabel,
+    offerCta,
   ]
+  for (const issue of Object.values(previewIssueCopy)) lines.push(issue.message, issue.next)
+  for (const name of ['X', 'Blog', 'YouTube', 'Pinterest', 'Instagram', 'TikTok', 'Newsletter', 'Podcast', 'LinkedIn']) {
+    const copy = mismatchCopy(name)
+    lines.push(copy.message, copy.next)
+  }
   for (const platform of showcaseCopy.platforms) {
     lines.push(platform.name, ...Object.values(platform.mock))
   }

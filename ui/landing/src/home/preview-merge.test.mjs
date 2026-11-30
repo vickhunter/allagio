@@ -27,13 +27,17 @@ const tabs = [
 ]
 const placeholderCopy = ['Author', 'The post text sits here.', 'The caption sits here.', 'The pin text sits here.', 'Pin title', 'Video title', 'Post title', 'Episode title']
 
-function previewBody(title, excerpt) {
+function previewBody(channel, text) {
   return {
-    title,
+    channel,
     author: 'Post author',
-    excerpt,
-    text: excerpt,
-    suggestion: { kind: 'mention', name: 'Offer', line: 'The offer sits on this line.', note: '' },
+    text,
+    title: text,
+    image_url: '',
+    image: '',
+    url: 'https://notes.test/post',
+    demo: true,
+    offer: null,
   }
 }
 
@@ -59,11 +63,12 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       const page = await context.newPage()
       await page.route('**/api/preview', async (route) => {
         const body = JSON.parse(route.request().postData() || '{}')
-        const excerpt = String(body.url).includes('x.com') ? 'The public X post text.' : 'The public blog text.'
+        const onX = String(body.url).includes('x.com')
+        const text = onX ? 'The public X post text.' : 'The public blog text.'
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(previewBody(excerpt, excerpt)),
+          body: JSON.stringify(previewBody(onX ? 'x' : 'blog', text)),
         })
       })
       await page.goto(base, { waitUntil: 'networkidle' })
@@ -134,7 +139,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(previewBody('Fake success card', 'This must not render.')),
+        body: JSON.stringify({ ...previewBody('instagram', 'This must not render.'), title: 'Fake success card' }),
       })
     })
     await page.goto(base, { waitUntil: 'networkidle' })
@@ -171,7 +176,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     assert.match(await blogCard.innerText(), /Paste a link above to see your post here/)
     assert.match(await blogCard.innerText(), /Offer slot/i)
     assert.equal(await page.getByText('Fake success card').count(), 0)
-    assert.equal(calls, 0)
+    assert.equal(calls, 4)
     await context.close()
   } finally {
     await browser.close()
