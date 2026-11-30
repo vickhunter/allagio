@@ -238,7 +238,7 @@ export const aloneToday = [
   },
   {
     title: 'Matching on English pages',
-    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. It writes nothing.',
+    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Tracking query keys are removed from apply_url. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. A catalog read failure is HTTP 500 preview_failed. It writes nothing.',
   },
   {
     title: 'Recording a sale and a refund',

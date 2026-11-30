@@ -218,14 +218,62 @@ func cleanPreviewCopy(text string) string {
 func publicApplyURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == "" {
+	if err != nil || !publicHTTPURL(parsed) {
 		return ""
 	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+	parsed.RawQuery = stripTrackingQuery(parsed.RawQuery)
+	if !publicHTTPURL(parsed) {
 		return ""
 	}
-	if parsed.User != nil {
+	cleaned := parsed.String()
+	again, err := url.Parse(cleaned)
+	if err != nil || !publicHTTPURL(again) {
 		return ""
 	}
-	return parsed.String()
+	return cleaned
+}
+
+func publicHTTPURL(parsed *url.URL) bool {
+	if parsed == nil || parsed.Host == "" || parsed.User != nil {
+		return false
+	}
+	return parsed.Scheme == "http" || parsed.Scheme == "https"
+}
+
+// stripTrackingQuery drops referral and campaign keys. Other keys stay in
+// their original order and encoding. A key is decoded once, so %72ef is ref.
+func stripTrackingQuery(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	parts := strings.Split(raw, "&")
+	kept := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			continue
+		}
+		key := part
+		if i := strings.IndexByte(part, '='); i >= 0 {
+			key = part[:i]
+		}
+		decoded, err := url.QueryUnescape(key)
+		if err != nil {
+			decoded = key
+		}
+		if trackingQueryKey(decoded) || trackingQueryKey(key) {
+			continue
+		}
+		kept = append(kept, part)
+	}
+	return strings.Join(kept, "&")
+}
+
+func trackingQueryKey(key string) bool {
+	key = strings.ToLower(strings.TrimSpace(key))
+	switch key {
+	case "ref", "via", "aff", "affiliate", "aff_id", "affid", "partner", "referral", "referrer":
+		return true
+	default:
+		return strings.HasPrefix(key, "utm_")
+	}
 }

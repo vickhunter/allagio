@@ -4768,6 +4768,9 @@
           },
           "429": {
             "description": "{\"code\":\"rate_limited\",\"error\":\"too many previews\"}"
+          },
+          "500": {
+            "description": "{\"code\":\"preview_failed\",\"error\":\"preview failed\"}"
           }
         },
         "requestBody": {
