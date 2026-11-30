@@ -15,11 +15,6 @@ export type ShowcaseMock = { author: string; handle: string; title: string; body
 export type ShowcasePlatform = {
   id: ShowcaseId
   name: string
-  partnership: string
-  terms: string
-  parties: string[]
-  offerStep: string
-  counterStep: string
   mock: ShowcaseMock
 }
 
@@ -146,7 +141,7 @@ export interface Messages {
     kicker: string
     heading: string
     lead: string
-    tryLabel: string
+    disclosure: string
   }
   network: {
     kicker: string
@@ -163,23 +158,18 @@ export interface Messages {
     roles: { maker: string; publisher: string; agent: string }
   }
   showcase: {
-    exampleTag: string
-    footnote: string
-    partnershipLabel: string
-    termsLabel: string
-    partiesLabel: string
-    timelineLabel: string
-    agreedStep: string
-    approvedStep: string
-    liveStep: string
     tabsLabel: string
-    pauseLabel: string
-    resumeLabel: string
+    slotKicker: string
+    slotHeading: string
+    slotBody: string
+    unsupported: string
+    unsupportedNext: string
     platforms: ShowcasePlatform[]
   }
   preview: {
     ariaLabel: string
     label: string
+    placeholder: string
     submit: string
     loading: string
     publicNote: string

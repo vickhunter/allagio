@@ -7,9 +7,10 @@ import { adaptPreview, groupsFixtureBody, includeUnverifiedFixture, readNotifyIn
 import { useLocale } from '@/i18n'
 import type { ErrorCopy, ShowcaseId } from '@/i18n/messages'
 import { PlatformPostFrame, platformFromHostname } from '@/components/platform-frames'
+import { channelUnsupported } from '@/home/preview-section.mjs'
 
 // Signed-out preview. The URL stays in the field. previewFixture skips the network.
-type Phase = 'idle' | 'loading' | 'ready' | 'unread' | 'error'
+type Phase = 'idle' | 'loading' | 'ready' | 'unread' | 'error' | 'unsupported'
 
 const outlineClass = 'inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-line-strong bg-s0 px-5 text-center font-semibold text-t1 transition-colors duration-150 hover:bg-s2 disabled:text-t1 sm:w-auto'
 const barWidth = ['w-full', 'w-11/12', 'w-4/5', 'w-3/4']
@@ -85,13 +86,11 @@ async function loadPreview(url: string, signal: AbortSignal): Promise<PreviewGro
 }
 
 function OfferCard({ offer, label }: { offer: VerifiedOffer; label: string }) {
-  const { t } = useLocale()
   return (
     <div data-offer className="my-1 rounded-xl border-2 border-pub bg-pub-soft p-4">
       <p className="text-[13px] font-semibold text-pub">{label}</p>
       <p className="mt-1 break-words font-display text-lg font-bold text-t1">{offer.name}</p>
       <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{offer.blurb}</p>
-      <p className="mt-2 text-[13px] text-t1">{t.preview.sponsored}</p>
     </div>
   )
 }
@@ -120,10 +119,7 @@ function PostCard({ preview, platform }: { preview: PreviewGroups; platform: Sho
   }
   return (
     <article className="mt-3" aria-label={t.preview.ariaLabel}>
-      {preview.image && (
-        <img src={preview.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="mb-3 aspect-video w-full rounded-xl border border-line object-cover" />
-      )}
-      <PlatformPostFrame platform={platform} mock={mock} tag={t.preview.sponsored} demo={t.preview.demo} />
+      <PlatformPostFrame platform={platform} mock={mock} />
     </article>
   )
 }
@@ -174,7 +170,7 @@ function GroupsView({ preview, approveHref, statusId, titleLevel }: { preview: P
   )
 }
 
-export function PostPreview({ titleLevel = 3 }: { titleLevel?: 2 | 3 }) {
+export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?: 2 | 3; channel?: ShowcaseId; onDrawn?: (tab: ShowcaseId, preview: PreviewGroups | null) => void }) {
   const source = useSource()
   const { t } = useLocale()
   const id = useId()
@@ -190,6 +186,8 @@ export function PostPreview({ titleLevel = 3 }: { titleLevel?: 2 | 3 }) {
   const [note, setNote] = useState<'saved' | 'failed' | null>(null)
   const [paused, setPaused] = useState(false)
   const [pauseNonce, setPauseNonce] = useState(0)
+  const [resultTab, setResultTab] = useState<ShowcaseId | null>(null)
+  const showing = !channel || resultTab === channel
   const approveHref = signInHref(roleReturn('publisher'), source)
   const copy = errorCode == null ? null : t.preview.errors[String(errorCode) as keyof typeof t.preview.errors] ?? t.preview.errors['422']
   const unread = readFailure ? failureCopy(readFailure, t.preview.errors) : null
@@ -223,12 +221,22 @@ export function PostPreview({ titleLevel = 3 }: { titleLevel?: 2 | 3 }) {
     if (!parsedUrl || (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') || !parsedUrl.hostname.includes('.')) {
       stopFlight()
       resetResult()
+      setResultTab(channel ?? null)
       setErrorCode(400)
       setPhase('error')
       return
     }
+    if (channel && channelUnsupported(channel, value)) {
+      stopFlight()
+      resetResult()
+      setResultTab(channel)
+      onDrawn?.(channel, null)
+      setPhase('unsupported')
+      return
+    }
     stopFlight()
-    setPlatform(platformFromHostname(parsedUrl.hostname))
+    setPlatform(channel || platformFromHostname(parsedUrl.hostname))
+    setResultTab(channel ?? null)
     const mine = ticket.current
     const controller = new AbortController()
     flight.current = controller
@@ -238,6 +246,7 @@ export function PostPreview({ titleLevel = 3 }: { titleLevel?: 2 | 3 }) {
       const result = await loadPreview(value, controller.signal)
       if (ticket.current !== mine) return
       setPreview(result)
+      if (channel) onDrawn?.(channel, result.readFailure ? null : result)
       if (result.readFailure) {
         setReadFailure(result.readFailure)
         setPhase('unread')
@@ -252,6 +261,7 @@ export function PostPreview({ titleLevel = 3 }: { titleLevel?: 2 | 3 }) {
         setPhase('unread')
         return
       }
+      if (channel) onDrawn?.(channel, null)
       setErrorCode(code)
       setPhase('error')
       if (code === 429) {
@@ -293,7 +303,7 @@ export function PostPreview({ titleLevel = 3 }: { titleLevel?: 2 | 3 }) {
           autoCapitalize="off"
           spellCheck={false}
           value={url}
-          placeholder="https://example.com/your-post"
+          placeholder={t.preview.placeholder}
           aria-invalid={errorCode === 400}
           aria-describedby={`${id}-public ${id}-status`}
           onChange={(event) => setUrl(event.target.value)}
@@ -303,24 +313,30 @@ export function PostPreview({ titleLevel = 3 }: { titleLevel?: 2 | 3 }) {
         <button type="submit" disabled={phase === 'loading' || paused} aria-busy={phase === 'loading'} className={outlineClass}>{t.preview.submit}</button>
       </form>
       <div id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" aria-busy={phase === 'loading'} className="mt-4 break-words text-[15px] leading-relaxed text-t1 empty:mt-0">
-        {phase === 'loading' && <p>{t.preview.loading}</p>}
-        {phase === 'error' && copy && (
+        {showing && phase === 'loading' && <p>{t.preview.loading}</p>}
+        {showing && phase === 'unsupported' && (
+          <div data-unsupported>
+            <p>{t.showcase.unsupported}</p>
+            <p className="mt-1">{t.showcase.unsupportedNext}</p>
+          </div>
+        )}
+        {showing && phase === 'error' && copy && (
           <div>
             <p>{copy.message}</p>
             <p className="mt-1">{copy.next}</p>
             {errorCode !== 429 && <button type="button" onClick={tryAnother} className={`${outlineClass} mt-4`}>{t.preview.tryAnother}</button>}
           </div>
         )}
-        {phase === 'unread' && unread && (
+        {showing && phase === 'unread' && unread && (
           <div data-read-failure={readFailure}>
             <p>{unread.message}</p>
             <p className="mt-1">{unread.next}</p>
             <button type="button" onClick={tryAnother} className={`${outlineClass} mt-4`}>{t.preview.tryAnother}</button>
           </div>
         )}
-        {phase === 'ready' && preview && <PostCard preview={preview} platform={platform} />}
-        {phase === 'ready' && preview?.kind === 'groups' && <GroupsView preview={preview} approveHref={approveHref} statusId={id} titleLevel={titleLevel} />}
-        {phase === 'ready' && preview?.kind === 'closest' && (
+        {showing && phase === 'ready' && preview && !channel && <PostCard preview={preview} platform={platform} />}
+        {showing && phase === 'ready' && preview?.kind === 'groups' && <GroupsView preview={preview} approveHref={approveHref} statusId={id} titleLevel={titleLevel} />}
+        {showing && phase === 'ready' && preview?.kind === 'closest' && (
           <div>
             <p className="mt-3">{t.preview.closestLead}</p>
             <SuggestedGroup id={`${id}-closest`} heading={t.preview.closestHeading} programs={preview.closest} level={titleLevel === 2 ? 3 : 4} />
