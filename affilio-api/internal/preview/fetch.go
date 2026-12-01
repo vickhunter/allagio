@@ -882,6 +882,24 @@ func firstRoleMain(node *xhtml.Node) *xhtml.Node {
 	return nil
 }
 
+const (
+	postMetaMonthPattern       = `(?:(?:january|february|march|april|may|june|july|august|september|october|november|december|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)|(?:jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|gen|mag|giu|lug|ago|set|ott|dic)\.?)`
+	postMetaDateCorePattern    = `(?:\d{1,2}\s+` + postMetaMonthPattern + `\s+\d{4}|` + postMetaMonthPattern + `\s+\d{1,2},?\s+\d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}\.\d{1,2}\.\d{4})`
+	postMetaDatePattern        = `(?:(?:pubblicato(?:\s+il)?|published(?:\s+on)?|updated(?:\s+on)?|aggiornato\s+il)\s*:?\s+)?` + postMetaDateCorePattern
+	postMetaReadingUnitPattern = `(?:min|mins|minute|minutes|minuto|minuti)`
+	postMetaReadingWordPattern = `(?:di\s+lettura|lettura|read|reading)`
+	postMetaReadingPattern     = `(?:\d+\s+` + postMetaReadingUnitPattern + `(?:\s+` + postMetaReadingWordPattern + `)?|` + postMetaReadingWordPattern + `\s*:?\s*\d+\s+` + postMetaReadingUnitPattern + `)`
+	postMetaNameWordPattern    = `[\p{L}][\p{L}'’-]*`
+	postMetaBylinePattern      = `(?:(?:di|by|scritto\s+da|written\s+by|posted\s+by)\s+|(?:autore|author)\s*:\s*)` + postMetaNameWordPattern + `(?:\s+` + postMetaNameWordPattern + `){0,4}`
+	postMetaItemPattern        = `(?:` + postMetaDatePattern + `|` + postMetaReadingPattern + `|` + postMetaBylinePattern + `)`
+)
+
+var postMetaLinePattern = regexp.MustCompile(`(?i)^` + postMetaItemPattern + `(?:\s*[·•|—–,-]\s*` + postMetaItemPattern + `)*$`)
+
+func postMetaParagraph(text string) bool {
+	return postMetaLinePattern.MatchString(strings.Join(strings.Fields(text), " "))
+}
+
 // firstParagraphText returns the first non-empty paragraph in the scoped
 // subtree. Chrome is skipped structurally, so a short real paragraph is not
 // discarded in favor of a later long one.
@@ -892,7 +910,7 @@ func firstParagraphText(node *xhtml.Node) (string, bool) {
 		}
 		if strings.EqualFold(node.Data, "p") {
 			text := elementText(node)
-			if text == "" || timeOnlyParagraph(node) {
+			if text == "" || timeOnlyParagraph(node) || postMetaParagraph(text) {
 				return "", false
 			}
 			return text, true
