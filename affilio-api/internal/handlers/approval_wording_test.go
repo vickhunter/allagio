@@ -54,13 +54,13 @@ func TestYouLimitsStatesApprovalByMode(t *testing.T) {
 		}
 	}
 	for _, kept := range []string{
-		"Under Ask me every time the decide step waits for you. A site key can set the publish step to auto.",
-		"Once you set it. While claims are not checked, this still waits for a person.",
-		"Only you can turn this on. While claims are not checked, this also waits for a person.",
-		"Your limits come first. A new site waits for a person because the publish step starts as ask, and that stays when claim checks are on.",
+		"Every placement waits for your approval. You can allow automatic publishing later after your site is verified.",
+		"You choose this mode. Until automatic checks are available, it still waits for a person.",
+		"Only you can turn this on. Until automatic checks are available, it still waits for a person.",
+		"Your approval rules come first. New sites start by asking a person before publishing.",
 		"still waits",
 		"domain is verified",
-		"claim checks are live",
+		"automatic checks are available",
 	} {
 		if !strings.Contains(you, kept) || !strings.Contains(built, kept) || !strings.Contains(plain, kept) {
 			t.Fatalf("mode line dropped: %s", kept)
@@ -112,7 +112,7 @@ func TestNoSentenceSaysAgentToolsCannotChangeTheRule(t *testing.T) {
 		if strings.Contains(lower, "owner's rule decides") || strings.Contains(lower, "only tighten the mode") || strings.Contains(lower, "cannot change the rule") || strings.Contains(lower, "cannot change that rule") || strings.Contains(item.body, "until that step is auto") {
 			t.Fatalf("%s states an unscoped mode rule", item.name)
 		}
-		if strings.Contains(item.body, publishStepParagraph) && (!strings.Contains(publishStepParagraph, "domain is verified") || !strings.Contains(publishStepParagraph, "claim checks are live") || !strings.Contains(publishStepParagraph, "still waits")) {
+		if strings.Contains(item.body, publishStepParagraph) && (!strings.Contains(publishStepParagraph, "domain is verified") || !strings.Contains(publishStepParagraph, "automatic checks are available") || !strings.Contains(publishStepParagraph, "still waits")) {
 			t.Fatal("canonical paragraph dropped a hold")
 		}
 		if strings.Contains(lower, "placement_publish") && !strings.Contains(item.body, autoCommit) {
@@ -141,10 +141,10 @@ func TestPrepareAndCommitNamePlacementPublish(t *testing.T) {
 
 func TestYouAppIntroMatchesPublishStep(t *testing.T) {
 	root := repoRoot(t)
-	const intro = "A new site waits for a person because the publish step starts as ask, and that stays when claim checks are on."
+	const intro = "Your approval rules come first. New sites start by asking a person before publishing."
 	app := readRepo(t, root, "ui/landing/src/you/App.tsx")
 	if !strings.Contains(app, intro) || strings.Contains(app, "starts on the first one") {
-		t.Fatal("you app intro does not match the publish step")
+		t.Fatal("you app intro does not match the approval-rule framing")
 	}
 	matches, err := filepath.Glob(filepath.Join(root, "affilio-wp/admin/build/landing-v9/assets/you-*.js"))
 	if err != nil || len(matches) != 1 {
@@ -155,7 +155,7 @@ func TestYouAppIntroMatchesPublishStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(built), intro) || strings.Contains(string(built), "starts on the first one") {
-		t.Fatalf("%s intro does not match the publish step", filepath.Base(matches[0]))
+		t.Fatalf("%s intro does not match the approval-rule framing", filepath.Base(matches[0]))
 	}
 }
 

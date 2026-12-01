@@ -47,7 +47,7 @@ func TestDiscoveryCopyStaysNeutral(t *testing.T) {
 	if strings.Count(llmsText, discoveryLine) != 1 || strings.Count(skillMD, discoveryLine) != 1 {
 		t.Fatal("discovery sentence drifted in llms or skill")
 	}
-	if !strings.Contains(llmsFullDocument(), "ORP, works over MCP") {
+	if !strings.Contains(llmsFullDocument(), "It works over MCP") {
 		t.Fatal("full text lost the MCP sentence")
 	}
 	if strings.Contains(llmsFullDocument(), "A2A support is not implemented") {

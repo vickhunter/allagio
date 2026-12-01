@@ -176,9 +176,6 @@ func previewOfferCard(offer database.MarketplaceOffer) *previewOffer {
 	}
 	name := cleanPreviewCopy(offer.ProductName)
 	blurb := cleanPreviewCopy(offer.ProductTagline)
-	if blurb == "" {
-		blurb = "A program that fits this page."
-	}
 	if name == "" {
 		return nil
 	}

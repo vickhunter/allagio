@@ -5,6 +5,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { normalizeCardText, parsePreviewCard, previewView, safeImageUrl, showCardTitle } from './preview-contract.mjs'
 import { previewWireCopy, sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
+import { previewCopyByLocale } from './preview-locale-copy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
@@ -33,6 +34,28 @@ test('a joined offer is the only sponsored line, and the CTA is the server apply
   assert.equal(view.applyUrl, 'https://apply.example/field')
   assert.equal(view.card.imageUrl, 'https://images.example/post.jpg')
   assert.equal(view.card.offer.applyUrl, 'https://apply.example/field')
+})
+
+test('an empty joined-offer blurb stays on the card and uses the localized fallback', () => {
+  const emptyOffer = { id: 'offer-1', name: 'Field Notes', blurb: '', listing_trust: 'joined', apply_url: 'https://apply.example/field' }
+  for (const [locale, wire, fallback] of [
+    ['en', previewWireCopy, 'A program that fits this post.'],
+    ['es', previewCopyByLocale.es.wire, 'Un programa que encaja con esta publicación.'],
+  ]) {
+    const view = previewView('blog', 200, cardBody({ channel: 'blog', offer: emptyOffer }), wire)
+    assert.equal(view.kind, 'card', locale)
+    assert.equal(view.card.offer.name, 'Field Notes', locale)
+    assert.equal(view.card.offer.blurb, '', locale)
+    assert.deepEqual(view.lines.slice(-3), [wire.sponsored, 'Field Notes', fallback], locale)
+    assert.equal(view.lines.includes('A program that fits this page.'), false, locale)
+  }
+
+  const filled = previewView('blog', 200, cardBody({
+    channel: 'blog',
+    offer: { ...emptyOffer, blurb: 'A pocket notebook.' },
+  }))
+  assert.deepEqual(filled.lines.slice(-3), ['Sponsored', 'Field Notes', 'A pocket notebook.'])
+  assert.equal(filled.lines.includes(previewWireCopy.fallbackBlurb), false)
 })
 
 test('a title that opens the text is not drawn, and a blog keeps its og title', () => {

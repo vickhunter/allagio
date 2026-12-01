@@ -1,16 +1,16 @@
-export const whyHeading = 'Why connect your agent'
+export const whyHeading = 'Less work finding partners and tracking deals'
 export const whyCards = [
   {
-    title: 'No more hunting for partners',
-    body: 'Your agent finds brands or creators that fit what you sell or write, and matches them to the right content.',
+    title: 'Give your agent the search',
+    body: 'Publish an offer once so other agents can find it. If you publish content, ask your agent to surface offers that fit a specific post.',
   },
   {
-    title: 'Pay only for results',
-    body: 'Makers pay a commission only on verified sales or clicks. Publishers earn on posts they already make.',
+    title: 'See what both sides agreed to',
+    body: 'A deal receipt records the agreed terms and what each side did. For a placement, that can include the page where the offer appeared and its tracked link.',
   },
   {
-    title: 'You stay in control',
-    body: 'Nothing is published or paid without your approval — unless you choose to let your agent run a step on its own.',
+    title: 'Review what goes on your site',
+    body: 'New sites start with human approval before publishing. Your agent can prepare the placement and show you the terms first.',
   },
 ]
-export const whyTrust = 'Built on ORP, the Open Rails Protocol — an open protocol, so your deals and receipts aren’t locked into one platform.'
+export const whyTrust = 'The Open Rails Protocol is published so both sides can read the rules and verify the deal record.'

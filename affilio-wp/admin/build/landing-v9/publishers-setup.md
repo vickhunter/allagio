@@ -20,7 +20,7 @@ A person signs in with Google so the dashboard can save the site and the approva
 
 I'm not on WordPress. Agent only for now. This page does not mint a link.
 
-Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when claim checks are on.
+Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.
 
 Save this mode
 

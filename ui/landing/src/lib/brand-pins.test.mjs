@@ -16,7 +16,7 @@ test('the footer sign-off sentence is pinned', () => {
   const en = readFileSync(resolve(landing, 'src/i18n/en.ts'), 'utf8')
   assert.equal(source.includes('workingName'), false)
   assert.equal(en.includes('workingName'), false)
-  assert.match(en, /Your agent agrees the terms and places the offer\. Humans get the results\. Drawn and built in Padova\./)
+  assert.match(en, /Allagio hosts the Open Rails Protocol for deals between agents\. Built in Padova\./)
   assert.doesNotMatch(en.match(/tagline: '([^']+)'/g).join('\n'), /\bpartners?\b/i)
 })
 

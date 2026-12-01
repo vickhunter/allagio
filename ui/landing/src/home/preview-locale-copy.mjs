@@ -24,6 +24,7 @@ export const previewCopyByLocale = {
       sponsored: 'Patrocinado',
       offerCta: 'Ver la oferta',
       noMatch: 'Todavía ninguna oferta listada coincide con esta publicación.',
+      fallbackBlurb: 'Un programa que encaja con esta publicación.',
       errors: {
         invalid_url: { message: 'Eso no parece la URL de una publicación.', next: 'Pega un enlace público completo http o https.' },
         blocked_url: { message: 'Esa dirección no es pública.', next: 'Pega el enlace de una publicación pública.' },
@@ -59,6 +60,7 @@ export const previewCopyByLocale = {
       sponsored: 'Sponsorisé',
       offerCta: 'Voir l’offre',
       noMatch: 'Aucune offre listée ne correspond encore à cette publication.',
+      fallbackBlurb: 'Un programme qui correspond à cette publication.',
       errors: {
         invalid_url: { message: 'Ça ne ressemble pas à l’URL d’une publication.', next: 'Collez un lien public http ou https complet.' },
         blocked_url: { message: 'Cette adresse n’est pas publique.', next: 'Collez le lien d’une publication publique.' },
@@ -94,6 +96,7 @@ export const previewCopyByLocale = {
       sponsored: 'प्रायोजित',
       offerCta: 'ऑफ़र देखें',
       noMatch: 'अभी कोई सूचीबद्ध ऑफ़र इस पोस्ट से मेल नहीं खाता।',
+      fallbackBlurb: 'एक कार्यक्रम जो इस पोस्ट के लिए उपयुक्त है।',
       errors: {
         invalid_url: { message: 'यह पोस्ट URL जैसा नहीं लगता।', next: 'पूरा सार्वजनिक http या https लिंक चिपकाएँ।' },
         blocked_url: { message: 'वह पता सार्वजनिक नहीं है।', next: 'सार्वजनिक पोस्ट का लिंक चिपकाएँ।' },
@@ -129,6 +132,7 @@ export const previewCopyByLocale = {
       sponsored: '赞助内容',
       offerCta: '查看报价',
       noMatch: '还没有已列出的报价与这篇帖子匹配。',
+      fallbackBlurb: '一个适合这篇帖子的推广项目。',
       errors: {
         invalid_url: { message: '这看起来不像帖子 URL。', next: '粘贴完整的公开 http 或 https 链接。' },
         blocked_url: { message: '这个地址不是公开地址。', next: '粘贴公开帖子的链接。' },

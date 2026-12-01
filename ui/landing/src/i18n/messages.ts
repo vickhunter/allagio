@@ -13,6 +13,7 @@ export type PreviewWireCopy = {
   sponsored: string
   offerCta: string
   noMatch: string
+  fallbackBlurb: string
   errors: Record<PreviewIssueCode, ErrorCopy>
   mismatchMessage: string
   mismatchNext: string
@@ -36,12 +37,10 @@ export interface Messages {
     language: string
     signIn: string
     setupCta: string
-    navYourLimits: string
     navMakers: string
     navPublishers: string
     navUseCases: string
     navProtocol: string
-    navAgents: string
     navReference: string
     useCaseLinks: { id: string; title: string }[]
     commands: Record<'home' | 'maker' | 'publisher' | 'protocol' | 'you' | 'reference' | 'agents' | 'faq' | 'join', string>
@@ -60,6 +59,13 @@ export interface Messages {
     ctaMakerHref: string
     ctaPublisher: string
     ctaPublisherHref: string
+    primary: string
+    secondary: string
+    audienceLead: string
+    exampleLabel: string
+    exampleTitle: string
+    exampleFootnote: string
+    splitLabels: string[]
   }
   clients: {
     heading: string
@@ -252,7 +258,6 @@ export interface Messages {
     howItWorks: string
     forMakers: string
     forPublishers: string
-    yourLimits: string
     protocol: string
     reference: string
     privacy: string

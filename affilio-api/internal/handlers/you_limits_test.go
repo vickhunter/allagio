@@ -97,13 +97,13 @@ func TestYouLimitsSentencesDoNotDrift(t *testing.T) {
 		t.Fatalf("limits modes drifted\nbuilt: %q\nplain: %q", builtModes, plainModes)
 	}
 	for _, sentence := range []string{
-		"Your limits, your approvals, a receipt in plain words.",
-		"This page is not a signup form. It is the limits, the approvals, and a plain-word receipt of what your agent agreed to.",
-		"Sign in to set your limits",
-		"Your limits come first. A new site waits for a person because the publish step starts as ask, and that stays when claim checks are on.",
+		"Decide what your agent may do.",
+		"Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.",
+		"Sign in to manage approvals",
+		"Your approval rules come first. New sites start by asking a person before publishing.",
 		publishStepParagraph,
 		"Your agent can prepare the placement and show you the terms.",
-		"No deals yet.",
+		"Once a deal exists, its receipt appears in your owner workspace in plain words.",
 		"Give your agent the join line",
 	} {
 		if !strings.Contains(string(built), sentence) || !strings.Contains(plain, sentence) {
@@ -144,7 +144,7 @@ func TestYouLimitsSignInReturnIsAllowed(t *testing.T) {
 
 func assertLimitsSignInReturnAllowed(t *testing.T, label, body string) {
 	t.Helper()
-	const marker = ">Sign in to set your limits</a>"
+	const marker = ">Sign in to manage approvals</a>"
 	at := strings.Index(body, marker)
 	if at < 0 {
 		t.Fatalf("%s has no limits sign-in link", label)
@@ -235,16 +235,16 @@ func assertYouLimitsPage(t *testing.T, label string, rec *httptest.ResponseRecor
 		t.Fatalf("%s did not serve the plain fallback", label)
 	}
 	for _, needle := range []string{
-		"Allagio · Your limits",
-		"This page is not a signup form",
+		"Allagio · Approval rules",
+		"Before your agent makes a deal",
 		"Ask me every time",
-		"Under Ask me every time the decide step waits for you. A site key can set the publish step to auto.",
+		"Every placement waits for your approval. You can allow automatic publishing later after your site is verified.",
 		"Approve within my rules",
-		"Once you set it. While claims are not checked, this still waits for a person.",
+		"You choose this mode. Until automatic checks are available, it still waits for a person.",
 		"Approve anything that passes the checks",
-		"Only you can turn this on. While claims are not checked, this also waits for a person.",
-		"Sign in to set your limits",
-		"No deals yet.",
+		"Only you can turn this on. Until automatic checks are available, it still waits for a person.",
+		"Sign in to manage approvals",
+		"Wording shown for reference. Not a live agreement.",
 		"Give your agent the join line",
 	} {
 		if !strings.Contains(body, needle) {

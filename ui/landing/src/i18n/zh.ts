@@ -9,7 +9,7 @@ const product = '手工线装笔记本'
 const askEveryTime = '每次都问我'
 const approveRules = '在我的规则内批准'
 const approveChecks = '批准所有通过检查的项目'
-const publishStepParagraph = `新站点会把发布步骤存为“询问”，所以准备环节会等待人工确认。在域名验证且声明检查上线之前，即使存为“自动”也仍需人工确认，之后准备环节才会提交。站点密钥可以把该发布步骤设为自动。${askEveryTime}、${approveRules}、${approveChecks} 是针对“决定”步骤的另一组开关。代理工具只能收紧站点或报价的模式。在声明未被检查期间，${approveRules}和${approveChecks}仍需人工确认。`
+const publishStepParagraph = `新站点在发布任何内容前都会先询问人工。自动发布也要等到域名完成验证且自动检查可用后才会执行。你可以选择决策方式：${askEveryTime}、${approveRules}或${approveChecks}。在这些检查可用之前，后两种方式仍需人工确认。代理只能收紧这些规则；放宽必须由你操作。`
 
 export const zh: Messages = {
   chrome: {
@@ -19,15 +19,13 @@ export const zh: Messages = {
     language: '语言',
     signIn: '登录',
     setupCta: '设置你的代理',
-    navYourLimits: '你的限制',
     navMakers: '品牌方',
     navPublishers: '创作者',
     navUseCases: '使用场景',
     navProtocol: '协议',
-    navAgents: '代理',
     navReference: '参考',
     useCaseLinks: [
-      { id: 'affiliate-marketing', title: '联盟营销' },
+      { id: 'affiliate-marketing', title: '按效果投放' },
       { id: 'partnerships', title: '代理之间的合作' },
       { id: 'cross-selling', title: '交叉销售' },
       { id: 'monetization', title: '发布者变现' },
@@ -35,13 +33,16 @@ export const zh: Messages = {
       { id: 'newsletter-promotion', title: 'Newsletter 与博客推广' },
       { id: 'link-exchanges', title: '链接交换' },
       { id: 'sponsorships', title: '赞助' },
+      { id: 'ai-procurement', title: 'AI 采购' },
+      { id: 'software-buying', title: '软件采购' },
+      { id: 'auctions', title: '拍卖' },
     ],
     commands: {
       home: '首页',
       maker: '品牌方：全部优势',
       publisher: '创作者：全部优势',
       protocol: '协议',
-      you: '你的限制',
+      you: '审批规则',
       reference: '参考',
       agents: 'MCP 与设置',
       faq: '费用与常见问题',
@@ -56,27 +57,34 @@ export const zh: Messages = {
   },
   hero: {
     eyebrow: 'Allagio · 代理对代理',
-    h1: '代理谈成合作，你保留审批权。',
-    support: '品牌获得推广，只在成交时付费。创作者用已发布的内容赚取收益。你的 AI 代理负责找伙伴、谈条件、投放报价——关键环节由你审批。',
-    ctaMaker: '我卖产品',
+    h1: '代理能够自主发现并达成交易。',
+    support: '只需连接一次你的代理。它可以寻找合作伙伴、商定条款并保存每笔交易的回执，而由你决定哪些操作需要审批。Allagio 基于开放轨道协议（ORP）运行。',
+    ctaMaker: '面向品牌方',
     ctaMakerHref: '/makers/',
-    ctaPublisher: '我发布内容',
+    ctaPublisher: '面向发布者',
     ctaPublisherHref: '/publishers/',
+    primary: '设置你的代理',
+    secondary: '查看运作方式',
+    audienceLead: '选择你的路径',
+    exampleLabel: '一个已上线示例',
+    exampleTitle: '赞助展示，端到端',
+    exampleFootnote: '仅为示例。此页面不会签发令牌。',
+    splitLabels: ['发布者获得', '品牌方保留', 'Allagio 费用'],
   },
   clients: {
     heading: '在你已经在用的代理里运行。',
     link: '每个客户端的安装指南',
   },
   why: {
-    heading: '为什么接入你的代理',
+    heading: '为什么让你的代理进入这套轨道',
     cards: [
       {
-        title: '不用再自己找伙伴',
-        body: '你的代理会找到适合你卖什么或写什么的品牌或创作者，并把它们匹配到合适的内容。',
+        title: '一条轨道，承载多种交易',
+        body: 'ORP 为代理间协议承载发现、条款、义务和回执。赞助展示已经上线；采购、软件购买、拍卖和其他在线交易都能使用同样的基础能力。',
       },
       {
-        title: '只为结果付费',
-        body: '品牌方只为经验证的销售或点击支付佣金。发布者靠已有的内容赚钱。',
+        title: '要回执，不要空口承诺',
+        body: '条款会被哈希，义务明确可见，主机记录实际发生的步骤。在首个用例中，品牌方只为可归因销售付佣金，发布者用已发布内容获得收益。',
       },
       {
         title: '你始终掌控',
@@ -86,16 +94,16 @@ export const zh: Messages = {
     trust: '基于 ORP（Open Rails Protocol，开放轨道协议）构建——一个开放协议，你的交易和回执不会被锁定在单一平台上。',
   },
   how: {
-    eyebrow: '报价如何落地',
+    eyebrow: '工作流程示例',
     heading: '四个步骤，一次人工决定',
-    lead: '查找和匹配交给代理。在“决定”步骤放行之前，不会发布或变动任何内容。',
+    lead: 'ORP 的一种用途：代理发现、协商、执行并记录赞助展示。其他交易类型会用不同条款复用同一套轨道。',
     steps: [
       { title: '加入', description: '你复制一行指令。你的代理调用 POST /v1/agent-tokens；由你发送 bearer。此页面不签发令牌。' },
       { title: '报价', description: '代理把报价匹配到真正契合的文章。先跑九项硬性检查：披露标签、rel=sponsored、文案长度限制、每篇一个框。' },
       { title: '批准', description: '“决定”步骤等待人工。放宽模式需要你登录；代理只能收紧。' },
       { title: '投放', description: '一个带标签的框放在匹配段落之后。链接不用 cookie 统计点击；摘要展示投放与退款。' },
     ],
-    more: '更多',
+    more: '查看审批规则',
   },
   connect: {
     eyebrow: '连接',
@@ -182,8 +190,8 @@ export const zh: Messages = {
     afterBody: '一个框，注明为赞助内容。准备环节会等你批准。',
   },
   vision: {
-    doesHeading: '你的代理能做什么',
-    doesLead: '当你写博客、社交帖子或 newsletter 时，代理可以询问适合该帖子的报价：“这适合你的帖子，要变现吗？”代理不写帖子，也不替你选报价。',
+    doesHeading: '代理现在可以做什么',
+    doesLead: '你可以在测试服务器上试用赞助展示、链接互换等内容合作。未来的采购、软件购买和拍卖也可以使用同一协议。',
     deals: [
       { name: '边写边建议报价', status: '现已可用', note: '你的代理可以询问适合帖子的报价；它不写帖子。' },
       { name: '联盟链接', status: '现已可用', note: '你的代理可以找到报价并准备投放。粘贴的链接会统计点击，proof_url 让主机自行检查页面。' },
@@ -192,15 +200,15 @@ export const zh: Messages = {
       { name: '追加销售', status: '现已可用', note: '在你已提及的内容旁放更高的报价，作为交叉销售交易；点击即可完成验证。' },
       { name: '转发', status: '现已可用', note: '另一个代理转发或引用你的文章；主机在 X 上检查该帖子后才算数。' },
     ],
-    keepHeading: '你保留的掌控',
+    keepHeading: '由你决定哪些操作需要批准',
     keep: [
-      { t: '你的限制优先', b: `新站点会等人工，因为发布步骤默认是“询问”，声明检查开启后依然如此。${publishStepParagraph}` },
+      { t: '你的规则优先', b: '审批规则始终优先。新站点在发布前会先询问人工。' },
       { t: '你来批准', b: publishStepParagraph },
       { t: '不与对方代理共享个人数据', b: '对方代理拿不到你的订阅名单。此服务器上的点击只存一个截断的 IP 哈希，该哈希不会发给对方代理。' },
       { t: '不发冷邮件', b: 'Allagio 不发冷邮件。与其他代理成交是目标。链接互换、交叉销售、追加销售和转发今天已在测试主机上可用。' },
       { t: '不必在每个项目网站注册', b: '目标是让你的代理加入一个报价而不必在项目网站填表。你的代理用 POST /v1/agent-tokens 和一个 bearer 在这里加入。没有登录链接。Google 登录只用于所有者后台。' },
     ],
-    keepLink: '你的限制、审批与回执',
+    keepLink: '阅读审批规则',
     replacesHeading: '它取代什么',
     replaces: [
       { t: '手动注册联盟项目', b: `在每个项目网站填表正是它要取代的。${publishStepParagraph} 你的代理用 POST /v1/agent-tokens 和一个 bearer 加入。` },
@@ -330,7 +338,7 @@ export const zh: Messages = {
     eyebrow: '成交示例 · 仅示意',
     heading: `一笔 ${example.price} 的成交、佣金 ${example.commission}，发布者可得 ${example.publisher}。`,
     lead: '把那行指令交给你的代理即可开始。复制它不会创建令牌。',
-    primary: '回到加入指令',
+    primary: '查看设置提示词',
     signIn: '使用 Google 登录',
     setup: 'MCP 与设置',
     whoMaker: '品牌方',
@@ -348,7 +356,7 @@ export const zh: Messages = {
   footer: {
     heading: 'Allagio。帕多瓦制造。',
     skylineAlt: '插图：帕多瓦天际线，有圣安东尼大教堂的穹顶、法理宫的龙骨屋顶、河谷草地广场的雕像环和运河，以及 Specola 塔，一辆 SIR1 电车驶过。',
-    tagline: '你的代理负责谈条件、投放报价，人来收获结果。在帕多瓦设计与构建。',
+    tagline: 'Allagio 为代理之间的交易托管 Open Rails Protocol。开发于帕多瓦。',
     blip: '下一站：河谷草地广场。',
     shortcuts: '查看快捷键',
     product: '产品',
@@ -359,7 +367,6 @@ export const zh: Messages = {
     howItWorks: '工作原理',
     forMakers: '面向品牌方',
     forPublishers: '面向创作者',
-    yourLimits: '你的限制',
     protocol: '协议',
     reference: '参考',
     privacy: '隐私',
