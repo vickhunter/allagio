@@ -67,7 +67,7 @@ export function parseOffer(raw) {
   if (raw.listing_trust !== 'joined') return null
   const name = textOf(raw.name)
   const blurb = textOf(raw.blurb)
-  if (!name || !blurb) return null
+  if (!name) return null
   return {
     id: textOf(raw.id),
     name,
@@ -159,7 +159,7 @@ export function previewView(tab, status, body, wire = previewWireCopy) {
   if (showCardTitle(card.channel, card.title, card.text)) lines.push(card.title)
   const text = normalizeCardText(card.channel, card.text)
   if (text) lines.push(text)
-  if (card.offer) lines.push(wire.sponsored, card.offer.name, card.offer.blurb)
+  if (card.offer) lines.push(wire.sponsored, card.offer.name, card.offer.blurb || wire.fallbackBlurb || previewWireCopy.fallbackBlurb)
   else lines.push(wire.noMatch)
   return { kind: 'card', lines, card, applyUrl: card.offer ? card.offer.applyUrl : '', imageUrl: card.imageUrl }
 }

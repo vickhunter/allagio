@@ -27,6 +27,7 @@ declare module '@/home/preview-section.mjs' {
     sponsored: string
     offerCta: string
     noMatch: string
+    fallbackBlurb: string
     errors: Record<string, ErrorCopy>
     mismatchMessage: string
     mismatchNext: string
@@ -54,6 +55,7 @@ declare module '@/home/preview-section.mjs' {
   export const sponsoredLabel: string
   export const offerCta: string
   export const noMatchCopy: string
+  export const fallbackBlurbCopy: string
   export const previewIssueCopy: Record<string, ErrorCopy>
   export const previewWireCopy: PreviewWireCopy
   export function localizedMismatchCopy(wire: PreviewWireCopy | undefined, tab: string): ErrorCopy

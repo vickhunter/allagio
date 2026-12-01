@@ -68,7 +68,7 @@ export function parsePreview(body) {
   const name = typeof body.offer.name === 'string' ? body.offer.name.trim() : ''
   const summary = typeof body.offer.summary === 'string' ? body.offer.summary.trim() : ''
   const blurb = summary || (typeof body.offer.blurb === 'string' ? body.offer.blurb.trim() : '')
-  if (!name || !blurb) return null
+  if (!name) return null
   const slot = typeof body.slot === 'string' ? body.slot : ''
   return { title, offer: { name, blurb }, slot }
 }

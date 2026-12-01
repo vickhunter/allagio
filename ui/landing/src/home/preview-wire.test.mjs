@@ -15,6 +15,7 @@ const { chromium } = require('playwright-core')
 const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
 const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
 const blogUrl = 'https://journal.test/ai/connectors'
+const emptyBlurbUrl = 'https://x.com/VictorMotricala/status/empty-blurb'
 const unreadableUrl = 'https://journal.test/unreadable'
 const instagramUrl = 'https://www.instagram.com/p/example'
 const blockedUrl = 'http://127.0.0.1/post'
@@ -75,6 +76,7 @@ function apiStub(requests) {
     let status = 200
     let body
     if (url === xUrl) body = joinedCard
+    else if (url === emptyBlurbUrl) body = cardPayload({ url: emptyBlurbUrl, offer: { ...joinedOffer, blurb: '' } })
     else if (url === blogUrl) body = noMatchCard
     else if (url === unreadableUrl) {
       status = 422
@@ -151,6 +153,7 @@ test('hermetic preview tabs follow the contract at 390 and 1440', { timeout: 180
       const xText = await xCard.innerText()
       assert.match(xText, /Victor Motricala|stay tuned/i)
       assert.match(xText, /ElevenLabs Creator Affiliate Program/)
+      assert.match(xText, /Voice generation for creators\./)
       assert.equal(await xCard.locator(`a[href="${joinedOffer.apply_url}"]`).count(), 1)
       assert.equal(showCardTitle('x', joinedCard.title, joinedCard.text), false)
       assert.equal(xText.includes('Offer slot'), false)
@@ -209,6 +212,38 @@ test('hermetic preview tabs follow the contract at 390 and 1440', { timeout: 180
     assert.deepEqual(requests.filter((url) => url === blogUrl).length, 2)
     assert.deepEqual(requests.filter((url) => url === unreadableUrl).length, 2)
     assert.deepEqual(requests.filter((url) => url === blockedUrl).length, 2)
+
+    for (const locale of [
+      {
+        name: 'en',
+        search: '',
+        label: 'Paste a post URL',
+        submit: 'Preview this post',
+        fallback: 'A program that fits this post.',
+      },
+      {
+        name: 'es',
+        search: '?lang=es',
+        label: 'Pega la URL de una publicación',
+        submit: 'Previsualizar esta publicación',
+        fallback: 'Un programa que encaja con esta publicación.',
+      },
+    ]) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+      const page = await context.newPage()
+      await page.goto(`${origin}${locale.search}`, { waitUntil: 'networkidle' })
+      await page.getByLabel(locale.label).fill(emptyBlurbUrl)
+      await page.getByRole('button', { name: locale.submit }).click()
+      const card = page.locator('[data-pasted-card][data-channel-card="x"]')
+      await card.waitFor()
+      const sponsored = await card.locator('[data-sponsored-placement]').innerText()
+      assert.match(sponsored, /ElevenLabs Creator Affiliate Program/, locale.name)
+      assert.equal(sponsored.includes(locale.fallback), true, locale.name)
+      assert.equal(sponsored.includes('A program that fits this page.'), false, locale.name)
+      if (locale.name === 'es') assert.equal(sponsored.includes('A program that fits this post.'), false)
+      await context.close()
+    }
+    assert.deepEqual(requests.filter((url) => url === emptyBlurbUrl).length, 2)
   } finally {
     await browser.close()
     await server.close()

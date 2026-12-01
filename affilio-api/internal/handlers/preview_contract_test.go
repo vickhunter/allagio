@@ -181,6 +181,28 @@ func TestPreviewOfferStaysOnVictorJoinedListings(t *testing.T) {
 	}
 }
 
+func TestPreviewOfferCardEmptyTaglineLeavesBlurbEmpty(t *testing.T) {
+	card := previewOfferCard(database.MarketplaceOffer{
+		OfferID:        "offer-empty-tagline",
+		ProductName:    "Field Notes",
+		ProductTagline: "",
+		ListingTrust:   "joined",
+		ApplyURL:       "https://apply.example/field",
+	})
+	if card == nil {
+		t.Fatal("empty tagline dropped a joined offer")
+	}
+	if card.Blurb == "A program that fits this page." {
+		t.Fatalf("empty tagline used the old English fallback %q", card.Blurb)
+	}
+	if card.Blurb != "" {
+		t.Fatalf("empty tagline produced server copy %q", card.Blurb)
+	}
+	if card.ID != "offer-empty-tagline" || card.Name != "Field Notes" || card.ListingTrust != "joined" || card.ApplyURL != "https://apply.example/field" {
+		t.Fatalf("offer card changed another field: %#v", card)
+	}
+}
+
 func assertPreviewPage(t *testing.T, rec *httptest.ResponseRecorder, channel, author, image, rawURL string) {
 	t.Helper()
 	if rec.Code != http.StatusOK {

@@ -245,7 +245,7 @@ export function PastedPreviewCard({ card }: { card: PastedCard }) {
         <div data-sponsored data-sponsored-placement className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
           <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
           <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{card.offer.name}</p>
-          <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb}</p>
+          <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb || wire.fallbackBlurb}</p>
           {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
         </div>
       ) : (

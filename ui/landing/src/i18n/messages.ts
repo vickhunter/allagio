@@ -13,6 +13,7 @@ export type PreviewWireCopy = {
   sponsored: string
   offerCta: string
   noMatch: string
+  fallbackBlurb: string
   errors: Record<PreviewIssueCode, ErrorCopy>
   mismatchMessage: string
   mismatchNext: string

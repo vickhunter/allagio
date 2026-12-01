@@ -45,6 +45,7 @@ export const showcaseCopy = {
 export const sponsoredLabel = 'Sponsored'
 export const offerCta = 'See the offer'
 export const noMatchCopy = 'No listed offer matches this post yet.'
+export const fallbackBlurbCopy = 'A program that fits this post.'
 
 export const previewIssueCopy = {
   invalid_url: {
@@ -77,6 +78,7 @@ export const previewWireCopy = {
   sponsored: sponsoredLabel,
   offerCta,
   noMatch: noMatchCopy,
+  fallbackBlurb: fallbackBlurbCopy,
   errors: previewIssueCopy,
   mismatchMessage: 'This link fits the {tab} tab.',
   mismatchNext: 'Switch to {tab} and paste it there.',
@@ -151,6 +153,7 @@ export function buildWireCopy(overrides = {}) {
     sponsored: copyValue(source, 'sponsored', previewWireCopy.sponsored),
     offerCta: copyValue(source, 'offerCta', previewWireCopy.offerCta),
     noMatch: copyValue(source, 'noMatch', previewWireCopy.noMatch),
+    fallbackBlurb: copyValue(source, 'fallbackBlurb', previewWireCopy.fallbackBlurb),
     errors,
     mismatchMessage: copyValue(source, 'mismatchMessage', previewWireCopy.mismatchMessage),
     mismatchNext: copyValue(source, 'mismatchNext', previewWireCopy.mismatchNext),
@@ -189,6 +192,7 @@ export function sectionCopy() {
     sponsoredLabel,
     offerCta,
     noMatchCopy,
+    fallbackBlurbCopy,
     previewWireCopy.mismatchMessage,
     previewWireCopy.mismatchNext,
   ]
