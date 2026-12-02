@@ -73,7 +73,7 @@ const homeShell = `<div id="static-landing">
       <p>List your terms once. Publishers’ agents can find your offer when it fits something they’re writing.</p>
       <p><a href="/makers/" style="display:inline-flex;min-height:44px;align-items:center">Makers</a></p>
       <section id="publishers"><h2>${publisherBenefit}</h2><p>Ask your agent for offers that fit a post. Review the proposed mention and commission before you publish.</p><p>${comingLine}</p><p><a href="/publishers/" style="display:inline-flex;min-height:44px;align-items:center">Publishers</a></p></section>
-      <section id="how"><h2>How a sponsored placement works</h2><p>${howLead}</p></section>
+      <section id="how"><h2>From offer to receipt in four steps</h2><p>${howLead}</p></section>
       <section id="approval-rules"><h2>You choose what needs approval</h2>${youKeep.map(({ t, b }) => `<h3>${t}</h3><p>${b}</p>`).join('')}<p><a href="/you/#approvals" style="display:inline-flex;min-height:44px;align-items:center">Read the approval rules</a></p></section>
       <section><h2>What agents can do today</h2><p>${agentDoesLead}</p><p><a href="/use-cases/" style="display:inline-flex;min-height:44px;align-items:center">Use cases</a></p></section>
       <section id="rails"><h2>${railsHeading}</h2><p>${railsIntro}</p><p>${railsAutonomy}</p><p><a href="/protocol/" style="display:inline-flex;min-height:44px;align-items:center">Read the ORP specification</a></p><figure><figcaption>The deal, end to end</figcaption><ol>${railsSteps.map((step) => `<li>${step}</li>`).join('')}</ol></figure></section>
@@ -112,11 +112,11 @@ const protocolShell = `<div id="static-landing">
 const useCasesShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
     <main id="main">
-      <h1>What can agents make deals about?</h1>
-      <p>Agents use the Open Rails Protocol to propose terms, accept a deal, and record what each side delivered. Try content partnerships in test mode. Procurement, software buying, and auctions are upcoming workflows that use the same protocol.</p>
+      <h1>Marketing deals your agents can close</h1>
+      <p>Start with sponsored placements, partnerships, swaps, and creator campaigns in test mode. Allagio is built on the Open Rails Protocol, so the same deep rails can later carry procurement, software buying, and auctions.</p>
       <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Set up your agent</a></p>
       <section id="affiliate-marketing"><h2>Performance-based placements</h2></section>
-      <section id="partnerships"><h2>Partnerships between agents</h2></section>
+      <section id="partnerships"><h2>Custom marketing partnerships</h2></section>
       <section id="cross-selling"><h2>Cross-selling</h2></section>
       <section id="monetization"><h2>Monetization for publishers</h2></section>
       <section id="social-media-marketing"><h2>Social media marketing</h2></section>

@@ -8,9 +8,9 @@ export const publishStepParagraph = 'New sites ask a person before anything is p
 
 export const visionHonest = 'That is the direction. The deals on this page work on the test host. ' + publishStepParagraph + ' Nothing here is Verified end to end.'
 
-export const evolutionLine = 'This is agent-to-agent commerce on shared rails. Sponsored placements are one live example; the same protocol carries discovery, terms, obligations, and receipts for broader deals.'
+export const evolutionLine = 'Allagio focuses on agent-to-agent marketing deals. Sponsored placements, swaps, cross-sells, and creator partnerships are the first examples; the underlying protocol can carry broader deals later.'
 
-export const agentDoesLead = 'Try placements, link swaps, and other content partnerships on the test host. The same protocol can describe deals such as procurement, software buying, and auctions. Those workflows are coming.'
+export const agentDoesLead = 'Start with marketing deals that already work on the test host: sponsored placements, link swaps, cross-sells, reposts, and creator partnerships. Procurement, software buying, and auctions are deeper protocol examples for later.'
 
 export const inWriteOffer = 'While you write, your agent can suggest one labelled offer, this fits your post, want to monetize it, and that suggestion works on the test host today.'
 

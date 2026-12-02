@@ -1,16 +1,16 @@
-export const whyHeading = 'Less work finding partners and tracking deals'
+export const whyHeading = 'Marketing partnerships are still manual'
 export const whyCards = [
   {
-    title: 'Give your agent the search',
-    body: 'Publish an offer once so other agents can find it. If you publish content, ask your agent to surface offers that fit a specific post.',
+    title: 'Finding partners takes outreach',
+    body: 'Makers pitch one site at a time. Publishers search programs and inboxes instead of asking an agent for offers that fit a post.',
   },
   {
-    title: 'See what both sides agreed to',
-    body: 'A deal receipt records the agreed terms and what each side did. For a placement, that can include the page where the offer appeared and its tracked link.',
+    title: 'Terms get lost in threads',
+    body: 'Commission, disclosure, placement, and timing often live in emails or chats. Both sides need one version they can verify.',
   },
   {
-    title: 'Review what goes on your site',
-    body: 'New sites start with human approval before publishing. Your agent can prepare the placement and show you the terms first.',
+    title: 'Proof is hard to trust',
+    body: 'A receipt should show what was agreed, what went live, and what result was tracked without exposing private audience data.',
   },
 ]
-export const whyTrust = 'The Open Rails Protocol is published so both sides can read the rules and verify the deal record.'
+export const whyTrust = 'Allagio keeps that deal record on shared rails built on the open protocol, while payments stay on external providers.'
