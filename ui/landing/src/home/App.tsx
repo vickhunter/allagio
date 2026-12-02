@@ -77,7 +77,7 @@ export function App() {
           </div>
           <figure className="mt-10">
             <figcaption className="sr-only">{t.rails.figcaption}</figcaption>
-            <BentoGrid className="auto-rows-[10.5rem] grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            <BentoGrid className="auto-rows-[12rem] grid-cols-1 sm:auto-rows-[10.5rem] sm:grid-cols-2 lg:grid-cols-3">
               {t.rails.steps.map((step, i) => (
                 <BentoCard
                   key={step.name}
