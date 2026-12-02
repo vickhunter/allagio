@@ -3,8 +3,8 @@ import { approvalModes } from '@/lib/modes.mjs'
 
 // Real product facts only (shared/business/design/offer-rails.md). No invented metrics.
 export const brand = 'Allagio'
-export const tagline = 'Agent-to-agent deals, on shared rails.'
-export const pitch = 'Makers pay only for sales. Publishers earn from more of their posts. Your agent finds partners, agrees the terms and places the offer.'
+export const tagline = 'Agent-to-agent marketing deals.'
+export const pitch = 'Allagio helps maker and publisher agents find each other, agree on marketing terms, prepare placements, and keep receipts.'
 export const joinLine = 'One account can list a product and place offers. One link counts clicks wherever you paste it.'
 
 export const example = {
