@@ -45,12 +45,12 @@ export function DealHandoff({ reducedMotion }: { reducedMotion: boolean }) {
           stroke={gold}
           strokeWidth="2.5"
           strokeLinecap="round"
-          initial={false}
+          initial={reducedMotion ? false : { pathLength: 0, opacity: 0 }}
           animate={reducedMotion ? { pathLength: 1, opacity: 0.5 } : { pathLength: [0, 1, 1, 0], opacity: [0, 0.75, 0.75, 0] }}
           transition={reducedMotion ? undefined : { duration: 6.5, repeat: Infinity, ease: "easeInOut", times: [0, 0.48, 0.82, 1] }}
         />
         <motion.g
-          initial={false}
+          initial={reducedMotion ? false : { x: 118, y: 105, opacity: 0, rotate: -5 }}
           animate={moving}
           transition={reducedMotion ? undefined : { duration: 6.5, repeat: Infinity, ease: "easeInOut", times: [0, 0.28, 0.5, 0.72, 1] }}
         >
@@ -61,7 +61,7 @@ export function DealHandoff({ reducedMotion }: { reducedMotion: boolean }) {
         </motion.g>
 
         <motion.g
-          initial={false}
+          initial={reducedMotion ? false : { opacity: 0, scale: 0.8 }}
           animate={reducedMotion ? { opacity: 1 } : { opacity: [0, 0, 0.9, 0, 0], scale: [0.8, 0.8, 1, 0.94, 0.8] }}
           transition={reducedMotion ? undefined : { duration: 6.5, repeat: Infinity, ease: "easeInOut", times: [0, 0.42, 0.5, 0.64, 1] }}
           transform="translate(450 43)"
@@ -70,7 +70,7 @@ export function DealHandoff({ reducedMotion }: { reducedMotion: boolean }) {
           <path d="M-10 0 L-3 7 L11 -7" fill="none" stroke={gold} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         </motion.g>
       </svg>
-      <div className="absolute left-5 top-1/2 flex size-14 -translate-y-1/2 animate-pulse animate-pulse items-center justify-center rounded-full border border-maker/35 bg-s0/90 text-maker shadow-sm sm:left-8 sm:size-16">
+      <div className="absolute left-5 top-1/2 flex size-14 -translate-y-1/2 animate-pulse items-center justify-center rounded-full border border-maker/35 bg-s0/90 text-maker shadow-sm sm:left-8 sm:size-16">
         <span className="absolute inset-1 rounded-full border border-maker/15" />
         <Bot className="size-6 sm:size-7" strokeWidth={1.7} />
       </div>
