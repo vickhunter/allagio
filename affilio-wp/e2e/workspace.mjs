@@ -38,7 +38,7 @@ async function assertHydratedHome(page) {
     await assertApprovedHeading(page);
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav).toBeVisible();
-    for (const name of ['Makers', 'Publishers', 'Use cases', 'Protocol']) {
+    for (const name of ['Makers', 'Publishers', 'Use cases', 'ORP deep dive']) {
         await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect(page.getByRole('banner').getByRole('link', { name: 'Set up your agent', exact: true })).toHaveAttribute('href', '/landing-v9/agents/');
