@@ -4,6 +4,7 @@ import { motion, useInView } from "motion/react"
 import { BorderBeam } from "@/components/ui/border-beam"
 import { ShimmerButton } from "@/components/ui/shimmer-button"
 import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
+import { DealHandoff } from "@/components/deal-handoff"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
 import { setupHref } from "@/home/hero-copy.mjs"
@@ -18,6 +19,30 @@ const fadeUpVariants = {
 const LazyDither = lazy(() => import("@/components/ui/dither").then((module) => ({ default: module.Dither })))
 
 const ease = [0.21, 0.47, 0.32, 0.98] as const
+
+
+function AnimatedWords({ active, text, reducedMotion }: { active: boolean; text: string; reducedMotion: boolean }) {
+  const words = text.split(" ")
+  return (
+    <>
+      {words.map((word, i) => (
+        <span key={`${word}-${i}`}>
+          <span className="inline-block overflow-hidden align-bottom">
+            <motion.span
+              className="inline-block"
+              initial={reducedMotion ? false : { opacity: 0, y: "0.72em" }}
+              animate={reducedMotion || active ? { opacity: 1, y: 0 } : { opacity: 0, y: "0.72em" }}
+              transition={{ duration: 0.58, delay: reducedMotion ? 0 : 0.1 + i * 0.07, ease }}
+            >
+              {word}
+            </motion.span>
+          </span>
+          {i < words.length - 1 ? " " : null}
+        </span>
+      ))}
+    </>
+  )
+}
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(
@@ -49,6 +74,14 @@ export function Hero({ source }: { source: string }) {
         data-hero-bg="fallback"
         aria-hidden="true"
       />
+      <div className="pointer-events-none absolute inset-x-0 top-5 z-0 select-none overflow-hidden text-center md:top-10" aria-hidden="true">
+        <span
+          className="font-display text-[31vw] font-bold leading-none tracking-[-0.08em] opacity-30 md:text-[19rem] md:opacity-70"
+          style={{ color: "transparent", WebkitTextStroke: "1px rgb(35 39 32 / 0.09)" }}
+        >
+          AGENTS
+        </span>
+      </div>
       <div className="relative z-10 container mx-auto flex flex-col items-center px-4 pt-10 pb-8 text-center md:px-10 md:pt-24 md:pb-10" ref={fadeInRef}>
         <motion.p
           className="eyebrow"
@@ -62,12 +95,9 @@ export function Hero({ source }: { source: string }) {
         <motion.h1
           id="hero-h"
           className="h-display editorial-title mt-5 max-w-4xl text-5xl leading-[.98] text-balance text-t1 sm:text-6xl md:text-8xl"
-          animate={fadeInInView ? "animate" : "initial"}
-          variants={fadeUpVariants}
           initial={false}
-          transition={{ duration: 0.6, delay: 0.1, ease, type: "spring" }}
         >
-          {t.hero.h1}
+          <AnimatedWords active={fadeInInView} text={t.hero.h1} reducedMotion={reducedMotion} />
         </motion.h1>
         <motion.p
           className="mt-5 max-w-[36rem] text-base leading-relaxed text-pretty text-t2 sm:text-lg"
@@ -141,6 +171,7 @@ export function Hero({ source }: { source: string }) {
               <p className="eyebrow">{t.hero.exampleLabel}</p>
               <h2 id="hero-example-h" className="mt-1 text-xl font-semibold tracking-tight text-t1">{t.hero.exampleTitle}</h2>
             </div>
+            <DealHandoff reducedMotion={reducedMotion} />
             <ol className="grid gap-0 px-5 py-2 text-left md:grid-cols-2 md:gap-x-8">
               {steps.map((step, i) => (
                 <li key={step.text} className="relative flex gap-3 py-3">
