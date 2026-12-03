@@ -140,7 +140,6 @@ func TestPreviewOfferStaysOnVictorJoinedListings(t *testing.T) {
 	h := &PreviewHandler{DB: db, Limiter: NewIPRateLimiter(20, time.Minute), Fetch: pinnedPreviewFetcher(page, true)}
 	r := newPreviewRouter(h)
 	for _, raw := range []string{
-		`{"url":"https://www.victormotricala.it/ai/connettori-plugin-claude"}`,
 		`{"url":"https://x.com/VictorMotricala/status/2122427873642332320"}`,
 		`{"url":"https://twitter.com/VictorMotricala"}`,
 	} {
@@ -167,6 +166,17 @@ func TestPreviewOfferStaysOnVictorJoinedListings(t *testing.T) {
 		if previewCopyBanned.MatchString(name) || previewCopyBanned.MatchString(blurb) {
 			t.Fatalf("%s copy %q %q", raw, name, blurb)
 		}
+	}
+	mapped := postPreview(t, r, `{"url":"https://www.victormotricala.it/ai/connettori-plugin-claude"}`, "203.0.113.60:3")
+	if mapped.Code != http.StatusOK {
+		t.Fatalf("mapped: %d %s", mapped.Code, mapped.Body.String())
+	}
+	var mappedBody map[string]any
+	if err := json.Unmarshal(mapped.Body.Bytes(), &mappedBody); err != nil {
+		t.Fatal(err)
+	}
+	if mappedBody["offer"] != nil {
+		t.Fatalf("unjoined curated post fell through to another offer: %s", mapped.Body.String())
 	}
 	other := postPreview(t, r, `{"url":"https://example.com/ai/someone-else"}`, "203.0.113.60:2")
 	if other.Code != http.StatusOK {

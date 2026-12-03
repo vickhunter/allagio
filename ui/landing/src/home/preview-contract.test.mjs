@@ -146,6 +146,7 @@ test('a missing offer leaves an empty slot with the no-match note and never inve
   assert.equal(view.lines.includes('Sponsored'), false)
   assert.equal(view.lines.includes('Offer slot'), false)
   assert.equal(view.lines.at(-1), previewWireCopy.noMatch)
+  assert.equal(view.lines.at(-1), 'Example offer, not a real listing')
   assert.equal(view.applyUrl, '')
   assert.equal(view.card.imageUrl, '')
 })

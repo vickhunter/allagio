@@ -10,18 +10,17 @@ type FeedPost = {
   author: string
   date: string
   dateLabel: string
-  offerKey: string
-  offerName: string
 }
 
 type OfferSeed = Record<string, { name?: string; blurb: string; applyUrl: string }>
+type Pairing = { url: string; key: string }
 
-function OfferLine({ post, seed, pending, offerCta }: { post: FeedPost; seed: OfferSeed; pending: boolean; offerCta: string }) {
+function OfferLine({ post, seed, pairings, pending, offerCta }: { post: FeedPost; seed: OfferSeed; pairings: Pairing[]; pending: boolean; offerCta: string }) {
   const [open, setOpen] = useState(false)
   if (pending) {
     return <div data-offer-skeleton aria-hidden="true" className="mt-4 h-11 rounded-xl bg-s2" />
   }
-  const offer = feedOffer(post, seed)
+  const offer = feedOffer(post, seed, pairings)
   if (!offer) return null
   const detail = offer.blurb || offer.applyUrl
   return (
@@ -57,6 +56,7 @@ export function DefaultFeed({
   channelName,
   posts,
   seed,
+  pairings,
   pending,
   offerCta,
 }: {
@@ -64,6 +64,7 @@ export function DefaultFeed({
   channelName: string
   posts: FeedPost[]
   seed: OfferSeed
+  pairings: Pairing[]
   pending: boolean
   offerCta: string
 }) {
@@ -81,7 +82,7 @@ export function DefaultFeed({
             <a href={post.url} className="text-t1 underline-offset-4 hover:underline">{post.title}</a>
           </h3>
           {post.text ? <p className="mt-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1">{post.text}</p> : null}
-          <OfferLine post={post} seed={seed} pending={pending} offerCta={offerCta} />
+          <OfferLine post={post} seed={seed} pairings={pairings} pending={pending} offerCta={offerCta} />
         </article>
       ))}
     </div>

@@ -34,6 +34,17 @@ const defaultOffers = [
   { key: 'instapage', id: 'instapage', name: 'Instapage', blurb: 'Landing pages for campaigns.', listing_trust: 'joined', apply_url: 'https://instapage.com/affiliate' },
   { key: 'elevenlabs', id: 'elevenlabs', name: 'ElevenLabs', blurb: 'Voice generation for creators.', listing_trust: 'joined', apply_url: 'https://elevenlabs.io/affiliates' },
 ]
+const defaultPairings = [
+  { url: 'https://www.victormotricala.it/ai/connettori-plugin-claude', key: 'brevo' },
+  { url: 'https://www.victormotricala.it/ai/cursor-meetup-h-farm', key: 'later' },
+  { url: 'https://www.victormotricala.it/ai/qwen-4-max', key: 'leadpages' },
+  { url: 'https://www.victormotricala.it/ai/mcp-server', key: 'instapage' },
+  { url: 'https://x.com/VictorMotricala/status/2120200364754432397', key: 'elevenlabs' },
+]
+function pairedName(post) {
+  const pairing = defaultPairings.find((item) => item.url === post.url)
+  return defaultOffers.find((item) => item.key === pairing.key).name
+}
 const joinedOffer = {
   id: 'field-notes',
   name: 'Field Notes',
@@ -78,7 +89,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
       const page = await context.newPage()
       await page.route('**/api/preview/default-offers', async (route) => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ offers: defaultOffers }) })
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ offers: defaultOffers, pairings: defaultPairings }) })
       })
       await page.route('**/api/preview', async (route) => {
         if (route.request().method() !== 'POST') return route.fallback()
@@ -138,9 +149,9 @@ test('the preview section pastes inside the current tab and drops the demo chrom
           const feedText = await feed.innerText()
           for (const post of posts) {
             assert.equal(feedText.includes(post.title), true, `${name} ${post.title}`)
-            const offer = feed.locator(`[data-default-card][data-post-url="${post.url}"] [data-default-offer="${post.offerName}"]`)
+            const offer = feed.locator(`[data-default-card][data-post-url="${post.url}"] [data-default-offer="${pairedName(post)}"]`)
             await offer.waitFor()
-            assert.equal(await offer.innerText(), post.offerName)
+            assert.equal(await offer.innerText(), pairedName(post))
           }
         } else {
           assert.equal(await slot.locator('[data-default-feed]').count(), 0, `${name} feed`)

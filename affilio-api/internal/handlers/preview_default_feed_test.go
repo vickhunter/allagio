@@ -82,7 +82,20 @@ func TestDefaultOffersWithoutDBIsEmpty(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/preview/default-offers", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || rec.Body.String() != `{"offers":[]}` {
+	if rec.Code != http.StatusOK {
 		t.Fatalf("empty catalog %d %s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Offers   []any `json:"offers"`
+		Pairings []struct {
+			URL string `json:"url"`
+			Key string `json:"key"`
+		} `json:"pairings"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Offers) != 0 || len(body.Pairings) != len(curatedPosts) {
+		t.Fatalf("empty catalog %s", rec.Body.String())
 	}
 }

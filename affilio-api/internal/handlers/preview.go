@@ -12,7 +12,7 @@ import (
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/preview"
-	"affilio-api/internal/services"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -207,35 +207,10 @@ func (h *PreviewHandler) joinedOffer(c *gin.Context, page preview.Page) (*previe
 	if err != nil {
 		return nil, err
 	}
-	if len(offers) == 0 {
-		return nil, nil
+	if post, ok := curatedPostFor(page.URL); ok {
+		return joinedOfferByNeedle(offers, post.Needle), nil
 	}
-	order := make([]int, len(offers))
-	for i := range offers {
-		order[i] = i
-	}
-	terms := make([]services.OfferTerms, len(offers))
-	for i, offer := range offers {
-		terms[i] = services.OfferTerms{
-			Name:     offer.ProductName,
-			Tagline:  offer.ProductTagline,
-			Category: offer.PrimaryCategory,
-			Keywords: offer.Keywords,
-			Tags:     offer.Tags,
-		}
-	}
-	if ranked := services.RankPageOffers(page.Text+" "+page.Title, terms); len(ranked) > 0 {
-		order = order[:0]
-		for _, hit := range ranked {
-			order = append(order, hit.Index)
-		}
-	}
-	for _, idx := range order {
-		if card := previewOfferCard(offers[idx]); card != nil {
-			return card, nil
-		}
-	}
-	return nil, nil
+	return lexicalJoinedOffer(page.Text+" "+page.Title, offers), nil
 }
 
 func previewOfferCard(offer database.MarketplaceOffer) *previewOffer {
@@ -364,49 +339,39 @@ func trackingQueryKey(key string) bool {
 	}
 }
 
-// defaultOfferKeys is the proposed D-161 pairing. The client sends no apply URL.
-// Each key is matched to a joined catalog row by product name.
-var defaultOfferKeys = []struct {
-	Key    string
-	Needle string
-}{
-	{"brevo", "brevo"},
-	{"later", "later"},
-	{"leadpages", "leadpages"},
-	{"instapage", "instapage"},
-	{"elevenlabs", "elevenlabs"},
-}
-
 func (h *PreviewHandler) DefaultOffers(c *gin.Context) {
+	pairings := make([]gin.H, 0, len(curatedPosts))
+	for _, post := range curatedPosts {
+		pairings = append(pairings, gin.H{"url": post.URL, "key": post.Key})
+	}
 	if h.DB == nil {
-		c.JSON(http.StatusOK, gin.H{"offers": []any{}})
+		c.JSON(http.StatusOK, gin.H{"offers": []any{}, "pairings": pairings})
+		return
+	}
+	found, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", "", "joined")
+	if err != nil {
+		writePreviewError(c, http.StatusInternalServerError, "preview_failed", "preview failed", "")
 		return
 	}
 	offers := make([]gin.H, 0)
-	for _, item := range defaultOfferKeys {
-		found, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", item.Needle, "joined")
-		if err != nil {
-			writePreviewError(c, http.StatusInternalServerError, "preview_failed", "preview failed", "")
-			return
+	seen := map[string]struct{}{}
+	for _, post := range curatedPosts {
+		if _, ok := seen[post.Key]; ok {
+			continue
 		}
-		for _, offer := range found {
-			if !strings.Contains(strings.ToLower(offer.ProductName), item.Needle) {
-				continue
-			}
-			card := previewOfferCard(offer)
-			if card == nil {
-				continue
-			}
-			offers = append(offers, gin.H{
-				"key":           item.Key,
-				"id":            card.ID,
-				"name":          card.Name,
-				"blurb":         card.Blurb,
-				"listing_trust": card.ListingTrust,
-				"apply_url":     card.ApplyURL,
-			})
-			break
+		card := joinedOfferByNeedle(found, post.Needle)
+		if card == nil {
+			continue
 		}
+		seen[post.Key] = struct{}{}
+		offers = append(offers, gin.H{
+			"key":           post.Key,
+			"id":            card.ID,
+			"name":          card.Name,
+			"blurb":         card.Blurb,
+			"listing_trust": card.ListingTrust,
+			"apply_url":     card.ApplyURL,
+		})
 	}
-	c.JSON(http.StatusOK, gin.H{"offers": offers})
+	c.JSON(http.StatusOK, gin.H{"offers": offers, "pairings": pairings})
 }

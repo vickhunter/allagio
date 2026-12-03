@@ -28,6 +28,17 @@ const offers = [
   { key: 'instapage', id: 'instapage', name: 'Instapage', blurb: 'Landing pages for campaigns.', listing_trust: 'joined', apply_url: 'https://instapage.com/affiliate' },
   { key: 'elevenlabs', id: 'elevenlabs', name: 'ElevenLabs', blurb: 'Voice generation for creators.', listing_trust: 'joined', apply_url: 'https://elevenlabs.io/affiliates' },
 ]
+const pairings = [
+  { url: 'https://www.victormotricala.it/ai/connettori-plugin-claude', key: 'brevo' },
+  { url: 'https://www.victormotricala.it/ai/cursor-meetup-h-farm', key: 'later' },
+  { url: 'https://www.victormotricala.it/ai/qwen-4-max', key: 'leadpages' },
+  { url: 'https://www.victormotricala.it/ai/mcp-server', key: 'instapage' },
+  { url: 'https://x.com/VictorMotricala/status/2120200364754432397', key: 'elevenlabs' },
+]
+function pairedName(post) {
+  const pairing = pairings.find((item) => item.url === post.url)
+  return offers.find((item) => item.key === pairing.key).name
+}
 
 test('a first visit shows the real posts, and tabs without one stay empty', { timeout: 180_000 }, async () => {
   assert.ok(chrome, 'chrome is required')
@@ -51,7 +62,7 @@ test('a first visit shows the real posts, and tabs without one stay empty', { ti
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
       const page = await context.newPage()
       await page.route('**/api/preview/default-offers', async (route) => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ offers }) })
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ offers, pairings }) })
       })
       await page.goto(base, { waitUntil: 'networkidle' })
       const section = page.locator('#post-preview')
@@ -79,7 +90,7 @@ test('a first visit shows the real posts, and tabs without one stay empty', { ti
             assert.match(text, new RegExp(post.dateLabel))
             assert.match(text, new RegExp(name))
             assert.match(text, /Victor Motricala/)
-            await card.locator(`[data-default-offer="${post.offerName}"]`).waitFor()
+            await card.locator(`[data-default-offer="${pairedName(post)}"]`).waitFor()
           }
           assert.equal(await feed.locator('[data-preview-disclosure]').count(), 0)
         }
@@ -89,12 +100,12 @@ test('a first visit shows the real posts, and tabs without one stay empty', { ti
         await section.screenshot({ path: join(artifacts, `d161-${id}-${viewport.tag}.png`) })
         if (posts.length) {
           const first = posts[0]
-          const offerButton = panel.locator(`[data-default-card][data-post-url="${first.url}"]`).getByRole('button', { name: first.offerName })
+          const offerButton = panel.locator(`[data-default-card][data-post-url="${first.url}"]`).getByRole('button', { name: pairedName(first) })
           await offerButton.focus()
           await page.keyboard.press('Enter')
           const link = panel.locator(`[data-default-card][data-post-url="${first.url}"] a[rel*="sponsored"]`)
           await link.waitFor()
-          const expected = offers.find((item) => item.key === first.offerKey)
+          const expected = offers.find((item) => item.key === pairings.find((row) => row.url === first.url).key)
           assert.equal(await link.getAttribute('href'), expected.apply_url)
         }
       }
@@ -111,7 +122,8 @@ test('a first visit shows the real posts, and tabs without one stay empty', { ti
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          offers: [{ key: 'elevenlabs', listing_trust: 'joined', blurb: 'Voice generation for creators.', apply_url: '' }],
+          offers: [{ key: 'elevenlabs', name: 'ElevenLabs', listing_trust: 'joined', blurb: 'Voice generation for creators.', apply_url: '' }],
+          pairings: [{ url: 'https://x.com/VictorMotricala/status/2120200364754432397', key: 'elevenlabs' }],
         }),
       })
     })

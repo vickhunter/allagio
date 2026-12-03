@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { approvedOfferNames, defaultFeed, feedFor, feedOffer, parseDefaultOffers } from './default-feed.mjs'
+import { defaultFeed, feedFor, feedOffer, parseDefaultOffers } from './default-feed.mjs'
 
 const landing = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = join(landing, '../..')
@@ -31,8 +31,10 @@ function walk(dir, accept, out = []) {
   return out
 }
 
-test('the proposed feed pairs only the approved posts with joined program names', () => {
-  assert.deepEqual(defaultFeed.map((item) => item.offerName), ['Brevo', 'Later', 'Leadpages', 'Instapage', 'ElevenLabs'])
+test('the proposed feed lists the five posts and leaves the offer pairing to the server', () => {
+  const source = readFileSync(new URL('./default-feed.mjs', import.meta.url), 'utf8')
+  assert.equal(source.includes('offerKey'), false)
+  assert.equal(source.includes('offerName'), false)
   assert.deepEqual(feedFor('blog').map((item) => item.url), [
     'https://www.victormotricala.it/ai/connettori-plugin-claude',
     'https://www.victormotricala.it/ai/cursor-meetup-h-farm',
@@ -46,7 +48,6 @@ test('the proposed feed pairs only the approved posts with joined program names'
     assert.deepEqual(feedFor(channel), [], channel)
   }
   for (const item of defaultFeed) {
-    assert.equal(approvedOfferNames.includes(item.offerName), true, item.offerName)
     assert.equal(item.title.length > 0, true)
     assert.equal(item.author, 'Victor Motricala')
     assert.match(item.dateLabel, /^\d{1,2} Nov 2026$/)
@@ -58,20 +59,22 @@ test('the proposed feed pairs only the approved posts with joined program names'
 
 test('a default offer keeps the post and hides the link unless the server joined it', () => {
   const post = defaultFeed[0]
-  assert.equal(feedOffer(post, {}), null)
-  assert.equal(feedOffer(post, { brevo: { blurb: 'Email.', applyUrl: '' } }).applyUrl, '')
-  assert.equal(feedOffer(post, { brevo: { blurb: 'Email.', applyUrl: 'https://programs.test/brevo' } }).applyUrl, 'https://programs.test/brevo')
-  assert.equal(feedOffer(post, parseDefaultOffers({ offers: [{ key: 'brevo', listing_trust: 'unverified', apply_url: 'https://programs.test/brevo' }] })), null)
+  const pairings = [{ url: post.url + '?utm_source=x', key: 'brevo' }]
+  assert.equal(feedOffer(post, {}, pairings), null)
+  assert.equal(feedOffer(post, { brevo: { name: '', blurb: 'Email.', applyUrl: '' } }, pairings), null)
+  assert.equal(feedOffer(post, { brevo: { name: 'Brevo', blurb: 'Email.', applyUrl: 'https://programs.test/brevo' } }, pairings).applyUrl, 'https://programs.test/brevo')
+  assert.equal(feedOffer(post, parseDefaultOffers({ offers: [{ key: 'brevo', name: 'Brevo', listing_trust: 'unverified', apply_url: 'https://programs.test/brevo' }] }), pairings), null)
   const parsed = parseDefaultOffers({
-    offers: [{ key: 'brevo', listing_trust: 'joined', blurb: 'Email.', apply_url: 'javascript:alert(1)' }],
+    offers: [{ key: 'brevo', name: 'Brevo', listing_trust: 'joined', blurb: 'Email.', apply_url: 'javascript:alert(1)' }],
   })
-  assert.equal(feedOffer(post, parsed).applyUrl, '')
-  assert.equal(feedOffer(post, parsed).name, 'Brevo')
+  assert.equal(feedOffer(post, parsed, pairings).applyUrl, '')
+  assert.equal(feedOffer(post, parsed, pairings).name, 'Brevo')
   const named = parseDefaultOffers({
     offers: [{ key: 'brevo', name: 'Brevo Mail', listing_trust: 'joined', blurb: 'Email.', apply_url: '' }],
   })
-  assert.equal(feedOffer(post, named).name, 'Brevo Mail')
-  assert.equal(feedOffer(post, named).applyUrl, '')
+  assert.equal(feedOffer(post, named, pairings).name, 'Brevo Mail')
+  assert.equal(feedOffer(post, named, pairings).applyUrl, '')
+  assert.equal(feedOffer(post, named, []), null)
 })
 
 test('built landing output has no affiliate apply URL literal and neither banned post', () => {

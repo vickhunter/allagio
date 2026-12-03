@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { ExamplePreview } from '@/components/ExamplePreview'
 import { PastedPreviewCard, XCardSkeleton, XPostCard } from '@/components/platform-frames'
 import { PostPreview } from '@/components/PostPreview'
-import { feedFor, parseDefaultOffers } from '@/home/default-feed.mjs'
+import { feedFor, parseDefaultOffers, parseDefaultPairings } from '@/home/default-feed.mjs'
 import { useLocale } from '@/i18n'
 import type { previewView } from '@/home/preview-contract.mjs'
 import type { ShowcaseId } from '@/i18n/messages'
@@ -40,6 +40,7 @@ export function PlatformShowcase() {
   const [drawn, setDrawn] = useState<Partial<Record<ShowcaseId, PastedCard>>>({})
   const [pending, setPending] = useState<Partial<Record<ShowcaseId, boolean>>>({})
   const [seed, setSeed] = useState<Record<string, { name: string; blurb: string; applyUrl: string }>>({})
+  const [pairings, setPairings] = useState<{ url: string; key: string }[]>([])
   const [offersPending, setOffersPending] = useState(true)
   const platform = platforms[active]
   const drawnCard = drawn[platform.id]
@@ -58,7 +59,10 @@ export function PlatformShowcase() {
         return response.json()
       })
       .then((body) => {
-        if (!controller.signal.aborted) setSeed(parseDefaultOffers(body))
+        if (!controller.signal.aborted) {
+          setSeed(parseDefaultOffers(body))
+          setPairings(parseDefaultPairings(body))
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setSeed({})
@@ -154,6 +158,7 @@ export function PlatformShowcase() {
               channelName={platform.name}
               posts={posts}
               seed={seed}
+              pairings={pairings}
               pending={offersPending}
               offerCta={t.preview.wire.offerCta}
             />
