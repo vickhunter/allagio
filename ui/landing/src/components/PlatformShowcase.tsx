@@ -3,7 +3,8 @@ import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay } from 'lu
 
 import { DefaultFeed } from '@/components/DefaultFeed'
 import { cn } from '@/lib/utils'
-import { EmptyPreviewCard, PastedPreviewCard } from '@/components/platform-frames'
+import { ExamplePreview } from '@/components/ExamplePreview'
+import { PastedPreviewCard, XCardSkeleton, XPostCard } from '@/components/platform-frames'
 import { PostPreview } from '@/components/PostPreview'
 import { feedFor, parseDefaultOffers } from '@/home/default-feed.mjs'
 import { useLocale } from '@/i18n'
@@ -36,12 +37,13 @@ export function PlatformShowcase() {
   const { t } = useLocale()
   const platforms = t.showcase.platforms
   const [active, setActive] = useState(0)
-  const [drawn, setDrawn] = useState<Partial<Record<ShowcaseId, PastedCard | null>>>({})
+  const [drawn, setDrawn] = useState<Partial<Record<ShowcaseId, PastedCard>>>({})
+  const [pending, setPending] = useState<Partial<Record<ShowcaseId, boolean>>>({})
   const [seed, setSeed] = useState<Record<string, { blurb: string; applyUrl: string }>>({})
   const [offersPending, setOffersPending] = useState(true)
   const platform = platforms[active]
   const drawnCard = drawn[platform.id]
-  const attempted = Object.prototype.hasOwnProperty.call(drawn, platform.id)
+  const resolving = pending[platform.id] === true
   const posts = feedFor(platform.id)
 
   useEffect(() => {
@@ -81,7 +83,12 @@ export function PlatformShowcase() {
   }
 
   function onDrawn(tab: ShowcaseId, card: PastedCard | null) {
-    setDrawn((current) => ({ ...current, [tab]: card }))
+    setDrawn((current) => {
+      const next = { ...current }
+      if (!card) delete next[tab]
+      else next[tab] = card
+      return next
+    })
   }
 
   return (
@@ -122,25 +129,35 @@ export function PlatformShowcase() {
         <span className="h-px flex-1 bg-line" aria-hidden="true" />
       </div>
       <div className="mt-5">
-        <PostPreview channel={platform.id} onDrawn={onDrawn} />
+        <PostPreview channel={platform.id} onDrawn={onDrawn} onPending={(tab, value) => setPending((current) => ({ ...current, [tab]: value }))} />
       </div>
       <div id="showcase-panel" role="tabpanel" aria-labelledby={`showcase-tab-${platform.id}`} className="mt-5">
         <div key={platform.id} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
-          {drawnCard
-            ? <PastedPreviewCard card={drawnCard} />
-            : attempted || posts.length === 0
-              ? <EmptyPreviewCard channel={platform.id} prompt={t.showcase.emptyPrompt} />
-              : (
-                <DefaultFeed
-                  channel={platform.id}
-                  channelName={platform.name}
-                  posts={posts}
-                  seed={seed}
-                  pending={offersPending}
-                  offerCta={t.preview.wire.offerCta}
-                />
-              )}
+          {/* Paste result. The labelled example wins here until a real card arrives.
+              A failed paste clears the drawn key, so the example returns.
+              The real-post list belongs in data-default-feed-slot, not in this cell. */}
+          <div data-paste-result aria-busy={resolving || undefined} className={!drawnCard && !(resolving && platform.id === 'x') ? 'lg:col-span-2' : undefined}>
+            {resolving && platform.id === 'x'
+              ? <XCardSkeleton />
+              : drawnCard
+                ? drawnCard.channel === 'x'
+                  ? <XPostCard card={drawnCard} />
+                  : <PastedPreviewCard card={drawnCard} />
+                : <ExamplePreview />}
+          </div>
           <SlotPanel />
+        </div>
+        <div data-default-feed-slot data-channel={platform.id}>
+          {posts.length > 0 ? (
+            <DefaultFeed
+              channel={platform.id}
+              channelName={platform.name}
+              posts={posts}
+              seed={seed}
+              pending={offersPending}
+              offerCta={t.preview.wire.offerCta}
+            />
+          ) : null}
         </div>
       </div>
     </div>

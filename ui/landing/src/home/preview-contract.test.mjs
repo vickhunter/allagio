@@ -36,8 +36,9 @@ test('an x card draws the proxied avatar and image', () => {
   }))
   assert.equal(view.kind, 'card')
   assert.equal(view.card.author, 'Post author')
-  assert.equal(view.card.handle, 'VictorMotricala')
-  assert.equal(view.card.avatarUrl, avatar)
+  assert.equal(view.card.x.handle, 'VictorMotricala')
+  assert.equal(view.card.x.avatarUrl, avatar)
+  assert.equal(view.card.x.media[0].url, photo)
   assert.equal(view.card.imageUrl, photo)
   assert.equal(proxyImagePath('/api/preview/img?u=' + encodeURIComponent('https://evil.example/a.jpg')), '')
   assert.equal(proxyImagePath('https://pbs.twimg.com/media/photo.jpg'), '')
@@ -130,6 +131,13 @@ test('a blog card renders the clean server text, never client-extracted reading 
     assert.equal(view.lines.includes(chrome), false, chrome)
     assert.equal(view.lines.join('\n').includes(chrome), false, chrome)
   }
+})
+
+test('an X card drops the Fable oEmbed media link and the attribution tail', () => {
+  const body = '1,000 Claude Fable 5.2 agents formalized Fermat\'s Last Theorem in Lean in 30 hours.'
+  const raw = `${body} pic.twitter.com/5QDijbX2JD https://t.co/5QDijbX2JD\n\n— Victor Motricala (@VictorMotricala) December 3, 2026`
+  assert.equal(normalizeCardText('x', raw), body)
+  assert.equal(normalizeCardText('x', 'See https://t.co/abc123 for the proof.'), 'See https://t.co/abc123 for the proof.')
 })
 
 test('a missing offer leaves an empty slot with the no-match note and never invents a link', () => {
@@ -258,10 +266,85 @@ test('preview image urls reject literals, localhost names, userinfo, non-default
   assert.equal(safeImageUrl('http://cdn.example:80/cover.jpg'), 'http://cdn.example/cover.jpg')
 })
 
+test('an X card keeps nullable author, proxy media, and a canonical post link', () => {
+  const fable = 'https://x.com/VictorMotricala/status/2120200364754432397'
+  const withImage = previewView('x', 200, cardBody({
+    url: fable,
+    text: '1,000 Claude Fable 5.2 agents formalized Fermat\'s Last Theorem in Lean in 30 hours.',
+    title: '',
+    author: 'Victor Motricala',
+    card_author: { name: 'Victor Motricala', handle: '@VictorMotricala', avatar_url: '/api/preview/img?u=avatar' },
+    media: [{ type: 'image', url: 'https://cdn.example/api/preview/img?u=fable', width: 1080, height: 1920 }],
+    post_url: fable,
+    card_source: 'syndication',
+    image_url: 'https://pbs.twimg.com/media/hotlink.jpg',
+    image: 'https://pbs.twimg.com/media/hotlink.jpg',
+  }))
+  assert.equal(withImage.kind, 'card')
+  assert.equal(withImage.card.author, 'Victor Motricala')
+  assert.equal(withImage.card.x.name, 'Victor Motricala')
+  assert.equal(withImage.card.x.handle, 'VictorMotricala')
+  assert.equal(withImage.card.x.avatarUrl, '/api/preview/img?u=avatar')
+  assert.deepEqual(withImage.card.x.media, [{ type: 'image', url: '/api/preview/img?u=fable', width: 1080, height: 1920 }])
+  assert.equal(withImage.card.x.postUrl, fable)
+  assert.equal(withImage.card.x.cardSource, 'syndication')
+  assert.equal(withImage.card.x.media.some((item) => item.url.includes('twimg.com')), false)
+
+  const noAvatar = previewView('x', 200, cardBody({
+    url: fable,
+    author: 'Victor Motricala',
+    card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: null },
+    media: [{ type: 'image', url: 'https://pbs.twimg.com/media/hotlink.jpg', width: 800, height: 450 }],
+    post_url: fable,
+    card_source: 'og',
+    image_url: '',
+    image: '',
+  }))
+  assert.equal(noAvatar.card.x.avatarUrl, null)
+  assert.deepEqual(noAvatar.card.x.media, [])
+
+  const stringAuthor = previewView('x', 200, cardBody({
+    author: 'Victor Motricala',
+    card_author: null,
+    media: [],
+    post_url: fable,
+    image_url: '',
+    image: '',
+  }))
+  assert.equal(stringAuthor.card.author, 'Victor Motricala')
+  assert.equal(stringAuthor.card.x.name, 'Victor Motricala')
+  assert.equal(stringAuthor.card.x.handle, null)
+  assert.equal(stringAuthor.card.x.avatarUrl, null)
+
+  const allNull = previewView('x', 200, cardBody({
+    author: null,
+    card_author: null,
+    text: null,
+    title: null,
+    media: null,
+    post_url: null,
+    card_source: null,
+    image_url: '',
+    image: '',
+    offer: null,
+  }))
+  assert.equal(allNull.kind, 'card')
+  assert.equal(allNull.card.author, '')
+  assert.equal(allNull.card.text, '')
+  assert.equal(allNull.card.x.name, null)
+  assert.equal(allNull.card.x.handle, null)
+  assert.equal(allNull.card.x.avatarUrl, null)
+  assert.deepEqual(allNull.card.x.media, [])
+  assert.equal(allNull.card.x.postUrl, null)
+  assert.equal(allNull.card.x.cardSource, null)
+  assert.equal(allNull.applyUrl, '')
+  assert.equal(allNull.lines.at(-1), 'Example offer, not a real listing')
+})
+
 test('section copy still fails partner, official, open source, Victor, Example, and Demo', () => {
   const text = sectionCopy()
   assert.equal(sectionFailsCopyLint(text), false)
-  assert.equal(/\bExample\b|\bDemo\b/i.test(text), false)
+  assert.equal(/\bExample\b|\bDemo\b/i.test(text.replaceAll('Example offer, not a real listing', '')), false)
   for (const extra of ['a partner', 'our partners', 'an official post', 'open source', 'Victor', 'Example', 'Demo']) {
     assert.equal(sectionFailsCopyLint(`${text}\n${extra}`) || /\bExample\b|\bDemo\b/i.test(extra), true, extra)
   }

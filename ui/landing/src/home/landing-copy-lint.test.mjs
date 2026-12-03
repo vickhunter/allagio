@@ -103,11 +103,19 @@ function stringsOf(source, path) {
   return found
 }
 
+function allowLabelledExample(text) {
+  const stripped = text.replaceAll('Example offer, not a real listing', '')
+  const bare = stripped.replace(/^['"`]|['"`]$/g, '').trim()
+  return bare === 'Example' ? '' : stripped
+}
+
 function hits(source, path) {
   const bad = []
   for (const text of stringsOf(source, path)) {
+    const visible = allowLabelledExample(text)
     for (const [pattern, label] of phrases) {
-      if (pattern.test(text)) bad.push(label)
+      pattern.lastIndex = 0
+      if (pattern.test(visible)) bad.push(label)
     }
   }
   return [...new Set(bad)]
@@ -167,6 +175,8 @@ function withoutHomepage(source) {
 
 function scrub(source) {
   return withoutHomepage(source)
+    .replaceAll('Example offer, not a real listing', '')
+    .replace(/(['"`])Example\1/g, '$1$1')
     .replace(/\.example\b/gi, '')
     .replace(/\bdemo\s*:/g, '')
     .replace(/\.demo\b/g, '')

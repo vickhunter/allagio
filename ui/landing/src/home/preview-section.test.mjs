@@ -5,6 +5,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { channelUnsupported, detectLinkPlatform, displayOfferLine, previewSectionCopy, previewUrlDecision, previewWireCopy, sectionCopy, sectionFailsCopyLint, showcaseCopy, showcaseMockFromPreview, sponsoredSlotParts, unsupportedSocialHost } from './preview-section.mjs'
 import { previewCopyByLocale } from './preview-locale-copy.mjs'
+import { exampleLocales } from './priya-card.mjs'
 import { adaptPreview, closestLead } from '../lib/preview-groups.mjs'
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -34,6 +35,34 @@ function sourceFiles(dir, out = []) {
   }
   return out
 }
+
+test('example chrome is translated in every locale', () => {
+  const all = exampleLocales()
+  for (const lang of ['es', 'fr', 'hi', 'zh']) {
+    assert.notEqual(all[lang].label, all.en.label, lang)
+    assert.notEqual(all[lang].negotiation, all.en.negotiation, lang)
+    assert.notEqual(all[lang].viewOnX, all.en.viewOnX, lang)
+    assert.notEqual(all[lang].imageAlt, all.en.imageAlt, lang)
+    assert.notEqual(all[lang].offerBlurb, all.en.offerBlurb, lang)
+    assert.notEqual(all[lang].termsValue, all.en.termsValue, lang)
+  }
+})
+
+test('the illustrative example card has no link', () => {
+  const text = readFileSync(join(srcRoot, 'home/priya-card.mjs'), 'utf8')
+  assert.equal(text.includes('http'), false)
+  assert.equal(text.includes('apply_url'), false)
+  assert.match(text, /Priya/)
+  assert.match(text, /Agent negotiation/)
+})
+
+test('the retired no-match sentence stays out of the preview sources', () => {
+  const retired = 'No listed offer matches this post yet.'
+  for (const path of sourceFiles(srcRoot)) {
+    assert.equal(readFileSync(path, 'utf8').includes(retired), false, path)
+  }
+  assert.equal(sectionCopy().includes(retired), false)
+})
 
 test('preview section copy allows the disclosure and fails partner, official, open source, and Victor', () => {
   const text = sectionCopy()
@@ -111,7 +140,7 @@ test('a real no-match response maps to an empty offer slot and the no-match note
   const mock = showcaseMockFromPreview(result, { author: '', handle: '', title: '', body: '', offer: '', meta: '' }, closestLead)
   assert.equal(mock.offer, '')
   assert.equal(displayOfferLine(mock.offer), '')
-  assert.equal(mock.emptyNote, 'No listed offer matches this post yet.')
+  assert.equal(mock.emptyNote, 'Example offer, not a real listing')
 })
 
 test('the live generic no-match suggestion is suppressed before drawing the card', () => {
@@ -132,7 +161,7 @@ test('the live generic no-match suggestion is suppressed before drawing the card
   assert.equal(result.suggestion, null)
   const mock = showcaseMockFromPreview(result, { author: '', handle: '', title: '', body: '', offer: '', meta: '' }, closestLead)
   assert.equal(mock.offer, '')
-  assert.equal(mock.emptyNote, 'No listed offer matches this post yet.')
+  assert.equal(mock.emptyNote, 'Example offer, not a real listing')
 })
 
 test('the sponsored disclosure is separate from a filled offer and absent when empty', () => {

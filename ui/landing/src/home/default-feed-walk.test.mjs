@@ -63,10 +63,12 @@ test('a first visit shows the real posts, and tabs without one stay empty', { ti
         const panel = page.locator('#showcase-panel')
         const posts = feedFor(id)
         if (posts.length === 0) {
-          const card = panel.locator(`[data-empty-card][data-channel-card="${id}"]`)
-          assert.equal(await card.count(), 1, name)
-          assert.match(await card.innerText(), /Paste a link above to see your post here/)
-          assert.equal(await panel.locator('[data-default-card]').count(), 0, name)
+          const paste = panel.locator('[data-paste-result]')
+          const example = paste.locator('[data-priya-card]')
+          assert.equal(await example.count(), 1, name)
+          assert.equal(await example.locator('[data-priya-label]').innerText(), 'Example')
+          assert.equal(await panel.locator(`[data-default-feed-slot][data-channel="${id}"] [data-default-feed]`).count(), 0, name)
+          assert.equal(await panel.locator('[data-empty-card]').count(), 0, name)
         } else {
           const feed = panel.locator(`[data-default-feed][data-channel-card="${id}"]`)
           await feed.waitFor()
