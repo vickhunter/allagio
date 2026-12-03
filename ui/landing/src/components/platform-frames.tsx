@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 
 import { sponsoredSlotParts } from '@/home/preview-section.mjs'
-import { exampleCopy } from '@/home/priya-card.mjs'
+import { exampleCopy, examplePost } from '@/home/priya-card.mjs'
 import { normalizeCardText, showCardTitle, type previewView } from '@/home/preview-contract.mjs'
 import { useLocale } from '@/i18n'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
@@ -40,9 +40,17 @@ function Mark({ letter, dark }: { letter: string; dark?: boolean }) {
 }
 
 export function ExampleOffer({ label, dark }: { label: string; dark?: boolean }) {
+  const { lang, t } = useLocale()
+  const copy = exampleCopy(lang)
+  const ink = dark ? 'text-white' : 'text-t1'
+  const muted = dark ? 'text-white/75' : 'text-t2'
   return (
-    <div data-labelled-offer className={dark ? 'mt-3 rounded-lg border border-dashed border-white/40 p-2.5' : 'mt-4 rounded-xl border border-dashed border-line bg-s2/40 p-3'}>
-      <p data-labelled-offer-label className={dark ? 'text-[13px] font-semibold leading-snug text-white' : 'text-[13px] font-semibold leading-snug text-t1'}>{label}</p>
+    <div data-labelled-offer className={dark ? 'mt-3 rounded-xl border border-dashed border-white/40 bg-white/5 p-3' : 'mt-4 rounded-xl border border-dashed border-line bg-s2/40 p-3'}>
+      <p data-labelled-offer-label className={`text-[13px] font-semibold leading-snug ${ink}`}>{label}</p>
+      <p data-labelled-offer-chip className={`mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] ${muted}`}>{t.preview.wire.sponsored}</p>
+      <p data-labelled-offer-name className={`mt-1 font-display text-lg font-semibold leading-snug ${ink}`}>{examplePost.offerName}</p>
+      <p data-labelled-offer-line className={`mt-1 text-[15px] leading-relaxed ${muted}`}>{copy.offerBlurb}</p>
+      <p data-labelled-offer-terms className={`mt-1 text-[13px] leading-snug ${muted}`}>{copy.termsValue}</p>
     </div>
   )
 }

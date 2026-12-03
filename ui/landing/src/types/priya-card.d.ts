@@ -3,6 +3,7 @@ declare module '@/home/priya-card.mjs' {
     author: string
     handle: string
     body: string
+    offerName: string
     offerLine: string
   }
   export function exampleCopy(lang: string): {
@@ -22,6 +23,7 @@ declare module '@/home/priya-card.mjs' {
     live: string
     viewOnX: string
     imageAlt: string
+    offerBlurb: string
   }
   export function exampleLocales(): Record<string, ReturnType<typeof exampleCopy>>
 }

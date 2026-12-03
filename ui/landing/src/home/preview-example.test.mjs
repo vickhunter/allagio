@@ -125,7 +125,7 @@ async function axeClean(page) {
 
 test('no paste shows example', { timeout: 180_000 }, async () => {
   for (const width of [390, 1440]) {
-    const { context, page, section } = await openWidth(width)
+    const { context, page } = await openWidth(width)
     try {
       const example = page.locator('[data-priya-card]')
       await example.waitFor()
@@ -138,7 +138,6 @@ test('no paste shows example', { timeout: 180_000 }, async () => {
       assert.equal(await page.locator('[data-pasted-card]').count(), 0)
       assert.equal(await page.locator('[data-default-feed-slot]').count(), 1)
       await axeClean(page)
-      await section.screenshot({ path: `${artifacts}/d169-before-paste-${width}.png` })
     } finally {
       await context.close()
     }
@@ -164,7 +163,7 @@ test('X post with image', { timeout: 180_000 }, async () => {
       assert.ok(box && Math.abs(box.width / box.height - 16 / 9) < 0.2)
       assert.equal(hotlinks.length, 0)
       await axeClean(page)
-      await section.screenshot({ path: `${artifacts}/d169-x-image-${width}.png` })
+      if (width === 1440) await section.screenshot({ path: `${artifacts}/d169-x-image-${width}.png` })
     } finally {
       await context.close()
     }
@@ -173,7 +172,7 @@ test('X post with image', { timeout: 180_000 }, async () => {
 
 test('X post with no avatar', { timeout: 180_000 }, async () => {
   for (const width of [390, 1440]) {
-    const { context, page, section, hotlinks } = await openWidth(width)
+    const { context, page, hotlinks } = await openWidth(width)
     try {
       const noAvatarUrl = 'https://x.com/VictorMotricala/status/no-avatar'
       await page.getByLabel('Paste a post URL').fill(noAvatarUrl)
@@ -183,7 +182,6 @@ test('X post with no avatar', { timeout: 180_000 }, async () => {
       assert.equal(await xCard.locator('img').count(), 0)
       assert.match(await xCard.innerText(), /@VictorMotricala/)
       assert.equal(hotlinks.length, 0)
-      await section.screenshot({ path: `${artifacts}/d169-x-no-avatar-${width}.png` })
 
       await page.getByLabel('Paste a post URL').fill('https://x.com/VictorMotricala/status/all-null')
       await page.getByRole('button', { name: 'Preview this post' }).click()
@@ -208,8 +206,13 @@ test('no match shows labelled example offer with no CTA', { timeout: 180_000 }, 
       const blog = page.locator('[data-pasted-card][data-channel-card="blog"]')
       await blog.waitFor()
       const offer = blog.locator('[data-labelled-offer]')
-      assert.equal(await offer.locator('[data-labelled-offer-label]').innerText(), 'Example offer, not a real listing')
-      assert.equal(await offer.locator('a, button').count(), 0)
+      const offerText = await offer.innerText()
+      assert.match(offerText, /^Example offer, not a real listing/)
+      assert.equal(await offer.locator('[data-labelled-offer-name]').textContent(), 'Acme Deploy')
+      assert.equal(await offer.locator('[data-labelled-offer-line]').textContent(), 'Deploy previews in one click')
+      assert.equal(await offer.locator('[data-labelled-offer-terms]').textContent(), '20% recurring on paid plans')
+      assert.equal(await offer.locator('[data-labelled-offer-chip]').textContent(), 'Sponsored')
+      assert.equal(await offer.locator('a, button, [href], [tabindex]').count(), 0)
       assert.equal(await blog.locator('[data-sponsored-placement]').count(), 0)
       const html = await offer.innerHTML()
       assert.equal(html.includes('apply_url'), false)

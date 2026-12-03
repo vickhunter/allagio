@@ -6,6 +6,7 @@ const post = {
   author: 'Priya',
   handle: 'priya_ships',
   body: 'Shipped the new CI pipeline today. Build time went from 14 minutes to 4 — the trick was caching the dependency graph.',
+  offerName: 'Acme Deploy',
   offerLine: 'Sponsored · Acme Deploy — deploy previews in one click, from $0',
 }
 
@@ -27,6 +28,7 @@ const copy = {
     live: 'Live · tracked link',
     viewOnX: 'View on X',
     imageAlt: 'Image from this post',
+    offerBlurb: 'Deploy previews in one click',
   },
   es: {
     label: 'Ejemplo',
@@ -45,6 +47,7 @@ const copy = {
     live: 'En vivo · enlace con seguimiento',
     viewOnX: 'Ver en X',
     imageAlt: 'Imagen de esta publicación',
+    offerBlurb: 'Despliega las vistas previas con un clic',
   },
   fr: {
     label: 'Exemple',
@@ -63,6 +66,7 @@ const copy = {
     live: 'En ligne · lien suivi',
     viewOnX: 'Voir sur X',
     imageAlt: 'Image de cette publication',
+    offerBlurb: 'Déployez des aperçus en un clic',
   },
   hi: {
     label: 'उदाहरण',
@@ -81,6 +85,7 @@ const copy = {
     live: 'लाइव · ट्रैक किया लिंक',
     viewOnX: 'X पर देखें',
     imageAlt: 'इस पोस्ट की छवि',
+    offerBlurb: 'एक क्लिक में प्रीव्यू डिप्लॉय करें',
   },
   zh: {
     label: '示例',
@@ -99,6 +104,7 @@ const copy = {
     live: '已上线 · 追踪链接',
     viewOnX: '在 X 上查看',
     imageAlt: '这篇帖子中的图片',
+    offerBlurb: '一键部署预览',
   },
 }
 
