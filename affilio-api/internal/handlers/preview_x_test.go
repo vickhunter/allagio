@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -171,6 +172,10 @@ func TestPreviewImageProxyRefusesOtherHosts(t *testing.T) {
 		"/api/preview/img?u=" + "https://pbs.twimg.com.evil.com/a.jpg",
 		"/api/preview/img?u=" + "http://pbs.twimg.com/a.jpg",
 		"/api/preview/img?u=" + "https://127.0.0.1/a.jpg",
+		"/api/preview/img?u=" + url.QueryEscape("https://ext_tw_video_thumb/x.jpg"),
+		"/api/preview/img?u=" + url.QueryEscape("https://example.com/a.jpg"),
+		"/api/preview/img?u=" + url.QueryEscape("https://twimg.com/a.jpg"),
+		"/api/preview/img?u=" + url.QueryEscape("https://not-abs.twimg.com/a.jpg"),
 		"/api/preview/img",
 	} {
 		req := httptest.NewRequest(http.MethodGet, raw, nil)
@@ -271,6 +276,70 @@ func TestPreviewImageProxyReturnsAllowlistedBytes(t *testing.T) {
 	if redirRec.Code != http.StatusBadRequest || body["code"] != "image_host" {
 		t.Fatalf("redirect = %d %s", redirRec.Code, redirRec.Body.String())
 	}
+}
+
+func TestPreviewMediaURLKeepsTwimgHost(t *testing.T) {
+	ginMode(t)
+	oembed := readPreviewFixture(t)
+	video := readXCardFixture(t, "x_card_image.json")
+	photo := readXCardFixture(t, "x_card_photo.json")
+	page := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Host == "publish.twitter.com":
+			http.Redirect(w, r, "https://publish.x.com/oembed?"+r.URL.RawQuery, http.StatusMovedPermanently)
+		case r.Host == "publish.x.com":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(oembed)
+		case r.Host == "cdn.syndication.twimg.com" && r.URL.Query().Get("id") == "2120200364754432397":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(video)
+		case r.Host == "cdn.syndication.twimg.com" && r.URL.Query().Get("id") == "21":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(photo)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(page.Close)
+	h := &PreviewHandler{Limiter: NewIPRateLimiter(10, time.Minute), Fetch: pinnedPreviewFetcher(page, true)}
+	router := newPreviewRouter(h)
+
+	cases := []struct {
+		post string
+		want string
+	}{
+		{"https://x.com/VictorMotricala/status/2120200364754432397", "https://pbs.twimg.com/ext_tw_video_thumb/2120200300304699392/pu/img/5QDijbX2JDzqi9cU.jpg"},
+		{"https://x.com/VictorMotricala/status/21", "https://pbs.twimg.com/media/photo-example.jpg"},
+	}
+	for _, tc := range cases {
+		rec := postPreview(t, router, `{"url":"`+tc.post+`"}`, "203.0.113.73:1")
+		body := decodePreview(t, rec)
+		media, _ := body["media"].([]any)
+		if rec.Code != http.StatusOK || len(media) != 1 {
+			t.Fatalf("%s media = %s", tc.post, rec.Body.String())
+		}
+		item := media[0].(map[string]any)
+		got := proxyImageTarget(t, item["url"].(string))
+		if got.String() != tc.want || got.Hostname() != "pbs.twimg.com" {
+			t.Fatalf("%s u = %s", tc.post, got.String())
+		}
+	}
+}
+
+func proxyImageTarget(t *testing.T, proxyPath string) *url.URL {
+	t.Helper()
+	parsed, err := url.Parse(proxyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Path != "/api/preview/img" {
+		t.Fatalf("proxy path = %s", parsed.Path)
+	}
+	img, err := url.Parse(parsed.Query().Get("u"))
+	if err != nil || img.Hostname() == "" {
+		t.Fatalf("u = %q", parsed.Query().Get("u"))
+	}
+	return img
 }
 
 func TestPreviewLiveXCard(t *testing.T) {
