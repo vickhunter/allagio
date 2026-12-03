@@ -27,6 +27,13 @@ const tabs = [
   ['Podcast', 'podcast'],
 ]
 const placeholderCopy = ['Author', 'The post text sits here.', 'The caption sits here.', 'The pin text sits here.', 'Pin title', 'Video title', 'Post title', 'Episode title']
+const defaultOffers = [
+  { key: 'brevo', id: 'brevo', name: 'Brevo', blurb: 'Email and CRM for publishers.', listing_trust: 'joined', apply_url: 'https://www.brevo.com/partners/affiliates/' },
+  { key: 'later', id: 'later', name: 'Later', blurb: 'Social scheduling for publishers.', listing_trust: 'joined', apply_url: 'https://later.com/affiliate-program/' },
+  { key: 'leadpages', id: 'leadpages', name: 'Leadpages', blurb: 'Landing pages for publishers.', listing_trust: 'joined', apply_url: 'https://ap.leadpages.com/' },
+  { key: 'instapage', id: 'instapage', name: 'Instapage', blurb: 'Landing pages for campaigns.', listing_trust: 'joined', apply_url: 'https://instapage.com/affiliate' },
+  { key: 'elevenlabs', id: 'elevenlabs', name: 'ElevenLabs', blurb: 'Voice generation for creators.', listing_trust: 'joined', apply_url: 'https://elevenlabs.io/affiliates' },
+]
 const joinedOffer = {
   id: 'field-notes',
   name: 'Field Notes',
@@ -70,7 +77,11 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     ]) {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
       const page = await context.newPage()
+      await page.route('**/api/preview/default-offers', async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ offers: defaultOffers }) })
+      })
       await page.route('**/api/preview', async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
         const body = JSON.parse(route.request().postData() || '{}')
         const onX = String(body.url).includes('x.com')
         const payload = onX
@@ -125,7 +136,12 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         if (posts.length) {
           assert.equal(await feed.count(), 1, `${name} feed`)
           const feedText = await feed.innerText()
-          for (const post of posts) assert.equal(feedText.includes(post.title), true, `${name} ${post.title}`)
+          for (const post of posts) {
+            assert.equal(feedText.includes(post.title), true, `${name} ${post.title}`)
+            const offer = feed.locator(`[data-default-card][data-post-url="${post.url}"] [data-default-offer="${post.offerName}"]`)
+            await offer.waitFor()
+            assert.equal(await offer.innerText(), post.offerName)
+          }
         } else {
           assert.equal(await slot.locator('[data-default-feed]').count(), 0, `${name} feed`)
         }
@@ -160,6 +176,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       assert.equal(await xCard.locator('[data-sponsored-label]').textContent(), 'Sponsored')
       assert.match(await xCard.locator('[data-sponsored-placement]').innerText(), /Field Notes/)
       assert.equal(await xCard.locator(`a[href="${joinedOffer.apply_url}"]`).count(), 1)
+      assert.equal(await page.locator('[data-default-feed]:visible').count(), 0)
       assert.equal(xText.includes('The post text sits here.'), false)
       assert.equal(xText.includes('Offer slot'), false)
       assert.equal(xText.includes('Where an offer would sit'), false)

@@ -173,6 +173,7 @@ test('hermetic preview tabs follow the contract at 390 and 1440', { timeout: 180
       assert.equal(blogText.includes('27 Nov 2026'), false)
       assert.equal(await blogCard.locator('[data-sponsored-placement]').count(), 0)
       assert.equal(await blogCard.locator('[data-labelled-offer] a, [data-labelled-offer] button').count(), 0)
+      assert.equal(await page.locator('[data-default-feed]:visible').count(), 0)
       assert.equal(await blogCard.locator('[data-labelled-offer-label]').textContent(), 'Example offer, not a real listing')
       assert.equal((await blogCard.innerHTML()).includes('http'), false)
       const blogLines = (await blogCard.locator('[data-card-text]').innerText()).split(/\n+/).map((line) => line.trim()).filter(Boolean)
@@ -185,6 +186,8 @@ test('hermetic preview tabs follow the contract at 390 and 1440', { timeout: 180
       await page.getByText('That page could not be read.').waitFor()
       assert.match(await issue.innerText(), /could not be read/)
       assert.equal(await page.locator('[data-pasted-card]').count(), 0, 'an unreadable result clears the drawn card')
+      assert.equal(await page.locator('[data-priya-card]:visible').count(), 1)
+      assert.equal(await page.locator('[data-default-feed]:visible').count(), 1)
 
       const blocked = await paste(page, blockedUrl)
       assert.equal(blocked.status(), 400)

@@ -14,7 +14,7 @@ type FeedPost = {
   offerName: string
 }
 
-type OfferSeed = Record<string, { blurb: string; applyUrl: string }>
+type OfferSeed = Record<string, { name?: string; blurb: string; applyUrl: string }>
 
 function OfferLine({ post, seed, pending, offerCta }: { post: FeedPost; seed: OfferSeed; pending: boolean; offerCta: string }) {
   const [open, setOpen] = useState(false)

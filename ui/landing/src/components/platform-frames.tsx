@@ -307,7 +307,7 @@ function XImage({ url, width, height, alt }: { url: string; width: number | null
   if (failed) return null
   return (
     <div data-x-media className="relative mt-4 w-full overflow-hidden rounded-xl bg-s2 max-h-[420px] lg:max-h-[510px]" style={{ aspectRatio: mediaFrameRatio(width, height) }}>
-      <img src={url} alt={alt} width={width ?? undefined} height={height ?? undefined} className="absolute inset-0 h-full w-full object-cover object-top" onError={() => setFailed(true)} />
+      <img src={url} alt={alt} width={width ?? undefined} height={height ?? undefined} className="absolute left-1/2 top-0 h-full w-[calc(100%+16px)] max-w-none -translate-x-1/2 object-cover object-top" onError={() => setFailed(true)} />
     </div>
   )
 }

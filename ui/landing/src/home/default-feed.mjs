@@ -77,6 +77,7 @@ export function parseDefaultOffers(body) {
     if (!row || typeof row !== 'object' || typeof row.key !== 'string') continue
     if (row.listing_trust !== 'joined') continue
     byKey[row.key] = {
+      name: typeof row.name === 'string' ? row.name.trim() : '',
       blurb: typeof row.blurb === 'string' ? row.blurb.trim() : '',
       applyUrl: absoluteHttp(row.apply_url),
     }
@@ -89,7 +90,7 @@ export function feedOffer(item, seed) {
   const row = seed && seed[item.offerKey]
   if (!row) return null
   return {
-    name: item.offerName,
+    name: row.name || item.offerName,
     blurb: row.blurb || '',
     applyUrl: row.applyUrl || '',
   }

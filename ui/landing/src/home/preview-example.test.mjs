@@ -169,6 +169,7 @@ test('X post with image', { timeout: 180_000 }, async () => {
       assert.match(xText, /Fermat/)
       assert.equal(await xCard.locator(`a[href="${fableUrl}"]`).getAttribute('rel'), 'noopener noreferrer')
       assert.equal(await page.locator('[data-priya-card]').count(), 0)
+      assert.equal(await page.locator('[data-default-feed]:visible').count(), 0)
       const frame = xCard.locator('[data-x-media]')
       const box = await frame.boundingBox()
       const cap = width === 390 ? 420 : 510

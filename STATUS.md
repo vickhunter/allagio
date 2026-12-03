@@ -1,6 +1,6 @@
 ## December 3 — D-161 feed sits under the example, X card text and crop
 
-Before a paste, the paste slot shows the labelled Priya card. Blog and X also show the proposed feed in the slot under that card. A tab with no posts has no feed. A failed paste returns the example. The X card drops a trailing `pic.twitter.com` link, a trailing `t.co` link that only marks the attached picture, and the oEmbed tail "— Name (@handle) Month D, YYYY". A portrait poster is cropped from the top so the header label stays in the frame. The height caps stay. No deploy.
+Before a paste, the paste slot shows the labelled Priya card. Blog and X also show the proposed feed in the slot under that card. A tab with no posts has no feed. A drawn card hides that feed. A failed paste returns the example and the feed. Each feed card shows the joined offer name from `GET /api/preview/default-offers`. The blurb and "See the offer" open from that row's `apply_url`. A missing row keeps the post and hides the offer line. The X card drops a trailing `pic.twitter.com` link, a trailing `t.co` link that only marks the attached picture, and the oEmbed tail "— Name (@handle) Month D, YYYY". A portrait poster is cropped from the top so the header label stays in the frame, and the frame clips a thin edge so a dark strip in the picture does not show. The height caps stay. No deploy.
 
 ## December 3 — D-161 real posts on the default preview
 

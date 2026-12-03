@@ -39,7 +39,7 @@ export function PlatformShowcase() {
   const [active, setActive] = useState(0)
   const [drawn, setDrawn] = useState<Partial<Record<ShowcaseId, PastedCard>>>({})
   const [pending, setPending] = useState<Partial<Record<ShowcaseId, boolean>>>({})
-  const [seed, setSeed] = useState<Record<string, { blurb: string; applyUrl: string }>>({})
+  const [seed, setSeed] = useState<Record<string, { name: string; blurb: string; applyUrl: string }>>({})
   const [offersPending, setOffersPending] = useState(true)
   const platform = platforms[active]
   const drawnCard = drawn[platform.id]
@@ -147,8 +147,8 @@ export function PlatformShowcase() {
           </div>
           <SlotPanel />
         </div>
-        <div data-default-feed-slot data-channel={platform.id}>
-          {posts.length > 0 ? (
+        <div data-default-feed-slot data-channel={platform.id} hidden={drawnCard ? true : undefined}>
+          {posts.length > 0 && !drawnCard ? (
             <DefaultFeed
               channel={platform.id}
               channelName={platform.name}

@@ -67,6 +67,11 @@ test('a default offer keeps the post and hides the link unless the server joined
   })
   assert.equal(feedOffer(post, parsed).applyUrl, '')
   assert.equal(feedOffer(post, parsed).name, 'Brevo')
+  const named = parseDefaultOffers({
+    offers: [{ key: 'brevo', name: 'Brevo Mail', listing_trust: 'joined', blurb: 'Email.', apply_url: '' }],
+  })
+  assert.equal(feedOffer(post, named).name, 'Brevo Mail')
+  assert.equal(feedOffer(post, named).applyUrl, '')
 })
 
 test('built landing output has no affiliate apply URL literal and neither banned post', () => {
