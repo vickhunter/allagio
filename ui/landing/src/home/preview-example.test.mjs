@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -13,6 +13,14 @@ const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((
 const fableUrl = 'https://x.com/VictorMotricala/status/2120200364754432397'
 const fableText = '1,000 Claude Fable 5.2 agents formalized Fermat\'s Last Theorem in Lean in 30 hours.'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')
+const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures')
+const fableAvatar = readFileSync(join(fixtureDir, 'fable-avatar.jpg'))
+const fablePoster = readFileSync(join(fixtureDir, 'fable-poster.jpg'))
+const jackAvatar = readFileSync(join(fixtureDir, 'jack-avatar.jpg'))
+const fableAvatarPath = '/api/preview/img?u=' + encodeURIComponent('https://pbs.twimg.com/profile_images/2053128582281531400/H6sLwFSx_normal.jpg')
+const fablePosterPath = '/api/preview/img?u=' + encodeURIComponent('https://pbs.twimg.com/ext_tw_video_thumb/2120200300304699392/pu/img/5QDijbX2JDzqi9cU.jpg')
+const jackAvatarPath = '/api/preview/img?u=' + encodeURIComponent('https://pbs.twimg.com/profile_images/1661201415899951105/azNjKOSH_normal.jpg')
+const jackUrl = 'https://x.com/jack/status/20'
 
 function xBody(overrides) {
   return {
@@ -128,6 +136,78 @@ async function openWidth(width) {
   return { context, page, section, hotlinks }
 }
 
+function jpegFor(requestUrl) {
+  if (requestUrl.includes('H6sLwFSx')) return fableAvatar
+  if (requestUrl.includes('5QDijbX2JDzqi9cU')) return fablePoster
+  if (requestUrl.includes('azNjKOSH')) return jackAvatar
+  return null
+}
+
+async function openPainted(width) {
+  const context = await browser.newContext({ viewport: { width, height: 1400 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  await page.route('**/api/preview/img**', (route) => {
+    const body = jpegFor(route.request().url())
+    if (!body) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"image_unavailable"}' })
+    return route.fulfill({
+      status: 200,
+      contentType: 'image/jpeg',
+      headers: {
+        'cache-control': 'public, max-age=45',
+        'content-length': String(body.length),
+        'content-security-policy': "default-src 'none'; sandbox",
+        'x-content-type-options': 'nosniff',
+      },
+      body,
+    })
+  })
+  await page.route('**/api/preview', async (route) => {
+    const posted = JSON.parse(route.request().postData() || '{}')
+    const url = String(posted.url || '')
+    const jack = url.includes('/jack/status/20')
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(xBody({
+        url,
+        post_url: url,
+        text: jack ? 'just setting up my twttr' : fableText,
+        author: jack ? 'jack' : 'Victor Motricala',
+        card_author: jack
+          ? { name: 'jack', handle: 'jack', avatar_url: jackAvatarPath }
+          : { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: fableAvatarPath },
+        media: jack ? [] : [{ type: 'image', url: fablePosterPath, width: 1080, height: 1920 }],
+        offer: jack ? null : {
+          id: 'eleven',
+          name: 'ElevenLabs Creator Affiliate Program',
+          blurb: 'A program that fits this post.',
+          listing_trust: 'joined',
+          apply_url: 'https://programs.test/eleven',
+        },
+      })),
+    })
+  })
+  await page.goto(base, { waitUntil: 'networkidle' })
+  await page.addStyleTag({ content: 'header{display:none !important}' })
+  const section = page.locator('#post-preview')
+  await section.scrollIntoViewIfNeeded()
+  return { context, page, section }
+}
+
+async function decodedImages(page, count) {
+  const card = page.locator('[data-x-card]')
+  await page.waitForFunction((expected) => document.querySelectorAll('[data-x-card] img').length === expected, count)
+  const imgs = card.locator('img')
+  assert.equal(await imgs.count(), count)
+  for (let i = 0; i < count; i++) {
+    const img = imgs.nth(i)
+    await img.evaluate((el) => el.decode())
+    const naturalWidth = await img.evaluate((el) => el.naturalWidth)
+    assert.ok(naturalWidth > 0, `naturalWidth ${naturalWidth}`)
+    assert.equal(await img.isVisible(), true)
+  }
+}
+
 async function axeClean(page) {
   const result = await new AxeBuilder({ page }).include('#post-preview').analyze()
   assert.deepEqual(result.violations.map((item) => item.id), [])
@@ -213,6 +293,26 @@ test('X post with no avatar', { timeout: 180_000 }, async () => {
       assert.equal(await xCard.locator('img').count(), 0)
       assert.equal(await xCard.locator('[data-labelled-offer-label]').innerText(), 'Example offer, not a real listing')
       await axeClean(page)
+    } finally {
+      await context.close()
+    }
+  }
+})
+
+test('Fable and jack images paint at both widths', { timeout: 180_000 }, async () => {
+  for (const width of [390, 1440]) {
+    const { context, page, section } = await openPainted(width)
+    try {
+      await page.getByLabel('Paste a post URL').fill(fableUrl)
+      await page.getByRole('button', { name: 'Preview this post' }).click()
+      const card = page.locator('[data-x-card]')
+      await card.waitFor()
+      await decodedImages(page, 2)
+      await section.screenshot({ path: `${artifacts}/fable-paste-${width}.png` })
+      await page.getByLabel('Paste a post URL').fill(jackUrl)
+      await page.getByRole('button', { name: 'Preview this post' }).click()
+      await card.getByText('just setting up my twttr').waitFor()
+      await decodedImages(page, 1)
     } finally {
       await context.close()
     }
