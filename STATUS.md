@@ -1,3 +1,7 @@
+## December 3 — one server map pairs a pasted post with its feed offer
+
+`joinedOffer` reads the curated post map before any lexical score. The same map is `pairings` on `GET /api/preview/default-offers`. A URL match ignores a trailing slash, the query string, and the difference between x.com and twitter.com. A curated post whose program is not joined gets no offer. A post that is not in the map gets an offer only when a joined program clears the relevance floor. Otherwise the offer is null and the paste slot keeps the labelled example. The feed no longer stores its own offer names. No deploy.
+
 ## December 3 — D-161 feed sits under the example, X card text and crop
 
 Before a paste, the paste slot shows the labelled Priya card. Blog and X also show the proposed feed in the slot under that card. A tab with no posts has no feed. A drawn card hides that feed. A failed paste returns the example and the feed. Each feed card shows the joined offer name from `GET /api/preview/default-offers`. The blurb and "See the offer" open from that row's `apply_url`. A missing row keeps the post and hides the offer line. The X card drops a trailing `pic.twitter.com` link, a trailing `t.co` link that only marks the attached picture, and the oEmbed tail "— Name (@handle) Month D, YYYY". A portrait poster is cropped from the top so the header label stays in the frame, and the frame clips a thin edge so a dark strip in the picture does not show. The height caps stay. No deploy.

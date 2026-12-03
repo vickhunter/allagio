@@ -1,10 +1,7 @@
-// Proposed default feed (D-161), pending approval. Swap this list here.
-// Offer links are not stored in this module. The page asks
-// GET /api/preview/default-offers and uses apply_url from that response.
+// Proposed default feed (D-161). The post list is the titles and dates.
+// The offer pairing comes from GET /api/preview/default-offers.
 
 import { absoluteHttp } from './preview-contract.mjs'
-
-export const approvedOfferNames = ['ElevenLabs', 'Brevo', 'Leadpages', 'Later', 'Instapage']
 
 const author = 'Victor Motricala'
 
@@ -17,8 +14,6 @@ export const defaultFeed = [
     author,
     date: '2026-11-27',
     dateLabel: '27 Nov 2026',
-    offerKey: 'brevo',
-    offerName: 'Brevo',
   },
   {
     channel: 'blog',
@@ -28,8 +23,6 @@ export const defaultFeed = [
     author,
     date: '2026-11-26',
     dateLabel: '26 Nov 2026',
-    offerKey: 'later',
-    offerName: 'Later',
   },
   {
     channel: 'blog',
@@ -39,8 +32,6 @@ export const defaultFeed = [
     author,
     date: '2026-11-16',
     dateLabel: '16 Nov 2026',
-    offerKey: 'leadpages',
-    offerName: 'Leadpages',
   },
   {
     channel: 'blog',
@@ -50,8 +41,6 @@ export const defaultFeed = [
     author,
     date: '2026-11-10',
     dateLabel: '10 Nov 2026',
-    offerKey: 'instapage',
-    offerName: 'Instapage',
   },
   {
     channel: 'x',
@@ -61,8 +50,6 @@ export const defaultFeed = [
     author,
     date: '2026-11-10',
     dateLabel: '10 Nov 2026',
-    offerKey: 'elevenlabs',
-    offerName: 'ElevenLabs',
   },
 ]
 
@@ -85,12 +72,45 @@ export function parseDefaultOffers(body) {
   return byKey
 }
 
-export function feedOffer(item, seed) {
-  if (!item || !approvedOfferNames.includes(item.offerName)) return null
-  const row = seed && seed[item.offerKey]
-  if (!row) return null
+// canonicalPostKey matches the server paste key: no query, no fragment,
+// no trailing slash, www stripped, and twitter.com read as x.com.
+export function canonicalPostKey(raw) {
+  let parsed
+  try { parsed = new URL(String(raw || '').trim()) } catch { return '' }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+  let host = parsed.hostname.toLowerCase().replace(/\.$/, '')
+  if (host.startsWith('www.')) host = host.slice(4)
+  if (host === 'twitter.com') host = 'x.com'
+  const path = decodeURIComponent(parsed.pathname).replace(/\/+$/, '').toLowerCase()
+  return `https://${host}${path}`
+}
+
+export function parseDefaultPairings(body) {
+  const rows = body && typeof body === 'object' && Array.isArray(body.pairings) ? body.pairings : []
+  const out = []
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || typeof row.url !== 'string' || typeof row.key !== 'string') continue
+    out.push({ url: row.url, key: row.key })
+  }
+  return out
+}
+
+export function pairingKey(url, pairings) {
+  const want = canonicalPostKey(url)
+  if (!want) return ''
+  for (const row of pairings || []) {
+    if (canonicalPostKey(row.url) === want) return row.key
+  }
+  return ''
+}
+
+export function feedOffer(item, seed, pairings) {
+  const key = pairingKey(item && item.url, pairings)
+  if (!key) return null
+  const row = seed && seed[key]
+  if (!row || !row.name) return null
   return {
-    name: row.name || item.offerName,
+    name: row.name,
     blurb: row.blurb || '',
     applyUrl: row.applyUrl || '',
   }
