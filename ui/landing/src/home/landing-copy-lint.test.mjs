@@ -29,6 +29,8 @@ const placeholderPhrases = [
   [/Episode title/, 'Episode title'],
   [/would sit/i, 'would sit'],
   [/highlighted line/i, 'highlighted line'],
+  [/2122427873642332320/, 'Allagio launch post'],
+  [/codice-sconto-grok-bot/, 'Grok Bot discount post'],
 ]
 
 const phrases = placeholderPhrases

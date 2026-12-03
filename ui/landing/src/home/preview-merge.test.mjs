@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright'
 import test from 'node:test'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { feedFor } from './default-feed.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
@@ -104,10 +105,18 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         for (const word of banned) assert.equal(text.includes(word), false, `${name} ${viewport.tag} ${word}`)
         const blobs = await panel.locator('[class*="blur"], [class*="bg-linear"], [class*="bg-gradient"]').count()
         assert.equal(blobs, 0, `${name} blob`)
-        const card = panel.locator(`[data-empty-card][data-channel-card="${id}"]`)
+        const posts = feedFor(id)
+        const card = posts.length
+          ? panel.locator(`[data-default-feed][data-channel-card="${id}"]`)
+          : panel.locator(`[data-empty-card][data-channel-card="${id}"]`)
         assert.equal(await card.count(), 1)
         const cardText = await card.innerText()
-        assert.match(cardText, /Paste a link above to see your post here/)
+        if (posts.length) {
+          for (const post of posts) assert.equal(cardText.includes(post.title), true, `${name} ${post.title}`)
+          assert.equal(cardText.includes('Paste a link above to see your post here'), false)
+        } else {
+          assert.match(cardText, /Paste a link above to see your post here/)
+        }
         assert.equal(cardText.includes('Offer slot'), false)
         assert.equal(cardText.includes('OFFER SLOT'), false)
         assert.equal(cardText.includes('The offer sits here.'), false)

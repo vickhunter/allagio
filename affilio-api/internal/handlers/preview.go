@@ -295,3 +295,50 @@ func trackingQueryKey(key string) bool {
 		return strings.HasPrefix(key, "utm_")
 	}
 }
+
+// defaultOfferKeys is the proposed D-161 pairing. The client sends no apply URL.
+// Each key is matched to a joined catalog row by product name.
+var defaultOfferKeys = []struct {
+	Key    string
+	Needle string
+}{
+	{"brevo", "brevo"},
+	{"later", "later"},
+	{"leadpages", "leadpages"},
+	{"instapage", "instapage"},
+	{"elevenlabs", "elevenlabs"},
+}
+
+func (h *PreviewHandler) DefaultOffers(c *gin.Context) {
+	if h.DB == nil {
+		c.JSON(http.StatusOK, gin.H{"offers": []any{}})
+		return
+	}
+	offers := make([]gin.H, 0)
+	for _, item := range defaultOfferKeys {
+		found, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", item.Needle, "joined")
+		if err != nil {
+			writePreviewError(c, http.StatusInternalServerError, "preview_failed", "preview failed", "")
+			return
+		}
+		for _, offer := range found {
+			if !strings.Contains(strings.ToLower(offer.ProductName), item.Needle) {
+				continue
+			}
+			card := previewOfferCard(offer)
+			if card == nil {
+				continue
+			}
+			offers = append(offers, gin.H{
+				"key":           item.Key,
+				"id":            card.ID,
+				"name":          card.Name,
+				"blurb":         card.Blurb,
+				"listing_trust": card.ListingTrust,
+				"apply_url":     card.ApplyURL,
+			})
+			break
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"offers": offers})
+}

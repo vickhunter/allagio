@@ -4821,6 +4821,47 @@
         }
       }
     },
+    "/api/preview/default-offers": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Joined programs for the proposed default preview feed",
+        "responses": {
+          "200": {
+            "description": "offers is a list of joined catalog rows. Each row is key, id, name, blurb, listing_trust, and apply_url. apply_url is the stored public program page with tracking query keys removed. A program that is not joined is omitted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {"type": "string"},
+                          "id": {"type": "string"},
+                          "name": {"type": "string"},
+                          "blurb": {"type": "string"},
+                          "listing_trust": {"type": "string"},
+                          "apply_url": {"type": "string"}
+                        },
+                        "required": ["key", "id", "name", "blurb", "listing_trust", "apply_url"]
+                      }
+                    }
+                  },
+                  "required": ["offers"]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "{\"code\":\"preview_failed\",\"error\":\"preview failed\"}"
+          }
+        }
+      }
+    },
     "/v1/payouts/balance": {
       "get": {
         "tags": [

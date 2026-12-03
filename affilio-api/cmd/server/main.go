@@ -186,6 +186,7 @@ func main() {
 		Fetch:   preview.Fetcher{UseCache: true},
 	}
 	r.POST("/api/preview", preview.Preview)
+	r.GET("/api/preview/default-offers", preview.DefaultOffers)
 	r.GET("/.well-known/dcp.json", handlers.ServeDCPDiscovery(cfg.PublicBaseURL))
 	r.GET("/.well-known/allagio.json", handlers.ServeAllagioDiscovery(cfg.PublicBaseURL))
 	r.GET("/.well-known/agent-card.json", handlers.ServeAgentCard(cfg.PublicBaseURL))
