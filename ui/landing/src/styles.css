@@ -59,23 +59,6 @@ body{margin:0;font-weight:500}
 :focus-visible{outline:2px solid rgb(var(--rgb-setup));outline-offset:3px;border-radius:6px}
 .h-display{font-family:var(--font-display);font-weight:700;letter-spacing:-.035em;line-height:1.02}
 
-.hero-title-echo{position:relative;isolation:isolate}
-.hero-title-echo::before{
-  content:attr(data-text);
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  transform:translate(.085em,-.08em) scale(1.025);
-  color:transparent;
-  -webkit-text-stroke:1px rgb(35 39 32 / .15);
-  pointer-events:none;
-  user-select:none;
-  opacity:0;
-  animation:heroEchoIn .7s .32s ease-out forwards;
-}
-@keyframes heroEchoIn{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.hero-title-echo::before{animation:none;opacity:1}}
-
 .editorial-title:lang(en),.editorial-title:lang(es),.editorial-title:lang(fr){
   font-family:"Instrument Serif",Georgia,serif;
   font-weight:400;

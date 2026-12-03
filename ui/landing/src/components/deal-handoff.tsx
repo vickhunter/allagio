@@ -7,6 +7,7 @@ const paper = "rgb(255 252 247)"
 const gold = "rgb(198 79 56)"
 
 export function DealHandoff({ reducedMotion }: { reducedMotion: boolean }) {
+  const pulseClass = reducedMotion ? "" : "animate-pulse"
   const moving = reducedMotion
     ? { x: 450, y: 44, opacity: 1, rotate: 0 }
     : {
@@ -70,7 +71,7 @@ export function DealHandoff({ reducedMotion }: { reducedMotion: boolean }) {
           <path d="M-10 0 L-3 7 L11 -7" fill="none" stroke={gold} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         </motion.g>
       </svg>
-      <div className="absolute left-5 top-1/2 flex size-14 -translate-y-1/2 animate-pulse items-center justify-center rounded-full border border-maker/35 bg-s0/90 text-maker shadow-sm sm:left-8 sm:size-16">
+      <div className={`absolute left-5 top-1/2 flex size-14 -translate-y-1/2 ${pulseClass} items-center justify-center rounded-full border border-maker/35 bg-s0/90 text-maker shadow-sm sm:left-8 sm:size-16`}>
         <span className="absolute inset-1 rounded-full border border-maker/15" />
         <Bot className="size-6 sm:size-7" strokeWidth={1.7} />
       </div>
