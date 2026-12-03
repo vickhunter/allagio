@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { normalizeCardText, parsePreviewCard, previewView, proxyImagePath, safeImageUrl, showCardTitle } from './preview-contract.mjs'
+import { formatXCount, formatXDuration, formatXTime, normalizeCardText, parsePreviewCard, previewView, proxyImagePath, safeImageUrl, showCardTitle, xTextRuns } from './preview-contract.mjs'
 import { previewWireCopy, sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
 import { previewCopyByLocale } from './preview-locale-copy.mjs'
 
@@ -286,7 +286,10 @@ test('an X card keeps nullable author, proxy media, and a canonical post link', 
   assert.equal(withImage.card.x.name, 'Victor Motricala')
   assert.equal(withImage.card.x.handle, 'VictorMotricala')
   assert.equal(withImage.card.x.avatarUrl, '/api/preview/img?u=avatar')
-  assert.deepEqual(withImage.card.x.media, [{ type: 'image', url: '/api/preview/img?u=fable', width: 1080, height: 1920 }])
+  assert.deepEqual(withImage.card.x.media, [{ type: 'image', kind: 'image', url: '/api/preview/img?u=fable', width: 1080, height: 1920, durationS: null }])
+  assert.equal(withImage.card.x.verified, null)
+  assert.equal(withImage.card.x.createdAt, null)
+  assert.deepEqual(withImage.card.x.metrics, { replies: null, reposts: null, likes: null, views: null })
   assert.equal(withImage.card.x.postUrl, fable)
   assert.equal(withImage.card.x.cardSource, 'syndication')
   assert.equal(withImage.card.x.media.some((item) => item.url.includes('twimg.com')), false)
@@ -340,6 +343,58 @@ test('an X card keeps nullable author, proxy media, and a canonical post link', 
   assert.equal(allNull.card.x.cardSource, null)
   assert.equal(allNull.applyUrl, '')
   assert.equal(allNull.lines.at(-1), 'Example offer, not a real listing')
+  assert.equal(allNull.card.x.verified, null)
+  assert.deepEqual(allNull.card.x.metrics, { replies: null, reposts: null, likes: null, views: null })
+})
+
+test('an X card keeps a verified flag, a time, counts, and a video poster', () => {
+  const fable = 'https://x.com/VictorMotricala/status/2120200364754432397'
+  const poster = '/api/preview/img?u=' + encodeURIComponent('https://pbs.twimg.com/ext_tw_video_thumb/poster.jpg')
+  const view = previewView('x', 200, cardBody({
+    url: fable,
+    created_at: '2026-11-10T17:02:13.000Z',
+    card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: '/api/preview/img?u=avatar', verified: true },
+    metrics: { replies: 12, reposts: 1200, likes: 3400000, views: null },
+    media: [{ type: 'video', kind: 'video', url: poster, width: 1080, height: 1920, duration_s: 55 }],
+    post_url: fable,
+    image_url: '',
+    image: '',
+  }))
+  assert.equal(view.card.x.verified, true)
+  assert.equal(view.card.x.createdAt, '2026-11-10T17:02:13.000Z')
+  assert.deepEqual(view.card.x.metrics, { replies: 12, reposts: 1200, likes: 3400000, views: null })
+  assert.deepEqual(view.card.x.media, [{ type: 'video', kind: 'video', url: poster, width: 1080, height: 1920, durationS: 55 }])
+  const unverified = previewView('x', 200, cardBody({
+    card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: null, verified: false },
+    metrics: { replies: null, reposts: null, likes: null, views: null },
+    image_url: '',
+    image: '',
+  }))
+  assert.equal(unverified.card.x.verified, false)
+  const estimated = previewView('x', 200, cardBody({
+    metrics: { replies: 1.2, reposts: -3, likes: '4', views: 8 },
+    image_url: '',
+    image: '',
+  }))
+  assert.deepEqual(estimated.card.x.metrics, { replies: null, reposts: null, likes: null, views: 8 })
+  assert.equal(formatXTime('2026-11-10T17:02:13.000Z', Date.parse('2026-11-10T19:02:13.000Z')), '2h')
+  assert.equal(formatXTime('2026-11-10T17:02:13.000Z', Date.parse('2026-12-03T17:02:13.000Z')), '10 Nov')
+  assert.equal(formatXTime(null), null)
+  assert.equal(formatXCount(12), '12')
+  assert.equal(formatXCount(1200), '1.2K')
+  assert.equal(formatXCount(3400000), '3.4M')
+  assert.equal(formatXCount(null), null)
+  assert.equal(formatXDuration(55), '0:55')
+  assert.equal(formatXDuration(null), null)
+  assert.deepEqual(xTextRuns('See @bot and #Lean at https://example.com/a.'), [
+    { kind: 'text', text: 'See ' },
+    { kind: 'mention', text: '@bot' },
+    { kind: 'text', text: ' and ' },
+    { kind: 'hash', text: '#Lean' },
+    { kind: 'text', text: ' at ' },
+    { kind: 'link', text: 'https://example.com/a' },
+    { kind: 'text', text: '.' },
+  ])
 })
 
 test('section copy still fails partner, official, open source, Victor, Example, and Demo', () => {

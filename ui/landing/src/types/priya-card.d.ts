@@ -22,7 +22,13 @@ declare module '@/home/priya-card.mjs' {
     approved: string
     live: string
     viewOnX: string
+    previewCaption: string
     imageAlt: string
+    replies: string
+    reposts: string
+    likes: string
+    views: string
+    verified: string
     offerBlurb: string
   }
   export function exampleLocales(): Record<string, ReturnType<typeof exampleCopy>>

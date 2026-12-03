@@ -25,7 +25,6 @@ export function ExamplePreview() {
               <p className="truncate font-display text-base font-bold text-t1">{examplePost.author}</p>
               <p className="truncate text-sm text-t2">@{examplePost.handle}</p>
             </div>
-            <span className="ml-auto font-display text-lg font-bold text-t1" aria-hidden="true">𝕏</span>
           </div>
           <p className="mt-4 text-[17px] leading-relaxed text-t1">{examplePost.body}</p>
           <p className="mt-3 text-[13px] leading-snug text-t2">{examplePost.offerLine}</p>

@@ -53,6 +53,10 @@ function positiveInt(value) {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
 }
 
+function nonNegativeInt(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+}
+
 function nullableText(value) {
   if (typeof value !== 'string') return null
   const text = value.trim()
@@ -84,6 +88,31 @@ function xStatusUrl(value) {
   return parsed.toString()
 }
 
+function mediaKind(item) {
+  if (!item || typeof item !== 'object') return null
+  if (item.kind === 'image' || item.kind === 'video') return item.kind
+  if (item.type === 'video') return 'video'
+  if (item.type === 'image') return 'image'
+  return null
+}
+
+function parseCreatedAt(value) {
+  if (typeof value !== 'string' || !value.trim()) return null
+  const time = Date.parse(value)
+  if (Number.isNaN(time)) return null
+  return new Date(time).toISOString()
+}
+
+function parseMetrics(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {}
+  return {
+    replies: nonNegativeInt(source.replies),
+    reposts: nonNegativeInt(source.reposts),
+    likes: nonNegativeInt(source.likes),
+    views: nonNegativeInt(source.views),
+  }
+}
+
 export function parseXCard(body) {
   const source = body && typeof body === 'object' ? body : {}
   // card_author is the X card. author stays the display-name string.
@@ -94,14 +123,17 @@ export function parseXCard(body) {
   const media = []
   if (Array.isArray(source.media)) {
     for (const item of source.media) {
-      if (!item || item.type !== 'image') continue
+      const kind = mediaKind(item)
+      if (!kind) continue
       const url = proxyImageUrl(item.url)
       if (!url) continue
       media.push({
-        type: 'image',
+        type: kind,
+        kind,
         url,
         width: positiveInt(item.width),
         height: positiveInt(item.height),
+        durationS: kind === 'video' ? nonNegativeInt(item.duration_s) : null,
       })
       break
     }
@@ -112,14 +144,90 @@ export function parseXCard(body) {
   const postUrl = Object.prototype.hasOwnProperty.call(source, 'post_url')
     ? xStatusUrl(source.post_url)
     : xStatusUrl(source.url)
+  const verified = !cardAuthor || (cardAuthor.verified !== true && cardAuthor.verified !== false)
+    ? null
+    : cardAuthor.verified === true
   return {
     name,
     handle: handleText ? handleText.replace(/^@+/, '') : null,
     avatarUrl: cardAuthor ? proxyImageUrl(cardAuthor.avatar_url) : null,
+    verified,
+    createdAt: parseCreatedAt(source.created_at),
+    metrics: parseMetrics(source.metrics),
     media,
     postUrl,
     cardSource,
   }
+}
+
+const xShortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// formatXTime is the short stamp on an X header. A missing or invalid time stays hidden.
+export function formatXTime(iso, now = Date.now()) {
+  if (!iso) return null
+  const time = Date.parse(iso)
+  if (Number.isNaN(time)) return null
+  const delta = Math.max(0, now - time)
+  const minutes = Math.floor(delta / 60000)
+  if (minutes < 1) return `${Math.max(1, Math.floor(delta / 1000))}s`
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d`
+  const date = new Date(time)
+  const stamp = `${date.getUTCDate()} ${xShortMonths[date.getUTCMonth()]}`
+  return date.getUTCFullYear() === new Date(now).getUTCFullYear() ? stamp : `${stamp} ${date.getUTCFullYear()}`
+}
+
+// formatXCount never rounds a missing count into a digit. 1200 is 1.2K.
+export function formatXCount(value) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return null
+  if (value < 1000) return String(value)
+  const units = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]
+  for (const [size, suffix] of units) {
+    if (value < size) continue
+    const scaled = value / size
+    const rounded = scaled >= 100 ? Math.round(scaled) : Math.round(scaled * 10) / 10
+    const text = Number.isInteger(rounded) ? String(Math.trunc(rounded)) : rounded.toFixed(1)
+    return `${text}${suffix}`
+  }
+  return String(value)
+}
+
+export function formatXDuration(seconds) {
+  if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < 0) return null
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const rest = seconds % 60
+  const pad = (part) => String(part).padStart(2, '0')
+  if (hours > 0) return `${hours}:${pad(minutes)}:${pad(rest)}`
+  return `${minutes}:${pad(rest)}`
+}
+
+const xToken = /https?:\/\/[^\s]+|www\.[^\s]+|@[A-Za-z0-9_]{1,15}|#[\p{L}\p{N}_]+/gu
+
+// xTextRuns marks mentions, hashtags, and links. They stay text, not links.
+export function xTextRuns(text) {
+  const value = String(text || '')
+  const runs = []
+  let last = 0
+  for (const match of value.matchAll(xToken)) {
+    const start = match.index ?? 0
+    if (start > last) runs.push({ kind: 'text', text: value.slice(last, start) })
+    let token = match[0]
+    let end = start + token.length
+    const trimmed = token.replace(/[),.;!?]+$/u, '')
+    if (trimmed && trimmed.length < token.length && !trimmed.startsWith('@') && !trimmed.startsWith('#')) {
+      token = trimmed
+      end = start + trimmed.length
+    }
+    const kind = token.startsWith('#') ? 'hash' : token.startsWith('@') ? 'mention' : 'link'
+    runs.push({ kind, text: token })
+    last = end
+  }
+  if (last < value.length) runs.push({ kind: 'text', text: value.slice(last) })
+  return runs
 }
 
 export function safeImageUrl(value) {

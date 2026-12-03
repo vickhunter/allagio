@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import {
   Bookmark,
+  ChartColumn,
+  CircleCheck,
   Heart,
   Mail,
   MessageCircle,
   Mic,
+  MoreHorizontal,
   Music2,
   Pin,
   Play,
@@ -15,7 +18,7 @@ import {
 
 import { sponsoredSlotParts } from '@/home/preview-section.mjs'
 import { exampleCopy, examplePost } from '@/home/priya-card.mjs'
-import { normalizeCardText, showCardTitle, stripXCardText, type previewView } from '@/home/preview-contract.mjs'
+import { formatXCount, formatXDuration, formatXTime, normalizeCardText, showCardTitle, stripXCardText, xTextRuns, type previewView } from '@/home/preview-contract.mjs'
 import { useLocale } from '@/i18n'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
@@ -76,7 +79,6 @@ function XFrame({ mock }: { mock: ShowcaseMock }) {
       <div className="flex items-center gap-3">
         <Mark letter={mock.author} />
         <p className="min-w-0 truncate font-display text-base font-bold text-t1">{mock.author}</p>
-        <span className="ml-auto font-display text-lg font-bold text-t1" aria-hidden="true">𝕏</span>
       </div>
       {mock.body ? <p className="mt-4 text-[17px] leading-relaxed text-t1">{mock.body}</p> : null}
       <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
@@ -302,29 +304,77 @@ function mediaFrameRatio(width: number | null, height: number | null) {
   return Math.min(16 / 9, Math.max(4 / 5, natural))
 }
 
-function XImage({ url, width, height, alt }: { url: string; width: number | null; height: number | null; alt: string }) {
+function XImage({ url, width, height, alt, kind, duration }: { url: string; width: number | null; height: number | null; alt: string; kind: 'image' | 'video'; duration: string | null }) {
   const [failed, setFailed] = useState(false)
   if (failed) return null
   return (
-    <div data-x-media className="relative mt-4 w-full overflow-hidden rounded-xl bg-s2 max-h-[420px] lg:max-h-[510px]" style={{ aspectRatio: mediaFrameRatio(width, height) }}>
+    <div data-x-media data-x-kind={kind} className="relative mt-3 w-full overflow-hidden rounded-2xl border border-line bg-s2 max-h-[420px] lg:max-h-[510px]" style={{ aspectRatio: mediaFrameRatio(width, height) }}>
       <img src={url} alt={alt} width={width ?? undefined} height={height ?? undefined} className="absolute left-1/2 top-0 h-full w-[calc(100%+16px)] max-w-none -translate-x-1/2 object-cover object-top" onError={() => setFailed(true)} />
+      {kind === 'video' ? (
+        <>
+          <div data-x-play className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-t1/75 text-s0">
+              <Play className="ml-1 h-7 w-7 fill-current" />
+            </span>
+          </div>
+          {duration ? <span data-x-duration className="absolute bottom-2 left-2 rounded-md bg-t1/80 px-1.5 py-0.5 text-[12px] font-medium leading-4 text-s0">{duration}</span> : null}
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function XMetric({ name, count, label, icon }: { name: string; count: number | null; label: string; icon: ReactNode }) {
+  const shown = formatXCount(count)
+  return (
+    <div data-x-metric={name} className="flex items-center gap-1.5 py-2 text-t2">
+      <span aria-hidden="true" className="inline-flex">{icon}</span>
+      <span className="sr-only">{shown === null ? label : `${shown} ${label}`}</span>
+      {shown !== null ? <span aria-hidden="true" className="text-[13px] leading-4">{shown}</span> : null}
+    </div>
+  )
+}
+
+function XOffer({ name, line, sponsored, applyUrl, cta, label }: { name: string; line: string; sponsored: string; applyUrl: string; cta: string; label?: string }) {
+  const mark = (name || 'A').slice(0, 1).toUpperCase()
+  return (
+    <div data-x-offer {...(label ? { 'data-labelled-offer': true } : { 'data-sponsored': true, 'data-sponsored-placement': true })} className="mt-3 rounded-2xl border border-line bg-s0 px-3 py-3">
+      {label ? <p data-labelled-offer-label className="text-[13px] font-semibold leading-5 text-t1">{label}</p> : null}
+      <div className={label ? 'mt-2 flex items-start gap-3' : 'flex items-start gap-3'}>
+        <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-s2 text-[15px] font-bold text-t1">{mark}</div>
+        <div className="min-w-0 flex-1">
+          <p {...(label ? { 'data-labelled-offer-name': true } : {})} className="truncate text-[15px] font-bold leading-5 text-t1">{name}</p>
+          {line ? <p {...(label ? { 'data-labelled-offer-line': true } : {})} className="truncate text-[15px] leading-5 text-t1">{line}</p> : null}
+          <p {...(label ? { 'data-labelled-offer-chip': true } : { 'data-sponsored-label': true })} className="mt-0.5 text-[13px] leading-4 text-t2">{sponsored}</p>
+          {applyUrl ? <a href={applyUrl} rel="sponsored nofollow noreferrer" className="mt-1 inline-flex min-h-11 items-center text-[15px] text-setup underline underline-offset-4">{cta}</a> : null}
+        </div>
+      </div>
     </div>
   )
 }
 
 export function XCardSkeleton() {
   return (
-    <div data-x-skeleton aria-hidden="true" className="rounded-2xl border border-line bg-s0 p-5">
-      <div className="flex items-center gap-3">
-        <div className="h-10 w-10 rounded-full bg-s2" />
-        <div className="grid flex-1 gap-2">
-          <div className="h-3 w-32 rounded-full bg-s2" />
-          <div className="h-3 w-20 rounded-full bg-s2" />
+    <div data-x-skeleton aria-hidden="true" className="x-native min-w-0">
+      <div className="mb-2 h-4 w-36 rounded-full bg-s2" />
+      <div className="rounded-2xl border border-line bg-s0 px-4 py-3">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-full bg-s2" />
+          <div className="grid flex-1 gap-2 pt-1">
+            <div className="h-3 w-32 rounded-full bg-s2" />
+            <div className="h-3 w-24 rounded-full bg-s2" />
+          </div>
+        </div>
+        <div className="mt-3 h-4 w-full rounded-full bg-s2" />
+        <div className="mt-2 h-4 w-4/5 rounded-full bg-s2" />
+        <div className="mt-3 aspect-video rounded-2xl border border-line bg-s2" />
+        <div className="mt-3 flex max-w-[425px] items-center justify-between">
+          <div className="h-4 w-4 rounded-full bg-s2" />
+          <div className="h-4 w-4 rounded-full bg-s2" />
+          <div className="h-4 w-4 rounded-full bg-s2" />
+          <div className="h-4 w-4 rounded-full bg-s2" />
         </div>
       </div>
-      <div className="mt-4 h-4 w-full rounded-full bg-s2" />
-      <div className="mt-2 h-4 w-4/5 rounded-full bg-s2" />
-      <div className="mt-4 aspect-video rounded-xl bg-s2" />
     </div>
   )
 }
@@ -336,32 +386,63 @@ export function XPostCard({ card }: { card: PastedCard }) {
   const x = card.x
   const image = x?.media[0]
   const text = card.text ? shownText(stripXCardText(card.text)) : ''
+  const runs = xTextRuns(text)
+  const stamp = formatXTime(x?.createdAt ?? null)
+  const icon = 'h-[18px] w-[18px]'
   return (
-    <article data-channel-card="x" data-pasted-card data-x-card className="min-w-0 rounded-2xl border border-line bg-s0 p-5">
-      <div className="flex items-center gap-3">
-        <XAvatar name={x?.name ?? null} handle={x?.handle ?? null} url={x?.avatarUrl ?? null} />
-        <div className="min-w-0">
-          {x?.name ? <p className="truncate font-display text-base font-bold text-t1">{x.name}</p> : null}
-          {x?.handle ? <p className="truncate text-sm text-t2">@{x.handle}</p> : null}
+    <div data-channel-card="x" data-pasted-card data-x-card className="x-native min-w-0">
+      <p data-x-preview-label className="mb-2 text-[13px] leading-5 text-t2">{chrome.previewCaption}</p>
+      <article className="rounded-2xl border border-line bg-s0 px-4 py-3">
+        <div className="flex items-start gap-3">
+          <XAvatar name={x?.name ?? null} handle={x?.handle ?? null} url={x?.avatarUrl ?? null} />
+          <div className="min-w-0 flex-1">
+            {x?.name || x?.verified === true ? (
+              <p className="flex min-w-0 items-center gap-1 text-[15px] font-bold leading-5 text-t1">
+                {x?.name ? <span className="truncate">{x.name}</span> : null}
+                {x?.verified === true ? (
+                  <span data-x-verified className="inline-flex shrink-0 items-center text-t1">
+                    <CircleCheck className="h-[15px] w-[15px]" aria-hidden="true" />
+                    <span className="sr-only">{chrome.verified}</span>
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+            {x?.handle || stamp ? (
+              <p className="truncate text-[15px] font-normal leading-5 text-t2">
+                {x?.handle ? <span>@{x.handle}</span> : null}
+                {x?.handle && stamp ? <span aria-hidden="true"> · </span> : null}
+                {stamp ? <time dateTime={x?.createdAt ?? undefined}>{stamp}</time> : null}
+              </p>
+            ) : null}
+          </div>
+          <MoreHorizontal className="mt-0.5 h-[18px] w-[18px] shrink-0 text-t2" aria-hidden="true" />
         </div>
-        <span className="ml-auto font-display text-lg font-bold text-t1" aria-hidden="true">𝕏</span>
-      </div>
-      {text ? <p data-card-text className="mt-4 whitespace-pre-wrap break-words text-[17px] leading-relaxed text-t1">{text}</p> : null}
-      {image ? <XImage url={image.url} width={image.width} height={image.height} alt={chrome.imageAlt} /> : null}
-      {x?.postUrl ? (
-        <a href={x.postUrl} rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{chrome.viewOnX}</a>
-      ) : null}
+        {text ? (
+          <p data-card-text className="mt-3 whitespace-pre-wrap break-words text-[15px] font-normal leading-5 text-t1">
+            {runs.map((run, index) => run.kind === 'text'
+              ? <span key={index}>{run.text}</span>
+              : <span key={index} data-x-token={run.kind} className="text-setup">{run.text}</span>)}
+          </p>
+        ) : null}
+        {image ? (
+          <XImage url={image.url} width={image.width} height={image.height} alt={chrome.imageAlt} kind={image.kind} duration={formatXDuration(image.durationS)} />
+        ) : null}
+        <div data-x-actions className="mt-1 flex items-center justify-between">
+          <XMetric name="replies" count={x?.metrics.replies ?? null} label={chrome.replies} icon={<MessageCircle className={icon} />} />
+          <XMetric name="reposts" count={x?.metrics.reposts ?? null} label={chrome.reposts} icon={<Repeat2 className={icon} />} />
+          <XMetric name="likes" count={x?.metrics.likes ?? null} label={chrome.likes} icon={<Heart className={icon} />} />
+          <XMetric name="views" count={x?.metrics.views ?? null} label={chrome.views} icon={<ChartColumn className={icon} />} />
+        </div>
+        {x?.postUrl ? (
+          <a href={x.postUrl} rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[15px] text-setup underline underline-offset-4">{chrome.viewOnX}</a>
+        ) : null}
+      </article>
       {card.offer ? (
-        <div data-sponsored data-sponsored-placement className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
-          <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
-          <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{card.offer.name}</p>
-          <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb || wire.fallbackBlurb}</p>
-          {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
-        </div>
+        <XOffer name={card.offer.name} line={card.offer.blurb || wire.fallbackBlurb} sponsored={wire.sponsored} applyUrl={card.offer.applyUrl} cta={wire.offerCta} />
       ) : (
-        <ExampleOffer label={wire.noMatch} />
+        <XOffer name={examplePost.offerName} line={chrome.offerBlurb} sponsored={wire.sponsored} applyUrl="" cta="" label={wire.noMatch} />
       )}
-    </article>
+    </div>
   )
 }
 
