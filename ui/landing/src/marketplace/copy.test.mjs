@@ -31,7 +31,7 @@ test('footer sign-off has no partner or partners', () => {
   const tagline = en.match(/tagline: '([^']+)'/)
   assert.ok(tagline)
   assert.doesNotMatch(tagline[1], partnerWord)
-  assert.match(tagline[1], /Allagio hosts the Open Rails Protocol for deals between agents\. Built in Padova\./)
+  assert.match(tagline[1], /Allagio is the marketing-deals implementation built on open agent rails\. Made in Padova\./)
 })
 
 test('the fixed tag passes the partner lint and every other partner sentence fails', () => {

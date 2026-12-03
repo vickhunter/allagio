@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Bookmark,
   Heart,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 
 import { sponsoredSlotParts } from '@/home/preview-section.mjs'
+import { exampleCopy, examplePost } from '@/home/priya-card.mjs'
 import { normalizeCardText, showCardTitle, type previewView } from '@/home/preview-contract.mjs'
 import { useLocale } from '@/i18n'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
@@ -38,14 +39,28 @@ function Mark({ letter, dark }: { letter: string; dark?: boolean }) {
   )
 }
 
+export function ExampleOffer({ label, dark }: { label: string; dark?: boolean }) {
+  const { lang, t } = useLocale()
+  const copy = exampleCopy(lang)
+  const ink = dark ? 'text-white' : 'text-t1'
+  const muted = dark ? 'text-white/75' : 'text-t2'
+  return (
+    <div data-labelled-offer className={dark ? 'mt-3 rounded-xl border border-dashed border-white/40 bg-white/5 p-3' : 'mt-4 rounded-xl border border-dashed border-line bg-s2/40 p-3'}>
+      <p data-labelled-offer-label className={`text-[13px] font-semibold leading-snug ${ink}`}>{label}</p>
+      <p data-labelled-offer-chip className={`mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] ${muted}`}>{t.preview.wire.sponsored}</p>
+      <p data-labelled-offer-name className={`mt-1 font-display text-lg font-semibold leading-snug ${ink}`}>{examplePost.offerName}</p>
+      <p data-labelled-offer-line className={`mt-1 text-[15px] leading-relaxed ${muted}`}>{copy.offerBlurb}</p>
+      <p data-labelled-offer-terms className={`mt-1 text-[13px] leading-snug ${muted}`}>{copy.termsValue}</p>
+    </div>
+  )
+}
+
 function SlotLine({ line, emptyNote, dark }: { line: string; emptyNote?: string; dark?: boolean }) {
   const { t } = useLocale()
   const parts = sponsoredSlotParts(line, t.preview.sponsored)
   if (!parts) {
     if (!emptyNote) return null
-    return (
-      <p data-no-match-note className={dark ? 'mt-3 text-[13px] leading-snug text-white/80' : 'mt-3 text-[13px] leading-snug text-t2'}>{emptyNote}</p>
-    )
+    return <ExampleOffer label={emptyNote} dark={dark} />
   }
   return (
     <div data-sponsored-placement className={dark ? 'mt-3 rounded-lg border border-white/25 bg-white/10 p-2.5' : 'mt-3 rounded-lg border border-pub/30 bg-pub-soft/60 p-2.5'}>
@@ -249,9 +264,89 @@ export function PastedPreviewCard({ card }: { card: PastedCard }) {
           {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
         </div>
       ) : (
-        <div data-empty-offer-slot className="mt-4 rounded-xl border border-dashed border-line bg-s2/40 p-3">
-          <p data-no-match-note className="text-[13px] leading-snug text-t2">{wire.noMatch}</p>
+        <ExampleOffer label={wire.noMatch} />
+      )}
+    </article>
+  )
+}
+
+function initials(name: string | null, handle: string | null) {
+  const source = (name || handle || '').replace(/^@/, '').trim()
+  if (!source) return ''
+  const parts = source.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  return source.slice(0, 2).toUpperCase()
+}
+
+function XAvatar({ name, handle, url }: { name: string | null; handle: string | null; url: string | null }) {
+  const [failed, setFailed] = useState(false)
+  if (url && !failed) {
+    return <img src={url} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full object-cover" onError={() => setFailed(true)} />
+  }
+  return (
+    <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-s2 font-display text-sm font-bold text-t1">{initials(name, handle)}</div>
+  )
+}
+
+function XImage({ url, width, height, alt }: { url: string; width: number | null; height: number | null; alt: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+  const ratio = width && height ? `${width} / ${height}` : '16 / 9'
+  return (
+    <div className="mt-4 overflow-hidden rounded-xl bg-s2" style={{ aspectRatio: ratio }}>
+      <img src={url} alt={alt} width={width ?? undefined} height={height ?? undefined} className="h-full w-full object-cover" onError={() => setFailed(true)} />
+    </div>
+  )
+}
+
+export function XCardSkeleton() {
+  return (
+    <div data-x-skeleton aria-hidden="true" className="rounded-2xl border border-line bg-s0 p-5">
+      <div className="flex items-center gap-3">
+        <div className="h-10 w-10 rounded-full bg-s2" />
+        <div className="grid flex-1 gap-2">
+          <div className="h-3 w-32 rounded-full bg-s2" />
+          <div className="h-3 w-20 rounded-full bg-s2" />
         </div>
+      </div>
+      <div className="mt-4 h-4 w-full rounded-full bg-s2" />
+      <div className="mt-2 h-4 w-4/5 rounded-full bg-s2" />
+      <div className="mt-4 aspect-video rounded-xl bg-s2" />
+    </div>
+  )
+}
+
+export function XPostCard({ card }: { card: PastedCard }) {
+  const { lang, t } = useLocale()
+  const wire = t.preview.wire
+  const chrome = exampleCopy(lang)
+  const x = card.x
+  const image = x?.media[0]
+  const text = card.text ? shownText(card.text) : ''
+  return (
+    <article data-channel-card="x" data-pasted-card data-x-card className="min-w-0 rounded-2xl border border-line bg-s0 p-5">
+      <div className="flex items-center gap-3">
+        <XAvatar name={x?.name ?? null} handle={x?.handle ?? null} url={x?.avatarUrl ?? null} />
+        <div className="min-w-0">
+          {x?.name ? <p className="truncate font-display text-base font-bold text-t1">{x.name}</p> : null}
+          {x?.handle ? <p className="truncate text-sm text-t2">@{x.handle}</p> : null}
+        </div>
+        <span className="ml-auto font-display text-lg font-bold text-t1" aria-hidden="true">𝕏</span>
+      </div>
+      {text ? <p data-card-text className="mt-4 whitespace-pre-wrap break-words text-[17px] leading-relaxed text-t1">{text}</p> : null}
+      {image ? <XImage url={image.url} width={image.width} height={image.height} alt={chrome.imageAlt} /> : null}
+      {x?.postUrl ? (
+        <a href={x.postUrl} rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{chrome.viewOnX}</a>
+      ) : null}
+      {card.offer ? (
+        <div data-sponsored data-sponsored-placement className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
+          <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
+          <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{card.offer.name}</p>
+          <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb || wire.fallbackBlurb}</p>
+          {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
+        </div>
+      ) : (
+        <ExampleOffer label={wire.noMatch} />
       )}
     </article>
   )

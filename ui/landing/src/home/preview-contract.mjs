@@ -31,6 +31,78 @@ function ipLiteral(host) {
 // reader's network, so hostnames are not resolved here. Even so, literal IPs,
 // localhost-style names, credentials, non-default ports, and non-http(s)
 // schemes are never rendered as preview images.
+function positiveInt(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
+}
+
+function nullableText(value) {
+  if (typeof value !== 'string') return null
+  const text = value.trim()
+  return text || null
+}
+
+// Preview images load only through the same-origin proxy. A stored absolute
+// proxy URL is rewritten to its path so the browser never requests another host.
+export function proxyImageUrl(value) {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw || raw.includes('\\') || raw.includes('..')) return null
+  if (raw.startsWith('/api/preview/img?')) return raw
+  let parsed
+  try { parsed = new URL(raw) } catch { return null }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  if (parsed.username || parsed.password || parsed.port) return null
+  if (parsed.pathname !== '/api/preview/img') return null
+  return `${parsed.pathname}${parsed.search}`
+}
+
+function xStatusUrl(value) {
+  const raw = absoluteHttp(value)
+  if (!raw) return null
+  let parsed
+  try { parsed = new URL(raw) } catch { return null }
+  const host = parsed.hostname.toLowerCase()
+  if (host !== 'x.com' && host !== 'www.x.com' && host !== 'twitter.com' && host !== 'www.twitter.com') return null
+  if (!/^\/[^/]+\/status\/\d+/.test(parsed.pathname)) return null
+  return parsed.toString()
+}
+
+export function parseXCard(body) {
+  const source = body && typeof body === 'object' ? body : {}
+  const rawAuthor = source.author
+  const authorObject = rawAuthor && typeof rawAuthor === 'object' ? rawAuthor : null
+  const name = authorObject ? nullableText(authorObject.name) : nullableText(rawAuthor)
+  const handleText = authorObject ? nullableText(authorObject.handle) : null
+  const media = []
+  if (Array.isArray(source.media)) {
+    for (const item of source.media) {
+      if (!item || item.type !== 'image') continue
+      const url = proxyImageUrl(item.url)
+      if (!url) continue
+      media.push({
+        type: 'image',
+        url,
+        width: positiveInt(item.width),
+        height: positiveInt(item.height),
+      })
+      break
+    }
+  }
+  const cardSource = source.card_source === 'syndication' || source.card_source === 'og' || source.card_source === 'none'
+    ? source.card_source
+    : null
+  const postUrl = Object.prototype.hasOwnProperty.call(source, 'post_url')
+    ? xStatusUrl(source.post_url)
+    : xStatusUrl(source.url)
+  return {
+    name,
+    handle: handleText ? handleText.replace(/^@+/, '') : null,
+    avatarUrl: authorObject ? proxyImageUrl(authorObject.avatar_url) : null,
+    media,
+    postUrl,
+    cardSource,
+  }
+}
+
 export function safeImageUrl(value) {
   const raw = String(value || '').trim()
   if (!raw) return ''
@@ -105,14 +177,16 @@ export function parsePreviewCard(body) {
   const rawImageUrl = textOf(body.image_url)
   const rawImage = textOf(body.image)
   if ('image_url' in body && 'image' in body && rawImageUrl !== rawImage) return null
+  const x = parseXCard(body)
   return {
     channel,
-    author: textOf(body.author),
+    author: x.name || '',
     text: textOf(body.text),
     title: textOf(body.title),
     imageUrl: safeImageUrl(rawImageUrl || rawImage),
     url,
     offer: parseOffer(body.offer),
+    x,
   }
 }
 
@@ -156,6 +230,7 @@ export function previewView(tab, status, body, wire = previewWireCopy) {
   }
   const lines = []
   if (card.author) lines.push(card.author)
+  if (card.x && card.x.handle) lines.push(`@${card.x.handle}`)
   if (showCardTitle(card.channel, card.title, card.text)) lines.push(card.title)
   const text = normalizeCardText(card.channel, card.text)
   if (text) lines.push(text)

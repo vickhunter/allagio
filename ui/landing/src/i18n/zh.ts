@@ -250,7 +250,7 @@ export const zh: Messages = {
     saved: '已保存在此浏览器。',
     saveFailed: '无法在此浏览器保存。',
     suggestedNote: '还没加入 Allagio。佣金走该公司自己的联盟项目。',
-    closestLead: '还没有已列出的报价与这篇帖子匹配。',
+    closestLead: '示例报价，不是真实上架',
     slotLabels: {
       after_intro: '引言之后',
       mid_article: '文章中部',

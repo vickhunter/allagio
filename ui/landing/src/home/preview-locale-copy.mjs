@@ -24,7 +24,7 @@ export const previewCopyByLocale = {
     wire: {
       sponsored: 'Patrocinado',
       offerCta: 'Ver la oferta',
-      noMatch: 'Todavía ninguna oferta listada coincide con esta publicación.',
+      noMatch: 'Oferta de ejemplo, no es un listado real',
       fallbackBlurb: 'Un programa que encaja con esta publicación.',
       errors: {
         invalid_url: { message: 'Eso no parece la URL de una publicación.', next: 'Pega un enlace público completo http o https.' },
@@ -61,7 +61,7 @@ export const previewCopyByLocale = {
     wire: {
       sponsored: 'Sponsorisé',
       offerCta: 'Voir l’offre',
-      noMatch: 'Aucune offre listée ne correspond encore à cette publication.',
+      noMatch: 'Offre d’exemple, pas une annonce réelle',
       fallbackBlurb: 'Un programme qui correspond à cette publication.',
       errors: {
         invalid_url: { message: 'Ça ne ressemble pas à l’URL d’une publication.', next: 'Collez un lien public http ou https complet.' },
@@ -98,7 +98,7 @@ export const previewCopyByLocale = {
     wire: {
       sponsored: 'प्रायोजित',
       offerCta: 'ऑफ़र देखें',
-      noMatch: 'अभी कोई सूचीबद्ध ऑफ़र इस पोस्ट से मेल नहीं खाता।',
+      noMatch: 'उदाहरण ऑफ़र, असली सूची नहीं',
       fallbackBlurb: 'एक कार्यक्रम जो इस पोस्ट के लिए उपयुक्त है।',
       errors: {
         invalid_url: { message: 'यह पोस्ट URL जैसा नहीं लगता।', next: 'पूरा सार्वजनिक http या https लिंक चिपकाएँ।' },
@@ -135,7 +135,7 @@ export const previewCopyByLocale = {
     wire: {
       sponsored: '赞助内容',
       offerCta: '查看报价',
-      noMatch: '还没有已列出的报价与这篇帖子匹配。',
+      noMatch: '示例报价，不是真实上架',
       fallbackBlurb: '一个适合这篇帖子的推广项目。',
       errors: {
         invalid_url: { message: '这看起来不像帖子 URL。', next: '粘贴完整的公开 http 或 https 链接。' },
