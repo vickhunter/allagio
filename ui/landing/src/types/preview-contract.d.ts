@@ -2,6 +2,7 @@ declare module '@/home/preview-contract.mjs' {
   export const previewCodes: string[]
   export function absoluteHttp(value: unknown): string
   export function safeImageUrl(value: unknown): string
+  export function proxyImagePath(value: unknown): string
   export function tabForChannel(channel: string): string
   export function channelFitsTab(tab: string, channel: string): boolean
   export function parseOffer(raw: unknown): {
@@ -16,6 +17,8 @@ declare module '@/home/preview-contract.mjs' {
   export function parsePreviewCard(body: unknown): {
     channel: string
     author: string
+    handle?: string
+    avatarUrl?: string
     text: string
     title: string
     imageUrl: string
@@ -36,6 +39,8 @@ declare module '@/home/preview-contract.mjs' {
     card: {
       channel: string
       author: string
+      handle?: string
+      avatarUrl?: string
       text: string
       title: string
       imageUrl: string

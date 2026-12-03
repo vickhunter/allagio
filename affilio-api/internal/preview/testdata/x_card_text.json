@@ -1,0 +1,12 @@
+{
+  "__typename": "Tweet",
+  "id_str": "20",
+  "text": "just setting up my twttr",
+  "user": {
+    "name": "jack",
+    "screen_name": "jack",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/example_normal.jpg"
+  },
+  "photos": [],
+  "mediaDetails": []
+}

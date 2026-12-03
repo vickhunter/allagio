@@ -180,12 +180,14 @@ func main() {
 	health := healthHandler(cfg.PublicBaseURL != "")
 	r.GET("/health", health)
 	r.GET("/ready", readyHandler(db))
-	preview := &handlers.PreviewHandler{
-		DB:      db,
-		Limiter: handlers.NewIPRateLimiter(10, time.Minute),
-		Fetch:   preview.Fetcher{UseCache: true},
+	previewHandler := &handlers.PreviewHandler{
+		DB:           db,
+		Limiter:      handlers.NewIPRateLimiter(10, time.Minute),
+		ImageLimiter: handlers.NewIPRateLimiter(120, time.Minute),
+		Fetch:        preview.Fetcher{UseCache: true},
 	}
-	r.POST("/api/preview", preview.Preview)
+	r.POST("/api/preview", previewHandler.Preview)
+	r.GET("/api/preview/img", previewHandler.Image)
 	r.GET("/.well-known/dcp.json", handlers.ServeDCPDiscovery(cfg.PublicBaseURL))
 	r.GET("/.well-known/allagio.json", handlers.ServeAllagioDiscovery(cfg.PublicBaseURL))
 	r.GET("/.well-known/agent-card.json", handlers.ServeAgentCard(cfg.PublicBaseURL))

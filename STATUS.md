@@ -1,3 +1,7 @@
+## December 3 — X preview cards use the public syndication image
+
+`POST /api/preview` for an x post now adds `card_author` (`name`, `handle`, `avatar_url`), `media`, `post_url`, and `card_source`. The picture and the avatar come from the keyless syndication JSON at `cdn.syndication.twimg.com/tweet-result`, and from the post page `og:image` when that read fails. `avatar_url` and each media `url` are same-origin `GET /api/preview/img`, which allows only `https://pbs.twimg.com` and `https://abs.twimg.com`. A source failure leaves `card_author` and `post_url` null, `media` empty, and `card_source` `none`, and the status stays 200. The display-name `author` string is unchanged. `preview_page` is still not an MCP tool. No deploy.
+
 ## December 3 — workspace journey keeps offer match, paste seeds a verified maker draft
 
 The Placements browser journey opts the publisher payout step into auto without rewriting the new site's other steps. `SaveStepModes` stores an empty step as ask, so a payout-only save held offer match and the page showed "No relevant offers yet." instead of the listed product. The local paste script stores its maker drafts as `listing_trust` verified, the same value a maker create writes. An omitted column stays unverified and still fails `offers_seed_sources` when `last_checked` and `source_url` are empty. The catalog importer is unchanged: it skips a row with no source URL or no `last_checked`, and it writes both on every stored row. No migration. No deploy.

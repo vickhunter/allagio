@@ -18,11 +18,13 @@ import (
 
 const previewBodyLimit = 4096
 
-// PreviewHandler serves POST /api/preview. It reads listed offers and does not write.
+// PreviewHandler serves POST /api/preview and GET /api/preview/img.
+// It reads listed offers and does not write.
 type PreviewHandler struct {
-	DB      *database.DB
-	Limiter *IPRateLimiter
-	Fetch   preview.Fetcher
+	DB           *database.DB
+	Limiter      *IPRateLimiter
+	ImageLimiter *IPRateLimiter
+	Fetch        preview.Fetcher
 }
 
 type previewOffer struct {
@@ -33,16 +35,92 @@ type previewOffer struct {
 	ApplyURL     string `json:"apply_url"`
 }
 
-type previewResponse struct {
-	Channel  string        `json:"channel"`
-	Author   string        `json:"author"`
-	Text     string        `json:"text"`
-	ImageURL string        `json:"image_url"`
-	Image    string        `json:"image"`
-	URL      string        `json:"url"`
-	Demo     bool          `json:"demo"`
-	Title    string        `json:"title"`
-	Offer    *previewOffer `json:"offer"`
+type cardAuthor struct {
+	Name      *string `json:"name"`
+	Handle    *string `json:"handle"`
+	AvatarURL *string `json:"avatar_url"`
+}
+
+type cardMedia struct {
+	Type   string `json:"type"`
+	URL    string `json:"url"`
+	Width  *int   `json:"width"`
+	Height *int   `json:"height"`
+}
+
+func previewBody(page preview.Page, offer *previewOffer) gin.H {
+	body := gin.H{
+		"channel":   page.Channel,
+		"author":    page.Author,
+		"text":      page.Text,
+		"image_url": page.Image,
+		"image":     page.Image,
+		"url":       page.URL,
+		"demo":      true,
+		"title":     page.Title,
+		"offer":     offer,
+	}
+	if page.Channel != "x" {
+		return body
+	}
+	author, media, postURL, source := xCardFields(page.Card)
+	body["card_author"] = author
+	body["media"] = media
+	body["post_url"] = postURL
+	body["card_source"] = source
+	return body
+}
+
+func xCardFields(card preview.XCard) (*cardAuthor, []cardMedia, *string, string) {
+	source := card.Source
+	if source == "" {
+		source = "none"
+	}
+	media := make([]cardMedia, 0, len(card.Images))
+	for _, image := range card.Images {
+		proxied := previewProxyPath(image.URL)
+		if proxied == "" {
+			continue
+		}
+		item := cardMedia{Type: "image", URL: proxied}
+		if image.Width > 0 {
+			width := image.Width
+			item.Width = &width
+		}
+		if image.Height > 0 {
+			height := image.Height
+			item.Height = &height
+		}
+		media = append(media, item)
+	}
+	var author *cardAuthor
+	if card.Author != nil {
+		author = &cardAuthor{}
+		if card.Author.Name != "" {
+			name := card.Author.Name
+			author.Name = &name
+		}
+		if card.Author.Handle != "" {
+			handle := card.Author.Handle
+			author.Handle = &handle
+		}
+		if proxied := previewProxyPath(card.Author.AvatarURL); proxied != "" {
+			author.AvatarURL = &proxied
+		}
+	}
+	var postURL *string
+	if card.PostURL != "" {
+		raw := card.PostURL
+		postURL = &raw
+	}
+	return author, media, postURL, source
+}
+
+func previewProxyPath(raw string) string {
+	if !preview.AllowlistedImageURL(raw) {
+		return ""
+	}
+	return "/api/preview/img?u=" + url.QueryEscape(raw)
 }
 
 func (h *PreviewHandler) Preview(c *gin.Context) {
@@ -68,17 +146,7 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 		writePreviewError(c, http.StatusInternalServerError, "preview_failed", "preview failed", "")
 		return
 	}
-	c.JSON(http.StatusOK, previewResponse{
-		Channel:  page.Channel,
-		Author:   page.Author,
-		Text:     page.Text,
-		ImageURL: page.Image,
-		Image:    page.Image,
-		URL:      page.URL,
-		Demo:     true,
-		Title:    page.Title,
-		Offer:    offer,
-	})
+	c.JSON(http.StatusOK, previewBody(page, offer))
 }
 
 func previewURL(c *gin.Context) (string, bool) {
