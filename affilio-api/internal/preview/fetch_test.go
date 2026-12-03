@@ -522,8 +522,11 @@ func TestFetchXPostFixtureYouTubeAndUnreadablePages(t *testing.T) {
 	if strings.Contains(got.Text, "widgets.js") {
 		t.Fatalf("x post kept the widget script: %q", got.Text)
 	}
-	if len(dialed) != 2 || !strings.HasSuffix(dialed[0], ":443") {
-		t.Fatalf("x dialed %v", dialed)
+	// Two dials follow the oEmbed redirect. The next two are the card:
+	// syndication 404s on this fixture, then the post page 404s, so the
+	// card source is none and the oEmbed image stays.
+	if len(dialed) != 4 || !strings.HasSuffix(dialed[0], ":443") || got.Card.Source != cardSourceNone {
+		t.Fatalf("x dialed %v card %q", dialed, got.Card.Source)
 	}
 
 	dialed = nil

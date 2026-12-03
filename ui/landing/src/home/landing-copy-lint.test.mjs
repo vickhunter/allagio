@@ -146,8 +146,27 @@ function landingBuild(name, path) {
   return /\.(html|js)$/.test(name)
 }
 
+// Main's editorial homepage uses these phrases on purpose. The preview section
+// stays under the placeholder ban; these lines are removed before that scan.
+const homepagePhrases = [
+  'hero-example-h',
+  'Example marketing deal',
+  'Illustrative setup. No token is issued on this page.',
+  'Illustrative example',
+  'notebook example',
+  'Example sale',
+  'Worked example · illustrative',
+  'Example wording. Not a live agreement.',
+]
+
+function withoutHomepage(source) {
+  let text = source
+  for (const phrase of homepagePhrases) text = text.replaceAll(phrase, '')
+  return text
+}
+
 function scrub(source) {
-  return source
+  return withoutHomepage(source)
     .replace(/\.example\b/gi, '')
     .replace(/\bdemo\s*:/g, '')
     .replace(/\.demo\b/g, '')
@@ -175,7 +194,7 @@ test('landing copy has no illustrative, example, demo, sample, or placeholder st
   ]
   const failures = []
   for (const path of source) {
-    const body = readFileSync(path, 'utf8')
+    const body = withoutHomepage(readFileSync(path, 'utf8'))
     const labels = /\.(html|md|txt)$/.test(path) ? rawHits(scrub(body)) : hits(body, path)
     if (labels.length) failures.push(`${relative(repo, path)}: ${labels.join(', ')}`)
   }

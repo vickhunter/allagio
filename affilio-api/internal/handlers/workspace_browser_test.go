@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,13 +57,14 @@ func TestWorkspaceBrowser(t *testing.T) {
 	// reporting or confirming a payment would queue an operator approval. This
 	// journey exercises the auto flow end-to-end, so the publisher site opts
 	// into auto payout. The ask path is covered by step_modes_payout_test.go.
+	// The new site row already stores offer_match as auto. SaveStepModes fills
+	// every empty field as ask, so a struct that names only payout would hold
+	// Find and the Placements page would not show the offer.
 	var publisherSiteID string
 	if err := db.Pool.QueryRow(context.Background(), `SELECT site_id::text FROM owners WHERE id=$1`, publisher.ID).Scan(&publisherSiteID); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SaveStepModes(context.Background(), publisher.ID, publisherSiteID, database.StepModes{Payout: database.ModeAuto}); err != nil {
-		t.Fatal(err)
-	}
+	optPublisherPayoutAuto(t, db, publisher.ID, publisherSiteID)
 	fixture := map[string]any{"base": base, "builder": builderCookie, "publisher": publisherCookie, "payout": payoutID, "screenshots": os.Getenv("AFFILIO_WORKSPACE_SCREENSHOTS")}
 	t.Run("journey", func(t *testing.T) {
 		runWorkspaceBrowser(t, fixture, 180*time.Second)
@@ -75,6 +78,58 @@ func TestWorkspaceBrowser(t *testing.T) {
 	t.Run("missing_content", func(t *testing.T) {
 		runWorkspaceBrowser(t, negative, 60*time.Second)
 	})
+}
+
+// TestWorkspacePayoutOptInStillFindsOffer is the Placements search the browser
+// journey runs after it opts the publisher payout step into auto. A partial
+// save that only names payout turns every other step into ask, so Find is
+// held and the page shows "No relevant offers yet." instead of InboxPilot.
+func TestWorkspacePayoutOptInStillFindsOffer(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	h := &HostedHandler{DB: db, BaseURL: "http://127.0.0.1", LoopbackURL: "http://127.0.0.1", Login: &fakeOwnerLogin{}}
+	h.Mount(r)
+	publisher, cookie := testOwnerSession(t, h, "journey-publisher", "journey-publisher@example.com")
+	if err := db.CreateOwnerAccount(context.Background(), publisher, "publisher", "publisher.example.com", "journey-publisher-key", "browser"); err != nil {
+		t.Fatal(err)
+	}
+	_, key := createTestMaker(t, db)
+	listedOffer(t, db, newRevenueRouter(db), key)
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE product_connections SET configuration_verified_at=NOW()`); err != nil {
+		t.Fatal(err)
+	}
+	var siteID string
+	if err := db.Pool.QueryRow(context.Background(), `SELECT site_id::text FROM owners WHERE id=$1`, publisher.ID).Scan(&siteID); err != nil {
+		t.Fatal(err)
+	}
+	optPublisherPayoutAuto(t, db, publisher.ID, siteID)
+	modes, err := db.LoadStepModes(context.Background(), publisher.ID, siteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := ownerJSON(t, h, r, cookie, publisher.CSRF, http.MethodPost, "/owner/api/opportunities", map[string]any{
+		"context":     "InboxPilot email inbox productivity tutorial for developers.",
+		"surface_url": "https://publisher.example.com/tutorial",
+	})
+	if modes.OfferMatch != database.ModeAuto || rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "InboxPilot") {
+		t.Fatalf("offer_match=%s placements search = %d %s", modes.OfferMatch, rec.Code, rec.Body.String())
+	}
+}
+
+// optPublisherPayoutAuto stores payout as auto and leaves the other saved
+// steps as they were loaded. A new publisher site keeps offer_match auto.
+func optPublisherPayoutAuto(t *testing.T, db *database.DB, ownerID, siteID string) {
+	t.Helper()
+	modes, err := db.LoadStepModes(context.Background(), ownerID, siteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modes.Payout = database.ModeAuto
+	if err := db.SaveStepModes(context.Background(), ownerID, siteID, modes); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func runWorkspaceBrowser(t *testing.T, fixture map[string]any, timeout time.Duration) {

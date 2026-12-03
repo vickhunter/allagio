@@ -4723,7 +4723,7 @@
         "summary": "Read a public post URL into one preview card",
         "responses": {
           "200": {
-            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it.",
+            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. An x post also returns card_author (name, handle, avatar_url, each nullable), media (image objects whose url is GET /api/preview/img, width and height nullable, empty when there is no image), post_url (canonical https://x.com/<handle>/status/<id>, or null), and card_source (syndication, og, or none). avatar_url is the same proxy. A syndication or page-source failure leaves card_author and post_url null, media empty, and card_source none, and the status stays 200.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4731,7 +4731,12 @@
                   "properties": {
                     "channel": {
                       "type": "string",
-                      "enum": ["x", "blog", "youtube", "generic"]
+                      "enum": [
+                        "x",
+                        "blog",
+                        "youtube",
+                        "generic"
+                      ]
                     },
                     "author": {
                       "type": "string"
@@ -4761,12 +4766,83 @@
                       "type": "object",
                       "nullable": true,
                       "properties": {
-                        "id": {"type": "string"},
-                        "name": {"type": "string"},
-                        "blurb": {"type": "string"},
-                        "listing_trust": {"type": "string"},
-                        "apply_url": {"type": "string"}
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "blurb": {
+                          "type": "string"
+                        },
+                        "listing_trust": {
+                          "type": "string"
+                        },
+                        "apply_url": {
+                          "type": "string"
+                        }
                       }
+                    },
+                    "card_author": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "Present for channel x. Null when the card source fails.",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "handle": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "avatar_url": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Same-origin GET /api/preview/img URL, or null"
+                        }
+                      }
+                    },
+                    "media": {
+                      "type": "array",
+                      "description": "Present for channel x. Empty when the post has no image.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "image"
+                            ]
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "Same-origin GET /api/preview/img URL"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "height": {
+                            "type": "integer",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "post_url": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Canonical https://x.com/<handle>/status/<id> for channel x, or null"
+                    },
+                    "card_source": {
+                      "type": "string",
+                      "enum": [
+                        "syndication",
+                        "og",
+                        "none"
+                      ],
+                      "description": "Present for channel x. none when syndication and the post page both fail."
                     }
                   },
                   "required": [
@@ -4840,24 +4916,86 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "key": {"type": "string"},
-                          "id": {"type": "string"},
-                          "name": {"type": "string"},
-                          "blurb": {"type": "string"},
-                          "listing_trust": {"type": "string"},
-                          "apply_url": {"type": "string"}
+                          "key": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "blurb": {
+                            "type": "string"
+                          },
+                          "listing_trust": {
+                            "type": "string"
+                          },
+                          "apply_url": {
+                            "type": "string"
+                          }
                         },
-                        "required": ["key", "id", "name", "blurb", "listing_trust", "apply_url"]
+                        "required": [
+                          "key",
+                          "id",
+                          "name",
+                          "blurb",
+                          "listing_trust",
+                          "apply_url"
+                        ]
                       }
                     }
                   },
-                  "required": ["offers"]
+                  "required": [
+                    "offers"
+                  ]
                 }
               }
             }
           },
           "500": {
             "description": "{\"code\":\"preview_failed\",\"error\":\"preview failed\"}"
+          }
+        }
+      }
+    },
+    "/api/preview/img": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Proxy one allowlisted X image for a preview card",
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Encoded https URL. The host must be exactly pbs.twimg.com or abs.twimg.com."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "image/* bytes, at most 2 MiB. SVG is refused. Successful responses are cached.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "{\"code\":\"image_host\"|\"blocked_url\",\"error\":\"...\"}. image_host is any host outside the allowlist, including http, a redirect off the allowlist, and a lookalike host."
+          },
+          "404": {
+            "description": "{\"code\":\"image_unavailable\",\"error\":\"that image could not be read\"}"
+          },
+          "429": {
+            "description": "{\"code\":\"rate_limited\",\"error\":\"too many previews\"}"
           }
         }
       }

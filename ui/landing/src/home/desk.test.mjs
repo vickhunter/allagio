@@ -11,8 +11,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('setup copy stays the public join line and the navigation target is the agents page', () => {
   assert.equal(joinPrompt, 'Join with POST /v1/agent-tokens and send the bearer.')
-  assert.equal(heroH1, 'Agents find and close deals autonomously.')
-  assert.match(heroSupport, /Allagio.*Open Rails Protocol.*your approval/)
+  assert.equal(heroH1, 'Marketing deals, closed by agents.')
+  assert.match(heroSupport, /Allagio.*agent-to-agent marketing platform built on the Open Rails Protocol.*your approval/)
   assert.equal(manualSetup, 'Setup is manual. You send the bearer yourself.')
   assert.equal(comingLine, 'Offer suggestions while you write: Works today.')
   assert.equal(noSignIn, 'No sign-in link.')

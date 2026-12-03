@@ -31,6 +31,24 @@ function ipLiteral(host) {
 // reader's network, so hostnames are not resolved here. Even so, literal IPs,
 // localhost-style names, credentials, non-default ports, and non-http(s)
 // schemes are never rendered as preview images.
+const imageHosts = new Set(['pbs.twimg.com', 'abs.twimg.com'])
+
+// proxyImagePath keeps a same-origin preview image. The encoded target must
+// be https on pbs.twimg.com or abs.twimg.com, the hosts the server proxies.
+export function proxyImagePath(value) {
+  const raw = String(value || '').trim()
+  if (!raw.startsWith('/api/preview/img?')) return ''
+  let parsed
+  try { parsed = new URL(raw, 'https://preview.invalid') } catch { return '' }
+  if (parsed.origin !== 'https://preview.invalid' || parsed.pathname !== '/api/preview/img') return ''
+  const target = parsed.searchParams.get('u') || ''
+  let img
+  try { img = new URL(target) } catch { return '' }
+  if (img.protocol !== 'https:' || img.username || img.password || img.port) return ''
+  if (!imageHosts.has(img.hostname.toLowerCase())) return ''
+  return `${parsed.pathname}${parsed.search}`
+}
+
 export function safeImageUrl(value) {
   const raw = String(value || '').trim()
   if (!raw) return ''
@@ -105,12 +123,26 @@ export function parsePreviewCard(body) {
   const rawImageUrl = textOf(body.image_url)
   const rawImage = textOf(body.image)
   if ('image_url' in body && 'image' in body && rawImageUrl !== rawImage) return null
+  const cardAuthor = body.card_author && typeof body.card_author === 'object' ? body.card_author : null
+  const authorName = textOf(body.author) || textOf(cardAuthor && cardAuthor.name)
+  const handle = textOf(cardAuthor && cardAuthor.handle).replace(/^@/, '')
+  const avatarUrl = proxyImagePath(cardAuthor && cardAuthor.avatar_url) || safeImageUrl(cardAuthor && cardAuthor.avatar_url)
+  let imageUrl = ''
+  const media = Array.isArray(body.media) ? body.media : []
+  for (const item of media) {
+    if (!item || item.type !== 'image') continue
+    imageUrl = proxyImagePath(item.url) || safeImageUrl(item.url)
+    if (imageUrl) break
+  }
+  if (!imageUrl) imageUrl = proxyImagePath(rawImageUrl) || safeImageUrl(rawImageUrl || rawImage)
   return {
     channel,
-    author: textOf(body.author),
+    author: authorName,
+    handle,
+    avatarUrl,
     text: textOf(body.text),
     title: textOf(body.title),
-    imageUrl: safeImageUrl(rawImageUrl || rawImage),
+    imageUrl,
     url,
     offer: parseOffer(body.offer),
   }

@@ -87,7 +87,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       await section.scrollIntoViewIfNeeded()
       assert.equal(await page.getByRole('heading', { name: 'Preview a sponsored placement' }).count(), 1)
       assert.equal(await page.locator('[data-post-preview]').count(), 1)
-      assert.equal(await page.getByText('Check a public post').count(), 0)
+      assert.equal(await page.getByText('Check a public post').count(), 1)
       assert.equal(await page.getByText('Try it on your own post').count(), 0)
       assert.match(await section.innerText(), /This is a preview\. Allagio is in test mode and moves no money\./)
       const field = page.getByLabel('Paste a post URL')

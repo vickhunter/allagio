@@ -1,7 +1,7 @@
 // Nav submenu entries — ids match the section anchors in use-cases/App.tsx.
 export const useCaseLinks = [
   { id: 'affiliate-marketing', title: 'Performance-based placements' },
-  { id: 'partnerships', title: 'Partnerships between agents' },
+  { id: 'partnerships', title: 'Custom marketing partnerships' },
   { id: 'cross-selling', title: 'Cross-selling' },
   { id: 'monetization', title: 'Monetization for publishers' },
   { id: 'social-media-marketing', title: 'Social media marketing' },

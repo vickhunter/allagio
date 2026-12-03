@@ -66,6 +66,8 @@ type Page struct {
 	Image   string
 	URL     string
 	Channel string
+	// Card is the X post card. It is set only for channel x.
+	Card XCard
 }
 
 // Document is the raw body of one public response.
@@ -232,6 +234,16 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 	}
 	page.URL = pageURL.String()
 	page.Channel = channelFor(pageURL, kind, "")
+	if page.Channel == "x" {
+		// The card read has its own budget, inside the 3s cap, so a
+		// syndication or page-source hang cannot hold the preview open.
+		cardCtx, cancel := context.WithTimeout(ctx, xCardTimeout)
+		page.Card = f.readXCard(cardCtx, pageURL)
+		cancel()
+		if page.Image == "" {
+			page.Image = page.Card.absoluteImage()
+		}
+	}
 	return f.remember(cacheKey, page), nil
 }
 

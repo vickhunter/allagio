@@ -238,7 +238,15 @@ export function PastedPreviewCard({ card }: { card: PastedCard }) {
   return (
     <article data-channel-card={card.channel} data-pasted-card className="min-w-0 rounded-2xl border border-line bg-s0 p-5">
       {card.imageUrl ? <img src={card.imageUrl} alt="" className="mb-4 max-h-72 w-full rounded-xl object-cover" /> : null}
-      {card.author ? <p className="text-sm font-semibold text-t1">{card.author}</p> : null}
+      {(card.avatarUrl || card.author || card.handle) ? (
+        <div className="flex items-center gap-3">
+          {card.avatarUrl ? <img src={card.avatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" /> : null}
+          <div className="min-w-0">
+            {card.author ? <p className="truncate text-sm font-semibold text-t1">{card.author}</p> : null}
+            {card.handle ? <p className="truncate text-sm text-t2">@{card.handle}</p> : null}
+          </div>
+        </div>
+      ) : null}
       {showTitle ? <p className="mt-2 font-display text-2xl font-bold leading-tight text-t1">{card.title}</p> : null}
       {text ? <p data-card-text className={blog ? 'mt-3 line-clamp-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1' : 'mt-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1'}>{text}</p> : null}
       {card.offer ? (

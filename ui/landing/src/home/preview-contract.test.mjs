@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { normalizeCardText, parsePreviewCard, previewView, safeImageUrl, showCardTitle } from './preview-contract.mjs'
+import { normalizeCardText, parsePreviewCard, previewView, proxyImagePath, safeImageUrl, showCardTitle } from './preview-contract.mjs'
 import { previewWireCopy, sectionCopy, sectionFailsCopyLint } from './preview-section.mjs'
 import { previewCopyByLocale } from './preview-locale-copy.mjs'
 
@@ -24,6 +24,24 @@ function cardBody(overrides = {}) {
     ...overrides,
   }
 }
+
+test('an x card draws the proxied avatar and image', () => {
+  const avatar = '/api/preview/img?u=' + encodeURIComponent('https://pbs.twimg.com/profile_images/a_normal.jpg')
+  const photo = '/api/preview/img?u=' + encodeURIComponent('https://pbs.twimg.com/media/photo.jpg')
+  const view = previewView('x', 200, cardBody({
+    card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: avatar },
+    media: [{ type: 'image', url: photo, width: 1080, height: 1920 }],
+    post_url: xUrl,
+    card_source: 'syndication',
+  }))
+  assert.equal(view.kind, 'card')
+  assert.equal(view.card.author, 'Post author')
+  assert.equal(view.card.handle, 'VictorMotricala')
+  assert.equal(view.card.avatarUrl, avatar)
+  assert.equal(view.card.imageUrl, photo)
+  assert.equal(proxyImagePath('/api/preview/img?u=' + encodeURIComponent('https://evil.example/a.jpg')), '')
+  assert.equal(proxyImagePath('https://pbs.twimg.com/media/photo.jpg'), '')
+})
 
 test('a joined offer is the only sponsored line, and the CTA is the server apply url', () => {
   const view = previewView('x', 200, cardBody({

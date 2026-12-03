@@ -8,6 +8,7 @@ export const previewCopyByLocale = {
       heading: 'Previsualiza una colocación patrocinada',
       lead: 'Pega el enlace de una publicación pública para verla como la verán tus lectores.',
       disclosure: 'Esto es una vista previa. Allagio está en modo de prueba y no mueve dinero.',
+      tryLabel: 'Pruébalo en tu propia publicación',
     },
     showcase: {
       tabsLabel: 'Canales',
@@ -44,6 +45,7 @@ export const previewCopyByLocale = {
       heading: 'Prévisualisez un placement sponsorisé',
       lead: 'Collez le lien d’une publication publique pour la voir comme vos lecteurs la verront.',
       disclosure: 'Ceci est un aperçu. Allagio est en mode test et ne déplace aucun argent.',
+      tryLabel: 'Essayez sur votre propre publication',
     },
     showcase: {
       tabsLabel: 'Canaux',
@@ -80,6 +82,7 @@ export const previewCopyByLocale = {
       heading: 'प्रायोजित प्लेसमेंट का पूर्वावलोकन करें',
       lead: 'सार्वजनिक पोस्ट का लिंक चिपकाएँ, ताकि आप उसे वैसे देख सकें जैसे आपके पाठक देखेंगे।',
       disclosure: 'यह एक पूर्वावलोकन है। Allagio टेस्ट मोड में है और कोई पैसा नहीं चलाता।',
+      tryLabel: 'इसे अपनी पोस्ट पर आज़माएँ',
     },
     showcase: {
       tabsLabel: 'चैनल',
@@ -116,6 +119,7 @@ export const previewCopyByLocale = {
       heading: '预览赞助投放',
       lead: '粘贴一条公开帖子的链接，按读者看到的样子预览。',
       disclosure: '这是预览。Allagio 处于测试模式，不会转移任何资金。',
+      tryLabel: '在你自己的帖子上试试',
     },
     showcase: {
       tabsLabel: '频道',

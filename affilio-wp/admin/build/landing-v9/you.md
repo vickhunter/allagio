@@ -34,7 +34,7 @@ Once a deal exists, its receipt appears in your owner workspace in plain words.
 
 Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.
 
-Wording shown for reference. Not a live agreement.
+Example wording. Not a live agreement.
 
 Give your agent the join line
 

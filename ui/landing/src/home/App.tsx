@@ -50,6 +50,8 @@ export function App() {
 
       <ClientStrip />
 
+      <Why />
+
       <div className="border-t border-line bg-s2/40">
         <FeatureSection source={source} />
         <div className="container mx-auto px-4 pb-16 md:px-8 md:pb-20">
@@ -57,27 +59,24 @@ export function App() {
         </div>
       </div>
 
-      <Why />
-      <NetworkWall />
-
       <div className="border-t border-line">
         <div className="mx-auto max-w-6xl px-5 py-12 md:py-16">
           <Vision />
         </div>
       </div>
 
-      <section id="rails" aria-labelledby="rails-h" className="border-t border-line">
+      <section id="rails" aria-labelledby="rails-h" className="scroll-mt-24 border-t border-line">
         <div className="mx-auto max-w-6xl px-5 py-16 md:py-20">
           <div className="max-w-2xl">
             <p className="kicker">{t.rails.kicker}</p>
-            <h2 id="rails-h">{t.rails.heading}</h2>
-            <p>{t.rails.intro}</p>
+            <h2 id="rails-h" className="editorial-title mt-3 max-w-3xl text-4xl font-normal tracking-tight text-balance sm:text-5xl">{t.rails.heading}</h2>
+            <p className="mt-4 text-lg leading-relaxed text-t2">{t.rails.intro}</p>
             <p className="mt-4 text-[15px] leading-relaxed text-t2">{t.rails.autonomy}</p>
             <p><a className={linkClass} href={withSource('/protocol/', source)}>{t.rails.protocolLink}</a></p>
           </div>
           <figure className="mt-10">
             <figcaption className="sr-only">{t.rails.figcaption}</figcaption>
-            <BentoGrid className="auto-rows-[13rem] grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            <BentoGrid className="auto-rows-[12rem] grid-cols-1 sm:auto-rows-[10.5rem] sm:grid-cols-2 lg:grid-cols-3">
               {t.rails.steps.map((step, i) => (
                 <BentoCard
                   key={step.name}
@@ -172,6 +171,8 @@ export function App() {
           </div>
         </div>
       </section>
+
+      <NetworkWall />
 
       <div className="border-t border-line">
         <TradeOffs />

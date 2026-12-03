@@ -1,0 +1,21 @@
+{
+  "__typename": "Tweet",
+  "id_str": "2120200364754432397",
+  "text": "1,000 Claude Fable 5.2 agents formalized Fermat's Last Theorem in Lean in 30 hours.",
+  "user": {
+    "name": "Victor Motricala",
+    "screen_name": "VictorMotricala",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/2053128582281531400/H6sLwFSx_normal.jpg"
+  },
+  "photos": [],
+  "video": {
+    "poster": "https://pbs.twimg.com/ext_tw_video_thumb/2120200300304699392/pu/img/5QDijbX2JDzqi9cU.jpg"
+  },
+  "mediaDetails": [
+    {
+      "type": "video",
+      "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/2120200300304699392/pu/img/5QDijbX2JDzqi9cU.jpg",
+      "original_info": { "width": 1080, "height": 1920 }
+    }
+  ]
+}
