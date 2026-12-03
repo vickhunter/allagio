@@ -250,7 +250,7 @@ export const es: Messages = {
     saved: 'Guardado en este navegador.',
     saveFailed: 'No se pudo guardar en este navegador.',
     suggestedNote: 'Aún no está en Allagio. La comisión llega por el programa de afiliados de la empresa.',
-    closestLead: 'Todavía ninguna oferta listada coincide con esta publicación.',
+    closestLead: 'Oferta de ejemplo, no es un listado real',
     slotLabels: {
       after_intro: 'Tras la introducción',
       mid_article: 'A mitad del artículo',

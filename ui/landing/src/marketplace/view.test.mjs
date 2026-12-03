@@ -83,7 +83,7 @@ test('a stranger sees an offer above the fold, the fixed tag, and the maker chec
       assert.doesNotMatch(main, /Victor/)
       const footer = await page.locator('footer').innerText()
       assert.doesNotMatch(footer, /\bpartners?\b/i)
-      assert.match(footer, /Allagio hosts the Open Rails Protocol for deals between agents\. Built in Padova\./)
+      assert.match(footer, /Allagio is the marketing-deals implementation built on open agent rails\. Made in Padova\./)
       const joinedBadge = (await card.locator('span.border-2').innerText()).replace('↗', '').trim()
       assert.equal(joinedBadge, 'Affiliate link on file')
       assert.match(await card.innerText(), /Not open for publisher placement yet\./)

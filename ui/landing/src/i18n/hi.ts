@@ -250,7 +250,7 @@ export const hi: Messages = {
     saved: 'इस ब्राउज़र में सहेजा गया।',
     saveFailed: 'इस ब्राउज़र में सहेजा नहीं जा सका।',
     suggestedNote: 'अभी Allagio पर नहीं। भुगतान कंपनी के अपने एफिलिएट प्रोग्राम से होता है।',
-    closestLead: 'अभी कोई सूचीबद्ध ऑफ़र इस पोस्ट से मेल नहीं खाता।',
+    closestLead: 'उदाहरण ऑफ़र, असली सूची नहीं',
     slotLabels: {
       after_intro: 'परिचय के बाद',
       mid_article: 'लेख के बीच',

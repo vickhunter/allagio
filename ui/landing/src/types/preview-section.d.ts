@@ -55,6 +55,7 @@ declare module '@/home/preview-section.mjs' {
   export const offerSlotLabel: string
   export const sponsoredLabel: string
   export const offerCta: string
+  export const exampleOfferLabel: string
   export const noMatchCopy: string
   export const fallbackBlurbCopy: string
   export const previewIssueCopy: Record<string, ErrorCopy>

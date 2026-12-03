@@ -198,7 +198,7 @@ function GroupsView({ preview, approveHref, statusId, titleLevel }: { preview: P
   )
 }
 
-export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?: 2 | 3; channel?: ShowcaseId; onDrawn?: (tab: ShowcaseId, card: PreviewCard | null) => void }) {
+export function PostPreview({ titleLevel = 3, channel, onDrawn, onPending }: { titleLevel?: 2 | 3; channel?: ShowcaseId; onDrawn?: (tab: ShowcaseId, card: PreviewCard | null) => void; onPending?: (tab: ShowcaseId, pending: boolean) => void }) {
   const source = useSource()
   const { t } = useLocale()
   const id = useId()
@@ -296,20 +296,25 @@ export function PostPreview({ titleLevel = 3, channel, onDrawn }: { titleLevel?:
     resetResult()
     setPhase('loading')
     if (channel) {
-      const result = await requestPreview(value, controller.signal)
-      if (ticket.current !== mine) return
-      const view = previewView(channel, result.status, result.body, t.preview.wire)
-      if (view.kind === 'card' && view.card) {
-        onDrawn?.(channel, view.card)
-        setPhase('ready')
-        return
-      }
-      onDrawn?.(channel, null)
-      setNotice(view.lines)
-      setPhase(view.kind === 'unsupported' ? 'unsupported' : view.kind === 'mismatch' ? 'mismatch' : 'error')
-      if (view.code === 'rate_limited') {
-        setPaused(true)
-        setPauseNonce((n) => n + 1)
+      onPending?.(channel, true)
+      try {
+        const result = await requestPreview(value, controller.signal)
+        if (ticket.current !== mine) return
+        const view = previewView(channel, result.status, result.body, t.preview.wire)
+        if (view.kind === 'card' && view.card) {
+          onDrawn?.(channel, view.card)
+          setPhase('ready')
+          return
+        }
+        onDrawn?.(channel, null)
+        setNotice(view.lines)
+        setPhase(view.kind === 'unsupported' ? 'unsupported' : view.kind === 'mismatch' ? 'mismatch' : 'error')
+        if (view.code === 'rate_limited') {
+          setPaused(true)
+          setPauseNonce((n) => n + 1)
+        }
+      } finally {
+        if (ticket.current === mine) onPending?.(channel, false)
       }
       return
     }
