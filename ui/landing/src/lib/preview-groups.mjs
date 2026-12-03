@@ -4,10 +4,11 @@
 // catalog below is included only when a dev or test flag asks for it.
 
 import { previewErrorCopy, samplePreview } from './preview-map.mjs'
+import { exampleOfferLabel } from '../home/preview-section.mjs'
 
 export const publicLinksNote = "Public links only. Private posts and accounts can't be read."
 export const suggestedNote = "Not on Allagio yet. Payouts go through the company's own affiliate program."
-export const closestLead = 'No listed offer matches this post yet.'
+export const closestLead = exampleOfferLabel
 export const notifyLabel = 'Notify me when a match joins'
 export const notifyStorageKey = 'offer-rails.preview.notify'
 export const notifyLimit = 20

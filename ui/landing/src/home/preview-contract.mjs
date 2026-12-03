@@ -49,6 +49,79 @@ export function proxyImagePath(value) {
   return `${parsed.pathname}${parsed.search}`
 }
 
+function positiveInt(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
+}
+
+function nullableText(value) {
+  if (typeof value !== 'string') return null
+  const text = value.trim()
+  return text || null
+}
+
+// Preview images load only through the same-origin proxy. A stored absolute
+// proxy URL is rewritten to its path so the browser never requests another host.
+export function proxyImageUrl(value) {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw || raw.includes('\\') || raw.includes('..')) return null
+  if (raw.startsWith('/api/preview/img?')) return raw
+  let parsed
+  try { parsed = new URL(raw) } catch { return null }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  if (parsed.username || parsed.password || parsed.port) return null
+  if (parsed.pathname !== '/api/preview/img') return null
+  return `${parsed.pathname}${parsed.search}`
+}
+
+function xStatusUrl(value) {
+  const raw = absoluteHttp(value)
+  if (!raw) return null
+  let parsed
+  try { parsed = new URL(raw) } catch { return null }
+  const host = parsed.hostname.toLowerCase()
+  if (host !== 'x.com' && host !== 'www.x.com' && host !== 'twitter.com' && host !== 'www.twitter.com') return null
+  if (!/^\/[^/]+\/status\/\d+/.test(parsed.pathname)) return null
+  return parsed.toString()
+}
+
+export function parseXCard(body) {
+  const source = body && typeof body === 'object' ? body : {}
+  // card_author is the X card. author stays the display-name string.
+  // A null card_author falls back to that string for the name, with no handle.
+  const cardAuthor = source.card_author && typeof source.card_author === 'object' ? source.card_author : null
+  const name = cardAuthor ? nullableText(cardAuthor.name) : nullableText(source.author)
+  const handleText = cardAuthor ? nullableText(cardAuthor.handle) : null
+  const media = []
+  if (Array.isArray(source.media)) {
+    for (const item of source.media) {
+      if (!item || item.type !== 'image') continue
+      const url = proxyImageUrl(item.url)
+      if (!url) continue
+      media.push({
+        type: 'image',
+        url,
+        width: positiveInt(item.width),
+        height: positiveInt(item.height),
+      })
+      break
+    }
+  }
+  const cardSource = source.card_source === 'syndication' || source.card_source === 'og' || source.card_source === 'none'
+    ? source.card_source
+    : null
+  const postUrl = Object.prototype.hasOwnProperty.call(source, 'post_url')
+    ? xStatusUrl(source.post_url)
+    : xStatusUrl(source.url)
+  return {
+    name,
+    handle: handleText ? handleText.replace(/^@+/, '') : null,
+    avatarUrl: cardAuthor ? proxyImageUrl(cardAuthor.avatar_url) : null,
+    media,
+    postUrl,
+    cardSource,
+  }
+}
+
 export function safeImageUrl(value) {
   const raw = String(value || '').trim()
   if (!raw) return ''
@@ -95,8 +168,26 @@ export function parseOffer(raw) {
   }
 }
 
+const xMonths = 'January|February|March|April|May|June|July|August|September|October|November|December'
+const xAttribution = new RegExp(`(?:\\n+|\\s)[\\u2014\\u2013-]\\s+[^\\n]*?\\(@[A-Za-z0-9_]{1,15}\\)\\s+(?:${xMonths})\\s+\\d{1,2},\\s+\\d{4}\\s*$`)
+const xMediaTail = /\s*(?:https?:\/\/)?(?:pic\.twitter\.com|t\.co)\/[A-Za-z0-9]+\s*$/i
+
+// stripXCardText drops the oEmbed chrome around an X post. The body stays.
+// A t.co that is not the final token stays, because that one is part of the post.
+export function stripXCardText(text) {
+  let value = String(text || '').replace(/\r\n/g, '\n').trim()
+  value = value.replace(xAttribution, '')
+  let previous = ''
+  while (value !== previous) {
+    previous = value
+    value = value.replace(xMediaTail, '').trim()
+  }
+  return value.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export function normalizeCardText(channel, text) {
   const value = String(text || '').trim()
+  if (channel === 'x') return stripXCardText(value)
   if (channel === 'blog' || channel === 'generic') return value.replace(/\s+/g, ' ')
   return value
 }
@@ -123,28 +214,17 @@ export function parsePreviewCard(body) {
   const rawImageUrl = textOf(body.image_url)
   const rawImage = textOf(body.image)
   if ('image_url' in body && 'image' in body && rawImageUrl !== rawImage) return null
-  const cardAuthor = body.card_author && typeof body.card_author === 'object' ? body.card_author : null
-  const authorName = textOf(body.author) || textOf(cardAuthor && cardAuthor.name)
-  const handle = textOf(cardAuthor && cardAuthor.handle).replace(/^@/, '')
-  const avatarUrl = proxyImagePath(cardAuthor && cardAuthor.avatar_url) || safeImageUrl(cardAuthor && cardAuthor.avatar_url)
-  let imageUrl = ''
-  const media = Array.isArray(body.media) ? body.media : []
-  for (const item of media) {
-    if (!item || item.type !== 'image') continue
-    imageUrl = proxyImagePath(item.url) || safeImageUrl(item.url)
-    if (imageUrl) break
-  }
-  if (!imageUrl) imageUrl = proxyImagePath(rawImageUrl) || safeImageUrl(rawImageUrl || rawImage)
+  const x = parseXCard(body)
+  const fallbackImage = safeImageUrl(rawImageUrl || rawImage)
   return {
     channel,
-    author: authorName,
-    handle,
-    avatarUrl,
+    author: textOf(body.author),
     text: textOf(body.text),
     title: textOf(body.title),
-    imageUrl,
+    imageUrl: channel === 'x' && x.media[0] ? x.media[0].url : fallbackImage,
     url,
     offer: parseOffer(body.offer),
+    x,
   }
 }
 
@@ -188,6 +268,7 @@ export function previewView(tab, status, body, wire = previewWireCopy) {
   }
   const lines = []
   if (card.author) lines.push(card.author)
+  if (card.x && card.x.handle) lines.push(`@${card.x.handle}`)
   if (showCardTitle(card.channel, card.title, card.text)) lines.push(card.title)
   const text = normalizeCardText(card.channel, card.text)
   if (text) lines.push(text)

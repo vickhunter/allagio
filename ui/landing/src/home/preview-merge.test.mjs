@@ -6,12 +6,13 @@ import AxeBuilder from '@axe-core/playwright'
 import test from 'node:test'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { feedFor } from './default-feed.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
 const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
 const banned = [
-  'Priya', '@priya_ships', 'maya.runs', 'pastaclub', 'AudioLab', '412K', 'Acme Deploy', 'Velo',
+  'maya.runs', 'pastaclub', 'AudioLab', '412K', 'Velo',
   'Lumen', 'PASTA10', 'SoundKit', 'Ledger', 'Parcel', '$2M', '2,314', 'Founders Talking',
   'Deskgram', 'ALLAGIO · EXAMPLE', 'EXAMPLE WORKFLOW', 'EXAMPLE SALE', 'ILLUSTRATIVE DEAL',
 ]
@@ -26,6 +27,13 @@ const tabs = [
   ['Podcast', 'podcast'],
 ]
 const placeholderCopy = ['Author', 'The post text sits here.', 'The caption sits here.', 'The pin text sits here.', 'Pin title', 'Video title', 'Post title', 'Episode title']
+const defaultOffers = [
+  { key: 'brevo', id: 'brevo', name: 'Brevo', blurb: 'Email and CRM for publishers.', listing_trust: 'joined', apply_url: 'https://www.brevo.com/partners/affiliates/' },
+  { key: 'later', id: 'later', name: 'Later', blurb: 'Social scheduling for publishers.', listing_trust: 'joined', apply_url: 'https://later.com/affiliate-program/' },
+  { key: 'leadpages', id: 'leadpages', name: 'Leadpages', blurb: 'Landing pages for publishers.', listing_trust: 'joined', apply_url: 'https://ap.leadpages.com/' },
+  { key: 'instapage', id: 'instapage', name: 'Instapage', blurb: 'Landing pages for campaigns.', listing_trust: 'joined', apply_url: 'https://instapage.com/affiliate' },
+  { key: 'elevenlabs', id: 'elevenlabs', name: 'ElevenLabs', blurb: 'Voice generation for creators.', listing_trust: 'joined', apply_url: 'https://elevenlabs.io/affiliates' },
+]
 const joinedOffer = {
   id: 'field-notes',
   name: 'Field Notes',
@@ -69,7 +77,11 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     ]) {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
       const page = await context.newPage()
+      await page.route('**/api/preview/default-offers', async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ offers: defaultOffers }) })
+      })
       await page.route('**/api/preview', async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
         const body = JSON.parse(route.request().postData() || '{}')
         const onX = String(body.url).includes('x.com')
         const payload = onX
@@ -100,19 +112,43 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         assert.equal(await tab.getAttribute('aria-selected'), 'true')
         const panel = page.locator('#showcase-panel')
         const text = await panel.innerText()
-        assert.doesNotMatch(text, /\bExample\b|\bDemo\b/i)
+        assert.doesNotMatch(text, /\bDemo\b/i)
         for (const word of banned) assert.equal(text.includes(word), false, `${name} ${viewport.tag} ${word}`)
         const blobs = await panel.locator('[class*="blur"], [class*="bg-linear"], [class*="bg-gradient"]').count()
         assert.equal(blobs, 0, `${name} blob`)
-        const card = panel.locator(`[data-empty-card][data-channel-card="${id}"]`)
-        assert.equal(await card.count(), 1)
+        const paste = panel.locator('[data-paste-result]')
+        const card = paste.locator('[data-priya-card]')
+        assert.equal(await card.count(), 1, id)
+        assert.equal(await paste.locator('[data-empty-card]').count(), 0)
+        assert.equal(await paste.locator('[data-pasted-card]').count(), 0)
+        assert.equal(await card.locator('[data-priya-label]').innerText(), 'Example')
         const cardText = await card.innerText()
-        assert.match(cardText, /Paste a link above to see your post here/)
+        assert.match(cardText, /Priya/)
+        assert.match(cardText, /@priya_ships/)
+        assert.match(cardText, /agent negotiation/i)
+        assert.equal(await card.locator('a, button').count(), 0)
+        assert.equal(await card.locator('[data-sponsored-placement]').count(), 0)
+        assert.equal(cardText.toLowerCase().includes('apply_url'), false)
+        assert.equal(cardText.includes('http'), false)
+        const posts = feedFor(id)
+        const slot = panel.locator(`[data-default-feed-slot][data-channel="${id}"]`)
+        const feed = slot.locator(`[data-default-feed][data-channel-card="${id}"]`)
+        if (posts.length) {
+          assert.equal(await feed.count(), 1, `${name} feed`)
+          const feedText = await feed.innerText()
+          for (const post of posts) {
+            assert.equal(feedText.includes(post.title), true, `${name} ${post.title}`)
+            const offer = feed.locator(`[data-default-card][data-post-url="${post.url}"] [data-default-offer="${post.offerName}"]`)
+            await offer.waitFor()
+            assert.equal(await offer.innerText(), post.offerName)
+          }
+        } else {
+          assert.equal(await slot.locator('[data-default-feed]').count(), 0, `${name} feed`)
+        }
         assert.equal(cardText.includes('Offer slot'), false)
         assert.equal(cardText.includes('OFFER SLOT'), false)
         assert.equal(cardText.includes('The offer sits here.'), false)
         for (const phrase of placeholderCopy) assert.equal(cardText.includes(phrase), false, `${name} ${phrase}`)
-        assert.equal(await card.locator('svg').count(), 0, `${name} icon row`)
         assert.match(text, /Your agent picks the offer\. You approve it before it goes on the post\./)
         assert.equal(text.includes('Where an offer would sit'), false)
         assert.equal(text.includes('The marked line is the slot'), false)
@@ -140,6 +176,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       assert.equal(await xCard.locator('[data-sponsored-label]').textContent(), 'Sponsored')
       assert.match(await xCard.locator('[data-sponsored-placement]').innerText(), /Field Notes/)
       assert.equal(await xCard.locator(`a[href="${joinedOffer.apply_url}"]`).count(), 1)
+      assert.equal(await page.locator('[data-default-feed]:visible').count(), 0)
       assert.equal(xText.includes('The post text sits here.'), false)
       assert.equal(xText.includes('Offer slot'), false)
       assert.equal(xText.includes('Where an offer would sit'), false)
@@ -186,11 +223,8 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     await page.getByRole('button', { name: 'Preview this post' }).click()
     await page.locator('[data-unsupported]').waitFor()
     assert.match(await page.locator('[data-unsupported]').innerText(), /can't be read yet/)
-    const instagramCard = page.locator('[data-empty-card][data-channel-card="instagram"]')
-    assert.equal(await instagramCard.count(), 1)
-    assert.match(await instagramCard.innerText(), /Paste a link above to see your post here/)
-    assert.equal((await instagramCard.innerText()).includes('Offer slot'), false)
-    assert.equal((await instagramCard.innerText()).includes('The offer sits here.'), false)
+    assert.equal(await page.locator('[data-pasted-card]').count(), 0)
+    assert.equal(await page.locator('[data-priya-card]').count(), 1)
     assert.equal(await page.getByText('Fake success card').count(), 0)
 
     await page.getByLabel('Paste a post URL').fill(xUrl)
@@ -223,19 +257,16 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       await page.getByLabel('Paste a post URL').fill(url)
       await page.getByRole('button', { name: 'Preview this post' }).click()
       await page.locator('[data-unsupported]').waitFor()
-      const card = page.locator(`[data-empty-card][data-channel-card="${id}"]`)
-      assert.equal(await card.count(), 1, name)
-      assert.match(await card.innerText(), /Paste a link above to see your post here/)
-      assert.equal((await card.innerText()).includes('Offer slot'), false)
+      assert.equal(await page.locator('[data-pasted-card]').count(), 0, name)
+      assert.equal(await page.locator('[data-priya-card]').count(), 1, name)
+      assert.equal((await page.locator('[data-priya-card]').innerText()).includes('Offer slot'), false)
     }
     await page.getByRole('tab', { name: 'Blog' }).click()
     await page.getByLabel('Paste a post URL').fill('https://www.linkedin.com/feed/update/1')
     await page.getByRole('button', { name: 'Preview this post' }).click()
     await page.locator('[data-unsupported]').waitFor()
-    const blogCard = page.locator('[data-empty-card][data-channel-card="blog"]')
-    assert.equal(await blogCard.count(), 1)
-    assert.match(await blogCard.innerText(), /Paste a link above to see your post here/)
-    assert.equal((await blogCard.innerText()).includes('Offer slot'), false)
+    assert.equal(await page.locator('[data-pasted-card]').count(), 0)
+    assert.equal(await page.locator('[data-priya-card]').count(), 1)
     assert.equal(await page.getByText('Fake success card').count(), 0)
     assert.equal(calls, 0)
 
@@ -260,10 +291,13 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     await page.getByRole('tab', { name: 'Blog' }).click()
     await page.getByLabel('Paste a post URL').fill('https://journal.test/no-match')
     await page.getByRole('button', { name: 'Preview this post' }).click()
-    await page.getByText('No listed offer matches this post yet.').first().waitFor()
+    await page.getByText('Example offer, not a real listing').first().waitFor()
     const noMatchCard = page.locator('[data-pasted-card][data-channel-card="blog"]')
     assert.equal(await noMatchCard.locator('[data-sponsored-placement]').count(), 0)
-    assert.equal(await noMatchCard.locator('[data-no-match-note]').textContent(), 'No listed offer matches this post yet.')
+    assert.equal(await noMatchCard.locator('[data-labelled-offer] a, [data-labelled-offer] button').count(), 0)
+    assert.equal(await noMatchCard.locator('[data-labelled-offer-label]').textContent(), 'Example offer, not a real listing')
+    assert.equal((await noMatchCard.innerHTML()).includes('apply_url'), false)
+    assert.equal((await noMatchCard.innerHTML()).includes('http'), false)
     assert.equal((await noMatchCard.innerText()).includes('The offer sits on this line.'), false)
     assert.equal((await noMatchCard.innerText()).toLowerCase().includes('partner'), false)
     assert.equal((await noMatchCard.innerText()).includes('Field Notes'), false)

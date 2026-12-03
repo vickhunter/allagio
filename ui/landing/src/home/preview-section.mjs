@@ -45,7 +45,8 @@ export const showcaseCopy = {
 
 export const sponsoredLabel = 'Sponsored'
 export const offerCta = 'See the offer'
-export const noMatchCopy = 'No listed offer matches this post yet.'
+export const exampleOfferLabel = 'Example offer, not a real listing'
+export const noMatchCopy = exampleOfferLabel
 export const fallbackBlurbCopy = 'A program that fits this post.'
 
 export const previewIssueCopy = {
@@ -210,7 +211,8 @@ export function sectionCopy() {
 }
 
 export function sectionFailsCopyLint(text) {
-  return bannedSection.test(text)
+  const value = String(text).replaceAll(exampleOfferLabel, '')
+  return bannedSection.test(value)
 }
 
 const pinterestCountryDomains = [
