@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
 // Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Agents find and close deals autonomously.';
+const approvedH1 = 'Marketing deals, closed by agents.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
@@ -38,7 +38,7 @@ async function assertHydratedHome(page) {
     await assertApprovedHeading(page);
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav).toBeVisible();
-    for (const name of ['Makers', 'Publishers', 'Use cases', 'Protocol']) {
+    for (const name of ['Makers', 'Publishers', 'Use cases', 'ORP deep dive']) {
         await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect(page.getByRole('banner').getByRole('link', { name: 'Set up your agent', exact: true })).toHaveAttribute('href', '/landing-v9/agents/');
@@ -49,7 +49,7 @@ async function assertHydratedHome(page) {
     const approvals = page.getByRole('region', { name: 'You choose what needs approval' });
     await expect(approvals.getByRole('link', { name: 'Read the approval rules' })).toHaveAttribute('href', '/you/#approvals');
     await expect(page.getByRole('region', { name: 'Skip repeated signups and cold outreach' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'How a sponsored placement works', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'From offer to receipt in four steps', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Fees, privacy, and reversals', exact: true })).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'Setup details' })).toBeVisible();
     await expect(page.locator('details a[href="/llms.txt"]')).toHaveCount(1);
@@ -74,7 +74,7 @@ async function assertStaticHome(page) {
     await expect(page.locator('#publishers')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Give your agent the setup prompt', exact: true })).toBeVisible();
     await expect(page.getByText('Setup is manual. You send the bearer yourself. This page does not issue a token.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'How a sponsored placement works', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'From offer to receipt in four steps', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'You choose what needs approval', exact: true })).toBeVisible();
 }
 async function assertWorkspaceChrome(page) {

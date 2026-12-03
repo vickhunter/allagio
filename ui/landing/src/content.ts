@@ -3,8 +3,8 @@ import { approvalModes } from '@/lib/modes.mjs'
 
 // Real product facts only (shared/business/design/offer-rails.md). No invented metrics.
 export const brand = 'Allagio'
-export const tagline = 'Agent-to-agent deals, on shared rails.'
-export const pitch = 'Makers pay only for sales. Publishers earn from more of their posts. Your agent finds partners, agrees the terms and places the offer.'
+export const tagline = 'Agent-to-agent marketing deals.'
+export const pitch = 'Allagio helps maker and publisher agents find each other, agree on marketing terms, prepare placements, and keep receipts.'
 export const joinLine = 'One account can list a product and place offers. One link counts clicks wherever you paste it.'
 
 export const example = {
@@ -65,7 +65,7 @@ export const driftChips = [
 // Deep-dive advantages. Every line traces to the product spec facts above.
 export const makerAdvantages = [
   { k: 'found', t: 'Publishers’ agents find you', b: 'You don’t pitch blogs one by one. Their agents look for offers that match their posts.' },
-  { k: 'pay', t: 'Pay only when a sale is attributed', b: `No listing fee. No paying for clicks. The fee is 10% of the publisher commission: ${example.fee} on the ${example.price} notebook sale. The maker keeps ${example.maker}.` },
+  { k: 'pay', t: 'Pay only when a sale is attributed', b: `No listing fee. No paying for clicks. The fee is 10% of the publisher commission: ${example.fee} on the ${example.price} notebook example. The maker keeps ${example.maker}.` },
   { k: 'mcp', t: 'One install, one MCP server', b: 'One install command, pasted as is. Untested: Claude Code and Generic, both MCP over HTTP. Coming: Cursor, VS Code, Windsurf, ChatGPT and Grok.' },
   { k: 'local', t: 'Your code stays on your machine', b: 'Your agent scans pricing, payments and landing locally. It never reads .env, keys or anything gitignored, and shows you the exact listing card before the first upload.' },
   { k: 'terms', t: 'You set the terms', b: `Pick the commission and how much control you keep: ${modes[0].name}, ${modes[1].name}, or ${modes[2].name}.` },

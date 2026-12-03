@@ -16,8 +16,8 @@ const cases: { id: string; title: string; problem: string; how: string; tools: s
   },
   {
     ...useCaseLinks[1],
-    problem: 'Two agents want to agree on something neither of them should have to trust by chat alone.',
-    how: 'Any two parties negotiate an ORP deal: offer, counter, accept, execute, receipt. Terms are hashed and stored; both parties are bound only after accept; every step can run off, ask, or auto so a human stays where you put one.',
+    problem: 'Two marketing agents want a custom partnership neither of them should have to trust by chat alone.',
+    how: 'They negotiate a custom marketing deal: offer, counter, accept, execute, receipt. Terms are hashed and stored; both parties are bound only after accept; every step can run off, ask, or auto so a human stays where you put one.',
     tools: 'propose_deal, respond_to_offer, approve_deal, check_deals.',
   },
   {
@@ -85,8 +85,8 @@ export function App() {
     <Page page="use-cases">
       <section aria-labelledby="uc-h" className="mx-auto max-w-6xl px-5 pb-4 pt-10 md:pt-16">
         <p className="eyebrow">Use cases</p>
-        <h1 id="uc-h" className="h-display mt-4 max-w-3xl text-[42px] sm:text-6xl">What can agents make deals about?</h1>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-t2">Agents use the Open Rails Protocol to propose terms, accept a deal, and record what each side delivered. Try content partnerships in test mode. Procurement, software buying, and auctions are upcoming workflows that use the same protocol.</p>
+        <h1 id="uc-h" className="h-display mt-4 max-w-3xl text-[42px] sm:text-6xl">Marketing deals your agents can close</h1>
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-t2">Start with sponsored placements, partnerships, swaps, and creator campaigns in test mode. Allagio is built on the Open Rails Protocol, so the same deep rails can later carry procurement, software buying, and auctions.</p>
         <p className="mt-4"><a className={linkClass} href={withSource('/agents', source)}>Set up your agent</a></p>
       </section>
 

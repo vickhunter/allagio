@@ -8,6 +8,7 @@ export const previewSectionCopy = {
   heading: 'Preview a sponsored placement',
   lead: 'Paste a public post link to see it as your readers will.',
   disclosure: 'This is a preview. Allagio is in test mode and moves no money.',
+  tryLabel: 'Check a public post',
 }
 
 const emptyMock = {
@@ -137,6 +138,7 @@ export function buildPreviewSectionCopy(overrides = {}) {
     heading: copyValue(overrides, 'heading', previewSectionCopy.heading),
     lead: copyValue(overrides, 'lead', previewSectionCopy.lead),
     disclosure: copyValue(overrides, 'disclosure', previewSectionCopy.disclosure),
+    tryLabel: copyValue(overrides, 'tryLabel', previewSectionCopy.tryLabel),
   }
 }
 

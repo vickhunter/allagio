@@ -92,6 +92,11 @@ export function PlatformShowcase() {
           )
         })}
       </div>
+      <div className="mt-8 flex items-center gap-4">
+        <span className="h-px flex-1 bg-line" aria-hidden="true" />
+        <span className="text-[13px] font-semibold uppercase tracking-[0.12em] text-t2">{t.previewSection.tryLabel}</span>
+        <span className="h-px flex-1 bg-line" aria-hidden="true" />
+      </div>
       <div className="mt-5">
         <PostPreview channel={platform.id} onDrawn={onDrawn} />
       </div>

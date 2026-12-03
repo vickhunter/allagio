@@ -58,6 +58,7 @@ body{margin:0;font-weight:500}
 ::selection{background:rgb(var(--rgb-setup-soft))}
 :focus-visible{outline:2px solid rgb(var(--rgb-setup));outline-offset:3px;border-radius:6px}
 .h-display{font-family:var(--font-display);font-weight:700;letter-spacing:-.035em;line-height:1.02}
+
 .editorial-title:lang(en),.editorial-title:lang(es),.editorial-title:lang(fr){
   font-family:"Instrument Serif",Georgia,serif;
   font-weight:400;

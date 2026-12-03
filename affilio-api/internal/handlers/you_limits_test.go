@@ -244,7 +244,7 @@ func assertYouLimitsPage(t *testing.T, label string, rec *httptest.ResponseRecor
 		"Approve anything that passes the checks",
 		"Only you can turn this on. Until automatic checks are available, it still waits for a person.",
 		"Sign in to manage approvals",
-		"Wording shown for reference. Not a live agreement.",
+		"Example wording. Not a live agreement.",
 		"Give your agent the join line",
 	} {
 		if !strings.Contains(body, needle) {

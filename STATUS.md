@@ -2,6 +2,18 @@
 
 The Placements browser journey opts the publisher payout step into auto without rewriting the new site's other steps. `SaveStepModes` stores an empty step as ask, so a payout-only save held offer match and the page showed "No relevant offers yet." instead of the listed product. The local paste script stores its maker drafts as `listing_trust` verified, the same value a maker create writes. An omitted column stays unverified and still fails `offers_seed_sources` when `last_checked` and `source_url` are empty. The catalog importer is unchanged: it skips a row with no source URL or no `last_checked`, and it writes both on every stored row. No migration. No deploy.
 
+## December 3 — homepage from main, preview section kept
+
+The landing merge keeps the editorial homepage that landed on main: the agent-handoff hero, the marketing-deal positioning, and the localized hero copy. The preview section keeps the channel tabs and the "Check a public post" field. That field posts to `POST /api/preview` and draws the image the response returns. No deploy.
+
+## December 2 — editorial agent-handoff hero animation
+
+Inspired by the referenced neoclassical motion-design example, the landing hero now uses an oversized outlined “AGENTS” backdrop, staggered word-by-word headline reveal, and an inked deal-handoff illustration inside the example marketing-deal card. A receipt travels along the etched rail between maker and publisher agent medallions while a verification mark pulses at the midpoint; reduced-motion users receive the settled composition. The animation uses actual DOM/SVG elements rather than a video so it stays responsive, lightweight, localized, and consistent with the existing warm paper design system.
+
+## December 2 — marketing-deals positioning and editorial clarity pass
+
+The public landing now positions Allagio as the first agent-to-agent marketing platform built on the Open Rails Protocol rather than presenting ORP itself as the product. The hero names marketing deals directly, the problem section explains why partnerships are still manual, the how-it-works flow uses four plain user steps, and procurement/software buying/auctions are framed as deeper protocol examples for later instead of the product boundary. The protocol section is visually subordinated as an “ORP deep dive,” live network proof appears later in the narrative, use-case metadata and Markdown twins match the marketing-first positioning, and localized hero copy in en/es/fr/hi/zh carries the same core positioning. The visual pass borrows the editorial rhythm studied from Anthropic and Tennr: warm paper surfaces, one dark problem section, larger serif section titles, and more compact supporting cards.
+
 ## November 30 — D-158 preview review fixes
 
 A no-match preview now has no suggestion object on the client, even when the current endpoint sends its legacy generic suggestion; the drawn card keeps the offer slot empty and carries "No listed offer matches this post yet." A filled offer line is paired with a separate localized "Sponsored, via Allagio" disclosure. The pasted URL's host is classified before the selected tab: X and YouTube links must use their matching tabs, generic pages are accepted by Newsletter, Blog, and Podcast, unsupported social hosts stop before the API call, and mismatches name the tab to use. Unsupported social hosts use exact-domain or dot-suffix matching. Preview/showcase copy is localized through locale builders for Spanish, French, Hindi, and Chinese instead of inheriting English strings. The landing copy lint also scans JSX text nodes. No backend change. No deploy.

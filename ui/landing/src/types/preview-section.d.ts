@@ -22,6 +22,7 @@ declare module '@/home/preview-section.mjs' {
     heading: string
     lead: string
     disclosure: string
+    tryLabel: string
   }
   type PreviewWireCopy = {
     sponsored: string

@@ -158,6 +158,7 @@ export interface Messages {
     heading: string
     lead: string
     disclosure: string
+    tryLabel: string
   }
   network: {
     kicker: string

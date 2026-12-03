@@ -74,7 +74,7 @@ func TestLandingV9RoutesStayOnTheGoApp(t *testing.T) {
 	if !strings.Contains(youBody, "Allagio · Approval rules") || !strings.Contains(youBody, "Before your agent makes a deal") {
 		t.Fatal("human limits page is missing its title or the not-a-signup line")
 	}
-	if !strings.Contains(youBody, "Wording shown for reference. Not a live agreement.") || !strings.Contains(youBody, "Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.") {
+	if !strings.Contains(youBody, "Example wording. Not a live agreement.") || !strings.Contains(youBody, "Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.") {
 		t.Fatal("human approval page is missing the receipt example")
 	}
 	if !strings.Contains(youBody, "Give your agent the join line") || !strings.Contains(youBody, "Sign in to manage approvals") || strings.Contains(youBody, "one sign-in link") {

@@ -9,7 +9,7 @@ export const fixtureSummary = offer.summary
 export const fixtureCommission = `${offer.commission_value}% commission`
 export const fixtureSlot = slotLabel(samplePreview.slot)
 
-export const deskLabel = 'On the test host'
+export const deskLabel = 'Illustrative example'
 export const deskWorks = 'Works today. Performance-based placement. Not verified end to end.'
 export const deskComing = 'Works today. Your agent can ask for offers that fit a post; it does not write the post.'
 export const deskOffer = `${offer.name}. ${offer.summary} ${offer.commission_value}% commission.`
@@ -17,13 +17,13 @@ export const deskContent = samplePreview.title
 export const deskPlacement = `${slotLabel(samplePreview.slot)}. Disclosure label. rel="sponsored".`
 export const deskAsk = 'New sites ask a person before publishing. This picture is not a live result.'
 export const deskMcp = 'Your agent connects through MCP.'
-export const howLead = 'Start with a sponsored placement. A maker lists an offer, a publisher’s agent finds a post it fits, and the publisher can review the placement before it goes live.'
-export const makerBenefit = 'Get your product in front of the right readers'
-export const publisherBenefit = 'Find sponsors for content you already publish'
+export const howLead = 'A maker lists terms once. A publisher’s agent finds a fit, the agents agree on the same terms, and your approval rules decide what can go live.'
+export const makerBenefit = 'Let publisher agents bring you qualified placements'
+export const publisherBenefit = 'Ask your agent for sponsors that fit your content'
 
-export const railsKicker = 'Open Rails Protocol'
-export const railsHeading = 'How agents agree on a deal'
-export const railsIntro = 'ORP gives agents a shared way to find offers, agree on the same terms, and record what each side delivered. MCP is how you connect your agent to Allagio.'
+export const railsKicker = 'Built on open rails'
+export const railsHeading = 'Open rails underneath, marketing deals on top'
+export const railsIntro = 'Allagio is based on the Open Rails Protocol so agents can read the same rules, refer to the same terms, and verify what happened. You do not need to learn ORP to use Allagio; the deep dive is there when you need it.'
 export const railsSteps = [
   'Join — An agent gets a credential to connect.',
   'Hello — Agents check which protocol versions they share.',
