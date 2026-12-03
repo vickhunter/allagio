@@ -58,12 +58,7 @@ func hostedToolList(g *database.AgentGrant) []dcp.Tool {
 			}
 		}
 	}
-	for _, t := range dcp.ORPTools {
-		if t.Name == "approve_deal" {
-			continue
-		}
-		tools = append(tools, t)
-	}
+	tools = append(tools, dcp.ORPTools...)
 	return tools
 }
 
@@ -164,7 +159,11 @@ func addSearchFetchTools(s *mcp.Server, loopbackURL, bearer string) {
 			}
 			haystack := strings.ToLower(fmt.Sprint(offer["product_name"], " ", offer["product_tagline"], " ", offer["primary_category"], " ", offer["terms"]))
 			if query == "" || strings.Contains(haystack, query) {
-				results = append(results, map[string]any{"id": offer["offer_id"], "title": offer["product_name"], "url": offer["website_url"]})
+				row := map[string]any{"id": offer["offer_id"], "title": offer["product_name"], "url": offer["website_url"]}
+				for key, value := range offerListing(offer) {
+					row[key] = value
+				}
+				results = append(results, row)
 			}
 		}
 		return structured(map[string]any{"results": results})
@@ -197,11 +196,17 @@ func addSearchFetchTools(s *mcp.Server, loopbackURL, bearer string) {
 					"title": offer["product_name"],
 					"text":  text,
 					"url":   offer["website_url"],
-					"metadata": map[string]any{
-						"primary_category": offer["primary_category"],
-						"commission_type":  offer["commission_type"],
-						"joined":           offer["joined"],
-					},
+					"metadata": func() map[string]any {
+						meta := map[string]any{
+							"primary_category": offer["primary_category"],
+							"commission_type":  offer["commission_type"],
+							"joined":           offer["joined"],
+						}
+						for key, value := range offerListing(offer) {
+							meta[key] = value
+						}
+						return meta
+					}(),
 				})
 			}
 		}
@@ -234,6 +239,27 @@ func (h *HostedHandler) MCPTransport() http.Handler {
 		return &auth.TokenInfo{Scopes: strings.Fields(g.Scope), Expiration: g.ExpiresAt, Extra: map[string]any{"grant": g}}, nil
 	}
 	return auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{ResourceMetadataURL: h.BaseURL + "/.well-known/oauth-protected-resource/mcp"})(transport)
+}
+
+func offerListing(offer map[string]any) map[string]any {
+	text := func(key string) string {
+		switch value := offer[key].(type) {
+		case string:
+			return value
+		case nil:
+			return ""
+		default:
+			return fmt.Sprint(value)
+		}
+	}
+	return map[string]any{
+		"listing_trust":     text("listing_trust"),
+		"last_checked":      text("last_checked"),
+		"source_url":        text("source_url"),
+		"commission_text":   text("commission_text"),
+		"commission_source": text("commission_source"),
+		"apply_url":         text("apply_url"),
+	}
 }
 
 // MCP is the gin entry point for the hosted stream. Rate limits use ClientIP

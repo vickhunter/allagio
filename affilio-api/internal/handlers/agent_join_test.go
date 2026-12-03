@@ -635,7 +635,12 @@ func TestJoinBearerFreshOwnerPlacementIsNotApproved(t *testing.T) {
 	}
 	got, gotBody := postJSON(t, r, http.MethodGet, "/v1/step-modes", nil, bearerHeader(token))
 	modes := modeMap(t, gotBody)
-	if got.Code != http.StatusOK || modes["placement_publish"] != "ask" || modes["site_signup"] != "auto" || modes["offer_match"] != "auto" || modes["link_change"] != "auto" || modes["payout"] != "ask" {
+	for _, step := range []string{"site_signup", "offer_match", "placement_publish", "link_change", "payout", "share", "revoke"} {
+		if modes[step] != "ask" {
+			t.Fatalf("fresh %s: %d %s", step, got.Code, got.Body.String())
+		}
+	}
+	if got.Code != http.StatusOK {
 		t.Fatalf("fresh modes: %d %s", got.Code, got.Body.String())
 	}
 
@@ -809,7 +814,7 @@ func TestLLMsNamesORPTestDeal(t *testing.T) {
 		"POST /orp/join",
 		"{origin}/orp/proof/<deal>",
 		"hello then discover then a directed offer (to) then accept by the second party then activate then execute then proof",
-		`{"id":"place","by":"acceptor","action":"place","destination":"https://example.com/notes","proof":["proof_url"]}`,
+		`{"id":"place","by":"acceptor","action":"place","destination":"https://notes.test/pocket","proof":["proof_url"]}`,
 		"obligation is the id from step 3",
 		"The acceptor is the second party",
 		"HTTP 403 forbidden",

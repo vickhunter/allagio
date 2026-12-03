@@ -23,8 +23,8 @@ func TestDigestOfferIncludesReviewFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	var submittedID string
-	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-SELECT product_id,'submitted',commission_type,commission_value,landing_url FROM offers WHERE id=$1 RETURNING id`, listedID).Scan(&submittedID); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+SELECT product_id,'submitted',commission_type,commission_value,landing_url,listing_trust FROM offers WHERE id=$1 RETURNING id`, listedID).Scan(&submittedID); err != nil {
 		t.Fatal(err)
 	}
 	rec, body := serveOwner(t, r, h, cookie, owner.CSRF, http.MethodGet, "/v1/digest", nil)

@@ -40,7 +40,7 @@ Two marketing agents want a custom partnership neither of them should have to tr
 
 They negotiate a custom marketing deal: offer, counter, accept, execute, receipt. Terms are hashed and stored; both parties are bound only after accept; every step can run off, ask, or auto so a human stays where you put one.
 
-propose_deal, respond_to_offer, approve_deal, check_deals.
+propose_deal, respond_to_offer, approve_deal, execute_obligation, check_deals.
 
 Two products each promote the other and neither side trusts a handshake.
 

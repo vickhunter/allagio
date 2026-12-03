@@ -103,7 +103,7 @@ function Examples({ title, rows }: { title: string; rows: { name: string; json: 
   return (
     <section className="mt-10">
       <h2 className="h-display text-2xl">{title}</h2>
-      {rows.length === 0 ? <p className="mt-3 text-[16px] leading-7 text-t2">No example file is attached to this schema.</p> : null}
+      {rows.length === 0 ? <p className="mt-3 text-[16px] leading-7 text-t2">No walkthrough file is attached to this schema.</p> : null}
       {rows.map((row) => (
         <div key={row.name}>
           {row.why ? <p className="mt-4 text-[16px] leading-7 text-t2">{row.why}</p> : null}

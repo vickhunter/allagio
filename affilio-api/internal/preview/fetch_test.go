@@ -500,7 +500,7 @@ func TestFetchXPostFixtureYouTubeAndUnreadablePages(t *testing.T) {
 				t.Errorf("youtube format = %q", r.URL.Query().Get("format"))
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","author_name":"Rick Astley","html":"<iframe></iframe>"}`)
+			_, _ = io.WriteString(w, `{"title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","author_name":"Rick Astley","thumbnail_url":"https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg","html":"<iframe></iframe>"}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -516,14 +516,17 @@ func TestFetchXPostFixtureYouTubeAndUnreadablePages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Title != "just setting up my twttr" || !strings.Contains(got.Text, "just setting up my twttr") {
+	if got.Title != "just setting up my twttr" || !strings.Contains(got.Text, "just setting up my twttr") || got.Image != "https://pbs.twimg.com/media/example.jpg" || got.Channel != "x" {
 		t.Fatalf("x post = %+v", got)
 	}
 	if strings.Contains(got.Text, "widgets.js") {
 		t.Fatalf("x post kept the widget script: %q", got.Text)
 	}
-	if len(dialed) != 2 || !strings.HasSuffix(dialed[0], ":443") {
-		t.Fatalf("x dialed %v", dialed)
+	// Two dials follow the oEmbed redirect. The next two are the card:
+	// syndication 404s on this fixture, then the post page 404s, so the
+	// card source is none and the oEmbed image stays.
+	if len(dialed) != 4 || !strings.HasSuffix(dialed[0], ":443") || got.Card.Source != cardSourceNone {
+		t.Fatalf("x dialed %v card %q", dialed, got.Card.Source)
 	}
 
 	dialed = nil
@@ -536,7 +539,7 @@ func TestFetchXPostFixtureYouTubeAndUnreadablePages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if video.Title != "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)" || !strings.Contains(video.Text, "Rick Astley") {
+	if video.Title != "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)" || !strings.Contains(video.Text, "Rick Astley") || video.Channel != "youtube" || video.Image != "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" {
 		t.Fatalf("youtube = %+v", video)
 	}
 
@@ -653,6 +656,121 @@ func TestFetchXPostFixtureYouTubeAndUnreadablePages(t *testing.T) {
 	bare, err := plain.Fetch(context.Background(), "http://preview.example/bare")
 	if err != nil || !strings.Contains(bare.Text, "InboxPilot email inbox") || !strings.Contains(bare.Text, "A short public note.") {
 		t.Fatalf("title was dropped from the match text: %v %+v", err, bare)
+	}
+}
+
+func TestUnsupportedChannelsAreNotFetched(t *testing.T) {
+	f := Fetcher{
+		LookupIP: func(context.Context, string) ([]net.IP, error) {
+			t.Fatal("unsupported host was resolved")
+			return nil, errors.New("resolved")
+		},
+		DialContext: func(context.Context, string, string) (net.Conn, error) {
+			t.Fatal("unsupported host was dialed")
+			return nil, errors.New("dialed")
+		},
+	}
+	cases := []struct {
+		raw     string
+		channel string
+	}{
+		{"https://instagram.com/p/abc", "instagram"},
+		{"https://www.instagram.com/p/abc", "instagram"},
+		{"https://m.instagram.com/reel/abc", "instagram"},
+		{"https://www.linkedin.com/posts/abc", "linkedin"},
+		{"https://lnkd.in/abc", "linkedin"},
+		{"https://m.linkedin.com/in/abc", "linkedin"},
+		{"https://www.pinterest.com/pin/1", "pinterest"},
+		{"https://pin.it/abc", "pinterest"},
+		{"https://www.pinterest.co.uk/pin/1", "pinterest"},
+		{"https://www.tiktok.com/@a/video/1", "tiktok"},
+		{"https://vm.tiktok.com/abc", "tiktok"},
+		{"https://m.tiktok.com/@a", "tiktok"},
+	}
+	for _, tc := range cases {
+		_, err := f.Fetch(context.Background(), tc.raw)
+		var unsupported *ChannelError
+		if !errors.As(err, &unsupported) || unsupported.Channel != tc.channel {
+			t.Fatalf("%s: %v", tc.raw, err)
+		}
+	}
+	lookalike := Fetcher{LookupIP: func(context.Context, string) ([]net.IP, error) {
+		return nil, errors.New("nxdomain")
+	}}
+	if _, err := lookalike.Fetch(context.Background(), "https://notinstagram.com/p/abc"); errors.Is(err, ErrUnsupported) {
+		t.Fatal("lookalike host was treated as instagram")
+	}
+	if _, err := lookalike.Fetch(context.Background(), "https://pinterest.com.evil.com/pin/1"); errors.Is(err, ErrUnsupported) {
+		t.Fatal("lookalike host was treated as pinterest")
+	}
+}
+
+func TestPreviewCacheReusesAPublicPage(t *testing.T) {
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, `<html><head><meta property="og:image" content="https://cdn.example/cover.jpg"></head><body><main><p>Cached public note.</p></main></body></html>`)
+	}))
+	t.Cleanup(page.Close)
+	var lookups int
+	f := Fetcher{
+		UseCache: true,
+		LookupIP: func(context.Context, string) ([]net.IP, error) {
+			lookups++
+			return []net.IP{net.ParseIP("203.0.113.10")}, nil
+		},
+		DialContext: dialPage(page, new([]string)),
+	}
+	first, err := f.Fetch(context.Background(), "http://cache.example/note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.Fetch(context.Background(), "http://cache.example/note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lookups != 1 || first.Text != second.Text || first.Image != "https://cdn.example/cover.jpg" {
+		t.Fatalf("lookups %d first %+v second %+v", lookups, first, second)
+	}
+}
+
+func TestPublicImageDropsUnsafeTargets(t *testing.T) {
+	drop := []string{
+		"http://127.0.0.1/secret.png",
+		"http://2130706433/secret.png",         // decimal 127.0.0.1
+		"http://0x7f000001/secret.png",         // hex 127.0.0.1
+		"http://0177.0.0.1/secret.png",         // octal 127.0.0.1
+		"http://127.0.0.1./secret.png",         // trailing-dot IPv4
+		"http://[::1]/secret.png",              // loopback IPv6
+		"http://[::ffff:127.0.0.1]/secret.png", // IPv4-mapped IPv6
+		"http://192.168.1.20/secret.png",       // public-lookup literal IPs are all dropped
+		"http://203.0.113.9/secret.png",
+		"data:image/gif;base64,aaaa",
+		"ftp://cdn.example/cover.jpg",
+		"https://user@cdn.example/cover.jpg",
+		"https://user:pass@cdn.example/cover.jpg",
+		"https://cdn.example:444/cover.jpg",
+		"http://cdn.example:8080/cover.jpg",
+		"https://localhost/cover.jpg",
+		"https://app.localhost/cover.jpg",
+		"https://printer.local/cover.jpg",
+		"https://service.internal/cover.jpg",
+	}
+	for _, raw := range drop {
+		if got := publicImageURL(raw); got != "" {
+			t.Errorf("publicImageURL(%q) = %q, want empty", raw, got)
+		}
+	}
+	keep := map[string]string{
+		"https://cdn.example/cover.jpg":          "https://cdn.example/cover.jpg",
+		"https://CDN.EXAMPLE./cover.jpg":         "https://cdn.example/cover.jpg",
+		"http://cdn.example:80/cover.jpg":        "http://cdn.example:80/cover.jpg",
+		"https://cdn.example:443/cover.jpg":      "https://cdn.example:443/cover.jpg",
+		"https://images.example/a%20b/cover.jpg": "https://images.example/a%20b/cover.jpg",
+	}
+	for raw, want := range keep {
+		if got := publicImageURL(raw); got != want {
+			t.Errorf("publicImageURL(%q) = %q, want %q", raw, got, want)
+		}
 	}
 }
 

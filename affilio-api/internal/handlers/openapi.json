@@ -4720,69 +4720,157 @@
         "tags": [
           "Tracking"
         ],
-        "summary": "Preview where an offer would sit on a public post URL",
+        "summary": "Read a public post URL into one preview card",
         "responses": {
           "200": {
-            "description": "Preview: title, author, excerpt, page image, suggested placement",
+            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. An x post also returns card_author (name, handle, avatar_url, each nullable), media (image objects whose url is GET /api/preview/img, width and height nullable, empty when there is no image), post_url (canonical https://x.com/<handle>/status/<id>, or null), and card_source (syndication, og, or none). avatar_url is the same proxy. A syndication or page-source failure leaves card_author and post_url null, media empty, and card_source none, and the status stays 200.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "title": {
-                      "type": "string"
+                    "channel": {
+                      "type": "string",
+                      "enum": [
+                        "x",
+                        "blog",
+                        "youtube",
+                        "generic"
+                      ]
                     },
                     "author": {
                       "type": "string"
                     },
-                    "excerpt": {
-                      "type": "string"
+                    "text": {
+                      "type": "string",
+                      "description": "For a blog, og:description, otherwise the meta description, otherwise the first article paragraph. Whitespace-normalized and capped at about 280 characters. Other channels keep the fetched text."
+                    },
+                    "image_url": {
+                      "type": "string",
+                      "description": "Absolute http(s) image, or empty"
                     },
                     "image": {
                       "type": "string",
-                      "format": "uri",
-                      "description": "og:image / twitter:image or oEmbed thumbnail, absolute http(s) only"
+                      "description": "Same value as image_url"
+                    },
+                    "url": {
+                      "type": "string"
                     },
                     "demo": {
-                      "type": "boolean",
-                      "description": "Always true — previews are examples, never live placements"
+                      "type": "boolean"
+                    },
+                    "title": {
+                      "type": "string"
                     },
                     "offer": {
                       "type": "object",
-                      "description": "Best-matching offer card",
-                      "nullable": true
-                    },
-                    "offers": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
+                      "nullable": true,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "blurb": {
+                          "type": "string"
+                        },
+                        "listing_trust": {
+                          "type": "string"
+                        },
+                        "apply_url": {
+                          "type": "string"
+                        }
                       }
                     },
-                    "slot": {
-                      "type": "string",
-                      "nullable": true
+                    "card_author": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "Present for channel x. Null when the card source fails.",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "handle": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "avatar_url": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Same-origin GET /api/preview/img URL, or null"
+                        }
+                      }
                     },
-                    "suggestion": {
-                      "type": "object"
+                    "media": {
+                      "type": "array",
+                      "description": "Present for channel x. Empty when the post has no image.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "image"
+                            ]
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "Same-origin GET /api/preview/img URL"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "height": {
+                            "type": "integer",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "post_url": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Canonical https://x.com/<handle>/status/<id> for channel x, or null"
+                    },
+                    "card_source": {
+                      "type": "string",
+                      "enum": [
+                        "syndication",
+                        "og",
+                        "none"
+                      ],
+                      "description": "Present for channel x. none when syndication and the post page both fail."
                     }
                   },
                   "required": [
-                    "title",
+                    "channel",
+                    "author",
+                    "text",
+                    "image_url",
+                    "image",
+                    "url",
                     "demo",
-                    "suggestion"
+                    "title",
+                    "offer"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "{error}"
+            "description": "{\"code\":\"invalid_url\"|\"blocked_url\",\"error\":\"...\"}"
           },
-          "404": {
-            "description": "Unreadable"
+          "422": {
+            "description": "{\"code\":\"unreadable\"|\"channel_unsupported\",\"error\":\"...\",\"channel?\":\"instagram|linkedin|pinterest|tiktok\"}"
           },
           "429": {
-            "description": "Rate limited"
+            "description": "{\"code\":\"rate_limited\",\"error\":\"too many previews\"}"
+          },
+          "500": {
+            "description": "{\"code\":\"preview_failed\",\"error\":\"preview failed\"}"
           }
         },
         "requestBody": {
@@ -4805,6 +4893,121 @@
                 "url": "https://blog.example.com/my-post"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/preview/default-offers": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Joined programs for the proposed default preview feed",
+        "responses": {
+          "200": {
+            "description": "offers is a list of joined catalog rows for the curated post map. Each row is key, id, name, blurb, listing_trust, and apply_url. apply_url is the stored public program page with tracking query keys removed. A program that is not joined is omitted. pairings is the same map: each row is the post url and the offer key. Paste uses that map before a lexical match.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "blurb": {
+                            "type": "string"
+                          },
+                          "listing_trust": {
+                            "type": "string"
+                          },
+                          "apply_url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "id",
+                          "name",
+                          "blurb",
+                          "listing_trust",
+                          "apply_url"
+                        ]
+                      }
+                    },
+                    "pairings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": { "type": "string" },
+                          "key": { "type": "string" }
+                        },
+                        "required": ["url", "key"]
+                      }
+                    }
+                  },
+                  "required": [
+                    "offers",
+                    "pairings"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "{\"code\":\"preview_failed\",\"error\":\"preview failed\"}"
+          }
+        }
+      }
+    },
+    "/api/preview/img": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Proxy one allowlisted X image for a preview card",
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Encoded https URL. The host must be exactly pbs.twimg.com or abs.twimg.com."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "image/* bytes, at most 2 MiB. SVG is refused. Successful responses are cached.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "{\"code\":\"image_host\"|\"blocked_url\",\"error\":\"...\"}. image_host is any host outside the allowlist, including http, a redirect off the allowlist, and a lookalike host."
+          },
+          "404": {
+            "description": "{\"code\":\"image_unavailable\",\"error\":\"that image could not be read\"}"
+          },
+          "429": {
+            "description": "{\"code\":\"rate_limited\",\"error\":\"too many previews\"}"
           }
         }
       }

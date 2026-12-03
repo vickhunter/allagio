@@ -153,8 +153,8 @@ VALUES ($1,$2,'https://inboxpilot.example.com','saas', NULLIF($3,''), $4, 'email
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id, status, commission_type, commission_value, commission_currency, landing_url, refund_window_days)
-VALUES ($1,'listed',$2,30,$3,'https://inboxpilot.example.com',30) RETURNING id`, productID, commissionType, currency).Scan(&offerID)
+	err = db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id, status, commission_type, commission_value, commission_currency, landing_url, refund_window_days, listing_trust)
+VALUES ($1,'listed',$2,30,$3,'https://inboxpilot.example.com',30,'verified') RETURNING id`, productID, commissionType, currency).Scan(&offerID)
 	if err != nil {
 		t.Fatal(err)
 	}

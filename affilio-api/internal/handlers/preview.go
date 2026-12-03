@@ -6,55 +6,121 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strings"
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/preview"
-	"affilio-api/internal/services"
+
 	"github.com/gin-gonic/gin"
 )
 
 const previewBodyLimit = 4096
 
-// PreviewHandler serves POST /api/preview. It reads listed offers and does not write.
+// PreviewHandler serves POST /api/preview and GET /api/preview/img.
+// It reads listed offers and does not write.
 type PreviewHandler struct {
-	DB      *database.DB
-	Limiter *IPRateLimiter
-	Fetch   preview.Fetcher
+	DB           *database.DB
+	Limiter      *IPRateLimiter
+	ImageLimiter *IPRateLimiter
+	Fetch        preview.Fetcher
 }
 
-type previewOfferCard struct {
-	OfferID            string  `json:"offer_id"`
-	Name               string  `json:"name"`
-	Summary            string  `json:"summary"`
-	Category           string  `json:"category"`
-	WebsiteURL         string  `json:"website_url"`
-	Relevance          int     `json:"relevance"`
-	Reason             string  `json:"reason"`
-	CommissionType     string  `json:"commission_type"`
-	CommissionValue    float64 `json:"commission_value"`
-	CommissionCurrency string  `json:"commission_currency"`
-	LowConfidence      bool    `json:"low_confidence,omitempty"`
+type previewOffer struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Blurb        string `json:"blurb"`
+	ListingTrust string `json:"listing_trust"`
+	ApplyURL     string `json:"apply_url"`
 }
 
-type previewSuggestion struct {
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-	Line string `json:"line"`
-	Note string `json:"note"`
+type cardAuthor struct {
+	Name      *string `json:"name"`
+	Handle    *string `json:"handle"`
+	AvatarURL *string `json:"avatar_url"`
 }
 
-type previewResponse struct {
-	Title         string             `json:"title"`
-	Author        string             `json:"author,omitempty"`
-	Excerpt       string             `json:"excerpt,omitempty"`
-	Image         string             `json:"image,omitempty"`
-	Demo          bool               `json:"demo"`
-	Offer         *previewOfferCard  `json:"offer"`
-	Offers        []previewOfferCard `json:"offers,omitempty"`
-	Slot          *string            `json:"slot"`
-	LowConfidence bool               `json:"low_confidence,omitempty"`
-	Suggestion    previewSuggestion  `json:"suggestion"`
+type cardMedia struct {
+	Type   string `json:"type"`
+	URL    string `json:"url"`
+	Width  *int   `json:"width"`
+	Height *int   `json:"height"`
+}
+
+func previewBody(page preview.Page, offer *previewOffer) gin.H {
+	body := gin.H{
+		"channel":   page.Channel,
+		"author":    page.Author,
+		"text":      page.Text,
+		"image_url": page.Image,
+		"image":     page.Image,
+		"url":       page.URL,
+		"demo":      true,
+		"title":     page.Title,
+		"offer":     offer,
+	}
+	if page.Channel != "x" {
+		return body
+	}
+	author, media, postURL, source := xCardFields(page.Card)
+	body["card_author"] = author
+	body["media"] = media
+	body["post_url"] = postURL
+	body["card_source"] = source
+	return body
+}
+
+func xCardFields(card preview.XCard) (*cardAuthor, []cardMedia, *string, string) {
+	source := card.Source
+	if source == "" {
+		source = "none"
+	}
+	media := make([]cardMedia, 0, len(card.Images))
+	for _, image := range card.Images {
+		proxied := previewProxyPath(image.URL)
+		if proxied == "" {
+			continue
+		}
+		item := cardMedia{Type: "image", URL: proxied}
+		if image.Width > 0 {
+			width := image.Width
+			item.Width = &width
+		}
+		if image.Height > 0 {
+			height := image.Height
+			item.Height = &height
+		}
+		media = append(media, item)
+	}
+	var author *cardAuthor
+	if card.Author != nil {
+		author = &cardAuthor{}
+		if card.Author.Name != "" {
+			name := card.Author.Name
+			author.Name = &name
+		}
+		if card.Author.Handle != "" {
+			handle := card.Author.Handle
+			author.Handle = &handle
+		}
+		if proxied := previewProxyPath(card.Author.AvatarURL); proxied != "" {
+			author.AvatarURL = &proxied
+		}
+	}
+	var postURL *string
+	if card.PostURL != "" {
+		raw := card.PostURL
+		postURL = &raw
+	}
+	return author, media, postURL, source
+}
+
+func previewProxyPath(raw string) string {
+	if !preview.AllowlistedImageURL(raw) {
+		return ""
+	}
+	return "/api/preview/img?u=" + url.QueryEscape(raw)
 }
 
 func (h *PreviewHandler) Preview(c *gin.Context) {
@@ -63,7 +129,7 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 		ip = "unknown"
 	}
 	if h.Limiter != nil && !h.Limiter.Allow(ip) {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
+		writePreviewError(c, http.StatusTooManyRequests, "rate_limited", "too many previews", "")
 		return
 	}
 	rawURL, ok := previewURL(c)
@@ -72,27 +138,22 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 	}
 	page, err := h.Fetch.Fetch(c.Request.Context(), rawURL)
 	if err != nil {
-		writePreviewFetchError(c, err)
+		writePreviewFetchError(c, page.Channel, err)
 		return
 	}
-	out, err := h.matchPage(c, page.Title, page.Text)
+	offer, err := h.joinedOffer(c, page)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "preview failed"})
+		writePreviewError(c, http.StatusInternalServerError, "preview_failed", "preview failed", "")
 		return
 	}
-	out.Author = page.Author
-	out.Excerpt = previewExcerpt(page.Text)
-	out.Image = page.Image
-	out.Demo = true
-	out.Suggestion = suggestLine(out)
-	c.JSON(http.StatusOK, out)
+	c.JSON(http.StatusOK, previewBody(page, offer))
 }
 
 func previewURL(c *gin.Context) (string, bool) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, previewBodyLimit)
 	body, err := io.ReadAll(c.Request.Body)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		writePreviewError(c, http.StatusBadRequest, "invalid_url", "url must be an http or https link", "")
 		return "", false
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
@@ -101,146 +162,216 @@ func previewURL(c *gin.Context) (string, bool) {
 		URL string `json:"url"`
 	}
 	if err = dec.Decode(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		writePreviewError(c, http.StatusBadRequest, "invalid_url", "url must be an http or https link", "")
 		return "", false
 	}
 	var extra any
 	if err = dec.Decode(&extra); err != io.EOF {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		writePreviewError(c, http.StatusBadRequest, "invalid_url", "url must be an http or https link", "")
 		return "", false
 	}
 	if strings.TrimSpace(req.URL) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid url"})
+		writePreviewError(c, http.StatusBadRequest, "invalid_url", "url must be an http or https link", "")
 		return "", false
 	}
 	return strings.TrimSpace(req.URL), true
 }
 
-func writePreviewFetchError(c *gin.Context, err error) {
+func writePreviewFetchError(c *gin.Context, channel string, err error) {
+	var unsupported *preview.ChannelError
 	switch {
+	case errors.As(err, &unsupported):
+		writePreviewError(c, http.StatusUnprocessableEntity, "channel_unsupported", "that channel cannot be previewed", unsupported.Channel)
 	case errors.Is(err, preview.ErrInvalidURL):
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid url"})
+		writePreviewError(c, http.StatusBadRequest, "invalid_url", "url must be an http or https link", "")
 	case errors.Is(err, preview.ErrBlocked):
-		c.JSON(http.StatusForbidden, gin.H{"error": "blocked address"})
-	case errors.Is(err, preview.ErrUnreadable):
-		c.JSON(http.StatusOK, gin.H{
-			"result":  "unreadable_or_private",
-			"message": "only public links work",
-		})
+		writePreviewError(c, http.StatusBadRequest, "blocked_url", "that address is not public", "")
 	default:
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "fetch failed"})
+		writePreviewError(c, http.StatusUnprocessableEntity, "unreadable", "that page could not be read", channel)
 	}
 }
 
-func (h *PreviewHandler) matchPage(c *gin.Context, title, text string) (previewResponse, error) {
-	out := previewResponse{Title: title}
-	if h.DB == nil {
-		return out, errors.New("no database")
+func writePreviewError(c *gin.Context, status int, code, message, channel string) {
+	body := gin.H{"code": code, "error": message}
+	if channel != "" {
+		body["channel"] = channel
 	}
-	offers, err := h.DB.ListMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000")
+	c.JSON(status, body)
+}
+
+func (h *PreviewHandler) joinedOffer(c *gin.Context, page preview.Page) (*previewOffer, error) {
+	if h.DB == nil || !victorProperty(page.URL) {
+		return nil, nil
+	}
+	offers, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", "", "joined")
 	if err != nil {
-		return out, err
+		return nil, err
 	}
-	eligible, err := h.DB.EligibleRevenueOfferIDs(c.Request.Context(), false)
-	if err != nil {
-		return out, err
+	if post, ok := curatedPostFor(page.URL); ok {
+		return joinedOfferByNeedle(offers, post.Needle), nil
 	}
-	terms := make([]services.OfferTerms, 0, len(offers))
-	cards := make([]previewOfferCard, 0, len(offers))
-	for _, offer := range offers {
-		if !eligible[offer.OfferID] {
+	return lexicalJoinedOffer(page.Text+" "+page.Title, offers), nil
+}
+
+func previewOfferCard(offer database.MarketplaceOffer) *previewOffer {
+	if offer.ListingTrust != "joined" {
+		return nil
+	}
+	name := cleanPreviewCopy(offer.ProductName)
+	blurb := cleanPreviewCopy(offer.ProductTagline)
+	if name == "" {
+		return nil
+	}
+	return &previewOffer{
+		ID:           offer.OfferID,
+		Name:         name,
+		Blurb:        blurb,
+		ListingTrust: "joined",
+		ApplyURL:     publicApplyURL(offer.ApplyURL),
+	}
+}
+
+func victorProperty(raw string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Hostname() == "" {
+		return false
+	}
+	host := strings.TrimPrefix(strings.ToLower(strings.Trim(parsed.Hostname(), "[]")), "www.")
+	if host == "victormotricala.it" {
+		return true
+	}
+	if host == "x.com" || host == "twitter.com" || strings.HasSuffix(host, ".x.com") || strings.HasSuffix(host, ".twitter.com") {
+		path := strings.Trim(parsed.EscapedPath(), "/")
+		handle, _, _ := strings.Cut(path, "/")
+		return strings.EqualFold(handle, "victormotricala")
+	}
+	return false
+}
+
+var previewCopyBanned = regexp.MustCompile(`(?i)\b(?:victor|partners?|official|open[\s-]?source)\b`)
+
+func cleanPreviewCopy(text string) string {
+	text = previewCopyBanned.ReplaceAllString(text, " ")
+	return strings.Join(strings.Fields(text), " ")
+}
+
+func publicApplyURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	parsed, err := url.Parse(raw)
+	if err != nil || !publicHTTPURL(parsed) {
+		return ""
+	}
+	parsed.RawQuery = stripTrackingQuery(parsed.RawQuery)
+	if !publicHTTPURL(parsed) {
+		return ""
+	}
+	cleaned := parsed.String()
+	again, err := url.Parse(cleaned)
+	if err != nil || !publicHTTPURL(again) {
+		return ""
+	}
+	return cleaned
+}
+
+func publicHTTPURL(parsed *url.URL) bool {
+	if parsed == nil || parsed.Host == "" || parsed.User != nil {
+		return false
+	}
+	return parsed.Scheme == "http" || parsed.Scheme == "https"
+}
+
+// stripTrackingQuery drops referral and campaign keys. Other keys stay in
+// their original order and encoding. A key is percent-decoded until it stops
+// changing, at most five times, so %2572ef is ref. A key that is still
+// changing after five decodes, or that fails to decode, is dropped. Values
+// are not decoded: nothing matches on them.
+func stripTrackingQuery(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	parts := strings.Split(raw, "&")
+	kept := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
 			continue
 		}
-		terms = append(terms, services.OfferTerms{
-			Name:     offer.ProductName,
-			Tagline:  offer.ProductTagline,
-			Category: offer.PrimaryCategory,
-			Keywords: offer.Keywords,
-			Tags:     offer.Tags,
-		})
-		cards = append(cards, previewOfferCard{
-			OfferID:            offer.OfferID,
-			Name:               offer.ProductName,
-			Summary:            offer.ProductTagline,
-			Category:           offer.PrimaryCategory,
-			WebsiteURL:         offer.WebsiteURL,
-			CommissionType:     offer.CommissionType,
-			CommissionValue:    offer.CommissionValue,
-			CommissionCurrency: offer.CommissionCurrency,
-		})
-	}
-	ranked := services.RankPageOffers(text, terms)
-	if len(ranked) == 0 {
-		return out, nil
-	}
-	if ranked[0].Relevance >= services.RelevanceFloor {
-		card := previewCard(cards, ranked[0])
-		slot := ranked[0].Slot
-		out.Offer = &card
-		out.Slot = &slot
-		return out, nil
-	}
-	n := 3
-	if len(ranked) < n {
-		n = len(ranked)
-	}
-	closest := make([]previewOfferCard, 0, n)
-	for _, hit := range ranked[:n] {
-		card := previewCard(cards, hit)
-		card.LowConfidence = true
-		closest = append(closest, card)
-	}
-	top := closest[0]
-	slot := ranked[0].Slot
-	out.Offer = &top
-	out.Offers = closest
-	out.Slot = &slot
-	out.LowConfidence = true
-	return out, nil
-}
-
-func previewCard(cards []previewOfferCard, hit services.DryRunHit) previewOfferCard {
-	card := cards[hit.Index]
-	card.Relevance = hit.Relevance
-	card.Reason = hit.Reason
-	return card
-}
-
-const excerptRunes = 320
-
-func previewExcerpt(text string) string {
-	text = strings.Join(strings.Fields(text), " ")
-	runes := []rune(text)
-	if len(runes) > excerptRunes {
-		return string(runes[:excerptRunes]) + "…"
-	}
-	return text
-}
-
-// suggestLine always answers with the line Allagio would append to the post.
-// A verified offer names itself; a low-confidence or absent match is labelled
-// "not on Allagio yet" instead of pretending a program exists.
-func suggestLine(out previewResponse) previewSuggestion {
-	if out.Offer != nil && !out.LowConfidence {
-		return previewSuggestion{
-			Kind: "partner_mention",
-			Name: out.Offer.Name,
-			Line: "Sponsored — " + out.Offer.Name + ": " + out.Offer.Summary,
-			Note: "A listed offer, labelled inline.",
+		key := part
+		if i := strings.IndexByte(part, '='); i >= 0 {
+			key = part[:i]
 		}
-	}
-	if out.Offer != nil {
-		return previewSuggestion{
-			Kind: "partner_mention",
-			Name: out.Offer.Name,
-			Line: "Sponsored — " + out.Offer.Name + ": " + out.Offer.Summary,
-			Note: "Closest listed offer, low confidence.",
+		decoded, ok := stableQueryUnescape(key)
+		if !ok || trackingQueryKey(decoded) {
+			continue
 		}
+		kept = append(kept, part)
 	}
-	return previewSuggestion{
-		Kind: "partner_mention",
-		Name: "Suggested partner",
-		Line: "Sponsored — a partner whose product fits this post would take this line.",
-		Note: "No listed program matched; a matching partner could fill this slot.",
+	return strings.Join(kept, "&")
+}
+
+// stableQueryUnescape percent-decodes raw until the result stops changing.
+// Five rounds is the cap. A sixth change, or a decoding error, fails closed.
+func stableQueryUnescape(raw string) (string, bool) {
+	current := raw
+	for i := 0; i < 5; i++ {
+		next, err := url.QueryUnescape(current)
+		if err != nil {
+			return "", false
+		}
+		if next == current {
+			return current, true
+		}
+		current = next
 	}
+	next, err := url.QueryUnescape(current)
+	if err != nil || next != current {
+		return "", false
+	}
+	return current, true
+}
+
+func trackingQueryKey(key string) bool {
+	key = strings.ToLower(strings.TrimSpace(key))
+	switch key {
+	case "ref", "via", "aff", "affiliate", "aff_id", "affid", "partner", "referral", "referrer":
+		return true
+	default:
+		return strings.HasPrefix(key, "utm_")
+	}
+}
+
+func (h *PreviewHandler) DefaultOffers(c *gin.Context) {
+	pairings := make([]gin.H, 0, len(curatedPosts))
+	for _, post := range curatedPosts {
+		pairings = append(pairings, gin.H{"url": post.URL, "key": post.Key})
+	}
+	if h.DB == nil {
+		c.JSON(http.StatusOK, gin.H{"offers": []any{}, "pairings": pairings})
+		return
+	}
+	found, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", "", "joined")
+	if err != nil {
+		writePreviewError(c, http.StatusInternalServerError, "preview_failed", "preview failed", "")
+		return
+	}
+	offers := make([]gin.H, 0)
+	seen := map[string]struct{}{}
+	for _, post := range curatedPosts {
+		if _, ok := seen[post.Key]; ok {
+			continue
+		}
+		card := joinedOfferByNeedle(found, post.Needle)
+		if card == nil {
+			continue
+		}
+		seen[post.Key] = struct{}{}
+		offers = append(offers, gin.H{
+			"key":           post.Key,
+			"id":            card.ID,
+			"name":          card.Name,
+			"blurb":         card.Blurb,
+			"listing_trust": card.ListingTrust,
+			"apply_url":     card.ApplyURL,
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"offers": offers, "pairings": pairings})
 }

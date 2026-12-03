@@ -4,7 +4,6 @@ import { ClientStrip } from '@/components/client-strip'
 import { BentoCard, BentoGrid } from '@/components/ui/bento-grid'
 import { BorderBeam } from '@/components/ui/border-beam'
 import { CheckCircle2, Compass, FileSignature, Handshake, KeyRound, LayoutTemplate, Receipt, Calculator, XCircle, Zap } from 'lucide-react'
-import { PostPreview } from '@/components/PostPreview'
 import { NetworkWall } from '@/components/NetworkWall'
 import { PlatformShowcase } from '@/components/PlatformShowcase'
 import { ConnectionCard, Hero } from '@/components/hero-2'
@@ -166,16 +165,9 @@ export function App() {
           <p className="kicker">{t.previewSection.kicker}</p>
           <h2 id="preview-h" className="h-display mt-3 text-3xl">{t.previewSection.heading}</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-t2">{t.previewSection.lead}</p>
-          <div className="mt-10">
+          <p data-preview-disclosure className="mt-3 max-w-2xl text-sm leading-relaxed text-t2">{t.previewSection.disclosure}</p>
+          <div className="mt-8">
             <PlatformShowcase />
-          </div>
-          <div className="mt-12 flex items-center gap-4">
-            <span className="h-px flex-1 bg-line" aria-hidden="true" />
-            <span className="text-[13px] font-semibold uppercase tracking-[0.12em] text-t2">{t.previewSection.tryLabel}</span>
-            <span className="h-px flex-1 bg-line" aria-hidden="true" />
-          </div>
-          <div className="mx-auto mt-8 max-w-3xl">
-            <PostPreview />
           </div>
         </div>
       </section>

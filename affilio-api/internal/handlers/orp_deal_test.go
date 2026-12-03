@@ -407,7 +407,7 @@ func TestORPTestDealProof(t *testing.T) {
 
 func TestORPLLMsWalkthrough(t *testing.T) {
 	for _, phrase := range []string{
-		`{"id":"place","by":"acceptor","action":"place","destination":"https://example.com/notes","proof":["proof_url"]}`,
+		`{"id":"place","by":"acceptor","action":"place","destination":"https://notes.test/pocket","proof":["proof_url"]}`,
 		"obligation is the id from step 3",
 		"The acceptor is the second party",
 		"HTTP 403 forbidden",

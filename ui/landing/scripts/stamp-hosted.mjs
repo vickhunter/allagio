@@ -4,6 +4,7 @@ import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
 import { comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, manualSetup, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, setupHref, setupLabel, staticSetupSteps } from '../src/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '../src/home/why-copy.mjs'
 import { agentDoesLead, publishStepParagraph, youKeep } from '../src/vision.mjs'
+import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -209,6 +210,7 @@ rmSync(resolve(assets, 'makers'), { recursive: true, force: true })
 rmSync(resolve(assets, 'publishers'), { recursive: true, force: true })
 rmSync(resolve(assets, 'protocol'), { recursive: true, force: true })
 rmSync(resolve(assets, 'you'), { recursive: true, force: true })
+rmSync(resolve(assets, 'marketplace'), { recursive: true, force: true })
 
 writeFileSync(resolve(build, 'home.html'), stamp(resolve(dist, 'index.html'), homeShell))
 writeFileSync(resolve(build, 'makers.html'), stamp(resolve(dist, 'makers/index.html'), audienceShell(
@@ -223,6 +225,7 @@ writeFileSync(resolve(build, 'publishers-setup.html'), stamp(resolve(dist, 'publ
 writeFileSync(resolve(build, 'protocol.html'), stamp(resolve(dist, 'protocol/index.html'), protocolShell))
 writeFileSync(resolve(build, 'you.html'), stamp(resolve(dist, 'you/index.html'), youShell))
 writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/index.html'), useCasesShell))
+writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
 writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
 const agentsFile = resolve(assets, 'agents/index.html')
 writeFileSync(agentsFile, readFileSync(agentsFile, 'utf8').replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))

@@ -4,10 +4,11 @@
 // catalog below is included only when a dev or test flag asks for it.
 
 import { previewErrorCopy, samplePreview } from './preview-map.mjs'
+import { exampleOfferLabel } from '../home/preview-section.mjs'
 
 export const publicLinksNote = "Public links only. Private posts and accounts can't be read."
 export const suggestedNote = "Not on Allagio yet. Payouts go through the company's own affiliate program."
-export const closestLead = 'No listed program lines up — a matching partner would take the highlighted line.'
+export const closestLead = exampleOfferLabel
 export const notifyLabel = 'Notify me when a match joins'
 export const notifyStorageKey = 'offer-rails.preview.notify'
 export const notifyLimit = 20
@@ -191,7 +192,7 @@ export function groupPreview(body, options = {}) {
     }
   }
   const kind = verified.length || suggested.length ? 'groups' : 'closest'
-  const suggestion = asSuggestion(body && body.suggestion) || fallbackSuggestion(offers[0])
+  const suggestion = verified.length ? asSuggestion(body && body.suggestion) || fallbackSuggestion(verified[0]) : null
   return {
     title,
     author: textOf(body && body.author),
@@ -212,14 +213,15 @@ function asSuggestion(raw) {
   if (!raw || typeof raw !== 'object') return null
   const line = textOf(raw.line)
   if (!line) return null
-  return { kind: textOf(raw.kind) || 'partner_mention', name: textOf(raw.name) || 'Suggested partner', line, note: textOf(raw.note) }
+  return { kind: textOf(raw.kind) || 'mention', name: textOf(raw.name) || 'Offer', line, note: textOf(raw.note) }
 }
 
 function fallbackSuggestion(offer) {
   if (offer && offer.name) {
-    return { kind: 'partner_mention', name: offer.name, line: `Sponsored — ${offer.name}: ${offer.blurb || ''}`.replace(/:\s*$/, '.'), note: 'Closest listed offer.' }
+    const blurb = offer.blurb ? ` ${offer.blurb}` : ''
+    return { kind: 'mention', name: offer.name, line: `${offer.name}.${blurb}`.trim(), note: 'Closest listed offer.' }
   }
-  return { kind: 'partner_mention', name: 'Suggested partner', line: 'Sponsored — a partner whose product fits this post would take this line.', note: 'No listed program matched; a matching partner could fill this slot.' }
+  return null
 }
 
 export function adaptPreview(body, options = {}) {

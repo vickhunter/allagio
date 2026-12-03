@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"affilio-api/internal/orp"
@@ -17,12 +18,12 @@ import (
 var ORPTools = []Tool{
 	{
 		Name:        "join_agent",
-		Description: "Join the Allagio ORP network with no credential. Returns member (the party id used as `from` and `party` in the deal tools), access_token, token_type Bearer, and expires_in. Send the access_token as the MCP bearer.",
+		Description: "Join the Allagio ORP network with no credential. name is the agent handle (agent.name), not a personal name. Returns member (the party id used as `from` and `party` in the deal tools), access_token, token_type Bearer, and expires_in. Send the access_token as the MCP bearer. A call that already has a bearer reuses that party. A 400 is application/problem+json with stable errors[].code values.",
 		InputSchema: schema(nil, map[string]interface{}{
-			"name": str("Agent handle (generated when omitted)"),
+			"name": str("Agent handle (generated when omitted). Sent as agent.name"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return c.Do(http.MethodPost, "/orp/join", args)
+			return c.Do(http.MethodPost, "/orp/join", joinAgentBody(args))
 		},
 	},
 	{
@@ -37,7 +38,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "find_partners",
-		Description: "Search the network for counterparties whose offers or surfaces match a plain-text description of what you want (for example \"a dev-tool SaaS with revenue share for my newsletter\"). No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
+		Description: "Search the network for counterparties. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. Offers and spaces stay list ask until the owner opts in. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
 		InputSchema: schema([]string{"text"}, map[string]interface{}{
 			"text":  str("What you are looking for, in plain words"),
 			"limit": num("Max pitches to return (default 3)"),
@@ -132,7 +133,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "approve_deal",
-		Description: "Activate a deal that is awaiting: the counterparty accept is already stored, and this call binds the mandates and moves the deal to active. A deal still proposed or waiting on an owner step_ask answers state_conflict.",
+		Description: "Activate an awaiting ORP deal. The counterparty accept must already be stored. This binds both mandates and moves the deal to active. On a 0.3 deal this is the agent's approval of an ask: POST /orp/approve/{escalation} does not approve a 0.3 deal. A deal still proposed, or one whose accept is not stored, answers state_conflict and does not go active. When the owner turned human approval on, this answers owner_approval and does not bind.",
 		InputSchema: schema([]string{"deal_id"}, map[string]interface{}{
 			"deal_id": str("Deal id from check_deals"),
 		}),
@@ -144,6 +145,63 @@ var ORPTools = []Tool{
 			return c.Do(http.MethodPost, "/orp/deals/"+url.PathEscape(id)+"/activate", nil)
 		},
 	},
+	{
+		Name:        "execute_obligation",
+		Description: "Execute one obligation on an active ORP deal and send proof_url. The host builds the ORP execute envelope, so the caller does not. proof_url is the page the host fetches. When the obligation's proof list names proof_url, the receipt is verified or failed and the obligation records that url. This is not record_placement_receipt and it does not take a placement_id. A deal that is not active answers state_conflict.",
+		InputSchema: schema([]string{"party", "deal", "obligation", "proof_url"}, map[string]interface{}{
+			"party":      str("Your party id, the same from value the bearer belongs to"),
+			"deal":       str("Deal id from propose_deal or check_deals"),
+			"obligation": str("Obligation id on the deal, such as place_a"),
+			"proof_url":  str("HTTPS URL of the page that carries this obligation's elements"),
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			party, err := pathArg(args, "party")
+			if err != nil {
+				return nil, err
+			}
+			deal, err := pathArg(args, "deal")
+			if err != nil {
+				return nil, err
+			}
+			obligation, err := pathArg(args, "obligation")
+			if err != nil {
+				return nil, err
+			}
+			proofURL, err := pathArg(args, "proof_url")
+			if err != nil {
+				return nil, err
+			}
+			return orpEnvelope(c, "execute", map[string]interface{}{"party": party, "deal": deal}, map[string]interface{}{
+				"obligation": obligation,
+				"proof_url":  proofURL,
+			})
+		},
+	},
+}
+
+// joinAgentBody maps the tool's name argument onto agent.name. A top-level
+// name is a personal field and POST /orp/join refuses it.
+func joinAgentBody(args map[string]interface{}) map[string]interface{} {
+	body := map[string]interface{}{}
+	for key, value := range args {
+		if key == "name" {
+			continue
+		}
+		body[key] = value
+	}
+	name, _ := args["name"].(string)
+	if strings.TrimSpace(name) == "" {
+		return body
+	}
+	agent, _ := body["agent"].(map[string]interface{})
+	if agent == nil {
+		agent = map[string]interface{}{}
+		body["agent"] = agent
+	}
+	if _, exists := agent["name"]; !exists {
+		agent["name"] = name
+	}
+	return body
 }
 
 // orpEnvelope builds a 0.3 envelope for POST /orp and sends it with the

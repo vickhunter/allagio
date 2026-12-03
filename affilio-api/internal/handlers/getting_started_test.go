@@ -95,8 +95,8 @@ func TestGettingStartedOfferScopedKey(t *testing.T) {
 VALUES($1,'Other Product','https://other.example.com','saas','devtools') RETURNING id`, makerID).Scan(&otherProduct); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-VALUES($1,'draft','percentage',20,'https://other.example.com')`, otherProduct); err != nil {
+	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+VALUES($1,'draft','percentage',20,'https://other.example.com','verified')`, otherProduct); err != nil {
 		t.Fatal(err)
 	}
 	var ownerID string

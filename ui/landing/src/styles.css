@@ -65,6 +65,7 @@ body{margin:0;font-weight:500}
   letter-spacing:-.025em;
 }
 .eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgb(var(--rgb-text-2))}
+.x-native{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-weight:400}
 .tabular{font-variant-numeric:tabular-nums}
 
 /* Keycap primary (rule 30): two layers, face lifts 4 / 6 hover / 2 pressed */

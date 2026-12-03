@@ -122,8 +122,8 @@ WITH maker AS (
   SELECT id, 'Paste Forge', 'https://pasteforge.example', 'saas', 'devtools', 'ready' FROM maker
   RETURNING id, maker_id
 ), offer AS (
-  INSERT INTO offers (product_id, status, commission_type, commission_value, landing_url)
-  SELECT id, 'draft', 'percentage', 30, 'https://pasteforge.example' FROM product
+  INSERT INTO offers (product_id, status, commission_type, commission_value, landing_url, listing_trust)
+  SELECT id, 'draft', 'percentage', 30, 'https://pasteforge.example', 'verified' FROM product
   RETURNING id
 ), owner AS (
   INSERT INTO owners (issuer, subject, email, name, source, maker_id, agent_only, human_login)
@@ -176,8 +176,8 @@ WITH maker AS (
   SELECT id, '${product_name}', '${LANDING}', 'saas', 'devtools', 'ready' FROM maker
   RETURNING id, maker_id
 ), offer AS (
-  INSERT INTO offers (product_id, status, commission_type, commission_value, landing_url, terms)
-  SELECT id, 'draft', 'percentage', 20, '${LANDING}', '${terms}' FROM product
+  INSERT INTO offers (product_id, status, commission_type, commission_value, landing_url, terms, listing_trust)
+  SELECT id, 'draft', 'percentage', 20, '${LANDING}', '${terms}', 'verified' FROM product
   RETURNING id
 ), owner AS (
   INSERT INTO owners (issuer, subject, email, name, source, maker_id, agent_only, human_login)

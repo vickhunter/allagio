@@ -229,8 +229,8 @@ func TestMakerProjectKeyReadsPlacementStatus(t *testing.T) {
 	makerID, offerID := seedListedOffer(t, db, "maker-read-maker", "maker-read-maker@example.com", "Maker Product")
 	_, otherOffer := seedListedOffer(t, db, "maker-read-other", "maker-read-other@example.com", "Other Product")
 	var secondOffer string
-	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-SELECT product_id,'listed','percentage',30,'https://example.com/other' FROM offers WHERE id=$1 RETURNING id`, offerID).Scan(&secondOffer); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+SELECT product_id,'listed','percentage',30,'https://example.com/other',listing_trust FROM offers WHERE id=$1 RETURNING id`, offerID).Scan(&secondOffer); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool.Exec(context.Background(), `UPDATE owners SET site_id=$2, maker_id=$3 WHERE id=$1`, owner.ID, siteID, makerID); err != nil {

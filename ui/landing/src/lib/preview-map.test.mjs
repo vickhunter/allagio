@@ -34,7 +34,7 @@ test('maps every preview error status to its own line and next step', () => {
   }
   assert.equal(seen.size, 4)
   assert.equal(previewErrorCopy(400).message, "That doesn't look like a post URL.")
-  assert.match(previewErrorCopy(400).next, /https:\/\/example\.com\/your-post/)
+  assert.equal(previewErrorCopy(400).next, 'Paste a full public http or https link.')
   assert.equal(previewErrorCopy(403).message, 'That page is private.')
   assert.equal(previewErrorCopy(403).next, 'Make the post public or paste another link')
   assert.equal(previewErrorCopy(422).message, "We couldn't read that page.")
@@ -52,11 +52,14 @@ test('maps every preview error status to its own line and next step', () => {
   assert.equal(codeFromStatus(400, true), 422)
 })
 
-test('reads a no-match body and ignores a card with no summary', () => {
+test('reads a no-match body and keeps a joined card with an empty blurb', () => {
   const miss = parsePreview({ title: 'Tomato notes', offer: null, slot: null })
   assert.equal(miss.offer, null)
   assert.equal(miss.slot, null)
-  assert.equal(parsePreview({ title: 'Tomato notes', offer: { name: 'Field Notes' }, slot: 'end_of_article' }), null)
+  const empty = parsePreview({ title: 'Tomato notes', offer: { name: 'Field Notes', blurb: '', listing_trust: 'joined' }, slot: 'end_of_article' })
+  assert.equal(empty.offer.name, 'Field Notes')
+  assert.equal(empty.offer.blurb, '')
+  assert.equal(parsePreview({ title: 'Tomato notes', offer: { blurb: 'A pocket notebook.' }, slot: 'end_of_article' }), null)
   assert.equal(parsePreview(fixtureBody('nomatch')).offer, null)
   assert.equal(readPreviewFixture('?previewFixture=429'), '429')
   assert.equal(readPreviewFixture('?previewFixture=groups'), 'groups')

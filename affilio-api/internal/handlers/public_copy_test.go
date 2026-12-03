@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-var publicCopyBanned = regexp.MustCompile(`(?i)\bads?\b|fully automatic|\bpilot\b|\brevolutionary\b|best-converting`)
+var publicCopyBanned = regexp.MustCompile(`(?i)\bads?\b|fully automatic|\bpilots?\b|\brevolutionar(?:y|ies)\b|best-converting`)
 
 func publicCopyHits(text string) []string {
 	var hits []string
@@ -140,6 +140,17 @@ func walkPublicCopy(t *testing.T, root string, hits *[]string) {
 		addPublicCopyHits(t, hits, path, text)
 		return nil
 	})
+}
+
+func TestBannedCopyIncludesPlurals(t *testing.T) {
+	for _, word := range []string{"ads", "pilots", "revolutionaries"} {
+		if len(publicCopyHits("This line mentions "+word+".")) == 0 {
+			t.Fatalf("plural %q was not banned", word)
+		}
+	}
+	if len(publicCopyHits("This line mentions revolutionary.")) == 0 {
+		t.Fatal("singular revolutionary was not banned")
+	}
 }
 
 func TestPublicPagesAvoidBannedCopy(t *testing.T) {

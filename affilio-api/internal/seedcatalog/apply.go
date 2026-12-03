@@ -1,0 +1,259 @@
+package seedcatalog
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"sort"
+	"strings"
+
+	"affilio-api/internal/database"
+	"github.com/jackc/pgx/v5"
+)
+
+const catalogMakerEmail = "catalog@agents.invalid"
+
+// Action is one planned or applied program.
+type Action struct {
+	ID       string
+	Kind     string // create, update, skip
+	Detail   string
+	Withheld bool
+}
+
+// Report is the dry-run or write summary.
+// Claims counts rows stored with commission_text empty because a commission
+// or cookie number is not in the source. Those rows are also create or update.
+type Report struct {
+	Actions                      []Action
+	Create, Update, Skip, Claims int
+	ByStatus                     map[string]int
+	ByTrust                      map[string]int
+}
+
+// Text is the command output. write false prefixes dry-run.
+func (r Report) Text(write bool) string {
+	var b strings.Builder
+	if write {
+		b.WriteString("write\n")
+	} else {
+		b.WriteString("dry-run\n")
+	}
+	for _, a := range r.Actions {
+		fmt.Fprintf(&b, "%s %s %s\n", a.Kind, a.ID, a.Detail)
+	}
+	fmt.Fprintf(&b, "create=%d update=%d skip=%d claims=%d\n", r.Create, r.Update, r.Skip, r.Claims)
+	writeCounts(&b, "status", r.ByStatus)
+	writeCounts(&b, "trust", r.ByTrust)
+	b.WriteString("claims counts rows stored with empty commission_text and commission_source set; those rows are included in create or update\n")
+	return b.String()
+}
+
+func writeCounts(b *strings.Builder, label string, counts map[string]int) {
+	keys := make([]string, 0, len(counts))
+	for key := range counts {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		fmt.Fprintf(b, "%s %s=%d\n", label, key, counts[key])
+	}
+}
+
+// Apply plans every program. write false only reads. A second write creates
+// no new offer rows: seed_program_id is the key. A claims mismatch stores the
+// row with the commission text withheld.
+func Apply(ctx context.Context, db *database.DB, programs []Program, write bool) (Report, error) {
+	report := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
+	var makerID string
+	if write {
+		id, err := ensureCatalogMaker(ctx, db)
+		if err != nil {
+			return report, err
+		}
+		makerID = id
+	}
+	for _, p := range programs {
+		action, err := planOne(ctx, db, makerID, p, write)
+		if err != nil {
+			return report, err
+		}
+		report.Actions = append(report.Actions, action)
+		status := strings.ToLower(strings.TrimSpace(p.Status))
+		if status == "" {
+			status = "(none)"
+		}
+		report.ByStatus[status]++
+		switch action.Kind {
+		case "create":
+			report.Create++
+		case "update":
+			report.Update++
+		case "skip":
+			report.Skip++
+		}
+		if action.Withheld {
+			report.Claims++
+		}
+		if action.Kind == "create" || action.Kind == "update" {
+			report.ByTrust[ListingTrust(p)]++
+		}
+	}
+	return report, nil
+}
+
+func planOne(ctx context.Context, db *database.DB, makerID string, p Program, write bool) (Action, error) {
+	if kind, detail, blocked := blockReason(p); blocked {
+		id := strings.TrimSpace(p.ID)
+		if id == "" {
+			id = "(missing)"
+		}
+		return Action{ID: id, Kind: kind, Detail: detail}, nil
+	}
+	id := strings.TrimSpace(p.ID)
+	exists, err := seedExists(ctx, db, id)
+	if err != nil {
+		return Action{}, err
+	}
+	kind := "create"
+	if exists {
+		kind = "update"
+	}
+	trust := ListingTrust(p)
+	_, _, withheld := CommissionStored(p)
+	if write {
+		if err := upsert(ctx, db, makerID, p); err != nil {
+			return Action{}, err
+		}
+	}
+	detail := trust
+	if withheld {
+		detail = trust + " " + ReasonCommissionNotInSource
+	}
+	return Action{ID: id, Kind: kind, Detail: detail, Withheld: withheld}, nil
+}
+
+func seedExists(ctx context.Context, db *database.DB, programID string) (bool, error) {
+	var one int
+	err := db.Pool.QueryRow(ctx, `SELECT 1 FROM offers WHERE seed_program_id=$1`, programID).Scan(&one)
+	if err == pgx.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func ensureCatalogMaker(ctx context.Context, db *database.DB) (string, error) {
+	var id string
+	err := db.Pool.QueryRow(ctx, `SELECT id FROM makers WHERE email=$1`, catalogMakerEmail).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if err != pgx.ErrNoRows {
+		return "", err
+	}
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(buf)
+	hash := hex.EncodeToString(sum[:])
+	err = db.Pool.QueryRow(ctx, `
+INSERT INTO makers (api_key_hash, api_key_prefix, email, name)
+VALUES ($1,$2,$3,$4)
+RETURNING id`, hash, "seed", catalogMakerEmail, "Allagio catalog").Scan(&id)
+	return id, err
+}
+
+func upsert(ctx context.Context, db *database.DB, makerID string, p Program) error {
+	quote, fonte, withheld := CommissionStored(p)
+	text := ""
+	if quote != "" && fonte != "" {
+		text = quote + " — " + fonte
+	} else {
+		text = quote
+	}
+	if withheld {
+		quote = ""
+		text = ""
+	}
+	trust := ListingTrust(p)
+	referral := ""
+	scope := ""
+	if trust == TrustJoined {
+		referral = strings.TrimSpace(p.ReferralLink)
+		scope = "victor"
+	}
+	name := DisplayName(p)
+	category := PublicCopy(p.Category)
+	website := SourceURL(p)
+	landing := cleanURL(strings.TrimSpace(p.ApplyURL))
+	if landing == "" {
+		landing = website
+	}
+	keywords := Keywords(p.Category)
+	checked := Checked(p)
+	cookie := CookieDays(p)
+	if withheld {
+		cookie = 0
+	}
+
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var offerID, productID, currentTrust string
+	err = tx.QueryRow(ctx, `SELECT id, product_id, listing_trust FROM offers WHERE seed_program_id=$1`, strings.TrimSpace(p.ID)).Scan(&offerID, &productID, &currentTrust)
+	if err == pgx.ErrNoRows {
+		err = tx.QueryRow(ctx, `
+INSERT INTO products (maker_id, name, tagline, website_url, product_type, primary_category, tags, keywords)
+VALUES ($1,$2,'',$3,'software',$4,'{}'::text[],$5)
+RETURNING id`, makerID, name, website, category, keywords).Scan(&productID)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+INSERT INTO offers (
+    product_id, status, commission_type, commission_value, commission_unit, commission_currency,
+    cookie_duration_days, refund_window_days, landing_url, ref_param, terms,
+    seed_program_id, listing_trust, source_url, commission_text, commission_source, last_checked,
+    apply_url, referral_link, placement_scope)
+VALUES ($1,'listed','quoted',0,'','USD',$2,0,$3,'via',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+			productID, cookie, landing, text, strings.TrimSpace(p.ID), trust, website, quote, fonte, checked, landing, referral, scope)
+		if err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	if currentTrust == TrustVerified {
+		trust = TrustVerified
+		scope = ""
+		referral = ""
+	}
+	_, err = tx.Exec(ctx, `
+UPDATE products
+SET name=$2, website_url=$3, primary_category=$4, keywords=$5, updated_at=NOW()
+WHERE id=$1`, productID, name, website, category, keywords)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+UPDATE offers
+SET status='listed', cookie_duration_days=$2, landing_url=$3, terms=$4,
+    listing_trust=$5, source_url=$6, commission_text=$7, commission_source=$8, last_checked=$9,
+    apply_url=$10, referral_link=$11, placement_scope=$12, updated_at=NOW()
+WHERE id=$1`, offerID, cookie, landing, text, trust, website, quote, fonte, checked, landing, referral, scope)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

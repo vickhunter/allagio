@@ -8,18 +8,24 @@ export type Pair = { t: string; b: string }
 export type DealItem = { name: string; status: string; note: string }
 export type QA = { q: string; a: string }
 export type ErrorCopy = { message: string; next: string }
+export type PreviewIssueCode = 'invalid_url' | 'blocked_url' | 'unreadable' | 'channel_unsupported' | 'rate_limited' | 'preview_failed'
+export type PreviewWireCopy = {
+  sponsored: string
+  offerCta: string
+  noMatch: string
+  fallbackBlurb: string
+  errors: Record<PreviewIssueCode, ErrorCopy>
+  mismatchMessage: string
+  mismatchNext: string
+  tabs: Record<'x' | 'youtube' | 'blog', string>
+}
 export type NamedNote = { name: string; note: string }
 
 export type ShowcaseId = 'x' | 'pinterest' | 'instagram' | 'tiktok' | 'youtube' | 'newsletter' | 'blog' | 'podcast'
-export type ShowcaseMock = { author: string; handle: string; title: string; body: string; offer: string; meta: string; link?: { title: string; domain: string }; image?: string }
+export type ShowcaseMock = { author: string; handle: string; title: string; body: string; offer: string; meta: string; emptyNote?: string; link?: { title: string; domain: string }; image?: string }
 export type ShowcasePlatform = {
   id: ShowcaseId
   name: string
-  partnership: string
-  terms: string
-  parties: string[]
-  offerStep: string
-  counterStep: string
   mock: ShowcaseMock
 }
 
@@ -151,6 +157,7 @@ export interface Messages {
     kicker: string
     heading: string
     lead: string
+    disclosure: string
     tryLabel: string
   }
   network: {
@@ -168,23 +175,20 @@ export interface Messages {
     roles: { maker: string; publisher: string; agent: string }
   }
   showcase: {
-    exampleTag: string
-    footnote: string
-    partnershipLabel: string
-    termsLabel: string
-    partiesLabel: string
-    timelineLabel: string
-    agreedStep: string
-    approvedStep: string
-    liveStep: string
     tabsLabel: string
-    pauseLabel: string
-    resumeLabel: string
+    slotNote: string
+    emptyPrompt: string
+    unsupported: string
+    unsupportedNext: string
+    mismatchX: string
+    mismatchYouTube: string
+    mismatchPage: string
     platforms: ShowcasePlatform[]
   }
   preview: {
     ariaLabel: string
     label: string
+    placeholder: string
     submit: string
     loading: string
     publicNote: string
@@ -195,7 +199,6 @@ export interface Messages {
     approve: string
     sponsored: string
     unverified: string
-    demo: string
     postFallback: string
     notify: string
     saved: string
@@ -204,6 +207,7 @@ export interface Messages {
     closestLead: string
     slotLabels: Record<'after_intro' | 'mid_article' | 'before_conclusion' | 'end_of_article' | 'fallback', string>
     errors: Record<'400' | '403' | '422' | '429' | 'empty', ErrorCopy>
+    wire: PreviewWireCopy
   }
   tradeoffs: {
     eyebrow: string

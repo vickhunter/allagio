@@ -344,7 +344,7 @@ func TestHostedPublisherApprovalAndRealHTTPMCPClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tool := range list.Tools {
-		if tool.Name == "register_maker" || tool.Name == "register_product" || strings.Contains(tool.Name, "approve") {
+		if tool.Name == "register_maker" || tool.Name == "register_product" || (strings.Contains(tool.Name, "approve") && tool.Name != "approve_deal") {
 			t.Fatalf("publisher exposed %s", tool.Name)
 		}
 	}
@@ -389,6 +389,9 @@ func TestHostedPublisherApprovalAndRealHTTPMCPClient(t *testing.T) {
 		}
 	}
 	foreign, foreignCookie := testOwnerSession(t, h, "foreign-owner", "foreign@example.com")
+	if countRows(t, db, `SELECT COUNT(*) FROM agent_step_modes WHERE owner_id=$1`, foreign.ID) != 0 {
+		t.Fatal("brand-new owner already had a step-mode row")
+	}
 	create := ownerForm(t, h, r, foreignCookie, "/owner/accounts", url.Values{"csrf": {foreign.CSRF}, "role": {"publisher"}, "domain": {"other.example.com"}})
 	if create.Code != 303 {
 		t.Fatal(create.Body.String())

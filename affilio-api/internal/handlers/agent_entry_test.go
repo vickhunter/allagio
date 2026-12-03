@@ -99,8 +99,8 @@ VALUES($1,$2,'https://example.com','saas','devtools') RETURNING id`, makerID, na
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-VALUES($1,'listed','percentage',30,'https://example.com') RETURNING id`, productID).Scan(&offerID)
+	err = db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+VALUES($1,'listed','percentage',30,'https://example.com','verified') RETURNING id`, productID).Scan(&offerID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1373,8 +1373,8 @@ func TestProjectKeyDigestAndUndo(t *testing.T) {
 		t.Fatal(err)
 	}
 	var otherOffer string
-	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url)
-SELECT product_id,'listed','percentage',30,'https://example.com' FROM offers WHERE id=$1 RETURNING id`, offerID).Scan(&otherOffer); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `INSERT INTO offers(product_id,status,commission_type,commission_value,landing_url,listing_trust)
+SELECT product_id,'listed','percentage',30,'https://example.com',listing_trust FROM offers WHERE id=$1 RETURNING id`, offerID).Scan(&otherOffer); err != nil {
 		t.Fatal(err)
 	}
 	siteKey := "or_digest_site_key"
