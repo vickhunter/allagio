@@ -42,7 +42,9 @@ test('example chrome is translated in every locale', () => {
     assert.notEqual(all[lang].label, all.en.label, lang)
     assert.notEqual(all[lang].negotiation, all.en.negotiation, lang)
     assert.notEqual(all[lang].viewOnX, all.en.viewOnX, lang)
+    assert.notEqual(all[lang].previewCaption, all.en.previewCaption, lang)
     assert.notEqual(all[lang].imageAlt, all.en.imageAlt, lang)
+    assert.notEqual(all[lang].replies, all.en.replies, lang)
     assert.notEqual(all[lang].offerBlurb, all.en.offerBlurb, lang)
     assert.notEqual(all[lang].termsValue, all.en.termsValue, lang)
   }

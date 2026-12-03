@@ -64,6 +64,51 @@ function payloadFor(url) {
       media: [{ type: 'image', url: '/api/preview/img?u=wide', width: 1600, height: 900 }],
     })
   }
+  if (url.includes('/status/verified')) {
+    return xBody({
+      url,
+      post_url: url,
+      text: 'Shipped the check. See @bot and #Lean.',
+      created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: '/api/preview/img?u=avatar', verified: true },
+      metrics: { replies: 12, reposts: 1200, likes: 3400000, views: 51 },
+      media: [{ type: 'image', kind: 'image', url: '/api/preview/img?u=verified', width: 1200, height: 675 }],
+      offer: { id: 'field', name: 'Field Notes', blurb: 'A pocket notebook.', listing_trust: 'joined', apply_url: 'https://apply.example/field' },
+    })
+  }
+  if (url.includes('/status/unverified')) {
+    return xBody({
+      url,
+      post_url: url,
+      card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: '/api/preview/img?u=avatar', verified: false },
+      metrics: { replies: 3, reposts: 0, likes: 4, views: 20 },
+      media: [],
+    })
+  }
+  if (url.includes('/status/null-metrics')) {
+    return xBody({
+      url,
+      post_url: url,
+      created_at: null,
+      card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: null, verified: null },
+      metrics: { replies: null, reposts: null, likes: null, views: null },
+      media: [],
+    })
+  }
+  if (url.includes('/status/video')) {
+    return xBody({
+      url,
+      post_url: url,
+      text: 'A short video for @bot.',
+      created_at: '2026-11-10T17:02:13.000Z',
+      card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: '/api/preview/img?u=avatar', verified: true },
+      metrics: { replies: null, reposts: null, likes: null, views: null },
+      media: [{ type: 'video', kind: 'video', url: '/api/preview/img?u=poster', width: 1080, height: 1920, duration_s: 55 }],
+    })
+  }
+  if (url.includes('/status/x-no-match')) {
+    return xBody({ url, post_url: url, offer: null, media: [], text: 'No listed program on this one.' })
+  }
   if (url.includes('journal.test')) {
     return {
       channel: 'blog',
@@ -128,6 +173,11 @@ async function openWidth(width) {
   return { context, page, section, hotlinks }
 }
 
+async function imagesLoaded(page) {
+  const widths = await page.locator('#post-preview img:visible').evaluateAll((nodes) => nodes.map((node) => node.naturalWidth))
+  for (const width of widths) assert.ok(width > 0, `naturalWidth ${width}`)
+}
+
 async function axeClean(page) {
   const result = await new AxeBuilder({ page }).include('#post-preview').analyze()
   assert.deepEqual(result.violations.map((item) => item.id), [])
@@ -163,6 +213,7 @@ test('X post with image', { timeout: 180_000 }, async () => {
       const xCard = page.locator('[data-x-card]')
       await xCard.waitFor()
       await xCard.locator('img[alt="Image from this post"]').waitFor()
+      await imagesLoaded(page)
       const xText = await xCard.innerText()
       assert.match(xText, /Victor Motricala/)
       assert.match(xText, /@VictorMotricala/)
@@ -245,5 +296,99 @@ test('no match shows labelled example offer with no CTA', { timeout: 180_000 }, 
     } finally {
       await context.close()
     }
+  }
+})
+
+async function pasteX(page, url) {
+  await page.getByRole('tab', { name: 'X' }).click()
+  await page.getByLabel('Paste a post URL').fill(url)
+  await page.getByRole('button', { name: 'Preview this post' }).click()
+  const card = page.locator('[data-x-card]')
+  await card.waitFor()
+  return card
+}
+
+test('verified post', { timeout: 180_000 }, async () => {
+  const { context, page } = await openWidth(390)
+  try {
+    const card = await pasteX(page, 'https://x.com/VictorMotricala/status/verified')
+    await card.locator('[data-x-verified]').waitFor()
+    assert.match(await card.innerText(), /Victor Motricala/)
+    assert.match(await card.innerText(), /2h/)
+    assert.equal(await card.locator('[data-x-token="mention"]').innerText(), '@bot')
+    assert.equal(await card.locator('[data-x-token="hash"]').innerText(), '#Lean')
+    assert.equal(await card.locator('[data-x-token="mention"]').evaluate((node) => node.tagName), 'SPAN')
+    assert.equal(await card.locator('[data-x-metric="replies"] .sr-only').innerText(), '12 replies')
+    assert.equal(await card.locator('[data-x-metric="reposts"] [aria-hidden="true"]').last().innerText(), '1.2K')
+    assert.equal(await card.locator('[data-x-metric="likes"] [aria-hidden="true"]').last().innerText(), '3.4M')
+    assert.equal(await card.locator(`a[href="https://apply.example/field"]`).count(), 1)
+    assert.equal(await card.locator('[data-x-preview-label]').innerText(), 'Preview on Allagio')
+    assert.equal(await card.innerText().then((text) => text.includes('𝕏')), false)
+    await imagesLoaded(page)
+    await axeClean(page)
+  } finally {
+    await context.close()
+  }
+})
+
+test('unverified post', { timeout: 180_000 }, async () => {
+  const { context, page } = await openWidth(390)
+  try {
+    const card = await pasteX(page, 'https://x.com/VictorMotricala/status/unverified')
+    await card.getByText('@VictorMotricala').waitFor()
+    assert.equal(await card.locator('[data-x-verified]').count(), 0)
+    await imagesLoaded(page)
+  } finally {
+    await context.close()
+  }
+})
+
+test('metrics null shows icons only', { timeout: 180_000 }, async () => {
+  const { context, page } = await openWidth(390)
+  try {
+    const card = await pasteX(page, 'https://x.com/VictorMotricala/status/null-metrics')
+    const row = card.locator('[data-x-actions]')
+    await row.waitFor()
+    assert.equal(await row.locator('[data-x-metric]').count(), 4)
+    assert.equal(/\d/.test(await row.innerText()), false)
+    assert.equal(await card.locator('time').count(), 0)
+    await imagesLoaded(page)
+    await axeClean(page)
+  } finally {
+    await context.close()
+  }
+})
+
+test('video post', { timeout: 180_000 }, async () => {
+  const { context, page } = await openWidth(1440)
+  try {
+    const card = await pasteX(page, 'https://x.com/VictorMotricala/status/video')
+    await card.locator('[data-x-play]').waitFor()
+    assert.equal(await card.locator('[data-x-duration]').innerText(), '0:55')
+    assert.equal(await card.locator('[data-x-media]').evaluate((node) => getComputedStyle(node).borderTopWidth), '1px')
+    assert.match(await card.locator('time').innerText(), /10 Nov/)
+    const frame = card.locator('[data-x-media]')
+    const box = await frame.boundingBox()
+    assert.ok(box && box.height <= 511 && box.height > 160)
+    assert.equal(await frame.locator('img').evaluate((img) => getComputedStyle(img).objectPosition), '50% 0%')
+    await imagesLoaded(page)
+    await axeClean(page)
+  } finally {
+    await context.close()
+  }
+})
+
+test('no match', { timeout: 180_000 }, async () => {
+  const { context, page } = await openWidth(390)
+  try {
+    const card = await pasteX(page, 'https://x.com/VictorMotricala/status/x-no-match')
+    const offer = card.locator('[data-labelled-offer]')
+    await offer.waitFor()
+    assert.match(await offer.innerText(), /Example offer, not a real listing/)
+    assert.equal(await offer.locator('a, button').count(), 0)
+    assert.equal(await offer.locator('[data-labelled-offer-name]').innerText(), 'Acme Deploy')
+    await axeClean(page)
+  } finally {
+    await context.close()
   }
 })

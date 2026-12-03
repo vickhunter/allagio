@@ -3,10 +3,17 @@ declare module '@/home/preview-contract.mjs' {
     name: string | null
     handle: string | null
     avatarUrl: string | null
-    media: { type: 'image'; url: string; width: number | null; height: number | null }[]
+    verified: boolean | null
+    createdAt: string | null
+    metrics: { replies: number | null; reposts: number | null; likes: number | null; views: number | null }
+    media: { type: 'image' | 'video'; kind: 'image' | 'video'; url: string; width: number | null; height: number | null; durationS: number | null }[]
     postUrl: string | null
     cardSource: 'syndication' | 'og' | 'none' | null
   }
+  export function formatXTime(iso: string | null, now?: number): string | null
+  export function formatXCount(value: number | null): string | null
+  export function formatXDuration(seconds: number | null): string | null
+  export function xTextRuns(text: string): { kind: 'text' | 'mention' | 'hash' | 'link'; text: string }[]
   export const previewCodes: string[]
   export function absoluteHttp(value: unknown): string
   export function proxyImageUrl(value: unknown): string | null
