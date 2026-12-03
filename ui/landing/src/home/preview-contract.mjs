@@ -68,10 +68,11 @@ function xStatusUrl(value) {
 
 export function parseXCard(body) {
   const source = body && typeof body === 'object' ? body : {}
-  const rawAuthor = source.author
-  const authorObject = rawAuthor && typeof rawAuthor === 'object' ? rawAuthor : null
-  const name = authorObject ? nullableText(authorObject.name) : nullableText(rawAuthor)
-  const handleText = authorObject ? nullableText(authorObject.handle) : null
+  // card_author is the X card. author stays the display-name string.
+  // A null card_author falls back to that string for the name, with no handle.
+  const cardAuthor = source.card_author && typeof source.card_author === 'object' ? source.card_author : null
+  const name = cardAuthor ? nullableText(cardAuthor.name) : nullableText(source.author)
+  const handleText = cardAuthor ? nullableText(cardAuthor.handle) : null
   const media = []
   if (Array.isArray(source.media)) {
     for (const item of source.media) {
@@ -96,7 +97,7 @@ export function parseXCard(body) {
   return {
     name,
     handle: handleText ? handleText.replace(/^@+/, '') : null,
-    avatarUrl: authorObject ? proxyImageUrl(authorObject.avatar_url) : null,
+    avatarUrl: cardAuthor ? proxyImageUrl(cardAuthor.avatar_url) : null,
     media,
     postUrl,
     cardSource,
@@ -180,7 +181,7 @@ export function parsePreviewCard(body) {
   const x = parseXCard(body)
   return {
     channel,
-    author: x.name || '',
+    author: textOf(body.author),
     text: textOf(body.text),
     title: textOf(body.title),
     imageUrl: safeImageUrl(rawImageUrl || rawImage),

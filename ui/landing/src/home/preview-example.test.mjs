@@ -24,8 +24,9 @@ function xBody(overrides) {
     image_url: '',
     image: '',
     offer: null,
-    author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: '/api/preview/img?u=avatar' },
-    media: [{ type: 'image', url: '/api/preview/img?u=fable', width: 16, height: 9 }],
+    author: 'Victor Motricala',
+    card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: '/api/preview/img?u=avatar' },
+    media: [{ type: 'image', url: '/api/preview/img?u=fable', width: 1080, height: 1920 }],
     post_url: fableUrl,
     card_source: 'syndication',
     ...overrides,
@@ -37,7 +38,8 @@ function payloadFor(url) {
     return xBody({
       url,
       post_url: url,
-      author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: null },
+      author: 'Victor Motricala',
+      card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: null },
       media: [],
       card_source: 'og',
     })
@@ -47,11 +49,19 @@ function payloadFor(url) {
       url,
       text: null,
       title: null,
-      author: { name: null, handle: null, avatar_url: null },
+      author: null,
+      card_author: null,
       media: [],
       post_url: null,
       card_source: null,
       offer: null,
+    })
+  }
+  if (url.includes('/status/landscape')) {
+    return xBody({
+      url,
+      post_url: url,
+      media: [{ type: 'image', url: '/api/preview/img?u=wide', width: 1600, height: 900 }],
     })
   }
   if (url.includes('journal.test')) {
@@ -159,11 +169,22 @@ test('X post with image', { timeout: 180_000 }, async () => {
       assert.match(xText, /Fermat/)
       assert.equal(await xCard.locator(`a[href="${fableUrl}"]`).getAttribute('rel'), 'noopener noreferrer')
       assert.equal(await page.locator('[data-priya-card]').count(), 0)
-      const box = await xCard.locator('img[alt="Image from this post"]').boundingBox()
-      assert.ok(box && Math.abs(box.width / box.height - 16 / 9) < 0.2)
+      const frame = xCard.locator('[data-x-media]')
+      const box = await frame.boundingBox()
+      const cap = width === 390 ? 420 : 510
+      assert.ok(box && box.height <= cap + 1, `portrait media height ${box && box.height} at ${width}`)
+      assert.ok(box.height > 160)
+      assert.equal(await frame.locator('img').evaluate((img) => getComputedStyle(img).objectFit), 'cover')
       assert.equal(hotlinks.length, 0)
       await axeClean(page)
-      if (width === 1440) await section.screenshot({ path: `${artifacts}/d169-x-image-${width}.png` })
+      await section.screenshot({ path: `${artifacts}/d169-x-image-${width}.png` })
+
+      await page.getByLabel('Paste a post URL').fill('https://x.com/VictorMotricala/status/landscape')
+      await page.getByRole('button', { name: 'Preview this post' }).click()
+      await xCard.locator('[data-x-media] img[src*="u=wide"]').waitFor()
+      const wide = await xCard.locator('[data-x-media]').boundingBox()
+      assert.ok(wide && Math.abs(wide.width / wide.height - 16 / 9) < 0.2, `landscape ratio at ${width}`)
+      assert.ok(wide.height <= cap + 1)
     } finally {
       await context.close()
     }

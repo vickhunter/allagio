@@ -288,13 +288,18 @@ function XAvatar({ name, handle, url }: { name: string | null; handle: string | 
   )
 }
 
+function mediaFrameRatio(width: number | null, height: number | null) {
+  if (!width || !height) return 16 / 9
+  const natural = width / height
+  return Math.min(16 / 9, Math.max(4 / 5, natural))
+}
+
 function XImage({ url, width, height, alt }: { url: string; width: number | null; height: number | null; alt: string }) {
   const [failed, setFailed] = useState(false)
   if (failed) return null
-  const ratio = width && height ? `${width} / ${height}` : '16 / 9'
   return (
-    <div className="mt-4 overflow-hidden rounded-xl bg-s2" style={{ aspectRatio: ratio }}>
-      <img src={url} alt={alt} width={width ?? undefined} height={height ?? undefined} className="h-full w-full object-cover" onError={() => setFailed(true)} />
+    <div data-x-media className="relative mt-4 w-full overflow-hidden rounded-xl bg-s2 max-h-[420px] lg:max-h-[510px]" style={{ aspectRatio: mediaFrameRatio(width, height) }}>
+      <img src={url} alt={alt} width={width ?? undefined} height={height ?? undefined} className="absolute inset-0 h-full w-full object-cover object-center" onError={() => setFailed(true)} />
     </div>
   )
 }

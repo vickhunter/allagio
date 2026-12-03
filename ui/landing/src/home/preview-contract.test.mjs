@@ -246,25 +246,28 @@ test('an X card keeps nullable author, proxy media, and a canonical post link', 
     url: fable,
     text: '1,000 Claude Fable 5.2 agents formalized Fermat\'s Last Theorem in Lean in 30 hours.',
     title: '',
-    author: { name: 'Victor Motricala', handle: '@VictorMotricala', avatar_url: '/api/preview/img?u=avatar' },
-    media: [{ type: 'image', url: 'https://cdn.example/api/preview/img?u=fable', width: 1200, height: 675 }],
+    author: 'Victor Motricala',
+    card_author: { name: 'Victor Motricala', handle: '@VictorMotricala', avatar_url: '/api/preview/img?u=avatar' },
+    media: [{ type: 'image', url: 'https://cdn.example/api/preview/img?u=fable', width: 1080, height: 1920 }],
     post_url: fable,
     card_source: 'syndication',
     image_url: 'https://pbs.twimg.com/media/hotlink.jpg',
     image: 'https://pbs.twimg.com/media/hotlink.jpg',
   }))
   assert.equal(withImage.kind, 'card')
+  assert.equal(withImage.card.author, 'Victor Motricala')
   assert.equal(withImage.card.x.name, 'Victor Motricala')
   assert.equal(withImage.card.x.handle, 'VictorMotricala')
   assert.equal(withImage.card.x.avatarUrl, '/api/preview/img?u=avatar')
-  assert.deepEqual(withImage.card.x.media, [{ type: 'image', url: '/api/preview/img?u=fable', width: 1200, height: 675 }])
+  assert.deepEqual(withImage.card.x.media, [{ type: 'image', url: '/api/preview/img?u=fable', width: 1080, height: 1920 }])
   assert.equal(withImage.card.x.postUrl, fable)
   assert.equal(withImage.card.x.cardSource, 'syndication')
   assert.equal(withImage.card.x.media.some((item) => item.url.includes('twimg.com')), false)
 
   const noAvatar = previewView('x', 200, cardBody({
     url: fable,
-    author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: null },
+    author: 'Victor Motricala',
+    card_author: { name: 'Victor Motricala', handle: 'VictorMotricala', avatar_url: null },
     media: [{ type: 'image', url: 'https://pbs.twimg.com/media/hotlink.jpg', width: 800, height: 450 }],
     post_url: fable,
     card_source: 'og',
@@ -274,8 +277,22 @@ test('an X card keeps nullable author, proxy media, and a canonical post link', 
   assert.equal(noAvatar.card.x.avatarUrl, null)
   assert.deepEqual(noAvatar.card.x.media, [])
 
+  const stringAuthor = previewView('x', 200, cardBody({
+    author: 'Victor Motricala',
+    card_author: null,
+    media: [],
+    post_url: fable,
+    image_url: '',
+    image: '',
+  }))
+  assert.equal(stringAuthor.card.author, 'Victor Motricala')
+  assert.equal(stringAuthor.card.x.name, 'Victor Motricala')
+  assert.equal(stringAuthor.card.x.handle, null)
+  assert.equal(stringAuthor.card.x.avatarUrl, null)
+
   const allNull = previewView('x', 200, cardBody({
-    author: { name: null, handle: null, avatar_url: null },
+    author: null,
+    card_author: null,
     text: null,
     title: null,
     media: null,
