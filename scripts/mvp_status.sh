@@ -9,11 +9,11 @@ echo "Affilio MVP status summary"
 echo "Date: $today"
 echo
 
-checklist_path="$repo_root/MVP_CHECKLIST.md"
-status_path="$repo_root/STATUS.md"
+checklist_path="$repo_root/docs/internal/MVP_CHECKLIST.md"
+status_path="$repo_root/docs/internal/STATUS.md"
 
 if [ -f "$checklist_path" ]; then
-  echo "Checklist: MVP_CHECKLIST.md"
+  echo "Checklist: docs/internal/MVP_CHECKLIST.md"
   tmp_file="$(mktemp)"
   awk -v today="$today" '
     /^Last Updated:/ { print "Last Updated: " today; next }
@@ -25,7 +25,7 @@ else
 fi
 
 if [ -f "$status_path" ]; then
-  echo "Status doc: STATUS.md"
+  echo "Status doc: docs/internal/STATUS.md"
 else
   echo "Status doc: missing"
 fi
@@ -44,5 +44,5 @@ fi
 
 echo
 echo "Tips:"
-echo "  - Update MVP_CHECKLIST.md when a task is completed."
-echo "  - Use STATUS.md for narrative updates and milestones."
+echo "  - Update docs/internal/MVP_CHECKLIST.md when a task is completed."
+echo "  - Use docs/internal/STATUS.md for narrative updates and milestones."

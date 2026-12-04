@@ -1,5 +1,7 @@
 # Distributoor — Architecture Plan
 
+> Distributoor is a former name for this supply-side plan. The product is Allagio. The protocol is the Open Rails Protocol. The Go module remains `affilio`.
+
 **Status:** v2 · **Scope:** DCP protocol layer + Distributoor network (supply-side extension of Affilio)
 **Audience:** Anyone building or evaluating the Distributoor extension of this repo.
 **Implementation status (2026-08-30):** P0–P4 implemented and tested (migrations 007–008,

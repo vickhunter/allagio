@@ -10,7 +10,7 @@ export const catalog = {
     {
       "file": "0.3/constraints.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/constraints.schema.json",
+      "id": "https://allagio.dev/orp/schemas/constraints.schema.json",
       "slug": "constraints",
       "href": "/protocol/spec/0.3/constraints/",
       "title": "Constraints",
@@ -107,7 +107,7 @@ export const catalog = {
     {
       "file": "0.3/defs.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json",
+      "id": "https://allagio.dev/orp/schemas/defs.schema.json",
       "slug": "defs",
       "href": "/protocol/spec/0.3/defs/",
       "title": "ORP 0.3 shared definitions",
@@ -1343,7 +1343,7 @@ export const catalog = {
     {
       "file": "0.3/discovery.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/discovery.schema.json",
+      "id": "https://allagio.dev/orp/schemas/discovery.schema.json",
       "slug": "discovery",
       "href": "/protocol/spec/0.3/discovery/",
       "title": "Discovery",
@@ -1501,7 +1501,7 @@ export const catalog = {
     {
       "file": "0.3/envelope.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/envelope.schema.json",
+      "id": "https://allagio.dev/orp/schemas/envelope.schema.json",
       "slug": "envelope",
       "href": "/protocol/spec/0.3/envelope/",
       "title": "Envelope",
@@ -1616,7 +1616,7 @@ export const catalog = {
     {
       "file": "0.3/http/inbox.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/http/inbox.schema.json",
+      "id": "https://allagio.dev/orp/schemas/http/inbox.schema.json",
       "slug": "inbox",
       "href": "/protocol/spec/0.3/inbox/",
       "title": "InboxPage",
@@ -1660,7 +1660,7 @@ export const catalog = {
     {
       "file": "0.3/http/join-request.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/http/join-request.schema.json",
+      "id": "https://allagio.dev/orp/schemas/http/join-request.schema.json",
       "slug": "join-request",
       "href": "/protocol/spec/0.3/join-request/",
       "title": "JoinRequest",
@@ -1707,7 +1707,7 @@ export const catalog = {
     {
       "file": "0.3/http/join-response.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/http/join-response.schema.json",
+      "id": "https://allagio.dev/orp/schemas/http/join-response.schema.json",
       "slug": "join-response",
       "href": "/protocol/spec/0.3/join-response/",
       "title": "JoinResponse",
@@ -1770,7 +1770,7 @@ export const catalog = {
     {
       "file": "0.3/http/suggest-request.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/http/suggest-request.schema.json",
+      "id": "https://allagio.dev/orp/schemas/http/suggest-request.schema.json",
       "slug": "suggest-request",
       "href": "/protocol/spec/0.3/suggest-request/",
       "title": "SuggestRequest",
@@ -1849,7 +1849,7 @@ export const catalog = {
     {
       "file": "0.3/http/suggest-response.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/http/suggest-response.schema.json",
+      "id": "https://allagio.dev/orp/schemas/http/suggest-response.schema.json",
       "slug": "suggest-response",
       "href": "/protocol/spec/0.3/suggest-response/",
       "title": "SuggestResponse",
@@ -1911,7 +1911,7 @@ export const catalog = {
     {
       "file": "0.3/message.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/message.schema.json",
+      "id": "https://allagio.dev/orp/schemas/message.schema.json",
       "slug": "message",
       "href": "/protocol/spec/0.3/message/",
       "title": "Message",
@@ -2267,7 +2267,7 @@ export const catalog = {
     {
       "file": "0.3/messages/accept.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/accept.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/accept.schema.json",
       "slug": "accept",
       "href": "/protocol/spec/0.3/accept/",
       "title": "AcceptMessage",
@@ -2453,7 +2453,7 @@ export const catalog = {
     {
       "file": "0.3/messages/consent.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/consent.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/consent.schema.json",
       "slug": "consent",
       "href": "/protocol/spec/0.3/consent/",
       "title": "ConsentMessage",
@@ -2662,7 +2662,7 @@ export const catalog = {
     {
       "file": "0.3/messages/counter.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/counter.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/counter.schema.json",
       "slug": "counter",
       "href": "/protocol/spec/0.3/counter/",
       "title": "CounterMessage",
@@ -2835,7 +2835,7 @@ export const catalog = {
     {
       "file": "0.3/messages/deal.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/deal.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/deal.schema.json",
       "slug": "deal",
       "href": "/protocol/spec/0.3/deal/",
       "title": "DealMessage",
@@ -3085,7 +3085,7 @@ export const catalog = {
     {
       "file": "0.3/messages/decline.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/decline.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/decline.schema.json",
       "slug": "decline",
       "href": "/protocol/spec/0.3/decline/",
       "title": "DeclineMessage",
@@ -3240,7 +3240,7 @@ export const catalog = {
     {
       "file": "0.3/messages/discover.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/discover.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/discover.schema.json",
       "slug": "discover",
       "href": "/protocol/spec/0.3/discover/",
       "title": "DiscoverMessage",
@@ -3429,7 +3429,7 @@ export const catalog = {
     {
       "file": "0.3/messages/dispute.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/dispute.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/dispute.schema.json",
       "slug": "dispute",
       "href": "/protocol/spec/0.3/dispute/",
       "title": "DisputeMessage",
@@ -3630,7 +3630,7 @@ export const catalog = {
     {
       "file": "0.3/messages/error.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/error.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/error.schema.json",
       "slug": "error",
       "href": "/protocol/spec/0.3/error/",
       "title": "ErrorMessage",
@@ -3814,7 +3814,7 @@ export const catalog = {
     {
       "file": "0.3/messages/execute.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/execute.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/execute.schema.json",
       "slug": "execute",
       "href": "/protocol/spec/0.3/execute/",
       "title": "ExecuteMessage",
@@ -3987,7 +3987,7 @@ export const catalog = {
     {
       "file": "0.3/messages/hello.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/hello.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/hello.schema.json",
       "slug": "hello",
       "href": "/protocol/spec/0.3/hello/",
       "title": "HelloMessage",
@@ -4173,7 +4173,7 @@ export const catalog = {
     {
       "file": "0.3/messages/offer.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/offer.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/offer.schema.json",
       "slug": "offer",
       "href": "/protocol/spec/0.3/offer/",
       "title": "OfferMessage",
@@ -4397,7 +4397,7 @@ export const catalog = {
     {
       "file": "0.3/messages/outcome.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/outcome.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/outcome.schema.json",
       "slug": "outcome",
       "href": "/protocol/spec/0.3/outcome/",
       "title": "OutcomeMessage",
@@ -4574,7 +4574,7 @@ export const catalog = {
     {
       "file": "0.3/messages/payout.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/payout.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/payout.schema.json",
       "slug": "payout",
       "href": "/protocol/spec/0.3/payout/",
       "title": "PayoutMessage",
@@ -4730,7 +4730,7 @@ export const catalog = {
     {
       "file": "0.3/messages/receipt.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/receipt.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/receipt.schema.json",
       "slug": "receipt",
       "href": "/protocol/spec/0.3/receipt/",
       "title": "ReceiptMessage",
@@ -4949,7 +4949,7 @@ export const catalog = {
     {
       "file": "0.3/messages/reputation.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/reputation.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/reputation.schema.json",
       "slug": "reputation",
       "href": "/protocol/spec/0.3/reputation/",
       "title": "ReputationMessage",
@@ -5094,7 +5094,7 @@ export const catalog = {
     {
       "file": "0.3/messages/request.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/request.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/request.schema.json",
       "slug": "request",
       "href": "/protocol/spec/0.3/request/",
       "title": "RequestMessage",
@@ -5291,7 +5291,7 @@ export const catalog = {
     {
       "file": "0.3/messages/results.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/results.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/results.schema.json",
       "slug": "results",
       "href": "/protocol/spec/0.3/results/",
       "title": "ResultsMessage",
@@ -5452,7 +5452,7 @@ export const catalog = {
     {
       "file": "0.3/messages/revoke.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/revoke.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/revoke.schema.json",
       "slug": "revoke",
       "href": "/protocol/spec/0.3/revoke/",
       "title": "RevokeMessage",
@@ -5640,7 +5640,7 @@ export const catalog = {
     {
       "file": "0.3/messages/space.schema.json",
       "version": "0.3",
-      "id": "https://offer-rails.onrender.com/orp/schemas/messages/space.schema.json",
+      "id": "https://allagio.dev/orp/schemas/messages/space.schema.json",
       "slug": "space",
       "href": "/protocol/spec/0.3/space/",
       "title": "SpaceMessage",
@@ -5828,7 +5828,7 @@ export const catalog = {
     {
       "file": "0.4/defs.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/defs.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/defs.schema.json",
       "slug": "defs",
       "href": "/protocol/spec/0.4/defs/",
       "title": "ORP 0.4 shared definitions",
@@ -6309,7 +6309,7 @@ export const catalog = {
     {
       "file": "0.4/discovery.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/discovery.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/discovery.schema.json",
       "slug": "discovery",
       "href": "/protocol/spec/0.4/discovery/",
       "title": "Discovery",
@@ -6456,7 +6456,7 @@ export const catalog = {
     {
       "file": "0.4/envelope.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/envelope.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/envelope.schema.json",
       "slug": "envelope",
       "href": "/protocol/spec/0.4/envelope/",
       "title": "Envelope",
@@ -6571,7 +6571,7 @@ export const catalog = {
     {
       "file": "0.4/http/inbox.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/http/inbox.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/http/inbox.schema.json",
       "slug": "inbox",
       "href": "/protocol/spec/0.4/inbox/",
       "title": "InboxPage",
@@ -6610,7 +6610,7 @@ export const catalog = {
     {
       "file": "0.4/http/suggest-response.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/http/suggest-response.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/http/suggest-response.schema.json",
       "slug": "suggest-response",
       "href": "/protocol/spec/0.4/suggest-response/",
       "title": "SuggestResponse",
@@ -6661,7 +6661,7 @@ export const catalog = {
     {
       "file": "0.4/message.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/message.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/message.schema.json",
       "slug": "message",
       "href": "/protocol/spec/0.4/message/",
       "title": "Message",
@@ -6834,7 +6834,7 @@ export const catalog = {
     {
       "file": "0.4/messages/deal.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/deal.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/messages/deal.schema.json",
       "slug": "deal",
       "href": "/protocol/spec/0.4/deal/",
       "title": "DealMessage",
@@ -7091,7 +7091,7 @@ export const catalog = {
     {
       "file": "0.4/messages/hello.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/hello.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/messages/hello.schema.json",
       "slug": "hello",
       "href": "/protocol/spec/0.4/hello/",
       "title": "HelloMessage",
@@ -7252,7 +7252,7 @@ export const catalog = {
     {
       "file": "0.4/messages/leave.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/leave.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/messages/leave.schema.json",
       "slug": "leave",
       "href": "/protocol/spec/0.4/leave/",
       "title": "LeaveMessage",
@@ -7383,7 +7383,7 @@ export const catalog = {
     {
       "file": "0.4/messages/offer.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/offer.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/messages/offer.schema.json",
       "slug": "offer",
       "href": "/protocol/spec/0.4/offer/",
       "title": "OfferMessage",
@@ -7595,7 +7595,7 @@ export const catalog = {
     {
       "file": "0.4/messages/results.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/results.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/messages/results.schema.json",
       "slug": "results",
       "href": "/protocol/spec/0.4/results/",
       "title": "ResultsMessage",
@@ -7751,7 +7751,7 @@ export const catalog = {
     {
       "file": "0.4/messages/seat.schema.json",
       "version": "0.4",
-      "id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/seat.schema.json",
+      "id": "https://allagio.dev/orp/schemas/0.4/messages/seat.schema.json",
       "slug": "seat",
       "href": "/protocol/spec/0.4/seat/",
       "title": "SeatMessage",

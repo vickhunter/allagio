@@ -4,9 +4,31 @@ title = "Affilio"
 useDefault = true
 
 [allowlist]
-description = "Tests use fixed fake keys to prove masking and live-key refusal. They are not credentials."
+description = "Proven non-secrets from the D-174 full-history scan. Public USDC contract addresses, protocol example tokens, and test fixtures. Not credentials."
 regexes = [
+  '''0f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778''',
+  '''0x036cbd53842c5426634e7929541ec2318f3dcf7e''',
+  '''0x833589fcd6edb6e08f4c7c32d4f71b54bda02913''',
+  '''7a8b9c0d1e2f30415263748596a7b8c9dadbecfd0e1f2a3b''',
   '''abcdSECRETKEY1234wxyz''',
   '''admnSECRETADMIN9999qrst''',
-  '''sk_live_TESTSECRET[0-9a-fA-F]*''',
+  '''d069-publisher-key''',
+  '''idem_accept_01jc9004''',
+  '''idem_consent_01jc9005''',
+  '''idem_offer_01jc9002swap''',
+  '''idem_rcpt_01jc9007''',
+  '''idem_rev_01jc9008''',
+  '''operator-key-d015''',
+  '''orp_claim_01jc9aff01''',
+  '''orp_claim_01jc9swap02''',
+  '''orp_ek_98f1a2b3c4d5''',
+  '''orp_tok_01jc9002swap''',
+  '''orp_tok_01jc9aff01''',
+  '''orp_tok_01jc9swap02''',
+  '''orpt_3mV8kQ2xL9wR7tB4nZ6pD1sF5hJ0cY''',
+  '''orpt_ephem_4kR9wT2vL8nQ1zX5mB7c''',
+  '''sk_live_TESTSECRET''',
+  '''sk_live_abcdefghijklmnopqrst''',
+  '''sk_live_notarealsecret''',
+  '''whsec_ValidSecretKey123''',
 ]

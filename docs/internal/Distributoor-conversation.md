@@ -1,5 +1,7 @@
 # Distributoor conversation export
 
+> Distributoor is a former name. This file is the exported conversation, kept as a record. The product is Allagio.
+
 Exported: 2026-10-08
 
 > This export includes user and Codex messages. Tool output, internal reasoning, and hidden system context are omitted.
@@ -151,7 +153,7 @@ Implemented and pushed to [PR #6](https://github.com/vickhunter/affilio/pull/6).
 
 Backend, installer, WordPress browser checks and CI pass.
 
-Ready artifacts: [CLI package](/Users/victormotricala/Developer/affilio/.local/distributoor-setup-0.1.0.tgz) · [WordPress ZIP](/Users/victormotricala/Developer/affilio/.local/affilio-0.1.7.zip).
+Ready artifacts: CLI package `.local/distributoor-setup-0.1.0.tgz` · WordPress ZIP `.local/affilio-0.1.7.zip`. Those files were on a laptop and are not in this repo.
 
 Next: configure hosted sign-in, publish the packages, and verify a real Stripe purchase/refund. The public one-command installation is not live yet.
 
@@ -195,7 +197,7 @@ Browser, real WordPress, backend and CI checks pass.
 
 `https://distributoor-production.up.railway.app/auth/callback`
 
-Keep the secret in Railway. [Activation instructions](/Users/victormotricala/Developer/affilio/docs/MVP-DELIVERY.md) are ready; public login verification and operator activation remain.
+Keep the secret in Railway. [Activation instructions](../MVP-DELIVERY.md) are ready; public login verification and operator activation remain.
 
 ## User
 
@@ -231,7 +233,7 @@ Implemented and pushed `1eeeda3` to [PR #6](https://github.com/vickhunter/affili
 
 All CI checks and the Docker release build pass. **Live activation still requires the Google OAuth credentials in Railway.**
 
-![Implemented Distributoor landing page](/Users/victormotricala/Developer/affilio/.local/mvp-design-release/hero.png)
+Implemented Distributoor landing page. The screenshot was a local file, `.local/mvp-design-release/hero.png`, and is not in this repo.
 
 ## User
 
@@ -686,7 +688,7 @@ The [gstack](https://github.com/garrytan/gstack) evaluation identified three pri
 
 The visual direction is already solid. Onboarding and successful distribution deserve the next investment.
 
-[Full review and evidence](/Users/victormotricala/Developer/affilio/.local/gstack-dx/launch-review.md)
+Full review and evidence were in a local file, `.local/gstack-dx/launch-review.md`, which is not in this repo.
 
 ## User
 

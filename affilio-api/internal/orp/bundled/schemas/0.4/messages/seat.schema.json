@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/seat.schema.json",
+  "$id": "https://allagio.dev/orp/schemas/0.4/messages/seat.schema.json",
   "title": "SeatMessage",
   "description": "Add a party to an open deal. The new party is unsigned until it accepts. A seat that fills a vacancy still leaves the deal pending until that party signs.",
   "type": "object",

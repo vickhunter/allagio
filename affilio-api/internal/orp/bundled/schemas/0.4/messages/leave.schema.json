@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/leave.schema.json",
+  "$id": "https://allagio.dev/orp/schemas/0.4/messages/leave.schema.json",
   "title": "LeaveMessage",
   "description": "The sender leaves a deal. An optional party can leave and the deal stays valid. A required party leaves a vacancy and the deal returns to pending until a replacement signs.",
   "type": "object",
@@ -12,7 +12,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "note": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Text" }
+        "note": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Text" }
       }
     }
   }

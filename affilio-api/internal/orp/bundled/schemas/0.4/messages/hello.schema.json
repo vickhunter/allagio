@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/hello.schema.json",
+  "$id": "https://allagio.dev/orp/schemas/0.4/messages/hello.schema.json",
   "title": "HelloMessage",
   "description": "Version and capability negotiation for ORP 0.4. The reply lists leave and seat. A 0.3 hello does not.",
   "type": "object",
@@ -22,10 +22,10 @@
           "minItems": 1,
           "maxItems": 8,
           "uniqueItems": true,
-          "items": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Version" }
+          "items": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Version" }
         },
         "capabilities": { "$ref": "../defs.schema.json#/$defs/Capabilities" },
-        "party": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/PartyId" },
+        "party": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/PartyId" },
         "limits": {
           "type": "object",
           "additionalProperties": false,

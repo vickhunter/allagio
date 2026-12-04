@@ -1,4 +1,6 @@
-# Offer Rails Protocol: canonical 0.3 freeze (D-099)
+# Open Rails Protocol: canonical 0.3 freeze (D-099)
+
+> This brief was titled the Offer Rails Protocol. That name is the former title. The protocol is the Open Rails Protocol. The file name is unchanged.
 
 Date: 2026-10-23. Base: `main` at `27e0a63`. Docs only: no deploy, no hosted change, no `CLAIMS_CHECK` change, no secrets.
 

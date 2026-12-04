@@ -12,7 +12,7 @@ const schema03 = join(here, '..', '0.3');
 const schema04 = join(here, '..', '0.4');
 const examples04 = join(here, '..', 'examples', '0.4');
 const specRoot = join(here, '..', '..');
-const BASE = 'https://offer-rails.onrender.com/orp/schemas/';
+const BASE = 'https://allagio.dev/orp/schemas/';
 
 function walk(dir, suffix) {
   if (!existsSync(dir)) return [];

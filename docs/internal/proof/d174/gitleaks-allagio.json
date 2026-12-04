@@ -1,0 +1,475 @@
+{
+  "scanner": "gitleaks",
+  "version": "8.30.1",
+  "rules": "default (useDefault, no repo allowlist)",
+  "log_opts": "--all",
+  "repo": "vickhunter/allagio",
+  "finding_count": 58,
+  "note": "Every finding is a public contract address, a protocol example, or a test fixture. Values are redacted to 4 characters. .gitleaks.toml allowlists those exact strings.",
+  "findings": [
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/chainpay/chainpay.go",
+      "commit": "8159a2d44b641d690e2c1dc701ae1895c0d70b09",
+      "line": 37,
+      "prefix": "0x83",
+      "classification": "public USDC contract address, not a credential"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/chainpay/chainpay.go",
+      "commit": "8159a2d44b641d690e2c1dc701ae1895c0d70b09",
+      "line": 38,
+      "prefix": "0x03",
+      "classification": "public USDC contract address, not a credential"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-DP5XDf9l.js",
+      "commit": "bff433d59435decffdd049282fca782c9de6b0fd",
+      "line": 437,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-DP5XDf9l.js",
+      "commit": "bff433d59435decffdd049282fca782c9de6b0fd",
+      "line": 603,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-DP5XDf9l.js",
+      "commit": "bff433d59435decffdd049282fca782c9de6b0fd",
+      "line": 1070,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-DP5XDf9l.js",
+      "commit": "1836f8416e78bdd63ecf63dcca5c30ae279fb1e7",
+      "line": 437,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-DP5XDf9l.js",
+      "commit": "1836f8416e78bdd63ecf63dcca5c30ae279fb1e7",
+      "line": 603,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-DP5XDf9l.js",
+      "commit": "1836f8416e78bdd63ecf63dcca5c30ae279fb1e7",
+      "line": 1070,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-qc-YFF_A.js",
+      "commit": "9602e3a1a91b67faaccf27c2662b55dcae022d7e",
+      "line": 437,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-qc-YFF_A.js",
+      "commit": "9602e3a1a91b67faaccf27c2662b55dcae022d7e",
+      "line": 603,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/admin/build/landing-v9/assets/protocol-qc-YFF_A.js",
+      "commit": "9602e3a1a91b67faaccf27c2662b55dcae022d7e",
+      "line": 1070,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/examples/http/join-response.json",
+      "commit": "e9340a247cda9c35eee7960e6fdc4d9343df3d89",
+      "line": 3,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/examples/invalid/envelope-68-shape.json",
+      "commit": "e9340a247cda9c35eee7960e6fdc4d9343df3d89",
+      "line": 13,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/examples/http/suggest-response.json",
+      "commit": "e9340a247cda9c35eee7960e6fdc4d9343df3d89",
+      "line": 135,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/examples/http/join-response.json",
+      "commit": "df8988df8d4893c11d142256a750bb282a344322",
+      "line": 3,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/examples/http/suggest-response.json",
+      "commit": "df8988df8d4893c11d142256a750bb282a344322",
+      "line": 135,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/SPEC.md",
+      "commit": "e9340a247cda9c35eee7960e6fdc4d9343df3d89",
+      "line": 538,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/SPEC.md",
+      "commit": "e9340a247cda9c35eee7960e6fdc4d9343df3d89",
+      "line": 1253,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/examples/invalid/envelope-68-shape.json",
+      "commit": "df8988df8d4893c11d142256a750bb282a344322",
+      "line": 13,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/SPEC.md",
+      "commit": "df8988df8d4893c11d142256a750bb282a344322",
+      "line": 538,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/orp/bundled/SPEC.md",
+      "commit": "df8988df8d4893c11d142256a750bb282a344322",
+      "line": 1253,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "docs/protocol/SPEC.md",
+      "commit": "66111dbdd25182248dd1569649e066f0c35e1bea",
+      "line": 538,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "docs/protocol/SPEC.md",
+      "commit": "66111dbdd25182248dd1569649e066f0c35e1bea",
+      "line": 1253,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "docs/protocol/schema/examples/http/join-response.json",
+      "commit": "66111dbdd25182248dd1569649e066f0c35e1bea",
+      "line": 3,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "docs/protocol/schema/examples/http/suggest-response.json",
+      "commit": "66111dbdd25182248dd1569649e066f0c35e1bea",
+      "line": 135,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "docs/protocol/schema/examples/invalid/envelope-68-shape.json",
+      "commit": "66111dbdd25182248dd1569649e066f0c35e1bea",
+      "line": 13,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "briefs/offer-rails-protocol-critic-gemini-20261023.md",
+      "commit": "5093d67119f7616efa9ee9ad6699c2c3d7f00bf9",
+      "line": 39,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "schema/examples/http/join-response.json",
+      "commit": "f65721641d9f54c83c4dead902c65d8eb5f5a257",
+      "line": 3,
+      "prefix": "orpt",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "3577ba0852abaf82f5c4b395388eeca8f0b72fa4",
+      "line": 57,
+      "prefix": "orp_",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "3577ba0852abaf82f5c4b395388eeca8f0b72fa4",
+      "line": 70,
+      "prefix": "orp_",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "3577ba0852abaf82f5c4b395388eeca8f0b72fa4",
+      "line": 72,
+      "prefix": "orp_",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "3577ba0852abaf82f5c4b395388eeca8f0b72fa4",
+      "line": 84,
+      "prefix": "orp_",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "3577ba0852abaf82f5c4b395388eeca8f0b72fa4",
+      "line": 86,
+      "prefix": "orp_",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "schema/validate.test.mjs",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 65,
+      "prefix": "idem",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "schema/validate.test.mjs",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 106,
+      "prefix": "idem",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "schema/validate.test.mjs",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 120,
+      "prefix": "idem",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "schema/validate.test.mjs",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 152,
+      "prefix": "orp_",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "schema/validate.test.mjs",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 163,
+      "prefix": "idem",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "schema/validate.test.mjs",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 190,
+      "prefix": "idem",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 62,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 170,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 193,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 234,
+      "prefix": "orp_",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 255,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "spec/messages.md",
+      "commit": "d7487b19c92db1dbd6b8f3d9c89065d81efb2628",
+      "line": 291,
+      "prefix": "idem",
+      "classification": "protocol example token"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/handlers/mcp_connect_test.go",
+      "commit": "e1e9c29f8e1d3515d8f15579cb448753e7baf9f2",
+      "line": 171,
+      "prefix": "d069",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/handlers/mcp_connect_test.go",
+      "commit": "66fabc842a9ccc5e59e33af65c327400fc14d574",
+      "line": 171,
+      "prefix": "d069",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/handlers/mcp_connect_test.go",
+      "commit": "cbf3eb8af965232336c6b1d66395bb22cb1c37bf",
+      "line": 171,
+      "prefix": "d069",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "ui/dashboard/fixtures/api/plugin-key-201.json",
+      "commit": "dca21909f90fe5b1a3bf6bc0b87d11e427becaca",
+      "line": 3,
+      "prefix": "0f1e",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "ui/dashboard/fixtures/api/plugin-key-rotate-200.json",
+      "commit": "dca21909f90fe5b1a3bf6bc0b87d11e427becaca",
+      "line": 3,
+      "prefix": "7a8b",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "stripe-access-token",
+      "file": "cli/test/cli.test.mjs",
+      "commit": "c27b10250d7d6c154092c010b6a03cf908b5b7ae",
+      "line": 113,
+      "prefix": "sk_l",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "stripe-access-token",
+      "file": "affilio-api/internal/entry/listing_test.go",
+      "commit": "ee91f86326feb75ed11d43b35a3901d496af1226",
+      "line": 41,
+      "prefix": "sk_l",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "stripe-access-token",
+      "file": "affilio-api/internal/handlers/agent_entry_test.go",
+      "commit": "ee91f86326feb75ed11d43b35a3901d496af1226",
+      "line": 473,
+      "prefix": "sk_l",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/handlers/payouts_test.go",
+      "commit": "3ecaab79d282ee08f63e0e4a5849c2677c7e99cf",
+      "line": 18,
+      "prefix": "oper",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-api/internal/handlers/d015_hardening_test.go",
+      "commit": "3ecaab79d282ee08f63e0e4a5849c2677c7e99cf",
+      "line": 172,
+      "prefix": "whse",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "stripe-access-token",
+      "file": "affilio-api/internal/handlers/merchant_connections_test.go",
+      "commit": "e14fec58b2558f9c4435c28c8517a7d05ee7a71c",
+      "line": 177,
+      "prefix": "sk_l",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/tests/settings-security.php",
+      "commit": "36cb90c4c9612e1dbd345ffafa2c483a048d8191",
+      "line": 7,
+      "prefix": "abcd",
+      "classification": "test fixture"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "affilio-wp/tests/secrets.php",
+      "commit": "c06d2e20f01bb44458b9be5769baa41370aea3d5",
+      "line": 5,
+      "prefix": "abcd",
+      "classification": "test fixture"
+    }
+  ]
+}
