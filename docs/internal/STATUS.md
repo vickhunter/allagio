@@ -1,3 +1,7 @@
+## December 4 — README hero and social preview
+
+The README opens with the one-sentence promise, a clip of a live paste on allagio.dev, and a one-line way to run it from the repo. The longer agent note moved to `docs/overview.md`. Badges are the Apache-2.0 license, the API test workflow, and the MCP registry listing `dev.allagio/allagio`. There is no npm badge. The 1280×640 share image is `docs/media/social-preview.png` and `ui/landing/public/brand/social-preview.png`. Landing pages set `og:title`, `og:description`, an absolute `og:image` for that file, and `twitter:card` `summary_large_image`. The live paste in the clip shows the labelled example offer, because the preview response for that post had no joined offer. The share image shows that same post with the ElevenLabs sponsored card from a local D-172 run. No deploy.
+
 ## December 4 — internal docs moved, spec links use allagio.dev
 
 `STATUS.md`, `MVP_CHECKLIST.md`, the Distributoor notes, and `proof/` now live under `docs/internal/`. Open Rails Protocol spec links and schema `$id` values use `https://allagio.dev`. The Go module stays `affilio`. No deploy.
