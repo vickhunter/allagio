@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offer-rails.onrender.com/orp/schemas/0.4/discovery.schema.json",
+  "$id": "https://allagio.dev/orp/schemas/0.4/discovery.schema.json",
   "title": "Discovery",
   "description": "The document a 0.4 host serves at /.well-known/orp.json. capabilities.messages may include leave and seat. A 0.3 hello reply does not list those types.",
   "type": "object",
@@ -13,9 +13,9 @@
       "minItems": 1,
       "maxItems": 8,
       "uniqueItems": true,
-      "items": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Version" }
+      "items": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Version" }
     },
-    "host": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/PartyId", "description": "The host's own party id, orp:<host>/host. Host-originated messages use it as from." },
+    "host": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/PartyId", "description": "The host's own party id, orp:<host>/host. Host-originated messages use it as from." },
     "name": { "type": "string", "minLength": 1, "maxLength": 80 },
     "description": { "type": "string", "maxLength": 500 },
     "endpoint": { "$ref": "#/$defs/UrlOrPath", "description": "The HTTP binding: POST messages here. Required for Level 1 and up." },
@@ -100,7 +100,7 @@
     "UrlOrPath": {
       "title": "UrlOrPath",
       "anyOf": [
-        { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Url" },
+        { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Url" },
         { "type": "string", "pattern": "^/[^/]", "maxLength": 2048 }
       ]
     }

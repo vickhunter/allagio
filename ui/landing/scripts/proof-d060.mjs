@@ -245,8 +245,8 @@ try {
     await check(page, 'publishers-404-' + width)
     await context.close()
   }
-  mkdirSync(resolve(repo, 'proof/d060'), { recursive: true })
-  writeFileSync(resolve(repo, 'proof/d060/axe.txt'), [
+  mkdirSync(resolve(repo, 'docs/internal/proof/d060'), { recursive: true })
+  writeFileSync(resolve(repo, 'docs/internal/proof/d060/axe.txt'), [
     'D-060 axe-core, viewports 390 and 1440.',
     'Pages this branch changes: /makers, /publishers, member profiles, and the unknown-slug 404.',
     ...axeLines,

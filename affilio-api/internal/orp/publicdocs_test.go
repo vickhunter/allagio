@@ -282,11 +282,12 @@ var frozenORP03Roots = []string{
 	"affilio-api/internal/orp/bundled/schemas/constraints.schema.json",
 }
 
-// frozenORP03SHA256 is sha256 over those files at the 2026-11-12
-// re-freeze, sorted by repo-relative path. Each file contributes
-// "<path>\n<len>\n" and its bytes. A shallow checkout has no 8a6c6fa
-// object, so the test uses this digest and does not require git history.
-const frozenORP03SHA256 = "2ce7cf3d70bf9744ab3abad48cd12179875bc61049a2401d06633a8f1ad57ab0"
+// frozenORP03SHA256 is sha256 over those files, sorted by repo-relative
+// path. Each file contributes "<path>\n<len>\n" and its bytes. The
+// 2026-12-04 amendment moves spec links and schema $id values from
+// offer-rails.onrender.com to allagio.dev. A shallow checkout has no
+// 8a6c6fa object, so the test uses this digest and does not require git history.
+const frozenORP03SHA256 = "159cfa1ea87562663e294c6adc0dc9db16db270fd6413b2d3cfd7af9c58a1203"
 
 func frozenORP03Digest(repo string) (string, error) {
 	var files []string

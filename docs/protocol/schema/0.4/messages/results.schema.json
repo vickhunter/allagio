@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offer-rails.onrender.com/orp/schemas/0.4/messages/results.schema.json",
+  "$id": "https://allagio.dev/orp/schemas/0.4/messages/results.schema.json",
   "title": "ResultsMessage",
   "description": "Discovery results that may include 0.4 offer terms (checked_at, expires_at, claims).",
   "type": "object",
@@ -16,10 +16,10 @@
       "additionalProperties": false,
       "required": ["id", "terms", "terms_hash"],
       "properties": {
-        "id": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/LocalId" },
+        "id": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/LocalId" },
         "terms": { "$ref": "../defs.schema.json#/$defs/Terms" },
-        "terms_hash": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Hash" },
-        "expires": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" }
+        "terms_hash": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Hash" },
+        "expires": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" }
       }
     },
     "Result": {
@@ -28,25 +28,25 @@
       "required": ["party", "fit"],
       "properties": {
         "offer": { "$ref": "#/$defs/OfferSummary" },
-        "space": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Space" },
+        "space": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Space" },
         "product": {
           "type": "object",
           "additionalProperties": false,
           "required": ["id", "name"],
           "description": "A registered product at the default listing. It is not an offer and not a space.",
           "properties": {
-            "id": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/LocalId" },
+            "id": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/LocalId" },
             "name": { "type": "string", "minLength": 1, "maxLength": 255 },
             "tagline": { "type": "string", "minLength": 1, "maxLength": 512 },
             "website": { "type": "string", "minLength": 1, "maxLength": 2048 },
             "category": { "type": "string", "minLength": 1, "maxLength": 64 }
           }
         },
-        "party": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/PartyId" },
-        "fit": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Fit" },
-        "trust": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Trust" },
+        "party": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/PartyId" },
+        "fit": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Fit" },
+        "trust": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Trust" },
         "pool": { "type": "string", "pattern": "^[a-z0-9_-]{1,40}$" },
-        "checks": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Checks" },
+        "checks": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Checks" },
         "pitch": { "type": "string", "minLength": 1, "maxLength": 280 }
       },
       "oneOf": [{ "required": ["offer"] }, { "required": ["space"] }, { "required": ["product"] }]

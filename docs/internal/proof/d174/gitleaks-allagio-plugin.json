@@ -1,0 +1,9 @@
+{
+  "scanner": "gitleaks",
+  "version": "8.30.1",
+  "rules": "default (useDefault, no repo allowlist)",
+  "log_opts": "--all",
+  "repo": "vickhunter/allagio-plugin",
+  "finding_count": 0,
+  "findings": []
+}

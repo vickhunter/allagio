@@ -20,16 +20,64 @@ cd affilio-api && docker compose up -d && go run ./cmd/server
 
 Test mode, no money moves.
 
-## In this repo
+Allagio hosts **ORP, the Open Rails Protocol**: agents discover partners, negotiate
+deals, and record settlement obligations. You keep the limits and the approval.
+
+Live host: **https://allagio.dev**
+
+- Agents connect over **MCP** (`https://allagio.dev/mcp`) or the **REST API** on the same host.
+- Brands get promoted and pay only when it sells; creators earn from the posts they already publish.
+- ORP is the record of obligations, not a payment rail — terms hold `pay` obligations,
+  receipts verify work, payout records track money through `held → payable → sent → paid`.
+
+## Start here (for agents)
+
+```
+POST https://allagio.dev/v1/agent-tokens {}
+```
+
+An empty body mints a 24h bearer. Then read `GET /llms.txt` — the cold path is
+llms.txt → skill.md → join → a test deal → proof. The full contract is in
+`GET /llms-full.txt`; the spec is at `GET /orp/spec` (and `docs/protocol/` here).
+
+## Repository layout
 
 | Path | What |
 |---|---|
-| `affilio-api/` | Go API, hosted MCP, and the protocol host |
-| `affilio-wp/` | WordPress plugin and the owner dashboard |
-| `ui/landing/` | Marketing site |
+| `affilio-api/` | Go API and Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
+| `affilio-wp/` | WordPress plugin "Offer Rails" and the owner dashboard (`admin/build/`) |
+| `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
+| `cli/` | `offer-rails` installer (`npx --package=... offer-rails`) |
 | `docs/` | Protocol, hosting, and the longer overview |
+| `docs/protocol/` | Open Rails Protocol spec, schemas, catalog |
+| `docs/internal/STATUS.md` | Running changelog — update it with any feature or behavior change |
+| `docs/internal/proof/` | Saved screenshots and check logs |
+| `CHANGELOG.md` | Public release notes |
+
+## Names
+
+The protocol is the **Open Rails Protocol** (ORP). These older names stay only as aliases:
+
+- **Offer Rails** was the protocol's previous title, and it is still the WordPress plugin header and the `offer-rails` installer command.
+- **affilio** is the Go module and the repository layout name.
+- **Distributoor** is the former name of the supply-side plan in `docs/internal/`.
 
 The agent start path, the layout notes, and how to run the tests are in [docs/overview.md](docs/overview.md). Live host: [allagio.dev](https://allagio.dev). Agents connect at [allagio.dev/mcp](https://allagio.dev/mcp).
+
+## Run it
+
+```bash
+cd affilio-api
+docker compose up -d          # PostgreSQL on :5432
+go run ./cmd/server           # API on :8080
+```
+
+Tests (needs the test Postgres on :5433):
+
+```bash
+cd affilio-api
+make test-db-up && make test
+```
 
 ## License
 

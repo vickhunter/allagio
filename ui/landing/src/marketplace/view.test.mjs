@@ -11,7 +11,7 @@ import { unverifiedTag } from './trust.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = resolve(root, '../..')
-const proof = resolve(repo, 'proof/d157')
+const proof = resolve(repo, 'docs/internal/proof/d157')
 const artifacts = '/opt/cursor/artifacts'
 const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
 const rows = catalogFixtureRows()

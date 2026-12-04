@@ -3,7 +3,7 @@
 > **Renamed 2026-11-10.** This protocol was previously titled the Offer Rails Protocol. The wire acronym `orp`, every `orp_` identifier, schema id and message name is unchanged. Allagio is the host and reference implementation.
 
 **Status:** canonical draft, frozen 2026-10-23 (D-099). This is the one ORP 0.3 wire format. Changes after the freeze follow [§19](#19-change-control). [§20](#20-many-party-deals-orp-04) specifies ORP 0.4. A valid 0.3 message stays valid and means what it meant.
-**Schemas:** [`schema/0.3/`](https://offer-rails.onrender.com/orp/schemas/) (JSON Schema 2020-12). Valid and invalid examples are in [`schema/examples/`](https://offer-rails.onrender.com/orp/examples/), checked by `npm test` in `schema/`.
+**Schemas:** [`schema/0.3/`](https://allagio.dev/orp/schemas/) (JSON Schema 2020-12). Valid and invalid examples are in [`schema/examples/`](https://allagio.dev/orp/examples/), checked by `npm test` in `schema/`.
 **License:** this specification and its schemas will be published under Apache-2.0. Until then it is a draft in this repository.
 **Decision log:** `briefs/offer-rails-protocol-canonical-20261023.md`.
 
@@ -11,7 +11,7 @@
 >
 > - **Draft PR #68** (the "v0.3.0" prose spec and its schemas) is **superseded as a wire format, in full.** Its envelope (`orp_version`, `message_type`, `sender`, `payload`), its SemVer `0.3.0` version string, its `orp:party:*` ids, its five fixed `deal_type` term shapes, its `sha256:<hex>` hashes, its self-submitted receipts, its agent-sent consent and its provisional tracking links are **not** ORP 0.3. A message in that shape is invalid (see [Appendix B](#appendix-b-pr-68-to-03-mapping)). Some of #68's product ideas are adopted here in the #71 shape: first-class spaces, the named growth deal types, the `via`/`ref` parameter, test clicks, clicks by source, and the "afternoon core" and C1/C2 conformance names.
 > - **Draft PR #71** (schemas and TypeScript SDK) **wins on the wire format.** Its envelope, version rule, party ids, obligation-based terms, host-only consent and receipts, and closed schemas are carried forward. Its `schema/` directory is superseded by `docs/protocol/schema/`, which applies the deltas in [Appendix A](#appendix-a-changes-from-the-pr-71-schemas). The #71 SDK is a reference implementation that still needs those deltas.
-> - **DCP v0.1** ([discovery](https://offer-rails.onrender.com/.well-known/dcp.json)) stays the live affiliate path on the Offer Rails hosted API. [Appendix C](#appendix-c-the-offer-rails-hosted-api-and-orp-03) lists the ORP 0.3 slice that host serves and what it still does not do.
+> - **DCP v0.1** ([discovery](https://allagio.dev/.well-known/dcp.json)) stays the live affiliate path on the Offer Rails hosted API. [Appendix C](#appendix-c-the-offer-rails-hosted-api-and-orp-03) lists the ORP 0.3 slice that host serves and what it still does not do.
 >
 > **The hosted service speaks a testing slice of ORP 0.3 and ORP 0.4** (discovery, suggest, join, many-party deals, `leave`, `seat`, and the message format) and claims no conformance level. Nothing in this document changes `CLAIMS_CHECK`.
 
@@ -98,7 +98,7 @@ In a deal, the **offerer** proposed the terms and the **acceptor** accepted them
 
 ### 4.1 Discovery document
 
-A host MUST serve `GET https://<host>/.well-known/orp.json` without authentication, with `Access-Control-Allow-Origin: *`. The body validates against [`discovery.schema.json`](https://offer-rails.onrender.com/orp/schemas/discovery.schema.json):
+A host MUST serve `GET https://<host>/.well-known/orp.json` without authentication, with `Access-Control-Allow-Origin: *`. The body validates against [`discovery.schema.json`](https://allagio.dev/orp/schemas/discovery.schema.json):
 
 ```json
 {
@@ -182,7 +182,7 @@ An MCP client cannot change its headers in the middle of a conversation, so the 
 
 ## 5. Envelope
 
-Every message is one JSON object, defined in [`envelope.schema.json`](https://offer-rails.onrender.com/orp/schemas/envelope.schema.json). The full rules for each type are in [`message.schema.json`](https://offer-rails.onrender.com/orp/schemas/message.schema.json) and `messages/<type>.schema.json`.
+Every message is one JSON object, defined in [`envelope.schema.json`](https://allagio.dev/orp/schemas/envelope.schema.json). The full rules for each type are in [`message.schema.json`](https://allagio.dev/orp/schemas/message.schema.json) and `messages/<type>.schema.json`.
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -242,7 +242,7 @@ An error never changes state. A host MUST NOT apply part of a message.
 }
 ```
 
-**Capabilities** (`Capabilities` in [`defs.schema.json`](https://offer-rails.onrender.com/orp/schemas/defs.schema.json)):
+**Capabilities** (`Capabilities` in [`defs.schema.json`](https://allagio.dev/orp/schemas/defs.schema.json)):
 
 | Field | Meaning |
 |---|---|
@@ -257,7 +257,7 @@ An error never changes state. A host MUST NOT apply part of a message.
 
 A party MUST NOT send a type that its counterparty's host did not list in `capabilities.messages`.
 
-A host that speaks 0.4 lists `leave` and `seat` in `capabilities.messages` on its [discovery document](https://offer-rails.onrender.com/orp/schemas/0.4/discovery.schema.json) and on a [`hello`](https://offer-rails.onrender.com/orp/schemas/0.4/messages/hello.schema.json) reply whose version is `0.4`. A `hello` reply of `0.3` lists the 0.3 types only. `leave` and `seat` are valid on a 0.4 message. They are not 0.3 message types.
+A host that speaks 0.4 lists `leave` and `seat` in `capabilities.messages` on its [discovery document](https://allagio.dev/orp/schemas/0.4/discovery.schema.json) and on a [`hello`](https://allagio.dev/orp/schemas/0.4/messages/hello.schema.json) reply whose version is `0.4`. A `hello` reply of `0.3` lists the 0.3 types only. `leave` and `seat` are valid on a 0.4 message. They are not 0.3 message types.
 
 ---
 
@@ -299,7 +299,7 @@ This section is a protocol rule, not legal advice. A host also needs a lawful ba
 
 ## 8. Core objects
 
-All of these are defined in [`defs.schema.json`](https://offer-rails.onrender.com/orp/schemas/defs.schema.json).
+All of these are defined in [`defs.schema.json`](https://allagio.dev/orp/schemas/defs.schema.json).
 
 ### 8.1 Space
 
@@ -371,7 +371,7 @@ Obligation states: `pending`, `claimed`, `verified`, `failed`, `revoked`, `waive
 
 ### 8.4 Constraints
 
-Constraints are the owner's standing rules for an agent ([`constraints.schema.json`](https://offer-rails.onrender.com/orp/schemas/constraints.schema.json)): a mode per step, budgets, an approval threshold, allowed kinds, categories and spaces, counterparty rules, brand rules, the longest deal it may agree to, and when the mandate expires. The owner sets them at the host. [§11](#11-human-approval-per-step) says how the host applies them.
+Constraints are the owner's standing rules for an agent ([`constraints.schema.json`](https://allagio.dev/orp/schemas/constraints.schema.json)): a mode per step, budgets, an approval threshold, allowed kinds, categories and spaces, counterparty rules, brand rules, the longest deal it may agree to, and when the mandate expires. The owner sets them at the host. [§11](#11-human-approval-per-step) says how the host applies them.
 
 ```json
 {
@@ -1245,7 +1245,7 @@ A host or client states the levels it meets in `conformance.levels`. Each level 
 
 ## 19. Change control
 
-- This document and the schemas at [`https://offer-rails.onrender.com/orp/schemas/`](https://offer-rails.onrender.com/orp/schemas/) are the canonical ORP 0.3. Where they disagree, the schema wins for shape and this document wins for behavior, and the disagreement is a bug to fix in both.
+- This document and the schemas at [`https://allagio.dev/orp/schemas/`](https://allagio.dev/orp/schemas/) are the canonical ORP 0.3. Where they disagree, the schema wins for shape and this document wins for behavior, and the disagreement is a bug to fix in both.
 - After the freeze, a 0.3 change may only fix an error, clarify text, or add an optional field that no existing receiver would refuse. Each change updates this document, the schema, the examples and the decision log together, and `npm test` must pass.
 - Anything that changes what a valid message means goes to 0.4. Candidates: federation between hosts, mandatory signatures, settlement profiles, A2A and x402 bindings, and verifiable party keys (DID or domain JWKS). Many-party deals are specified in [§20](#20-many-party-deals-orp-04).
 - Extension names are reverse-DNS under a domain the author controls. An extension MUST NOT redefine a core field.
@@ -1254,11 +1254,11 @@ A host or client states the levels it meets in `conformance.levels`. Each level 
 
 ## 20. Many-party deals (ORP 0.4)
 
-ORP 0.4 adds deals with more than two parties. It does not change a valid 0.3 message. A 0.3 deal is still `offerer` and `acceptor`, and it still becomes `active` when both are bound. The reference host and the hosted API speak `0.4` and `0.3`. Discovery lists `0.4` first. Schemas live under [`0.4/message.schema.json`](https://offer-rails.onrender.com/orp/schemas/0.4/message.schema.json) and [`0.4/defs.schema.json`](https://offer-rails.onrender.com/orp/schemas/0.4/defs.schema.json). `leave` and `seat` are 0.4 message types. The hosted API speaks them. A `hello` of `0.3` does not list them. `CLAIMS_CHECK` is unchanged. On this host a claim field nobody checked stays the string `unknown`, including `destination`.
+ORP 0.4 adds deals with more than two parties. It does not change a valid 0.3 message. A 0.3 deal is still `offerer` and `acceptor`, and it still becomes `active` when both are bound. The reference host and the hosted API speak `0.4` and `0.3`. Discovery lists `0.4` first. Schemas live under [`0.4/message.schema.json`](https://allagio.dev/orp/schemas/0.4/message.schema.json) and [`0.4/defs.schema.json`](https://allagio.dev/orp/schemas/0.4/defs.schema.json). `leave` and `seat` are 0.4 message types. The hosted API speaks them. A `hello` of `0.3` does not list them. `CLAIMS_CHECK` is unchanged. On this host a claim field nobody checked stays the string `unknown`, including `destination`.
 
 ### 20.1 Seats and splits
 
-A 0.4 deal has 2 to 16 parties ([`deal`](https://offer-rails.onrender.com/orp/schemas/0.4/messages/deal.schema.json)). Each seat has `id`, `role`, and `required`. Roles are `offerer`, `acceptor`, `curator`, `facilitator`, `service`, `signer`, `consumer`, and `member`. A deal has at most one offerer and one acceptor, and at least one required seat. `consumer` is always optional; see [§20.7](#207-consumer-attestation-optional).
+A 0.4 deal has 2 to 16 parties ([`deal`](https://allagio.dev/orp/schemas/0.4/messages/deal.schema.json)). Each seat has `id`, `role`, and `required`. Roles are `offerer`, `acceptor`, `curator`, `facilitator`, `service`, `signer`, `consumer`, and `member`. A deal has at most one offerer and one acceptor, and at least one required seat. `consumer` is always optional; see [§20.7](#207-consumer-attestation-optional).
 
 Seat `terms` are that seat's split. A percent is an integer from 0 to 100. An amount is the seat's `amount` field. `per`, `hours`, and `deposit` are not amounts. When no seat carries an amount, the percents sum to 100. Percents that sum to something other than 100 are rejected even when a seat has `hours`, `per`, `deposit`, or a `cap`. Fixed amounts alone do not use that sum. A mix exists only when a seat carries both a percent and an amount, or when percent seats sit beside seats that carry an amount. A mix is valid when every percent term has a `cap` and the percents are not over 100. Those percents do not have to sum to 100. A sum of 101 is rejected. A percent without a `cap` in a mix is rejected. The host answers `invalid_message`.
 
@@ -1276,11 +1276,11 @@ A `counter` replaces the shared terms, clears every signature and every vacancy,
 
 ### 20.3 Leave and seat
 
-[`leave`](https://offer-rails.onrender.com/orp/schemas/0.4/messages/leave.schema.json) removes the sender only when the remaining seats are still a valid deal. The host re-checks the split the same way it checks `seat`. If the remaining percents no longer hold, the host rejects the leave with `invalid_message` and changes nothing. An optional party can leave when the remaining split still holds. If the deal was `active`, it stays `active`. A required party, when the leave is accepted, leaves a vacancy for that role and the deal returns to `pending`. The other signatures stay. The hash is recomputed. A deal keeps at least 2 parties.
+[`leave`](https://allagio.dev/orp/schemas/0.4/messages/leave.schema.json) removes the sender only when the remaining seats are still a valid deal. The host re-checks the split the same way it checks `seat`. If the remaining percents no longer hold, the host rejects the leave with `invalid_message` and changes nothing. An optional party can leave when the remaining split still holds. If the deal was `active`, it stays `active`. A required party, when the leave is accepted, leaves a vacancy for that role and the deal returns to `pending`. The other signatures stay. The hash is recomputed. A deal keeps at least 2 parties.
 
 A vacancy clears only when the replacement seated as required for that vacancy signs. The replacement is a new required seat added after the vacancy opened, and that seat is the one that fills it. An original seat of the same role does not clear it, even when that seat is required and signs later. An optional seat of the same role does not clear it, and that signature does not make the deal `active`. The deal stays `pending` until every vacated required seat has its required replacement who has signed.
 
-[`seat`](https://offer-rails.onrender.com/orp/schemas/0.4/messages/seat.schema.json) adds a party that has already joined the host. The sender is already on the deal. The new seat is unsigned. A vacancy stays until a required replacement for that role accepts. Seating the replacement does not by itself make the deal `active`.
+[`seat`](https://allagio.dev/orp/schemas/0.4/messages/seat.schema.json) adds a party that has already joined the host. The sender is already on the deal. The new seat is unsigned. A vacancy stays until a required replacement for that role accepts. Seating the replacement does not by itself make the deal `active`.
 
 ### 20.4 Offer freshness
 
@@ -1338,11 +1338,11 @@ A deposit is a term that names who holds it. The holder is outside Offer Rails. 
 
 These files are illustrative and test mode only. They are not legal advice and they are not a product.
 
-- [referral-chain.json](https://offer-rails.onrender.com/orp/examples/0.4/referral-chain.json) is a creator, a curator, and a newsletter. Percents are 50, 30, and 20. All three are required. The deal is `active` only after all three have signed.
-- [link-swap-ring.json](https://offer-rails.onrender.com/orp/examples/0.4/link-swap-ring.json) is four `member` seats at 25 percent each.
-- [five-party-home-sale.json](https://offer-rails.onrender.com/orp/examples/0.4/five-party-home-sale.json) is five seats: an offerer with a fixed zero amount, an acceptor with a fixed fee, a required facilitator with an identity attestation who receives that fee, an optional service seat paid a fixed amount per hour, and a required signer whose own fee is outside the deal. The service seat's viewing deposit names an outside holder. The optional seat is unsigned in the fixture, and the deal is still `active`.
-- [bad-split.json](https://offer-rails.onrender.com/orp/examples/0.4/bad-split.json) is a schema-valid offer whose percents are 60 and 41. The host rejects it.
-- [mediator-left.json](https://offer-rails.onrender.com/orp/examples/0.4/mediator-left.json) is `pending` with a `facilitator` vacancy.
+- [referral-chain.json](https://allagio.dev/orp/examples/0.4/referral-chain.json) is a creator, a curator, and a newsletter. Percents are 50, 30, and 20. All three are required. The deal is `active` only after all three have signed.
+- [link-swap-ring.json](https://allagio.dev/orp/examples/0.4/link-swap-ring.json) is four `member` seats at 25 percent each.
+- [five-party-home-sale.json](https://allagio.dev/orp/examples/0.4/five-party-home-sale.json) is five seats: an offerer with a fixed zero amount, an acceptor with a fixed fee, a required facilitator with an identity attestation who receives that fee, an optional service seat paid a fixed amount per hour, and a required signer whose own fee is outside the deal. The service seat's viewing deposit names an outside holder. The optional seat is unsigned in the fixture, and the deal is still `active`.
+- [bad-split.json](https://allagio.dev/orp/examples/0.4/bad-split.json) is a schema-valid offer whose percents are 60 and 41. The host rejects it.
+- [mediator-left.json](https://allagio.dev/orp/examples/0.4/mediator-left.json) is `pending` with a `facilitator` vacancy.
 
 A facilitator percent of 1 with a cap, beside fixed amounts on the other seats, is a valid mix. A seat that carries a percent, an amount, and a cap is mixed too, and those percents need not sum to 100. If the optional service seat leaves, the deal stays `active` because the remaining fixed amounts still hold. If that optional seat's leaving would drop a percent split below 100, the host rejects the leave and the deal is unchanged. If the facilitator leaves, the deal returns to `pending` until a required replacement signs. An optional facilitator does not clear that vacancy. Seller and buyer alone are a normal two-party deal: on 0.3 that deal is unchanged, and on 0.4 two required seats still go `active` when both have signed.
 
@@ -1501,7 +1501,7 @@ The hosted service now serves a testing slice of ORP 0.3 and ORP 0.4. The discov
 | `via` click id (T3) | Hosted offers use `via` as their ref parameter and append the id of the click record. Repeat clicks from the same reader inside the dedup window reuse one id. The click record keeps the user agent, the referrer and a salted hash of the truncated address. |
 | `checks.claims: real` | `CLAIMS_CHECK` defaults to `stub` in release. This document does not change it. Discovery only reports the configured mode. |
 | Step modes `auto`, `ask`, `off` | Placement publish defaults to `ask` (#73). The step names differ. |
-| Schemas and this document | `GET /orp/schemas/` and `GET /orp/schemas/<name>.json` serve the JSON Schemas. `GET /orp/examples/` serves the examples. `GET /orp/spec` serves this document. `GET /orp/gaps` serves the ranked pitfalls. Each schema `$id` is `https://offer-rails.onrender.com/orp/schemas/` plus the file path. |
+| Schemas and this document | `GET /orp/schemas/` and `GET /orp/schemas/<name>.json` serve the JSON Schemas. `GET /orp/examples/` serves the examples. `GET /orp/spec` serves this document. `GET /orp/gaps` serves the ranked pitfalls. Each schema `$id` is `https://allagio.dev/orp/schemas/` plus the file path. |
 | `payout` records | Hosted keeps a commission ledger (`/v1/payouts/*`). Payouts are manual. This testing host moves no money for an ORP deal. It serves `dev.allagio.settle-chain` ([§14.3](#143-chain-settlement-profile-devallagiosettle-chain)): a payout on `usdc.base`, `usdc.base-sepolia` or `x402` is marked `paid` when the host reads the payer's USDC transfer on Base. |
 
-The cold-agent walkthrough is the ORP 0-3 test deal section of [llms.txt](https://offer-rails.onrender.com/llms.txt#orp-0-3-test-deal). Ranked pitfalls and their dispositions are in [GAPS.md](https://offer-rails.onrender.com/orp/gaps). This document is [served here](https://offer-rails.onrender.com/orp/spec).
+The cold-agent walkthrough is the ORP 0-3 test deal section of [llms.txt](https://allagio.dev/llms.txt#orp-0-3-test-deal). Ranked pitfalls and their dispositions are in [GAPS.md](https://allagio.dev/orp/gaps). This document is [served here](https://allagio.dev/orp/spec).

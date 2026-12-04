@@ -1,33 +1,61 @@
 # Contributing
 
-Small, focused PRs are welcome. The house rules (also in `AGENTS.md`/`CLAUDE.md`):
+Thanks for looking. Small, focused pull requests are welcome.
 
-- **Minimal, additive changes.** Don't remove existing functionality unless the
-  PR is specifically about that.
-- **Update `STATUS.md`** with any feature or behavior change — prepend a dated
-  entry at the top.
-- **UI changes live in `affilio-wp/admin/build/`** (compiled JS; no separate
-  source tree for the dashboard). Landing pages are stamped from `ui/landing/`
-  into `affilio-wp/admin/build/` — regenerate, don't hand-edit stamped HTML.
-- **Doc twins must stay in sync.** `agent_docs.go` consts mirror
-  `ui/landing/public/llms.txt` and `affilio-wp/admin/build/landing-v9/*.txt|md`;
-  the drift tests (`TestColdAgentEntrance`, `TestMarkdownTwinsMatchHTMLPages`)
-  will fail otherwise.
-- **Migrations** go in `affilio-api/internal/migrations/` in numeric order; bump
-  `applyMigrationsThrough` + `migrationFiles()` in `handlers_test.go`.
-- **Never commit credentials.** Env config is in `config.go`; secrets come from
-  environment, not files.
+## Clone and run
+
+```bash
+git clone https://github.com/vickhunter/allagio.git
+cd allagio/affilio-api
+docker compose up -d          # PostgreSQL on :5432
+go run ./cmd/server           # API on :8080
+```
+
+The API reads `DATABASE_URL`. When it is unset, the server uses
+`postgresql://affilio:password@localhost:5432/affilio`. Copy nothing secret
+into the repo. Settings come from the environment (`affilio-api/internal/config`).
 
 ## Tests
 
 ```bash
 cd affilio-api
-make test-db-up   # Postgres on :5433
-make test         # handler suite
+make test-db-up               # PostgreSQL on :5433
+make test                     # handler suite
+make test-db-down
 ```
 
-Go tests run with `GOTOOLCHAIN=local` and the `AFFILIO_TEST_DATABASE_URL` env var.
+`make ci-test` runs `go test ./...` with the coverage gate. Landing checks:
 
-Every PR gets an automated Devin Review — findings are triaged before merge;
-CI runs the Go suite (note: GitHub-hosted CI on this repo is temporarily red for
-billing reasons; a green local suite is the accepted signal).
+```bash
+cd ui/landing
+npm install
+node --test --test-concurrency=1
+```
+
+Protocol schemas:
+
+```bash
+cd docs/protocol/schema
+npm install
+npm test
+```
+
+## Where to start
+
+| If you want to… | Start here |
+|---|---|
+| Understand the product | [README](README.md) |
+| Read the protocol | [docs/protocol/SPEC.md](docs/protocol/SPEC.md) |
+| Change the API | `affilio-api/cmd/server/main.go` |
+| Change the marketing site | `ui/landing/`, then `node scripts/stamp-hosted.mjs` |
+| See what already shipped | [docs/internal/STATUS.md](docs/internal/STATUS.md) |
+| Pick a small task | [issues/good-first-issues.md](issues/good-first-issues.md) |
+
+## House rules
+
+- Keep changes minimal and additive. Don't remove behavior unless that is the point of the change.
+- A behavior change gets a dated note at the top of `docs/internal/STATUS.md`.
+- Landing pages are stamped from `ui/landing/` into `affilio-wp/admin/build/`. Regenerate them. Don't hand-edit the stamped HTML.
+- Doc twins stay in sync. `agent_docs.go` mirrors `ui/landing/public/llms.txt` and the stamped `affilio-wp/admin/build/landing-v9` text. `TestColdAgentEntrance` and `TestMarkdownTwinsMatchHTMLPages` fail when they drift.
+- Migrations go in `affilio-api/internal/migrations/` in numeric order.
+- Never commit credentials. `.gitleaks.toml` allowlists only fixtures that a full-history scan already proved are fake.

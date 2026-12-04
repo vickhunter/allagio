@@ -21,10 +21,10 @@ Build Affilio: a WordPress plugin + Go backend that scans posts, detects affilia
 ## Work Style
 - Do not remove existing functionality unless explicitly requested.
 - Keep changes minimal and additive.
-- If you add a new endpoint, add a matching UI change or document it in STATUS.md.
-- Always update `STATUS.md` when adding features or changing behavior.
+- If you add a new endpoint, add a matching UI change or document it in docs/internal/STATUS.md.
+- Always update `docs/internal/STATUS.md` when adding features or changing behavior.
 
-## Current Gaps (see STATUS.md)
+## Current Gaps (see docs/internal/STATUS.md)
 - Claude integration is stubbed.
 - Content generation is placeholder.
 - No tests or analytics endpoints.

@@ -115,8 +115,8 @@ function channelReport() {
   if (lines.some((line) => line.startsWith('Cursor\tnamed') || line.startsWith('Grok\tnamed') || line.startsWith('Shopify\tnamed') || line.startsWith('ChatGPT\tnamed'))) {
     throw new Error('unlabeled client\n' + lines.filter((line) => line.includes('\tnamed\t')).join('\n'))
   }
-  const proofClaude = readFileSync(resolve(repo, 'proof/d055/clients/claude-code.txt'), 'utf8')
-  const proofGeneric = readFileSync(resolve(repo, 'proof/d055/clients/generic.txt'), 'utf8')
+  const proofClaude = readFileSync(resolve(repo, 'docs/internal/proof/d055/clients/claude-code.txt'), 'utf8')
+  const proofGeneric = readFileSync(resolve(repo, 'docs/internal/proof/d055/clients/generic.txt'), 'utf8')
   if (!proofClaude.includes('https://offer-rails.onrender.com/mcp') || !proofGeneric.includes('HTTP/2 401')) {
     throw new Error('saved client proof is missing')
   }

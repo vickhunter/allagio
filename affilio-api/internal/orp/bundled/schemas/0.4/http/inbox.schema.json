@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offer-rails.onrender.com/orp/schemas/0.4/http/inbox.schema.json",
+  "$id": "https://allagio.dev/orp/schemas/0.4/http/inbox.schema.json",
   "title": "InboxPage",
   "description": "Inbox page that may mix 0.3 and 0.4 messages.",
   "type": "object",
@@ -12,8 +12,8 @@
       "maxItems": 100,
       "items": {
         "anyOf": [
-          { "$ref": "https://offer-rails.onrender.com/orp/schemas/message.schema.json" },
-          { "$ref": "https://offer-rails.onrender.com/orp/schemas/0.4/message.schema.json" }
+          { "$ref": "https://allagio.dev/orp/schemas/message.schema.json" },
+          { "$ref": "https://allagio.dev/orp/schemas/0.4/message.schema.json" }
         ]
       }
     },

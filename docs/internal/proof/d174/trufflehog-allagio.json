@@ -1,0 +1,9 @@
+{
+  "scanner": "trufflehog",
+  "version": "3.100.1",
+  "command": "trufflehog git --only-verified --results=verified",
+  "repo": "vickhunter/allagio",
+  "verified_secrets": 0,
+  "findings": [],
+  "note": "Scanned the full local history. The scanner reported verified_secrets 0 and unverified_secrets 0."
+}
