@@ -1,3 +1,7 @@
+## December 4 — internal docs moved, spec links use allagio.dev
+
+`STATUS.md`, `MVP_CHECKLIST.md`, the Distributoor notes, and `proof/` now live under `docs/internal/`. Open Rails Protocol spec links and schema `$id` values use `https://allagio.dev`. The Go module stays `affilio`. No deploy.
+
 ## December 3 — a pasted X post uses a native card
 
 A pasted X post draws in the order of a light-theme X post: avatar, name, a generic check only when `verified` is true, `@handle · time`, the text, the picture, then replies, reposts, likes, and views. `created_at`, `verified`, every count, and `duration_s` can be null. A null count leaves the icon and no digit. A video poster shows a play mark and, when `duration_s` is present, a duration. The picture frame stays capped, cropped from the top, and clipped at the edge. Mentions, hashtags, and links are coloured and are not links. "View on X" is the link to `post_url`. "Preview on Allagio" sits above the card. The sponsored offer is a second card under the post. A real match links only to the server `apply_url`. No match keeps "Example offer, not a real listing" and has no link. The X logo glyph is not on the card. The server fields are still fixtures. No deploy.
@@ -417,7 +421,7 @@ The HTTP 400 was only in LoginStart. The allowlist accepts exactly `/you`, `/you
 
 ## November 2 — D-121 follow-up
 
-The agents page lists `/you` and `/publishers/setup` as sign-in return paths, beside `/device`. A test reads the built Directory chunk for the `allagio` install label. `proof/d121` notes that `538b615` recorded the screenshots and changed no code, and that the proof ran on `9929ff1`. `llms.txt`, `llms-full.txt`, and `skill.md` stay as they are. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
+The agents page lists `/you` and `/publishers/setup` as sign-in return paths, beside `/device`. A test reads the built Directory chunk for the `allagio` install label. `docs/internal/proof/d121` notes that `538b615` recorded the screenshots and changed no code, and that the proof ran on `9929ff1`. `llms.txt`, `llms-full.txt`, and `skill.md` stay as they are. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
 
 ## November 2 — D-121 landing name Allagio
 

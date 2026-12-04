@@ -34,8 +34,9 @@ affilio/
 │
 ├── scripts/                        # Utility scripts
 ├── .github/workflows/              # CI (GitHub Actions)
-├── STATUS.md                       # Implementation status & changelog
-├── MVP_CHECKLIST.md                # Feature checklist (P0-P4)
+├── docs/internal/STATUS.md         # Implementation status & changelog
+├── docs/internal/MVP_CHECKLIST.md  # Feature checklist (P0-P4)
+├── docs/internal/proof/            # Saved screenshots and check logs
 ├── AGENTS.md                       # Agent development instructions
 └── DEPLOYMENT.md                   # Production runbook (in affilio-api/)
 ```
@@ -203,8 +204,8 @@ Migrations are in `affilio-api/internal/migrations/` and must be applied in nume
 
 - Do not remove existing functionality unless explicitly requested
 - Keep changes minimal and additive
-- If you add a new endpoint, add a matching UI change or document it in `STATUS.md`
-- Always update `STATUS.md` when adding features or changing behavior
+- If you add a new endpoint, add a matching UI change or document it in `docs/internal/STATUS.md`
+- Always update `docs/internal/STATUS.md` when adding features or changing behavior
 - Never expose the admin API key to the public frontend
 - Any link insertion must include FTC disclosure once per post
 - Recommendations must include a reason and relevance score; max 5 per article

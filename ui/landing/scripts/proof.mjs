@@ -236,7 +236,7 @@ async function walkPreview(browser, origin, width, summary, outDir) {
 }
 
 async function capturePreviewGroups(browser, origin) {
-  const dir = resolve(root, '../../proof/d072b')
+  const dir = resolve(root, '../../docs/internal/proof/d072b')
   mkdirSync(dir, { recursive: true })
   const lines = []
   const states = [

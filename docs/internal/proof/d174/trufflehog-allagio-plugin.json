@@ -1,0 +1,9 @@
+{
+  "scanner": "trufflehog",
+  "version": "3.100.1",
+  "command": "trufflehog git --only-verified --results=verified",
+  "repo": "vickhunter/allagio-plugin",
+  "verified_secrets": 0,
+  "findings": [],
+  "note": "Scanned a full clone. A bare repo has no .git directory, so the scan used a working tree of the same history. verified_secrets 0."
+}

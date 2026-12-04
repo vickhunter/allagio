@@ -19,7 +19,18 @@ import (
 )
 
 var markdownLink = regexp.MustCompile(`\[[^\]]*\]\(([^)\s]+)\)`)
-var hostedURL = regexp.MustCompile(`https://offer-rails\.onrender\.com[^\s)\]"'<>]*`)
+var hostedURL = regexp.MustCompile(`https://offer-rails\.onrender\.com[^\s)\]"'<>]*|https://allagio\.dev/orp/[^\s)\]"'<>]*`)
+
+// docLinkHost is a host this test will fetch. Spec links and schema $id
+// values use orp.SchemaIDHost and an /orp/ path. Pages that expand
+// {{PUBLIC_BASE_URL}} still use the public site default. Other allagio.dev
+// URLs, such as a share image, are not protocol documents.
+func docLinkHost(host, path string) bool {
+	if host == "offer-rails.onrender.com" {
+		return true
+	}
+	return host == "allagio.dev" && strings.HasPrefix(path, "/orp/")
+}
 
 func TestORPDocumentLinks(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -44,7 +55,7 @@ func TestORPDocumentLinks(t *testing.T) {
 		t.Helper()
 		cleaned := strings.Trim(raw, "`.,);")
 		parsed, err := url.Parse(cleaned)
-		if err != nil || parsed.Host != "offer-rails.onrender.com" || parsed.Scheme != "https" {
+		if err != nil || parsed.Scheme != "https" || !docLinkHost(parsed.Host, parsed.Path) {
 			t.Fatalf("doc link %q", raw)
 		}
 		if parsed.Path == "" || parsed.Path == "/" {
@@ -73,7 +84,7 @@ func TestORPDocumentLinks(t *testing.T) {
 			if strings.HasPrefix(target, "#") {
 				continue
 			}
-			if strings.HasPrefix(target, "https://offer-rails.onrender.com/") {
+			if strings.HasPrefix(target, "https://offer-rails.onrender.com/") || strings.HasPrefix(target, "https://allagio.dev/orp/") {
 				add(target)
 				continue
 			}

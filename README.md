@@ -28,8 +28,18 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 | `affilio-wp/` | WordPress plugin "Offer Rails" + owner dashboard (`admin/build/`) |
 | `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
 | `cli/` | `offer-rails` installer (`npx --package=... offer-rails`) |
-| `docs/protocol/` | ORP spec, schemas, catalog |
-| `STATUS.md` | Running changelog — update it with any feature/behavior change |
+| `docs/protocol/` | Open Rails Protocol spec, schemas, catalog |
+| `docs/internal/STATUS.md` | Running changelog — update it with any feature or behavior change |
+| `docs/internal/proof/` | Saved screenshots and check logs |
+| `CHANGELOG.md` | Public release notes |
+
+## Names
+
+The protocol is the **Open Rails Protocol** (ORP). These older names stay only as aliases:
+
+- **Offer Rails** was the protocol's previous title, and it is still the WordPress plugin header and the `offer-rails` installer command.
+- **affilio** is the Go module and the repository layout name.
+- **Distributoor** is the former name of the supply-side plan in `docs/internal/`.
 
 ## Run it
 

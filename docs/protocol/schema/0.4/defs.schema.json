@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offer-rails.onrender.com/orp/schemas/0.4/defs.schema.json",
+  "$id": "https://allagio.dev/orp/schemas/0.4/defs.schema.json",
   "title": "ORP 0.4 shared definitions",
   "description": "Types added for many-party deals. A 0.3 message does not use this file. Identity is a hash and an issuer name. A deposit term names an outside holder. Allagio does not hold money.",
   "$defs": {
@@ -17,8 +17,8 @@
       "additionalProperties": false,
       "properties": {
         "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "amount": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Money" },
-        "cap": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Money" },
+        "amount": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Money" },
+        "cap": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Money" },
         "per": { "type": "string", "enum": ["deal", "hour", "viewing"] },
         "hours": { "type": "integer", "minimum": 0, "maximum": 1000 },
         "deposit": { "$ref": "#/$defs/Deposit" }
@@ -31,7 +31,7 @@
       "additionalProperties": false,
       "required": ["amount", "holder"],
       "properties": {
-        "amount": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Money" },
+        "amount": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Money" },
         "holder": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$" },
         "purpose": { "type": "string", "minLength": 1, "maxLength": 80 }
       }
@@ -43,7 +43,7 @@
       "additionalProperties": false,
       "required": ["hash", "issuer"],
       "properties": {
-        "hash": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Hash" },
+        "hash": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Hash" },
         "issuer": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
       }
     },
@@ -53,7 +53,7 @@
       "additionalProperties": false,
       "required": ["id", "role", "required"],
       "properties": {
-        "id": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/PartyId" },
+        "id": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/PartyId" },
         "role": { "$ref": "#/$defs/Role" },
         "required": { "type": "boolean" },
         "terms": { "$ref": "#/$defs/PartyTerms" },
@@ -67,7 +67,7 @@
       "additionalProperties": false,
       "required": ["id", "role", "required", "signed"],
       "properties": {
-        "id": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/PartyId" },
+        "id": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/PartyId" },
         "role": { "$ref": "#/$defs/Role" },
         "required": { "type": "boolean" },
         "signed": { "type": "boolean" },
@@ -95,8 +95,8 @@
                 { "type": "boolean" }
               ]
             },
-            "checked_at": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" },
-            "expires_at": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" }
+            "checked_at": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" },
+            "expires_at": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" }
           }
         }
       ]
@@ -116,39 +116,39 @@
       "additionalProperties": false,
       "required": ["id", "by", "action"],
       "properties": {
-        "id": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/ObligationId" },
+        "id": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/ObligationId" },
         "by": {
           "anyOf": [
             { "$ref": "#/$defs/Role" },
-            { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/PartyId" }
+            { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/PartyId" }
           ]
         },
         "action": { "type": "string", "enum": ["place", "repost", "comment", "pay", "credit", "share"] },
-        "space": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/SpaceRef" },
-        "content": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Content" },
-        "destination": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Url" },
-        "target": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Url" },
+        "space": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/SpaceRef" },
+        "content": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Content" },
+        "destination": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Url" },
+        "target": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Url" },
         "count": { "type": "integer", "minimum": 1, "maximum": 100 },
         "clicks": { "type": "integer", "minimum": 1, "maximum": 10000000 },
         "quote": { "type": "boolean" },
-        "proof": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/ProofList" },
-        "amount": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Money" },
-        "cap": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Money" },
+        "proof": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/ProofList" },
+        "amount": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Money" },
+        "cap": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Money" },
         "rate_bps": { "type": "integer", "minimum": 1, "maximum": 10000 },
         "per": { "type": "string", "enum": ["deal", "placement", "click", "conversion", "hour"] },
-        "window": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Duration" },
-        "hold": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Duration" },
-        "after": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/ObligationId" },
+        "window": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Duration" },
+        "hold": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Duration" },
+        "after": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/ObligationId" },
         "due": {
           "anyOf": [
-            { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" },
-            { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Duration" }
+            { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" },
+            { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Duration" }
           ]
         },
-        "keep": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Duration" },
+        "keep": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Duration" },
         "rail": { "type": "string", "pattern": "^[a-z0-9_.-]{2,40}$" },
         "credits": { "type": "integer", "minimum": 1, "maximum": 1000000 },
-        "note": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Text" }
+        "note": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Text" }
       }
     },
     "Terms": {
@@ -159,7 +159,7 @@
       "required": ["title", "obligations"],
       "properties": {
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "kind": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/DealKind" },
+        "kind": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/DealKind" },
         "obligations": {
           "type": "array",
           "minItems": 1,
@@ -169,13 +169,13 @@
         "categories": {
           "type": "array",
           "maxItems": 5,
-          "items": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Category" }
+          "items": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Category" }
         },
-        "disclosure": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Disclosure" },
-        "starts": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" },
-        "ends": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" },
-        "checked_at": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" },
-        "expires_at": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Timestamp" },
+        "disclosure": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Disclosure" },
+        "starts": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" },
+        "ends": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" },
+        "checked_at": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" },
+        "expires_at": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Timestamp" },
         "claims": { "$ref": "#/$defs/Claims" }
       }
     },
@@ -187,7 +187,7 @@
           "type": "string",
           "enum": ["hello", "discover", "results", "space", "request", "offer", "counter", "accept", "decline", "deal", "execute", "receipt", "outcome", "payout", "revoke", "consent", "dispute", "reputation", "error", "leave", "seat"]
         },
-        { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/ExtName" }
+        { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/ExtName" }
       ]
     },
     "Capabilities": {
@@ -197,9 +197,9 @@
       "additionalProperties": false,
       "properties": {
         "messages": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/MessageType" } },
-        "spaces": { "type": "array", "uniqueItems": true, "items": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/SpaceKind" } },
+        "spaces": { "type": "array", "uniqueItems": true, "items": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/SpaceKind" } },
         "actions": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*$" } },
-        "proofs": { "type": "array", "uniqueItems": true, "items": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/ProofMethod" } },
+        "proofs": { "type": "array", "uniqueItems": true, "items": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/ProofMethod" } },
         "tracking": {
           "type": "object",
           "additionalProperties": false,
@@ -221,7 +221,7 @@
           "additionalProperties": false,
           "properties": {
             "poll": { "type": "boolean" },
-            "webhook": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/Url" }
+            "webhook": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/Url" }
           }
         },
         "checks": {
@@ -231,7 +231,7 @@
             "claims": { "type": "string", "enum": ["real", "stub", "none"] }
           }
         },
-        "ext": { "type": "array", "uniqueItems": true, "items": { "$ref": "https://offer-rails.onrender.com/orp/schemas/defs.schema.json#/$defs/ExtName" } }
+        "ext": { "type": "array", "uniqueItems": true, "items": { "$ref": "https://allagio.dev/orp/schemas/defs.schema.json#/$defs/ExtName" } }
       }
     }
   }

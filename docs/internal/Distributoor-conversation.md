@@ -1,5 +1,7 @@
 # Distributoor conversation export
 
+> Distributoor is a former name. This file is the exported conversation, kept as a record. The product is Allagio.
+
 Exported: 2026-10-08
 
 > This export includes user and Codex messages. Tool output, internal reasoning, and hidden system context are omitted.
