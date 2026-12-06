@@ -7,7 +7,7 @@ import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
 import { DealHandoff } from "@/components/deal-handoff"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
-import { setupHref } from "@/home/hero-copy.mjs"
+import { setupHref, tryHref } from "@/home/hero-copy.mjs"
 import { withSource } from "@/lib/source"
 import { useLocale } from "@/i18n"
 
@@ -126,6 +126,14 @@ export function Hero({ source }: { source: string }) {
             >
               {t.chrome.setupCta}
             </ShimmerButton>
+            <a
+              className="inline-flex min-h-11 items-center rounded-full border border-line bg-s0/85 px-6 text-sm font-semibold text-t1 backdrop-blur transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md"
+              href={withSource(tryHref, source)}
+              data-track="hero_cta"
+              data-track-to="try"
+            >
+              {t.hero.tryCta}
+            </a>
             <a
               className="inline-flex min-h-11 items-center rounded-full border border-line bg-s0/85 px-6 text-sm font-semibold text-t1 backdrop-blur transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md"
               href="#how"

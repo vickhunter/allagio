@@ -16,7 +16,7 @@ Your agent finds a sponsor for your post and shows it as a native card.
 cd affilio-api && docker compose up -d && go run ./cmd/server
 ```
 
-[Try it on your own post](https://allagio.dev/#post-preview)
+[Try it on your own post](https://allagio.dev/try)
 
 Test mode, no money moves.
 

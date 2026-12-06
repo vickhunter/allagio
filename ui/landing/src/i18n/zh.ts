@@ -65,6 +65,7 @@ export const zh: Messages = {
     ctaPublisherHref: '/publishers/',
     primary: '设置你的代理',
     secondary: '查看运作方式',
+    tryCta: '在你自己的帖子上试一试',
     audienceLead: '选择你的路径',
     exampleLabel: '营销交易示例',
     exampleTitle: '一篇 journaling 文章中的赞助展示',

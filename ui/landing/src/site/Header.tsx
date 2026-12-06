@@ -6,7 +6,7 @@ import { LangSwitcher } from '@/i18n/LangSwitcher'
 import { useLocale } from '@/i18n'
 import { ChevronDown } from 'lucide-react'
 
-export type PageKey = 'home' | 'makers' | 'publishers' | 'protocol' | 'setup' | 'legal' | 'agents' | 'you' | 'use-cases' | 'reference' | 'marketplace' | 'missing'
+export type PageKey = 'home' | 'makers' | 'publishers' | 'protocol' | 'setup' | 'legal' | 'agents' | 'you' | 'use-cases' | 'reference' | 'marketplace' | 'missing' | 'try'
 export const siteCommands: Command[] = [
   { id: 'home', label: 'Home', keys: 'h', href: '/' },
   { id: 'maker', label: 'For makers', keys: 'm', href: '/makers/' },

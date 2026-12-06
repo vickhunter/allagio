@@ -65,6 +65,7 @@ export const fr: Messages = {
     ctaPublisherHref: '/publishers/',
     primary: 'Configurer votre agent',
     secondary: 'Voir comment ça marche',
+    tryCta: 'Essayez sur votre propre post',
     audienceLead: 'Choisissez votre parcours',
     exampleLabel: 'Exemple d’accord marketing',
     exampleTitle: 'Un emplacement sponsorisé dans un article sur le journaling',
