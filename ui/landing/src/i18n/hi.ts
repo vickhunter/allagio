@@ -65,6 +65,7 @@ export const hi: Messages = {
     ctaPublisherHref: '/publishers/',
     primary: 'अपना एजेंट सेट करें',
     secondary: 'कैसे काम करता है देखें',
+    tryCta: 'अपनी पोस्ट पर देखें',
     audienceLead: 'अपना रास्ता चुनें',
     exampleLabel: 'मार्केटिंग डील का उदाहरण',
     exampleTitle: 'Journaling post में sponsored placement',

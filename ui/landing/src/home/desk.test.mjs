@@ -5,7 +5,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { pagePath } from '../agents/facts.mjs'
 import { joinLead, joinPrompt } from '../components/join-prompt.mjs'
-import { comingLine, heroH1, heroSupport, manualSetup, noSignIn, pathCaption, promptLine, setupHref, setupLabel, setupSteps } from './hero-copy.mjs'
+import { comingLine, heroH1, heroSupport, manualSetup, noSignIn, pathCaption, promptLine, setupHref, setupLabel, setupSteps, tryLabel } from './hero-copy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -60,7 +60,7 @@ test('the no-JS home shell keeps both setup destinations and the public prompt',
   assert.match(stamp, /return_to=%2Fowner%3Fsetup%3Dmaker/)
   assert.match(stamp, /href="\/owner\/settings"/)
   assert.match(stamp, /setupHref/)
-  for (const line of [heroH1, heroSupport, manualSetup, setupLabel, joinLead, joinPrompt, comingLine, pathCaption, ...setupSteps, noSignIn]) {
+  for (const line of [heroH1, heroSupport, manualSetup, setupLabel, tryLabel, joinLead, joinPrompt, comingLine, pathCaption, ...setupSteps, noSignIn]) {
     assert.equal(md.includes(line), true, `home.md dropped ${line}`)
   }
 })

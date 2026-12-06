@@ -245,7 +245,7 @@ function shownText(text: string) {
   return `${(last > 400 ? cut.slice(0, last) : cut).trimEnd()}…`
 }
 
-export function PastedPreviewCard({ card }: { card: PastedCard }) {
+export function PastedPreviewCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
   const { t } = useLocale()
   const wire = t.preview.wire
   const showTitle = showCardTitle(card.channel, card.title, card.text)
@@ -273,9 +273,9 @@ export function PastedPreviewCard({ card }: { card: PastedCard }) {
           <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb || wire.fallbackBlurb}</p>
           {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
         </div>
-      ) : (
+      ) : showLabelledOffer ? (
         <ExampleOffer label={wire.noMatch} />
-      )}
+      ) : null}
     </article>
   )
 }
@@ -379,7 +379,7 @@ export function XCardSkeleton() {
   )
 }
 
-export function XPostCard({ card }: { card: PastedCard }) {
+export function XPostCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
   const { lang, t } = useLocale()
   const wire = t.preview.wire
   const chrome = exampleCopy(lang)
@@ -439,9 +439,9 @@ export function XPostCard({ card }: { card: PastedCard }) {
       </article>
       {card.offer ? (
         <XOffer name={card.offer.name} line={card.offer.blurb || wire.fallbackBlurb} sponsored={wire.sponsored} applyUrl={card.offer.applyUrl} cta={wire.offerCta} />
-      ) : (
+      ) : showLabelledOffer ? (
         <XOffer name={examplePost.offerName} line={chrome.offerBlurb} sponsored={wire.sponsored} applyUrl="" cta="" label={wire.noMatch} />
-      )}
+      ) : null}
     </div>
   )
 }

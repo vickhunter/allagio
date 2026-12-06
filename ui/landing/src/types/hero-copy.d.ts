@@ -7,6 +7,8 @@ declare module '@/home/hero-copy.mjs' {
   export const ctaPublisherHref: string
   export const heroPrimaryLabel: string
   export const heroSecondaryLabel: string
+  export const tryLabel: string
+  export const tryHref: string
   export const heroAudienceLead: string
   export const heroExampleLabel: string
   export const heroExampleTitle: string

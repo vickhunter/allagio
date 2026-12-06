@@ -61,6 +61,7 @@ export interface Messages {
     ctaPublisherHref: string
     primary: string
     secondary: string
+    tryCta: string
     audienceLead: string
     exampleLabel: string
     exampleTitle: string

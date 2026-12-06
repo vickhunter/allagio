@@ -16,7 +16,7 @@ Your agent finds a sponsor for your post and shows it as a native card.
 node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
 ```
 
-[Try it on your own post](https://allagio.dev/#post-preview)
+[Try it on your own post](https://allagio.dev/try)
 
 Test mode, no money moves.
 

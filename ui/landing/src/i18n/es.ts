@@ -65,6 +65,7 @@ export const es: Messages = {
     ctaPublisherHref: '/publishers/',
     primary: 'Configura tu agente',
     secondary: 'Ver cómo funciona',
+    tryCta: 'Pruébalo en tu publicación',
     audienceLead: 'Elige tu camino',
     exampleLabel: 'Ejemplo de acuerdo de marketing',
     exampleTitle: 'Una ubicación patrocinada en un post sobre journaling',

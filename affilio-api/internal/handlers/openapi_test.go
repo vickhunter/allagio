@@ -43,6 +43,7 @@ var openapiExclusions = map[string]string{
 	"POST /orp/monetize": "constant path — see openapiConstantRoutes",
 
 	"GET /": "landing page (HTML)", "GET /agents": "landing page (HTML)", "GET /agents/": "landing page (HTML)",
+	"GET /try": "landing page (HTML)", "GET /try/": "landing page (HTML)",
 	"GET /makers": "landing page (HTML)", "GET /makers/": "landing page (HTML)", "GET /makers/{slug}": "directory profile (HTML)", "GET /makers/{slug}/": "directory profile (HTML)",
 	"GET /publishers": "landing page (HTML)", "GET /publishers/": "landing page (HTML)", "GET /publishers/setup": "landing page (HTML)", "GET /publishers/setup/": "landing page (HTML)", "GET /publishers/{slug}": "directory profile (HTML)", "GET /publishers/{slug}/": "directory profile (HTML)",
 	"GET /protocol": "landing page (HTML)", "GET /protocol/": "landing page (HTML)",
