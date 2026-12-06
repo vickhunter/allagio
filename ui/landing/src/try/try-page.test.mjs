@@ -128,6 +128,7 @@ async function openTry(width, height = 900) {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) })
   })
   await page.goto(base + 'try/', { waitUntil: 'networkidle' })
+  await page.locator('#try-h').waitFor()
   return { context, page, resume() { resume() } }
 }
 
@@ -167,6 +168,7 @@ test('Enter and the three chips draw the card, the second post, and the no-offer
   await painted(page)
   assert.match(await section.innerText(), /ElevenLabs/)
   assert.match(await section.innerText(), /Fermat/)
+  assert.equal(await section.locator('[data-x-offer] a').getAttribute('href'), 'https://elevenlabs.io/')
   assert.equal(await section.locator('details').count(), 1)
   assert.equal(/(^|[^h])ref=/.test(await section.innerHTML()), false)
   await page.locator('#try').screenshot({ path: join(artifacts, 'd178-try-1440.png') })
@@ -186,6 +188,7 @@ test('Enter and the three chips draw the card, the second post, and the no-offer
   assert.equal(await section.locator('[data-labelled-offer], [data-sponsored-placement]').count(), 0)
   assert.equal(await section.getByText('Acme').count(), 0)
   assert.equal(await section.locator('[data-x-card]').count(), 1)
+  await page.locator('#try').screenshot({ path: join(artifacts, 'd178-try-nomatch-1440.png') })
   await context.close()
 
   const narrow = await openTry(390, 844)
@@ -240,6 +243,15 @@ test('the release card is 1200 by 675', { timeout: 60_000 }, async () => {
   assert.equal(Math.round(box.height), 675)
   assert.equal(await page.locator('[data-slot="bullet"]').count(), 3)
   assert.match(await page.locator('[data-slot="promise"]').innerText(), /native card/)
+  const lines = await page.locator('[data-slot="promise"]').evaluate((el) => {
+    const height = el.getBoundingClientRect().height
+    const line = parseFloat(getComputedStyle(el).lineHeight)
+    return height / line
+  })
+  assert.ok(lines <= 3.05, `promise wraps to ${lines} lines`)
+  const widths = await page.locator('#release-card > div').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width))
+  const share = widths[0] / (widths[0] + widths[1])
+  assert.ok(share > 0.52 && share < 0.58, `left column share ${share}`)
   await page.locator('#release-card').screenshot({ path: join(artifacts, 'd178-release-card.png') })
   await page.locator('#release-card').screenshot({ path: releasePng })
   await context.close()
