@@ -31,7 +31,9 @@ const (
 )
 
 func listingFields(offer database.MarketplaceOffer) gin.H {
-	return listingCard(offer.ListingTrust, offer.SourceURL, offer.CommissionText, offer.CommissionSource, offer.ApplyURL, offer.LastChecked)
+	card := listingCard(offer.ListingTrust, offer.SourceURL, offer.CommissionText, offer.CommissionSource, offer.ApplyURL, offer.LastChecked)
+	card["apply_url"] = publicApplyURL(offer.ApplyURL)
+	return card
 }
 
 func listingCard(trust, sourceURL, commissionText, commissionSource, applyURL string, checked *time.Time) gin.H {

@@ -69,6 +69,28 @@ func TestPublicApplyURLStripsTrackingParams(t *testing.T) {
 	}
 }
 
+func TestReferralCodeQueryIsDropped(t *testing.T) {
+	cases := []struct{ raw, want string }{
+		{"https://apply.example/field?referralCode=x", "https://apply.example/field"},
+		{"https://apply.example/field?referralcode=x", "https://apply.example/field"},
+		{"https://apply.example/field?REFERRALCODE=x", "https://apply.example/field"},
+		{"https://apply.example/field?ReFeRrAlCoDe=x", "https://apply.example/field"},
+		{"https://apply.example/field?plan=pro&referralCode=x", "https://apply.example/field?plan=pro"},
+		{"https://apply.example/field?referralCode=x&plan=pro", "https://apply.example/field?plan=pro"},
+		{"https://apply.example/field?plan=pro", "https://apply.example/field?plan=pro"},
+		{"https://apply.example/field", "https://apply.example/field"},
+	}
+	for _, tc := range cases {
+		if got := publicApplyURL(tc.raw); got != tc.want {
+			t.Fatalf("%s -> %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+	card := listingFields(database.MarketplaceOffer{ApplyURL: "https://apply.example/field?referralCode=x&plan=pro"})
+	if card["apply_url"] != "https://apply.example/field?plan=pro" {
+		t.Fatalf("offer card apply_url = %#v", card["apply_url"])
+	}
+}
+
 func encodeQueryBytes(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
