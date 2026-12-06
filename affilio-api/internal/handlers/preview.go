@@ -332,7 +332,7 @@ func stableQueryUnescape(raw string) (string, bool) {
 func trackingQueryKey(key string) bool {
 	key = strings.ToLower(strings.TrimSpace(key))
 	switch key {
-	case "ref", "via", "aff", "affiliate", "aff_id", "affid", "partner", "referral", "referrer":
+	case "ref", "via", "aff", "affiliate", "aff_id", "affid", "partner", "referral", "referrer", "referralcode":
 		return true
 	default:
 		return strings.HasPrefix(key, "utm_")
