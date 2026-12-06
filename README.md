@@ -13,7 +13,7 @@ Your agent finds a sponsor for your post and shows it as a native card.
 **Run it from the repo.** The package is not on npm.
 
 ```bash
-cd affilio-api && docker compose up -d && go run ./cmd/server
+node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
 ```
 
 [Try it on your own post](https://allagio.dev/#post-preview)
