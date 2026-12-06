@@ -5,6 +5,7 @@ import { previewUrlDecision } from '@/home/preview-section.mjs'
 import { useLocale } from '@/i18n'
 import { previewTimeoutMs } from '@/lib/preview-map.mjs'
 import { Page } from '@/site/Page'
+import { publicApplyUrl } from '@/try/apply-url.mjs'
 import {
   chipGroupLabel,
   detailsBody,
@@ -26,21 +27,6 @@ import {
 
 type Phase = 'idle' | 'loading' | 'card' | 'error'
 type Card = NonNullable<ReturnType<typeof previewView>['card']>
-
-const trackingKey = /^(ref|via|aff|affiliate|aff_id|affid|partner|referral|referrer)$/i
-
-function publicApplyUrl(raw: string) {
-  if (!raw) return ''
-  try {
-    const parsed = new URL(raw)
-    for (const key of parsed.searchParams.keys()) {
-      if (trackingKey.test(key) || key.toLowerCase().startsWith('utm_')) return ''
-    }
-    return parsed.toString()
-  } catch {
-    return ''
-  }
-}
 
 function tabFor(url: string) {
   const decision = previewUrlDecision(undefined, url)
