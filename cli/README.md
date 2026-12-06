@@ -4,7 +4,13 @@ Local CLI and stdio MCP server for Allagio. The package name and the command are
 
 `ALLAGIO_URL` is the API origin. `OFFER_RAILS_URL` and `OFFER_RAILS_API_URL` are still read when `ALLAGIO_URL` is unset. When those are unset, the CLI uses the same default as `config.DefaultPublicBaseURL` in the Go API (`cli/lib/public-base.mjs`). Use https. http is accepted only for `localhost`, `127.0.0.1`, and `::1`.
 
-The npm package is coming soon. Nothing is registered. Until then, run the program from this repository.
+The npm package is not published. Nothing is registered. Run from the repo.
+
+```bash
+node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
+```
+
+`try` asks https://allagio.dev to read one public post. It prints a sponsored offer, or that the post has none. It says `test mode, no money moves`. It does not ask for a signup or a key.
 
 `login` stores a project-scoped key in `./.offer-rails/config.json` (file mode 0600). It prints whether a person approved the device code or an agent alone created the account. The key itself is not printed.
 

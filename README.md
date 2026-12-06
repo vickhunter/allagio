@@ -13,7 +13,7 @@ Your agent finds a sponsor for your post and shows it as a native card.
 **Run it from the repo.** The package is not on npm.
 
 ```bash
-cd affilio-api && docker compose up -d && go run ./cmd/server
+node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
 ```
 
 [Try it on your own post](https://allagio.dev/try)
@@ -47,7 +47,7 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 | `affilio-api/` | Go API and Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
 | `affilio-wp/` | WordPress plugin "Offer Rails" and the owner dashboard (`admin/build/`) |
 | `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
-| `cli/` | `offer-rails` installer (`npx --package=... offer-rails`) |
+| `cli/` | Allagio CLI (`npx --yes --package=file:$PWD/allagio-0.1.0.tgz allagio`) |
 | `docs/` | Protocol, hosting, and the longer overview |
 | `docs/protocol/` | Open Rails Protocol spec, schemas, catalog |
 | `docs/internal/STATUS.md` | Running changelog — update it with any feature or behavior change |

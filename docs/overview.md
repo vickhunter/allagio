@@ -29,7 +29,7 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 | `affilio-api/` | Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
 | `affilio-wp/` | WordPress plugin "Offer Rails" + owner dashboard (`admin/build/`) |
 | `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
-| `cli/` | `offer-rails` installer (`npx --package=... offer-rails`) |
+| `cli/` | Allagio CLI (`npx --yes --package=file:$PWD/allagio-0.1.0.tgz allagio`) |
 | `docs/protocol/` | ORP spec, schemas, catalog |
 | `STATUS.md` | Running changelog — update it with any feature/behavior change |
 
