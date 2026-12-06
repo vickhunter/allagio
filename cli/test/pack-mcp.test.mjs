@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,6 +41,12 @@ test('the packed tarball starts an MCP server that lists its tools', async () =>
   const pkg = JSON.parse(fs.readFileSync(path.join(cliRoot, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'allagio');
   assert.equal(pkg.mcpName, 'dev.allagio/allagio');
+  assert.equal(pkg.license, 'Apache-2.0');
+  assert.deepEqual(pkg.repository, {
+    type: 'git',
+    url: 'git+https://github.com/vickhunter/allagio.git',
+    directory: 'cli',
+  });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-pack-'));
   const packed = execFileSync('npm', ['pack', '--pack-destination', dir, '--json'], {
     cwd: cliRoot,
@@ -48,9 +55,17 @@ test('the packed tarball starts an MCP server that lists its tools', async () =>
   const info = JSON.parse(packed)[0];
   const tarball = path.join(dir, info.filename);
   assert.match(info.filename, /^allagio-.*\.tgz$/);
+  assert.equal(path.isAbsolute(tarball), true);
   assert.equal(fs.existsSync(tarball), true);
+  const packedLicense = execFileSync('tar', ['-xOf', tarball, 'package/LICENSE']);
+  const repoLicense = fs.readFileSync(path.join(cliRoot, '..', 'LICENSE'));
+  assert.equal(
+    createHash('sha256').update(packedLicense).digest('hex'),
+    createHash('sha256').update(repoLicense).digest('hex'),
+  );
   const stderr = [];
-  const child = spawn('npx', ['--yes', `./${info.filename}`, 'mcp'], {
+  // npm 11 resolves `npx ./pkg.tgz` to `/pkg.tgz` and exits ENOENT. An absolute file: package does not.
+  const child = spawn('npx', ['--yes', `--package=file:${tarball}`, 'allagio', 'mcp'], {
     cwd: dir,
     stdio: ['pipe', 'pipe', 'pipe'],
   });

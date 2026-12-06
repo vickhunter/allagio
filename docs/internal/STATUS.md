@@ -1,3 +1,7 @@
+## December 6 — the CLI tarball carries the Apache license
+
+`cli/package.json` sets `license` to Apache-2.0 and `repository` to this git repo with directory `cli`. `cli/LICENSE` is a copy of the repository `LICENSE`, because `npm pack` skips a symlink that points outside the package. The pack test fails when the two files differ, and `npm pack` includes the copy. npm 11 installs that tarball with `npx --yes --package=file:<absolute tarball> allagio`. The package is not published. No deploy.
+
 ## December 6 — try a public post from the repo
 
 `allagio try <x-post-url>` posts the URL to `https://allagio.dev/api/preview` with a named User-Agent and no key. It prints a sponsored offer, or that the post has none, and it says `test mode, no money moves`. A library-default User-Agent block (HTTP 403 or Cloudflare error 1010) prints the named User-Agent to send. The npm name `allagio` is free and is not published. `package.json` sets `mcpName` to `dev.allagio/allagio`. No deploy.

@@ -25,12 +25,12 @@ sudo docker run --rm \
       "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"clean\",\"version\":\"0\"}}}" \
       "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}" \
       "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}" \
-      | npx --yes ./'"$tarball"' mcp
+      | npx --yes --package=file:/tmp/run/'"$tarball"' allagio mcp
     end=$(node -e "process.stdout.write(String(Date.now()))")
     node -e "process.stdout.write(\"mcp_elapsed \" + ((process.argv[1] - process.argv[2]) / 1000).toFixed(3) + \" s\\n\")" "$end" "$start"
     echo "=== try ==="
     start=$(node -e "process.stdout.write(String(Date.now()))")
-    npx --yes ./'"$tarball"' try https://x.com/jack/status/20
+    npx --yes --package=file:/tmp/run/'"$tarball"' allagio try https://x.com/jack/status/20
     end=$(node -e "process.stdout.write(String(Date.now()))")
     node -e "process.stdout.write(\"try_elapsed \" + ((process.argv[1] - process.argv[2]) / 1000).toFixed(3) + \" s\\n\")" "$end" "$start"
   ' | tee "$out/transcript.txt"
