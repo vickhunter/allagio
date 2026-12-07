@@ -106,7 +106,7 @@ test('quickstart names the hosted thin layer', () => {
 
 test('protocol docs do not say open source, affilio, distributoor, or offerrails.com', () => {
   const banned = /open[\s-]?source|offerrails\.com|\baffilio\b|\bdistributoor\b/i
-  assert.equal(catalog.license, 'Apache-2.0 planned')
+  assert.equal(catalog.license, 'The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.')
   assert.equal(banned.test(JSON.stringify(catalog)), false)
   for (const name of ['Docs.tsx', 'App.tsx', 'hosted.mjs', 'route.mjs', 'many.tsx']) {
     assert.equal(banned.test(readFileSync(join(here, name), 'utf8')), false, name)

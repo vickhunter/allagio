@@ -107,7 +107,7 @@ const protocolShell = `<div id="static-landing">
     <main id="main">
       <h1>ORP</h1>
       <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
-      <p>Apache-2.0 planned. Until publication, this is a draft in the repository.</p>
+      <p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>
     </main>
   </div>`
 

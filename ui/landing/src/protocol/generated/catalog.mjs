@@ -5,7 +5,7 @@ export const catalog = {
     "0.3",
     "0.4"
   ],
-  "license": "Apache-2.0 planned",
+  "license": "The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.",
   "schemas": [
     {
       "file": "0.3/constraints.schema.json",
