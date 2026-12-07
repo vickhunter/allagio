@@ -12,12 +12,15 @@ npm ci
 npm test
 ```
 
-From the repository root, this command probes one host URL. It prints one row per L0–L3 check and the level reached. Exit status is 1 when that level is below `--level`. It only GETs `/.well-known/orp.json` unless the host is loopback. A loopback host also receives the HTTP checks. `L2-CLAIMS-UNCHECKED`, `L2-RECHECK`, and `L3-PAYOUT` stay skipped: they need the reference host's in-process clock, empty page catalog, or provider test header, which `npm test` already runs.
+From the repository root, these commands print one row per L0–L3 check and the level reached. Exit status is 1 when that level is below `--level`.
 
 ```bash
+npx --yes ./tools/orp-conformance --local
 npx --yes ./tools/orp-conformance <host-url>
 npx --yes ./tools/orp-conformance http://127.0.0.1:8080 --level L0
 ```
+
+`--local` starts the reference host from this suite and runs every named L0–L3 check, including the in-process clock, the empty page catalog, and the provider test header. A host URL only GETs `/.well-known/orp.json` unless the host is loopback. A loopback URL receives the HTTP checks. On a URL, `L2-CLAIMS-UNCHECKED`, `L2-RECHECK`, and `L3-PAYOUT` stay skipped, because those hooks are not on the wire.
 
 `npm test` runs the schema checks and the named tests: L0-SCHEMA, L0-HASH, L0-IDEMPOTENT, L0-REPLAY, L0-STALE, C1-UNIVERSAL-LINK-NO-ADAPTER, C2-NO-EMAIL-NO-SIGNUP, L1-PLAIN-AFTER-REVOKE, L1-NO-PII, L1-TEST-CLICKS, L1-POLICIES, L2-STEP-MODES, L2-CONSENT-HOST-ONLY, L2-NO-SELF-RECEIPT, L2-ATTESTATION-NO-REP, L2-CLAIMS-UNCHECKED, L2-RECHECK, L3-KINDS, L3-NEGOTIATE, L3-SPACE, L3-DISPUTE, L3-REPUTATION, L3-PAYOUT, INVALID-68, ORP04-REFERRAL-CHAIN, ORP04-LINK-SWAP-RING, ORP04-HOME-SALE, ORP04-BAD-SPLIT, ORP04-MEDIATOR-LEAVES, ORP04-EXPIRED-OFFER, ORP04-N2-UNCHANGED, and ORP04-PROPERTY.
 

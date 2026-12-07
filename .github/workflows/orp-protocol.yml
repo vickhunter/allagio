@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "docs/protocol/**"
+      - "tools/orp-conformance/**"
       - ".github/workflows/orp-protocol.yml"
   pull_request:
     paths:
       - "docs/protocol/**"
+      - "tools/orp-conformance/**"
       - ".github/workflows/orp-protocol.yml"
 
 jobs:
@@ -23,3 +25,5 @@ jobs:
       - name: Conformance suite
         working-directory: docs/protocol
         run: npm ci && npm test
+      - name: Reference host through the conformance command
+        run: npx --yes ./tools/orp-conformance --local --level L3

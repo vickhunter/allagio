@@ -21,7 +21,7 @@ export const SKIP = 'skipped (needs auth/test host)';
 
 const LEVELS = ['L0', 'L1', 'L2', 'L3'];
 
-const CATALOG = [
+export const CATALOG = [
   { id: 'L0-SCHEMA', level: 'L0', kind: 'write', fn: l0Schema },
   { id: 'L0-HASH', level: 'L0', kind: 'write', fn: l0Hash },
   { id: 'L0-IDEMPOTENT', level: 'L0', kind: 'write', fn: l0Idempotent },

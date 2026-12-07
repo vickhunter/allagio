@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { SKIP, isLoopback, run } from '../../../docs/protocol/conformance/probe.mjs';
+import { parseTap } from '../local.mjs';
 import { boot } from '../../../docs/protocol/conformance/test/helpers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -65,6 +66,34 @@ test('a non-loopback policy does not post, even to a loopback socket', async () 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('tap rows keep a failed check and its message', () => {
+  const parsed = parseTap(`# Subtest: L0-SCHEMA
+ok 1 - L0-SCHEMA
+# Subtest: L0-HASH
+not ok 2 - L0-HASH
+  ---
+  error: |-
+    Expected values to be strictly equal:
+
+    1 !== 2
+  code: 'ERR_ASSERTION'
+`);
+  assert.equal(parsed.get('L0-SCHEMA').result, 'pass');
+  assert.equal(parsed.get('L0-HASH').result, 'fail');
+  assert.match(parsed.get('L0-HASH').detail, /1 !== 2/);
+});
+
+test('the command against the local reference host runs every L0-L3 check', { timeout: 180000 }, async () => {
+  const report = await runCli(['--local', '--level', 'L3']);
+  assert.equal(report.code, 0, report.stderr + report.stdout);
+  assert.match(report.stdout, /L0-SCHEMA\s+L0\s+pass/);
+  assert.match(report.stdout, /L1-POLICIES\s+L1\s+pass/);
+  assert.match(report.stdout, /L2-RECHECK\s+L2\s+pass/);
+  assert.match(report.stdout, /L3-PAYOUT\s+L3\s+pass/);
+  assert.match(report.stdout, /level reached\s+L3/);
+  assert.equal(report.stdout.includes('fail'), false, report.stdout);
 });
 
 test('the command against the reference host prints the level table', { timeout: 180000 }, async () => {
