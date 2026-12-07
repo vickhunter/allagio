@@ -359,19 +359,28 @@ func (h *HostedHandler) renderLandingShells(c *gin.Context) {
 	}
 }
 
-func (h *HostedHandler) Home(c *gin.Context)           { h.landing(c, "home.html") }
+func (h *HostedHandler) Home(c *gin.Context) {
+	rememberLaunchRef(c)
+	h.landing(c, "home.html")
+}
 func (h *HostedHandler) Makers(c *gin.Context)         { h.landing(c, "makers.html") }
 func (h *HostedHandler) Publishers(c *gin.Context)     { h.landing(c, "publishers.html") }
 func (h *HostedHandler) PublisherSetup(c *gin.Context) { h.landing(c, "publishers-setup.html") }
 func (h *HostedHandler) Protocol(c *gin.Context)       { h.landing(c, "protocol.html") }
-func (h *HostedHandler) You(c *gin.Context)            { h.landing(c, "you.html") }
-func (h *HostedHandler) UseCases(c *gin.Context)       { h.landing(c, "use-cases.html") }
-func (h *HostedHandler) Privacy(c *gin.Context)        { h.builtPage(c, "privacy") }
-func (h *HostedHandler) Terms(c *gin.Context)          { h.builtPage(c, "terms") }
-func (h *HostedHandler) Agents(c *gin.Context)         { h.builtPage(c, "agents") }
-func (h *HostedHandler) Try(c *gin.Context)            { h.builtPage(c, "try") }
-func (h *HostedHandler) Reference(c *gin.Context)      { h.builtPage(c, "reference") }
-func (h *HostedHandler) Marketplace(c *gin.Context)    { h.landing(c, "marketplace.html") }
+func (h *HostedHandler) You(c *gin.Context) {
+	rememberLaunchRef(c)
+	h.landing(c, "you.html")
+}
+func (h *HostedHandler) UseCases(c *gin.Context) { h.landing(c, "use-cases.html") }
+func (h *HostedHandler) Privacy(c *gin.Context)  { h.builtPage(c, "privacy") }
+func (h *HostedHandler) Terms(c *gin.Context)    { h.builtPage(c, "terms") }
+func (h *HostedHandler) Agents(c *gin.Context)   { h.builtPage(c, "agents") }
+func (h *HostedHandler) Try(c *gin.Context) {
+	rememberLaunchRef(c)
+	h.builtPage(c, "try")
+}
+func (h *HostedHandler) Reference(c *gin.Context)   { h.builtPage(c, "reference") }
+func (h *HostedHandler) Marketplace(c *gin.Context) { h.landing(c, "marketplace.html") }
 
 // LEGAL_PAGES_APPROVED is true: the privacy and terms wording is approved, so
 // those pages index like every other public page. Keeping the flag lets a

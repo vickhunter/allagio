@@ -6446,6 +6446,48 @@
         ]
       }
     },
+    "/v1/launch-metrics": {
+      "get": {
+        "tags": [
+          "Admin (operator only)"
+        ],
+        "summary": "Daily launch counts and waitlist refs",
+        "description": "An owner session or X-Admin-Key. Each count is a day, an event, a ref bucket, and a caller type. The response has no IP address and no User-Agent.",
+        "responses": {
+          "200": {
+            "description": "Launch counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "counts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": { "type": "string" },
+                          "event": { "type": "string" },
+                          "ref": { "type": "string" },
+                          "caller_type": { "type": "string" },
+                          "count": { "type": "integer" }
+                        }
+                      }
+                    },
+                    "waitlist_total": { "type": "integer" },
+                    "waitlist_by_ref": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { "adminKey": [] },
+          { "cookieAuth": [] }
+        ]
+      }
+    },
     "/v1/offer-review/queue": {
       "get": {
         "tags": [
