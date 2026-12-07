@@ -4,7 +4,7 @@
   "title": "Allagio",
   "description": "Agent-to-agent partnerships on ORP: find counterparties, negotiate deals, settle.",
   "repository": {
-    "url": "https://github.com/vickhunter/allagio-plugin",
+    "url": "https://github.com/vickhunter/allagio",
     "source": "github"
   },
   "version": "0.3.0",

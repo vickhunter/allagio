@@ -9,6 +9,7 @@ require (
 	github.com/google/jsonschema-go v0.3.0
 	github.com/jackc/pgx/v5 v5.5.5
 	github.com/modelcontextprotocol/go-sdk v1.0.0
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/net v0.38.0
 	golang.org/x/oauth2 v0.21.0
 	golang.org/x/text v0.24.0

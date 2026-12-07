@@ -65,7 +65,7 @@ func hostedToolList(g *database.AgentGrant) []dcp.Tool {
 const hostedMCPInstructions = "Call get_started first — it returns the ordered recipe and the exact next_step to call. Use existing products and publishing tools. Prepare a placement. " + ownerApprovalURL + " " + publishStepParagraph + " Agents cannot approve a placement. Never ask for payment secrets in chat. Agent tools cannot connect Stripe or confirm receipt of money. suggest_monetization takes a draft and returns up to three offers with a tracked link and a disclosure line. It does not publish."
 
 func newHostedMCPServer(grant *database.AgentGrant, loopbackURL, baseURL, bearer string) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: dcp.ServerName, Title: dcp.ServerTitle, Version: "0.3.0"}, &mcp.ServerOptions{Instructions: hostedMCPInstructions})
+	s := mcp.NewServer(&mcp.Implementation{Name: dcp.ServerName, Title: dcp.ServerTitle, Version: dcp.RegistryVersion}, &mcp.ServerOptions{Instructions: hostedMCPInstructions})
 	for _, tool := range hostedTools(grant) {
 		readOnly := strings.HasPrefix(tool.Name, "get_") || strings.HasPrefix(tool.Name, "list_") || tool.Name == "find_opportunities" || tool.Name == "preview_revenue" || tool.Name == "suggest_monetization"
 		destructive := strings.HasPrefix(tool.Name, "update_") || tool.Name == "undo_placement" || tool.Name == "restore_placement"
@@ -133,7 +133,7 @@ func addSearchFetchTools(s *mcp.Server, loopbackURL, bearer string) {
 	outputSchema := map[string]any{"type": "object"}
 
 	s.AddTool(&mcp.Tool{
-		Name:         "search",
+		Name:         dcp.HostedSearchTool,
 		Title:        "Search offers",
 		Description:  "Search listed offers by name, tagline, or category. Returns {results:[{id,title,url}]}.",
 		InputSchema:  map[string]any{"type": "object", "required": []string{"query"}, "properties": map[string]any{"query": map[string]any{"type": "string", "description": "Search query"}}},
@@ -170,7 +170,7 @@ func addSearchFetchTools(s *mcp.Server, loopbackURL, bearer string) {
 	})
 
 	s.AddTool(&mcp.Tool{
-		Name:         "fetch",
+		Name:         dcp.HostedFetchTool,
 		Title:        "Fetch offer",
 		Description:  "Fetch one listed offer by id from search. Returns {id,title,text,url,metadata}.",
 		InputSchema:  map[string]any{"type": "object", "required": []string{"id"}, "properties": map[string]any{"id": map[string]any{"type": "string", "description": "Offer id from a search result"}}},

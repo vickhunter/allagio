@@ -52,6 +52,26 @@
     }
   ],
   "paths": {
+    "/.well-known/mcp/server-card.json": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "MCP server card: identity, endpoint, transport, auth, and tools",
+        "responses": {
+          "200": {
+            "description": "MCP server card derived from the registry document and the tool registry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/.well-known/dcp.json": {
       "get": {
         "tags": [
