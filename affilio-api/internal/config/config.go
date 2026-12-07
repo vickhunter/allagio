@@ -69,6 +69,12 @@ type Config struct {
 	// ClaimsCheck is the resolved CLAIMS_CHECK mode: stub, real, or off-local.
 	ClaimsCheck    string
 	claimsCheckErr error
+
+	// LoadMode counts X-Forwarded-For from a loopback peer and lets preview
+	// fetch one loopback fixture. ValidateLoadMode refuses every other host
+	// and a release build. The per-address caps stay at their production values.
+	LoadMode          bool
+	LoadFixtureOrigin string
 }
 
 const (
@@ -136,6 +142,8 @@ func Load() Config {
 		TelegramAPIBase:           os.Getenv("TELEGRAM_API_BASE"),
 		ClaimsCheck:               claims,
 		claimsCheckErr:            claimsErr,
+		LoadMode:                  envLoadMode(os.Getenv("ALLAGIO_LOAD_MODE")),
+		LoadFixtureOrigin:         strings.TrimSpace(os.Getenv("ALLAGIO_LOAD_FIXTURE_ORIGIN")),
 	}
 }
 

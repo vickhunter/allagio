@@ -26,6 +26,11 @@ type PreviewHandler struct {
 	Limiter      *IPRateLimiter
 	ImageLimiter *IPRateLimiter
 	Fetch        preview.Fetcher
+	// LoadMode counts X-Forwarded-For from a loopback peer and refuses
+	// every preview that is not the fixture origin. The process refuses
+	// to start with this on unless it is bound to loopback and is not a
+	// release build.
+	LoadMode bool
 }
 
 type previewOffer struct {
@@ -125,10 +130,7 @@ func previewProxyPath(raw string) string {
 }
 
 func (h *PreviewHandler) Preview(c *gin.Context) {
-	ip := strings.TrimSpace(c.ClientIP())
-	if ip == "" {
-		ip = "unknown"
-	}
+	ip := h.clientIP(c)
 	if h.Limiter != nil && !h.Limiter.Allow(ip) {
 		c.Header("Retry-After", "60")
 		writePreviewError(c, http.StatusTooManyRequests, "rate_limited", PreviewMinuteLimit, "")
@@ -136,6 +138,10 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 	}
 	rawURL, ok := previewURL(c)
 	if !ok {
+		return
+	}
+	if h.LoadMode && !h.Fetch.AllowsFixture(rawURL) {
+		writePreviewError(c, http.StatusBadRequest, "blocked_url", "that address is not public", "")
 		return
 	}
 	h.noteLaunch(c)
@@ -150,6 +156,17 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, previewBody(page, offer))
+}
+
+func (h *PreviewHandler) clientIP(c *gin.Context) string {
+	if ip, ok := loadModeAddress(c, h.LoadMode); ok {
+		return ip
+	}
+	ip := strings.TrimSpace(c.ClientIP())
+	if ip == "" {
+		return "unknown"
+	}
+	return ip
 }
 
 func previewURL(c *gin.Context) (string, bool) {

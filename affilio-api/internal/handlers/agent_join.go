@@ -343,7 +343,24 @@ func (h *AgentEntry) clientAddressHash(ip string) string {
 }
 
 func (h *AgentEntry) joinClientIP(c *gin.Context) string {
+	if ip, ok := loadModeAddress(c, h.LoadMode); ok {
+		return ip
+	}
 	return clientAddress(c, h.Render, h.TrustedPlatform)
+}
+
+// loadModeAddress is the rightmost X-Forwarded-For value when load mode is
+// on and the TCP peer is loopback. Any other peer keeps the socket address,
+// so a public listener cannot be aimed at another bucket.
+func loadModeAddress(c *gin.Context, loadMode bool) (string, bool) {
+	if !loadMode || c == nil || c.Request == nil || !remoteAddrIsLoopback(c.Request.RemoteAddr) {
+		return "", false
+	}
+	ip := rightmostForwardedIP(c.GetHeader("X-Forwarded-For"))
+	if ip == "" {
+		return "", false
+	}
+	return ip, true
 }
 
 func (h *AgentEntry) rejectSpoofedLoopbackMint(c *gin.Context) bool {
