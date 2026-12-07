@@ -50,6 +50,10 @@ type AgentEntry struct {
 	// TrustedPlatform is a dedicated client-IP header. When set, it is the
 	// open-signup address.
 	TrustedPlatform string
+	// LoadMode counts X-Forwarded-For from a loopback peer. The process
+	// refuses to start with this on unless HOST is loopback and GIN_MODE
+	// is not release. The per-address caps stay at their production values.
+	LoadMode bool
 	// beforeJoinBearer runs after the step actor is loaded and before the
 	// join-bearer check. Tests revoke the token between those two lookups.
 	beforeJoinBearer func()

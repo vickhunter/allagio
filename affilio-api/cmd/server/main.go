@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -138,6 +139,9 @@ func main() {
 	if err := cfg.ValidateClaims(); err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
+	if err := cfg.ValidateLoadMode(); err != nil {
+		log.Fatalf("refusing to start: %v", err)
+	}
 	ctx := context.Background()
 
 	db, err := database.Connect(ctx, cfg.DatabaseURL)
@@ -180,11 +184,21 @@ func main() {
 	health := healthHandler(cfg.PublicBaseURL != "")
 	r.GET("/health", health)
 	r.GET("/ready", readyHandler(db))
+	var fixtureOrigin *url.URL
+	if cfg.LoadMode {
+		parsed, err := cfg.FixtureOrigin()
+		if err != nil {
+			log.Fatalf("refusing to start: %v", err)
+		}
+		fixtureOrigin = parsed
+		log.Printf("load mode: loopback only, preview fixture %s://%s", parsed.Scheme, parsed.Host)
+	}
 	previewHandler := &handlers.PreviewHandler{
 		DB:           db,
 		Limiter:      handlers.NewIPRateLimiter(10, time.Minute),
 		ImageLimiter: handlers.NewIPRateLimiter(120, time.Minute),
-		Fetch:        preview.Fetcher{UseCache: true},
+		Fetch:        preview.Fetcher{UseCache: true, FixtureOrigin: fixtureOrigin, FixtureOnly: cfg.LoadMode},
+		LoadMode:     cfg.LoadMode,
 	}
 	r.POST("/api/preview", previewHandler.Preview)
 	r.GET("/api/preview/img", previewHandler.Image)
@@ -301,8 +315,7 @@ func main() {
 
 	previewLimiter := handlers.NewIPRateLimiter(30, time.Minute)
 	v1.POST("/revenue/preview", func(c *gin.Context) {
-		if !previewLimiter.Allow(c.ClientIP()) {
-			c.JSON(429, gin.H{"error": "preview rate limit exceeded"})
+		if handlers.LimitPreviewRevenue(c, previewLimiter) {
 			return
 		}
 		placements.Find(c)
@@ -365,6 +378,7 @@ func main() {
 		ListenHost:         cfg.Host,
 		Render:             cfg.Render,
 		TrustedPlatform:    cfg.TrustedPlatform,
+		LoadMode:           cfg.LoadMode,
 		DeviceLimiter:      handlers.NewIPRateLimiter(30, time.Minute),
 		PluginOfflineAfter: cfg.PluginOfflineAfter,
 		StatusLimiter:      handlers.NewPlacementPollLimiter(),

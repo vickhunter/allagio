@@ -198,10 +198,10 @@ export const deviceSignIn = {
 export const rates = [
   { route: '/mcp', limit: '240 a minute', over: '429 rate limit exceeded' },
   { route: '/v1/mcp', limit: '240 a minute', over: '429' },
-  { route: 'POST /api/preview', limit: '10 a minute', over: '429 {"code":"rate_limited","error":"too many previews"}' },
-  { route: 'POST /v1/revenue/preview', limit: '30 a minute', over: '429 preview rate limit exceeded' },
+  { route: 'POST /api/preview', limit: '10 a minute', over: '429 {"code":"rate_limited","error":"too many previews. Wait a minute, then retry from this address."}' },
+  { route: 'POST /v1/revenue/preview', limit: '30 a minute', over: '429 preview rate limit exceeded. Wait a minute, then retry from this address.' },
   { route: 'POST /v1/device/code and POST /v1/device/token', limit: '30 a minute', over: '429' },
-  { route: 'POST /v1/agent-tokens and POST /v1/agent-accounts', limit: '8 a minute and 30 a day, shared', over: '429 {"error":"rate limit exceeded"}' },
+  { route: 'POST /v1/agent-tokens and POST /v1/agent-accounts', limit: '8 a minute and 30 a day, shared', over: 'A token mint over the minute cap is 429 {"error":"rate limit exceeded. Wait a minute, then retry from this address."} The daily token cap is 429 {"error":"rate limit exceeded. This address is at the daily cap. Retry tomorrow."} A new account stays 429 {"error":"rate limit exceeded"}.' },
   { route: 'site register, maker register', limit: '8 a minute', over: '429' },
   { route: 'Placement status poll', limit: '1 call / 2 seconds per placement', over: '429' },
   { route: 'GET /v1/go/*', limit: '120 a minute', over: 'untracked 302, never 429' },
