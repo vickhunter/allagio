@@ -646,11 +646,17 @@ func (h *HostedHandler) LoginCallback(c *gin.Context) {
 		c.Status(500)
 		return
 	}
+	existed, err := h.DB.OwnerSubjectExists(c.Request.Context(), o.Issuer, o.Subject)
+	if err != nil {
+		c.Status(500)
+		return
+	}
 	o.Source = attributionSourceFromReturn(a.ReturnTo)
 	if err = h.DB.StartOwnerSession(c.Request.Context(), o, services.HashAPIKey(token), csrf); err != nil {
 		c.Status(500)
 		return
 	}
+	h.recordOwnerSignup(c, !existed)
 	h.cookie(c, h.cookieName(), token, 8*3600)
 	c.Redirect(http.StatusFound, a.ReturnTo)
 }
