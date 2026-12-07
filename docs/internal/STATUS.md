@@ -1,3 +1,7 @@
+## December 7 — launch counts you can check
+
+`POST /api/preview`, an MCP try call, and a new owner signup each add one to a daily counter. The counter is the day, the event, a ref bucket (`padova`, `amb`, `hn`, `x`, `mcp`, `direct`, `other`, `test`), and a caller type (`browser`, `cli`, `bot`, `team_test`). The tables store that counter and the signup ref. They do not store an IP address, a User-Agent, or an email. `?ref=` on `/`, `/try`, and `/you` is kept in a cookie and is not shown on the page. `GET /v1/launch-metrics` returns the totals to an admin key or an owner session. `scripts/launch-metrics.mjs` prints one CSV row from the public GitHub and npm APIs. The note is [docs/WHAT-WE-COUNT.md](../WHAT-WE-COUNT.md). No deploy.
+
 ## December 7 — warm-network kit
 
 `/try` at 390×844 keeps the paste box and its button on the first screen, with a 16px field and 44px targets, and a result fits that screen. `?ref=padova` and `?ref=amb` stay on the address and pass through the existing first-party tag. Share cards live in `ui/landing/public/share/`: Padova square and story, and the ambassador story and A5, each with a QR to `https://allagio.dev/try?ref=padova` or `ref=amb`. The middle of each card is the try result, the post and the ElevenLabs offer, captioned "What your followers would see." "Tell me what broke" opens the GitHub issue form `.github/ISSUE_TEMPLATE/try-feedback.yml`. It asks what you pasted, what you expected, what happened, and the device. The landing hero clip still has no Example label. It waits on the joined-offer seed.

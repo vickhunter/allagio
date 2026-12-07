@@ -5,6 +5,7 @@ import { previewUrlDecision } from '@/home/preview-section.mjs'
 import { useLocale } from '@/i18n'
 import { previewTimeoutMs } from '@/lib/preview-map.mjs'
 import { Page } from '@/site/Page'
+import { launchRefFrom } from '@/lib/launch-ref.mjs'
 import { publicApplyUrl } from '@/try/apply-url.mjs'
 import {
   chipGroupLabel,
@@ -42,7 +43,8 @@ async function requestPreview(url: string, signal: AbortSignal) {
   const onAbort = () => timeout.abort()
   signal.addEventListener('abort', onAbort)
   try {
-    const response = await fetch('/api/preview', {
+    const ref = typeof window === 'undefined' ? '' : launchRefFrom(window.location.search)
+    const response = await fetch(ref ? `/api/preview?ref=${encodeURIComponent(ref)}` : '/api/preview', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ url }),

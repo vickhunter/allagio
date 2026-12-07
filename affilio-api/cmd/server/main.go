@@ -283,6 +283,11 @@ func main() {
 	} else if resource, ok := loopbackMCPResource(cfg); ok {
 		oauthResources = append(oauthResources, resource)
 	}
+	launchMetrics := &handlers.LaunchMetrics{DB: db, AdminKey: cfg.AdminAPIKey}
+	if hosted != nil {
+		launchMetrics.Owner = hosted.RequireOwnerSession
+	}
+	v1.GET("/launch-metrics", launchMetrics.Get)
 	webhooks := &handlers.WebhooksHandler{
 		Cipher: connectionCipher,
 		DB:     db,
