@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { run } from '../lib/main.mjs';
 import { AGENT_BLOCK_MESSAGE, TRY_ORIGIN, TRY_USER_AGENT, formatTry, isLibraryAgentBlock, tryOrigin } from '../lib/try.mjs';
@@ -79,6 +80,23 @@ test('a page with no text is not called a no-offer', () => {
   assert.equal(formatted.exitCode, 1);
   assert.match(formatted.text, /That page returned no text\./);
   assert.equal(formatted.text.includes('No sponsored offer'), false);
+});
+
+test('blocked user-agent explained', async () => {
+  const harness = ioWith(async () => jsonResponse(403, null, 'error code: 1010'));
+  const result = await run(['try', 'https://x.com/jack/status/20'], harness.io);
+  assert.equal(result.exitCode, 1);
+  assert.equal(harness.stdout(), '');
+  assert.match(harness.stderr(), /Cloudflare error 1010/);
+  assert.match(harness.stderr(), /A library-default User-Agent is refused and never reaches Allagio/);
+  assert.match(harness.stderr(), /Send a named User-Agent, such as AllagioCLI\/0\.1\.0 \(\+https:\/\/allagio\.dev\)/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const reference = readFileSync(new URL('../../affilio-wp/admin/build/landing-v9/reference.md', import.meta.url), 'utf8');
+  for (const doc of [readme, reference]) {
+    assert.match(doc, /Cloudflare error 1010/);
+    assert.match(doc, /library-default User-Agent/);
+    assert.match(doc, /named User-Agent/);
+  }
 });
 
 test('HTTP 403 tells the user to send a named User-Agent', async () => {

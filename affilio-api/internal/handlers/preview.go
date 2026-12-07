@@ -130,7 +130,8 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 		ip = "unknown"
 	}
 	if h.Limiter != nil && !h.Limiter.Allow(ip) {
-		writePreviewError(c, http.StatusTooManyRequests, "rate_limited", "too many previews", "")
+		c.Header("Retry-After", "60")
+		writePreviewError(c, http.StatusTooManyRequests, "rate_limited", PreviewMinuteLimit, "")
 		return
 	}
 	rawURL, ok := previewURL(c)

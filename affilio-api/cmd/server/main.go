@@ -301,8 +301,7 @@ func main() {
 
 	previewLimiter := handlers.NewIPRateLimiter(30, time.Minute)
 	v1.POST("/revenue/preview", func(c *gin.Context) {
-		if !previewLimiter.Allow(c.ClientIP()) {
-			c.JSON(429, gin.H{"error": "preview rate limit exceeded"})
+		if handlers.LimitPreviewRevenue(c, previewLimiter) {
 			return
 		}
 		placements.Find(c)

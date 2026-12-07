@@ -12,6 +12,8 @@ node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
 
 `try` asks https://allagio.dev to read one public post. It prints a sponsored offer, or that the post has none. It says `test mode, no money moves`. It does not ask for a signup or a key.
 
+A library-default User-Agent never reaches Allagio. The edge answers HTTP 403 with Cloudflare error 1010. `try` prints that, and the fix is to send a named User-Agent, such as `AllagioCLI/0.1.0 (+https://allagio.dev)`. The same sentence is in the reference: an empty or library-default User-Agent is blocked at the edge with Cloudflare error 1010.
+
 `login` stores a project-scoped key in `./.offer-rails/config.json` (file mode 0600). It prints whether a person approved the device code or an agent alone created the account. The key itself is not printed.
 
 `scan` reads the project on this machine. It does not read `.env` files, key or certificate files, or paths ignored by git. The API receives the listing card, the pass/fail signals, and the score. The CLI prints that JSON and asks before the first upload. Say yes once. Page text and source stay local.

@@ -40,7 +40,7 @@ func (h *AgentEntry) CreateAgentToken(c *gin.Context) {
 	}
 	ip := h.joinClientIP(c)
 	if h.TokenLimiter != nil && !h.TokenLimiter.Allow(ip) {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
+		WriteMinuteLimit(c, TokenMintMinuteLimit)
 		return
 	}
 	body, err := readJSONBody(c, 1024)
@@ -166,7 +166,7 @@ func (h *AgentEntry) mintJoinToken(c *gin.Context, name string, partyKey map[str
 	}
 	issued, err := h.DB.CreateAgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), services.KeyPrefix(raw), h.clientAddressHash(h.joinClientIP(c)), h.mcpResource(c), name, "join:"+subject, "join-"+hex.EncodeToString(emailNonce)+"@agents.invalid", partyKey)
 	if errors.Is(err, database.ErrJoinLimited) {
-		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, "rate limit exceeded"
+		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, TokenMintDailyLimit
 	}
 	if err != nil {
 		return "", database.AgentJoinIssued{}, http.StatusInternalServerError, "token failed"
@@ -181,7 +181,7 @@ func (h *AgentEntry) MintJoin(c *gin.Context, name string, partyKey map[string]a
 		return "", database.AgentJoinIssued{}, http.StatusForbidden, "loopback host is not accepted from this client"
 	}
 	if h.TokenLimiter != nil && !h.TokenLimiter.Allow(h.joinClientIP(c)) {
-		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, "rate limit exceeded"
+		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, JoinMinuteLimit
 	}
 	return h.mintJoinToken(c, name, partyKey)
 }
