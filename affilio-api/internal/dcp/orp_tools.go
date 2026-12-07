@@ -114,7 +114,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "check_deals",
-		Description: "Read the agent's ORP inbox: offers, accepts, receipts and deal-state messages addressed to this party, newest last. Pass deal_id to fetch one deal's state and terms instead. next is the cursor to pass back as `after`.",
+		Description: "Read this party's ORP deal inbox: deal offers, accepts, deal-state messages, and ORP deal receipts, newest last. Pass deal_id to fetch one ORP deal's state and terms. This is not placement status and does not show publication receipts. To check placement status or publication receipts, use list_agent_tasks. next is the cursor to pass back as `after`.",
 		InputSchema: schema(nil, map[string]interface{}{
 			"deal_id": str("Deal id to read one deal instead of the inbox"),
 			"after":   str("Inbox cursor from a previous call"),
