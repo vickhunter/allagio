@@ -15,6 +15,8 @@ export const noOfferNext = 'Paste another public post, or set up your agent to a
 export const detailsSummary = 'What you can do with this card'
 export const detailsBody = 'Your agent can prepare this placement. You approve it before it goes on the post.'
 export const setupLinkLabel = 'Set up your agent'
+export const feedbackLabel = 'Tell me what broke'
+export const feedbackHref = 'https://github.com/vickhunter/allagio/issues/new?template=try-feedback.yml'
 
 export const tryPosts = [
   {

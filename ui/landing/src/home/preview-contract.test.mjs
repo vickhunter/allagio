@@ -429,6 +429,8 @@ test('the hosted bundle and preview source have no referral or ref= link', () =>
   // Launch counts send ?ref= on POST /api/preview. Offer links still drop ref.
   const launchCount = '/api/preview?ref='
   for (const path of paths) {
+    // The warm-network cards print the try page's own campaign URL.
+    if (path.includes('/share/')) continue
     const text = readFileSync(path, 'utf8').replaceAll(launchCount, '/api/preview')
     assert.equal(banned.test(text), false, path)
   }

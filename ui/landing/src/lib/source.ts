@@ -20,6 +20,10 @@ export function readAndPersistSource() {
   if (typeof window === 'undefined') return ''
   const params = new URLSearchParams(window.location.search)
   let source = normalizeSource(params.get('source'))
+  // /try?ref= is our own campaign tag (padova, amb). It stays in the address.
+  // The existing first-party tag is the only place it is copied. The page
+  // does not redirect, and this does not add a tracker.
+  if (!source && /\/try\/?$/.test(window.location.pathname)) source = normalizeSource(params.get('ref'))
   if (!source) source = normalizeSource(readCookie('or_source'))
   if (!source && document.referrer) {
     try {

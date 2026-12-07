@@ -12,7 +12,7 @@ export function Page({ page, children }: { page: PageKey; children: ReactNode })
     document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }, [])
   return (
-    <div id="top" className="min-h-screen">
+    <div id="top" className={page === 'try' ? 'try-page min-h-screen' : 'min-h-screen'}>
       <a href="#main" className="skip sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-s1 focus:px-3">{t.chrome.skipToContent}</a>
       <Header page={page} />
       <main id="main">{children}</main>
