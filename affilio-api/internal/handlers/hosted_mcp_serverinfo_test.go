@@ -23,7 +23,7 @@ func TestHostedMCPServerInfoName(t *testing.T) {
 		t.Fatal(err)
 	}
 	info := clientSession.InitializeResult().ServerInfo
-	if info == nil || info.Name != dcp.ServerName || info.Title != dcp.ServerTitle || info.Version != "0.3.0" {
+	if info == nil || info.Name != dcp.ServerName || info.Title != dcp.ServerTitle || info.Version != dcp.RegistryVersion {
 		t.Fatalf("serverInfo %+v", info)
 	}
 	if err := clientSession.Close(); err != nil {

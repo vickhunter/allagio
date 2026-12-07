@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "dev.allagio/allagio",
+  "name": "io.github.vickhunter/allagio",
   "title": "Allagio",
-  "description": "Agent-to-agent partnerships on ORP: find counterparties, negotiate deals, settle.",
+  "description": "Your agent finds a sponsor for your post; you approve it. MCP server, test mode.",
   "repository": {
-    "url": "https://github.com/vickhunter/allagio-plugin",
+    "url": "https://github.com/vickhunter/allagio",
     "source": "github"
   },
   "version": "0.3.0",

@@ -1,3 +1,7 @@
+## December 7 — MCP server card and registry metadata
+
+`GET /.well-known/mcp/server-card.json` returns the MCP name, description, version, endpoint, transport, auth, tool names, and repository. Those identity fields are the same Go document as the root `server.json`, and the tool names are the hosted catalog. The registry name is `io.github.vickhunter/allagio`. The description is "Your agent finds a sponsor for your post; you approve it. MCP server, test mode." `server.json` points at `https://github.com/vickhunter/allagio`, keeps the streamable HTTP remote `https://allagio.dev/mcp`, and has no npm `packages` entry. `glama.json` lists maintainer `vickhunter`. Both Dockerfiles run as user `app`, name an explicit command, and carry OCI labels. No deploy. Nothing was submitted to a directory.
+
 ## December 7 — launch counts you can check
 
 `POST /api/preview`, an MCP try call, and a new owner signup each add one to a daily counter. The counter is the day, the event, a ref bucket (`padova`, `amb`, `hn`, `x`, `mcp`, `direct`, `other`, `test`), and a caller type (`browser`, `cli`, `bot`, `team_test`). The tables store that counter and the signup ref. They do not store an IP address, a User-Agent, or an email. `?ref=` on `/`, `/try`, and `/you` is kept in a cookie and is not shown on the page. `GET /v1/launch-metrics` returns the totals to an admin key or an owner session. `scripts/launch-metrics.mjs` prints one CSV row from the public GitHub and npm APIs. The note is [docs/WHAT-WE-COUNT.md](../WHAT-WE-COUNT.md). No deploy.
