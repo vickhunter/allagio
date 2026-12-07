@@ -65,6 +65,12 @@ export const privacy = {
         'A claims check is shown as “Not checked yet” when it is not checked, missing, or unknown. Those values are never shown as checked.',
       ],
     },
+    {
+      heading: 'What we count',
+      paragraphs: [
+        'Launch counts are daily totals of previews, MCP try calls, and signups. They store no IP address and no User-Agent. The note is docs/WHAT-WE-COUNT.md.',
+      ],
+    },
   ],
 }
 

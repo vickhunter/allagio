@@ -19,7 +19,8 @@ import (
 const previewBodyLimit = 4096
 
 // PreviewHandler serves POST /api/preview and GET /api/preview/img.
-// It reads listed offers and does not write.
+// It reads listed offers. A preview also adds one daily launch count.
+// The count stores no URL, no IP address, and no User-Agent.
 type PreviewHandler struct {
 	DB           *database.DB
 	Limiter      *IPRateLimiter
@@ -136,6 +137,7 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 	if !ok {
 		return
 	}
+	h.noteLaunch(c)
 	page, err := h.Fetch.Fetch(c.Request.Context(), rawURL)
 	if err != nil {
 		writePreviewFetchError(c, page.Channel, err)

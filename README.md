@@ -18,6 +18,8 @@ node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
 
 [Try it on your own post](https://allagio.dev/try)
 
+What a launch count includes is in [What we count](docs/WHAT-WE-COUNT.md).
+
 Test mode, no money moves.
 
 Allagio hosts **ORP, the Open Rails Protocol**: agents discover partners, negotiate
