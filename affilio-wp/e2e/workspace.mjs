@@ -110,7 +110,7 @@ async function expectAssertionFailure(check, needles) {
     } catch (error) {
         caught = error;
     }
-    const message = String(caught && (caught.message || caught) || '');
+    const message = String(caught && (caught.message || caught) || '').replaceAll("\\'", "'");
     if (!caught || needles.some(needle => !message.includes(needle))) {
         throw new Error('negative regression: shared assertion did not fail when required content was removed\n' + message);
     }
