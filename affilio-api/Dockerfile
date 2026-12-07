@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/
  && groupadd -r app && useradd -r -g app -u 10001 app
 COPY --from=build /bin/affilio /bin/affilio
 LABEL org.opencontainers.image.title="Allagio" \
-      org.opencontainers.image.description="Agent-to-agent partnerships on ORP: find counterparties, negotiate deals, settle." \
+      org.opencontainers.image.description="Your agent finds a sponsor for your post; you approve it. MCP server, test mode." \
       org.opencontainers.image.source="https://github.com/vickhunter/allagio" \
       org.opencontainers.image.url="https://allagio.dev" \
       org.opencontainers.image.licenses="Apache-2.0"

@@ -5,9 +5,9 @@ package dcp
 
 const (
 	RegistrySchema      = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
-	RegistryName        = "dev.allagio/allagio"
+	RegistryName        = "io.github.vickhunter/allagio"
 	RegistryTitle       = "Allagio"
-	RegistryDescription = "Agent-to-agent partnerships on ORP: find counterparties, negotiate deals, settle."
+	RegistryDescription = "Your agent finds a sponsor for your post; you approve it. MCP server, test mode."
 	RegistryVersion     = "0.3.0"
 	RegistryRepository  = "https://github.com/vickhunter/allagio"
 	RegistrySource      = "github"

@@ -1,6 +1,6 @@
 ## December 7 — MCP server card and registry metadata
 
-`GET /.well-known/mcp/server-card.json` returns the MCP name, description, version, endpoint, transport, auth, tool names, and repository. Those identity fields are the same Go document as the root `server.json`, and the tool names are the hosted catalog. `server.json` points at `https://github.com/vickhunter/allagio`, keeps the streamable HTTP remote `https://allagio.dev/mcp`, and has no npm `packages` entry. `glama.json` lists maintainer `vickhunter`. Both Dockerfiles run as user `app`, name an explicit command, and carry OCI labels. No deploy. Nothing was submitted to a directory.
+`GET /.well-known/mcp/server-card.json` returns the MCP name, description, version, endpoint, transport, auth, tool names, and repository. Those identity fields are the same Go document as the root `server.json`, and the tool names are the hosted catalog. The registry name is `io.github.vickhunter/allagio`. The description is "Your agent finds a sponsor for your post; you approve it. MCP server, test mode." `server.json` points at `https://github.com/vickhunter/allagio`, keeps the streamable HTTP remote `https://allagio.dev/mcp`, and has no npm `packages` entry. `glama.json` lists maintainer `vickhunter`. Both Dockerfiles run as user `app`, name an explicit command, and carry OCI labels. No deploy. Nothing was submitted to a directory.
 
 ## December 7 — launch counts you can check
 

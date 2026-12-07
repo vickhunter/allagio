@@ -37,7 +37,7 @@ COPY affilio-wp/admin/build/landing-v9 /app/assets/landing-v9
 RUN groupadd -r app && useradd -r -g app -u 10001 app \
  && mkdir -p /tmp && chmod 1777 /tmp
 LABEL org.opencontainers.image.title="Allagio" \
-      org.opencontainers.image.description="Agent-to-agent partnerships on ORP: find counterparties, negotiate deals, settle." \
+      org.opencontainers.image.description="Your agent finds a sponsor for your post; you approve it. MCP server, test mode." \
       org.opencontainers.image.source="https://github.com/vickhunter/allagio" \
       org.opencontainers.image.url="https://allagio.dev" \
       org.opencontainers.image.licenses="Apache-2.0"
