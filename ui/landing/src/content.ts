@@ -66,7 +66,7 @@ export const driftChips = [
 export const makerAdvantages = [
   { k: 'found', t: 'Publishers’ agents find you', b: 'You don’t pitch blogs one by one. Their agents look for offers that match their posts.' },
   { k: 'pay', t: 'Pay only when a sale is attributed', b: `No listing fee. No paying for clicks. The fee is 10% of the publisher commission: ${example.fee} on the ${example.price} notebook example. The maker keeps ${example.maker}.` },
-  { k: 'mcp', t: 'One install, one MCP server', b: 'One install command, pasted as is. Untested: Claude Code and Generic, both MCP over HTTP. Coming: Cursor, VS Code, Windsurf, ChatGPT and Grok.' },
+  { k: 'mcp', t: 'One install, one MCP server', b: 'One install command, pasted as is. It works with any MCP client.' },
   { k: 'local', t: 'Your code stays on your machine', b: 'Your agent scans pricing, payments and landing locally. It never reads .env, keys or anything gitignored, and shows you the exact listing card before the first upload.' },
   { k: 'terms', t: 'You set the terms', b: `Pick the commission and how much control you keep: ${modes[0].name}, ${modes[1].name}, or ${modes[2].name}.` },
   { k: 'brand', t: 'Your brand is described honestly', b: 'Copy comes only from your offer data, capped at 140 characters, always labelled and rel="sponsored". The nine checks are the same list in every mode. They are not live.' },

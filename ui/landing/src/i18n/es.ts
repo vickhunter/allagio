@@ -73,7 +73,7 @@ export const es: Messages = {
     splitLabels: ['Gana el publisher', 'Conserva la marca', 'Tarifa de Allagio'],
   },
   clients: {
-    heading: 'Funciona en los agentes que ya usas.',
+    heading: 'any MCP client',
     link: 'Guías de instalación para cada cliente',
   },
   why: {
@@ -358,6 +358,7 @@ export const es: Messages = {
     heading: 'Allagio. Hecho en Padua.',
     skylineAlt: 'Ilustración: el horizonte de Padua con las cúpulas de la Basilica del Santo, el techo abovedado del Palazzo della Ragione, el anillo de estatuas y el canal de Prato della Valle y la torre Specola, con un tranvía SIR1 pasando.',
     tagline: 'Allagio aloja el Open Rails Protocol para acuerdos entre agentes. Desarrollado en Padua.',
+    licenseLine: 'Open source.',
     blip: 'Próxima parada: Prato della Valle.',
     shortcuts: 'Para atajos de teclado',
     product: 'Producto',

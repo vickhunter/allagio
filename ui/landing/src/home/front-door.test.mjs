@@ -1,0 +1,261 @@
+import assert from 'node:assert/strict'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { createServer } from 'vite'
+import { chromium } from 'playwright-core'
+import { dirname, join, relative, resolve } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { agentBlockHeading, anyMcpClient, laneLine, mcpSnippet, painLine, peaceLine, setupHref, shortLine, tryHref } from './hero-copy.mjs'
+
+const landing = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const repo = resolve(landing, '../..')
+const artifacts = '/opt/cursor/artifacts'
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
+const readmePath = resolve(repo, 'README.md')
+const aboutPath = resolve(repo, 'docs/overview.md')
+const ogPath = resolve(landing, 'public/brand/social-preview.png')
+
+const namedClients = /\bClaude Code\b|\bGrok Build\b|\bCodex\b|\bCursor\b/
+const openSource = /open[\s-]?source/i
+const stillBanned = /\bads?\b|fully automatic/i
+
+function walk(dir, accept, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === 'dist' || name === 'generated') continue
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) walk(path, accept, out)
+    else if (accept(name, path)) out.push(path)
+  }
+  return out
+}
+
+function contrast(rgb, paper) {
+  const channel = (value) => {
+    const c = value / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  const lum = (color) => 0.2126 * channel(color[0]) + 0.7152 * channel(color[1]) + 0.0722 * channel(color[2])
+  const lighter = Math.max(lum(rgb), lum(paper))
+  const darker = Math.min(lum(rgb), lum(paper))
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+function githubHtml(markdown) {
+  const gif = readFileSync(resolve(repo, 'docs/media/hero.gif')).toString('base64')
+  const parts = []
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('# ')) parts.push(`<h1>${line.slice(2)}</h1>`)
+    else if (line.startsWith('<')) parts.push(line.replaceAll('docs/media/hero.gif', `data:image/gif;base64,${gif}`))
+    else if (line.trim()) parts.push(`<p>${line}</p>`)
+    if (line.includes(shortLine)) break
+  }
+  return `<!doctype html><html><head><style>
+    body{margin:0 auto;max-width:1012px;padding:24px 16px;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+    h1{margin:0 0 .4em;font-size:2em;font-weight:600;line-height:1.25;letter-spacing:-.02em}
+    p{margin:0 0 16px}
+    img{max-width:100%;height:auto}
+    @media (prefers-color-scheme: dark){
+      body{background:#0d1117;color:#e6edf3}
+      h1{border-bottom:1px solid #30363d}
+    }
+    @media (prefers-color-scheme: light){
+      body{background:#ffffff;color:#1f2328}
+      h1{border-bottom:1px solid #d0d7de}
+    }
+  </style></head><body>${parts.join('\n')}</body></html>`
+}
+
+test('README line 1 is the pain line, GIF within 5 lines, readable at 390 and desktop', { timeout: 60_000 }, async () => {
+  assert.ok(chrome, 'chrome is required')
+  const markdown = readFileSync(readmePath, 'utf8')
+  const lines = markdown.split('\n')
+  assert.equal(lines[0], `# ${painLine}`)
+  assert.equal(lines[1], `<p>${laneLine}</p>`)
+  assert.equal(lines[2], `<p>${peaceLine}</p>`)
+  const head = lines.slice(0, 5).join('\n')
+  assert.match(head, /docs\/media\/hero\.gif/)
+  assert.match(head, /prefers-color-scheme:\s*dark/)
+  assert.ok(markdown.indexOf(shortLine) > markdown.indexOf('hero.gif'))
+  assert.equal(namedClients.test(markdown), false)
+  const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
+  mkdirSync(artifacts, { recursive: true })
+  try {
+    for (const width of [390, 1440]) {
+      for (const scheme of ['light', 'dark']) {
+        const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, deviceScaleFactor: 1 })
+        const page = await context.newPage()
+        await page.setContent(githubHtml(markdown), { waitUntil: 'networkidle' })
+        const heading = page.getByRole('heading', { level: 1 })
+        assert.equal(await heading.innerText(), painLine)
+        const colors = await heading.evaluate((node) => {
+          const style = getComputedStyle(node)
+          const body = getComputedStyle(document.body)
+          const parse = (value) => value.match(/\d+/g).slice(0, 3).map(Number)
+          return { ink: parse(style.color), paper: parse(body.backgroundColor) }
+        })
+        assert.ok(contrast(colors.ink, colors.paper) >= 4.5, `${scheme} ${width} contrast`)
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+        assert.ok(scrollWidth <= width, `readme scroll ${scrollWidth} at ${width} ${scheme}`)
+        const image = page.locator('img')
+        await image.evaluate((node) => node.decode())
+        assert.ok(await image.evaluate((node) => node.naturalWidth) > 0)
+        await page.screenshot({ path: join(artifacts, `d184-readme-${width}-${scheme}.png`), fullPage: true })
+        await context.close()
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
+test('landing uses the same pain line', { timeout: 90_000 }, async () => {
+  assert.ok(chrome, 'chrome is required')
+  const server = await createServer({
+    root: landing,
+    configFile: resolve(landing, 'vite.config.ts'),
+    server: { host: '127.0.0.1', port: 0 },
+    logLevel: 'error',
+  })
+  await server.listen()
+  const address = server.httpServer?.address()
+  assert.ok(address && typeof address === 'object')
+  const base = `http://127.0.0.1:${address.port}/landing-v9/`
+  const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
+  mkdirSync(artifacts, { recursive: true })
+  try {
+    for (const width of [390, 1440]) {
+      const context = await browser.newContext({
+        viewport: { width, height: width === 390 ? 844 : 900 },
+        reducedMotion: 'reduce',
+        deviceScaleFactor: 1,
+      })
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      const page = await context.newPage()
+      await page.goto(base, { waitUntil: 'networkidle' })
+      const hero = page.locator('#hero')
+      assert.equal(await hero.getByRole('heading', { level: 1 }).innerText(), painLine)
+      assert.match(await hero.innerText(), new RegExp(laneLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+      assert.match(await hero.innerText(), /Nothing goes live until you say yes/)
+      assert.equal(await hero.getByRole('link', { name: 'Set up your agent', exact: true }).getAttribute('href'), setupHref)
+      assert.equal(await hero.getByRole('link', { name: 'Try it on your own post', exact: true }).getAttribute('href'), tryHref)
+      assert.equal(await hero.getByRole('link', { name: 'See how it works', exact: true }).getAttribute('href'), '#how')
+      assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).getAttribute('href'), '/makers/')
+      assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).getAttribute('href'), '/publishers/')
+      assert.equal(await page.locator('#clients').innerText(), expectClients(await page.locator('#clients').innerText()))
+      assert.match(await page.locator('#clients').innerText(), new RegExp(anyMcpClient))
+      assert.equal(await hero.getByRole('heading', { name: agentBlockHeading }).count(), 1)
+      assert.match(await hero.locator('pre').innerText(), /https:\/\/allagio\.dev\/mcp/)
+      await page.screenshot({ path: join(artifacts, `d184-hero-${width}.png`) })
+      const copy = hero.getByRole('button', { name: 'Copy the MCP config', exact: true })
+      await copy.focus()
+      assert.equal(await copy.evaluate((node) => node === document.activeElement), true)
+      await page.keyboard.press('Enter')
+      await page.getByRole('status').filter({ hasText: 'Copied' }).first().waitFor()
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), mcpSnippet)
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+      assert.ok(scrollWidth <= width, `home scroll ${scrollWidth} at ${width}`)
+      await context.close()
+    }
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
+function expectClients(text) {
+  assert.equal(namedClients.test(text), false)
+  return text
+}
+
+test('open source only where true, copy lint green', () => {
+  const allowedLine = (path, line) => {
+    const rel = relative(repo, path)
+    if (rel === 'README.md' || rel === 'docs/overview.md') return true
+    return rel.startsWith('ui/landing/src/i18n/') && /licenseLine:\s*['"]Open source\./.test(line)
+  }
+  const files = [
+    readmePath,
+    aboutPath,
+    ...walk(resolve(landing, 'src'), (name) => /\.(mjs|ts|tsx)$/.test(name) && !name.endsWith('.test.mjs')),
+    ...walk(landing, (name, path) => name.endsWith('.html') && !path.includes('/node_modules/')),
+  ]
+  const hits = []
+  for (const path of files) {
+    const text = readFileSync(path, 'utf8')
+    const lines = text.split('\n')
+    lines.forEach((line, index) => {
+      if (!openSource.test(line)) return
+      openSource.lastIndex = 0
+      if (!allowedLine(path, line)) hits.push(`${relative(repo, path)}:${index + 1}`)
+    })
+  }
+  assert.deepEqual(hits, [])
+  assert.match(readFileSync(readmePath, 'utf8'), openSource)
+  const about = readFileSync(aboutPath, 'utf8')
+  assert.match(about, /## About\n\nAllagio is open source\./)
+  const footer = readFileSync(resolve(landing, 'src/i18n/en.ts'), 'utf8')
+  assert.match(footer, /licenseLine:\s*'Open source\.'/)
+  for (const path of [readmePath, resolve(landing, 'src/home/hero-copy.mjs'), resolve(landing, 'index.html')]) {
+    assert.equal(stillBanned.test(readFileSync(path, 'utf8')), false, path)
+  }
+  const lint = readFileSync(resolve(landing, 'src/lib/public-copy.test.mjs'), 'utf8')
+  assert.match(lint, /fully automatic/)
+  assert.match(lint, /\\bads\?\\b/)
+  const placeholder = readFileSync(resolve(landing, 'src/home/landing-copy-lint.test.mjs'), 'utf8')
+  assert.match(placeholder, /illustrative/)
+})
+
+test('unnamed clients say any MCP client', () => {
+  const skip = new Set([
+    'src/agents/facts.mjs',
+    'src/components/join-prompt.mjs',
+    'src/home/default-feed.mjs',
+  ])
+  const files = [
+    readmePath,
+    resolve(landing, 'index.html'),
+    ...walk(resolve(landing, 'src'), (name, path) => {
+      if (!/\.(mjs|ts|tsx)$/.test(name) || name.endsWith('.test.mjs')) return false
+      const rel = relative(resolve(landing, 'src'), path)
+      return !skip.has(`src/${rel}`)
+    }),
+  ]
+  const hits = []
+  for (const path of files) {
+    const text = readFileSync(path, 'utf8')
+    if (namedClients.test(text)) hits.push(relative(repo, path))
+    namedClients.lastIndex = 0
+  }
+  assert.deepEqual(hits, [])
+  assert.match(readFileSync(resolve(landing, 'src/home/hero-copy.mjs'), 'utf8'), new RegExp(anyMcpClient))
+  assert.match(readFileSync(resolve(landing, 'src/i18n/en.ts'), 'utf8'), /heading: 'any MCP client'/)
+  assert.match(readFileSync(readmePath, 'utf8'), new RegExp(anyMcpClient))
+})
+
+test('og image 1280x640', async () => {
+  assert.ok(chrome, 'chrome is required')
+  const png = readFileSync(ogPath)
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(png.readUInt32BE(16), 1280)
+  assert.equal(png.readUInt32BE(20), 640)
+  const docsCopy = readFileSync(resolve(repo, 'docs/media/social-preview.png'))
+  assert.equal(docsCopy.readUInt32BE(16), 1280)
+  assert.equal(docsCopy.readUInt32BE(20), 640)
+  const html = readFileSync(resolve(landing, 'index.html'), 'utf8')
+  assert.match(html, /property="og:image"[^>]+social-preview\.png/)
+  assert.match(html, /name="twitter:image"[^>]+social-preview\.png/)
+  const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
+  try {
+    const page = await browser.newPage()
+    const href = `data:image/png;base64,${png.toString('base64')}`
+    await page.setContent(`<img id="og" alt="" src="${href}">`)
+    const size = await page.locator('#og').evaluate((node) => ({ width: node.naturalWidth, height: node.naturalHeight }))
+    assert.ok(size.width > 0)
+    assert.equal(size.width, 1280)
+    assert.equal(size.height, 640)
+  } finally {
+    await browser.close()
+  }
+  mkdirSync(artifacts, { recursive: true })
+  copyFileSync(ogPath, join(artifacts, 'd184-og.png'))
+})

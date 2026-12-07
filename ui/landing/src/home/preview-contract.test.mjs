@@ -426,8 +426,10 @@ test('the hosted bundle and preview source have no referral or ref= link', () =>
     join(root, 'ui/landing/src/components/PlatformShowcase.tsx'),
   ]
   const banned = /referral_link|(?:\?|&)ref=/i
+  // Launch counts send ?ref= on POST /api/preview. Offer links still drop ref.
+  const launchCount = '/api/preview?ref='
   for (const path of paths) {
-    const text = readFileSync(path, 'utf8')
+    const text = readFileSync(path, 'utf8').replaceAll(launchCount, '/api/preview')
     assert.equal(banned.test(text), false, path)
   }
 })

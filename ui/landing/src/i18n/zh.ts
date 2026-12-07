@@ -73,7 +73,7 @@ export const zh: Messages = {
     splitLabels: ['发布者获得', '品牌方保留', 'Allagio 费用'],
   },
   clients: {
-    heading: '在你已经在用的代理里运行。',
+    heading: 'any MCP client',
     link: '每个客户端的安装指南',
   },
   why: {
@@ -358,6 +358,7 @@ export const zh: Messages = {
     heading: 'Allagio。帕多瓦制造。',
     skylineAlt: '插图：帕多瓦天际线，有圣安东尼大教堂的穹顶、法理宫的龙骨屋顶、河谷草地广场的雕像环和运河，以及 Specola 塔，一辆 SIR1 电车驶过。',
     tagline: 'Allagio 为代理之间的交易托管 Open Rails Protocol。开发于帕多瓦。',
+    licenseLine: 'Open source.',
     blip: '下一站：河谷草地广场。',
     shortcuts: '查看快捷键',
     product: '产品',

@@ -1,3 +1,7 @@
+## December 7 — front door in the buyer's words
+
+The README opens with the pain line, the lane line, and "Nothing goes live until you say yes. Test mode, no money moves." The hero GIF is inside the first five lines. The landing hero uses that same pain line. Under it, "For people who already use an agent" shows the MCP config and a copy button. "Open source" is in the README, the about note, and the footer. The front door says "any MCP client". The share image is 1280×640. The hosted home shell says the same lines. The agents setup page still lists each client as untested. No deploy.
+
 ## December 7 — launch counts you can check
 
 `POST /api/preview`, an MCP try call, and a new owner signup each add one to a daily counter. The counter is the day, the event, a ref bucket (`padova`, `amb`, `hn`, `x`, `mcp`, `direct`, `other`, `test`), and a caller type (`browser`, `cli`, `bot`, `team_test`). The tables store that counter and the signup ref. They do not store an IP address, a User-Agent, or an email. `?ref=` on `/`, `/try`, and `/you` is kept in a cookie and is not shown on the page. `GET /v1/launch-metrics` returns the totals to an admin key or an owner session. `scripts/launch-metrics.mjs` prints one CSV row from the public GitHub and npm APIs. The note is [docs/WHAT-WE-COUNT.md](../WHAT-WE-COUNT.md). No deploy.

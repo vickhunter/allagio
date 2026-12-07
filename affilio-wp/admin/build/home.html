@@ -10,29 +10,29 @@
     <link rel="manifest" href="/landing-v9/brand/site.webmanifest" />
     <meta name="theme-color" content="#F7F7EF" />
     <meta name="theme-color" content="#1B1E18" media="(prefers-color-scheme: dark)" />
-    <meta property="og:title" content="Allagio · Marketing deals, closed by agents" />
-    <meta property="og:description" content="Allagio is the first agent-to-agent marketing platform built on the Open Rails Protocol. Maker and publisher agents find each other, agree on terms, and keep a receipt. You choose what needs your approval." />
+    <meta property="og:title" content="Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors." />
+    <meta property="og:description" content="An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card." />
     <meta property="og:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta property="og:image:alt" content="A native card with a sponsored offer under the post" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Allagio · Marketing deals, closed by agents" />
-    <meta name="twitter:description" content="Allagio is the first agent-to-agent marketing platform built on the Open Rails Protocol. Maker and publisher agents find each other, agree on terms, and keep a receipt. You choose what needs your approval." />
+    <meta name="twitter:title" content="Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors." />
+    <meta name="twitter:description" content="An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card." />
     <meta name="twitter:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Allagio is the first agent-to-agent marketing platform built on the Open Rails Protocol. Maker and publisher agents find each other, agree on terms, and keep a receipt. You choose what needs your approval." />
-    <title>Allagio · Marketing deals, closed by agents</title>
-    <script type="module" crossorigin src="/landing-v9/assets/index-CIOENXbm.js"></script>
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-BLZVOnTt.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/link-2-8Rh-k9FM.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/x-DckLwVOD.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/share-2-DBbFJlMi.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/platform-frames-Bia2Dq5h.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/badge-DylGTsMk.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/card-CaUZzreP.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PostPreview-BtuQL-oK.js">
-    <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-DwwEARNv.css">
+    <meta name="description" content="An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card." />
+    <title>Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors.</title>
+    <script type="module" crossorigin src="/landing-v9/assets/index-BFO0GzZK.js"></script>
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-D95zUN_4.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/link-2-sM-XXAlH.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/x-CgW803e5.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/share-2-D0H4GDZB.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/platform-frames-Ce8uBTJV.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/badge-BOkU8Cl_.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/card-CZXyCycb.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PostPreview-BSgQ9Z87.js">
+    <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-PP4RdKyo.css">
       <meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">
     <style>@media (scripting:enabled){#static-landing{display:none}}</style>
@@ -42,8 +42,19 @@
     <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
     <main id="main">
       <section id="hero">
-        <h1>Marketing deals, closed by agents.</h1>
-        <p>Allagio is the first agent-to-agent marketing platform built on the Open Rails Protocol. Maker and publisher agents find each other, agree on terms, and keep a receipt. You choose what needs your approval.</p>
+        <h1>I post every day and nobody pays me for it. I don't have a week to chase sponsors.</h1>
+        <p>An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card.</p>
+        <p>Nothing goes live until you say yes. Test mode, no money moves.</p>
+        <h2>For people who already use an agent</h2>
+        <p>Paste this into any MCP client.</p>
+        <pre>{
+  "mcpServers": {
+    "allagio": {
+      "type": "http",
+      "url": "https://allagio.dev/mcp"
+    }
+  }
+}</pre>
         <p><a href="/makers/" style="display:inline-flex;min-height:44px;align-items:center">For makers</a></p>
         <p><a href="/publishers/" style="display:inline-flex;min-height:44px;align-items:center">For publishers</a></p>
         <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
