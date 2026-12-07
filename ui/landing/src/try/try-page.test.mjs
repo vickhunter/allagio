@@ -294,6 +294,9 @@ test('padova share link or QR opens /try?ref=padova', { timeout: 120_000 }, asyn
     if (name.endsWith('story.png')) assert.deepEqual([qr.width, qr.height], [1080, 1920])
     const html = readFileSync(join(shareDir, name.replace(/\.png$/, '.html')), 'utf8')
     assert.ok(html.includes(painLine) && html.includes(yesLine) && html.includes(ctaLine))
+    assert.ok(html.includes('What your followers would see.'))
+    assert.ok(html.includes('ElevenLabs') && html.includes('Voice generation for creators.') && html.includes('Sponsored') && html.includes('See the offer'))
+    assert.equal(/\bExample\b/.test(html), false)
     copyFileSync(join(shareDir, name), join(artifacts, name))
   }
   const { context, page } = await openTry(390, 844)
@@ -320,6 +323,8 @@ test('ambassador 9:16 and A5 use ref=amb', { timeout: 60_000 }, async () => {
   for (const html of [storyHtml, a5Html]) {
     assert.ok(html.includes(painLine) && html.includes(yesLine) && html.includes(ctaLine))
     assert.ok(html.includes('https://allagio.dev/try?ref=amb'))
+    assert.ok(html.includes('What your followers would see.'))
+    assert.equal(/\bExample\b/.test(html), false)
   }
   const pdf = readFileSync(join(shareDir, 'amb-a5.pdf'))
   const box = pdf.toString('latin1').match(/\/MediaBox \[([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)\]/)

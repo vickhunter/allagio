@@ -427,6 +427,8 @@ test('the hosted bundle and preview source have no referral or ref= link', () =>
   ]
   const banned = /referral_link|(?:\?|&)ref=/i
   for (const path of paths) {
+    // The warm-network cards print the try page's own campaign URL.
+    if (path.includes('/share/')) continue
     const text = readFileSync(path, 'utf8')
     assert.equal(banned.test(text), false, path)
   }

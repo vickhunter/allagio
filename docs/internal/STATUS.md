@@ -1,6 +1,6 @@
 ## December 7 — warm-network kit
 
-`/try` at 390×844 keeps the paste box and its button on the first screen, with a 16px field and 44px targets, and a result fits that screen. `?ref=padova` and `?ref=amb` stay on the address and pass through the existing first-party tag. Share cards live in `ui/landing/public/share/`: Padova square and story, and the ambassador story and A5, each with a QR to `https://allagio.dev/try?ref=padova` or `ref=amb`. "Tell me what broke" opens the GitHub issue form `.github/ISSUE_TEMPLATE/try-feedback.yml`. It asks what you pasted, what you expected, what happened, and the device. The landing hero clip still has no Example label. It waits on the joined-offer seed.
+`/try` at 390×844 keeps the paste box and its button on the first screen, with a 16px field and 44px targets, and a result fits that screen. `?ref=padova` and `?ref=amb` stay on the address and pass through the existing first-party tag. Share cards live in `ui/landing/public/share/`: Padova square and story, and the ambassador story and A5, each with a QR to `https://allagio.dev/try?ref=padova` or `ref=amb`. The middle of each card is the try result, the post and the ElevenLabs offer, captioned "What your followers would see." "Tell me what broke" opens the GitHub issue form `.github/ISSUE_TEMPLATE/try-feedback.yml`. It asks what you pasted, what you expected, what happened, and the device. The landing hero clip still has no Example label. It waits on the joined-offer seed.
 
 ## December 6 — public try page
 
