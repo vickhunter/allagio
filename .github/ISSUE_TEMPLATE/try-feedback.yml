@@ -1,0 +1,30 @@
+name: Try page feedback
+description: What broke when you checked a public post
+title: "[try] "
+body:
+  - type: textarea
+    id: pasted
+    attributes:
+      label: What you pasted
+      description: The public post link, or a short description of it. Leave out anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Phone or computer, and the browser if you know it.
+    validations:
+      required: false

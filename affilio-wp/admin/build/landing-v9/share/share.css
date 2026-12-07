@@ -1,0 +1,112 @@
+@font-face{font-family:"Archivo Rail";src:url("../fonts/archivo-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url("../fonts/instrument-serif-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Mono Rail";src:url("../fonts/ibm-plex-mono-500.woff2") format("woff2");font-weight:500;font-display:swap}
+
+html,body{margin:0;background:#232720}
+#card{
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  background:#f8f5ee;
+  color:#232720;
+  font-family:"Archivo Rail","Avenir Next",Avenir,"Segoe UI",sans-serif;
+}
+.square{width:1080px;height:1080px;padding:72px}
+.story{width:1080px;height:1920px;padding:88px 80px 80px}
+.a5{width:148mm;height:210mm;padding:12mm}
+.mark{display:flex;align-items:center;gap:16px;font-weight:700;letter-spacing:-0.03em}
+.square .mark{font-size:32px}
+.story .mark{font-size:40px}
+.a5 .mark{font-size:18px;gap:8px}
+.pain{
+  margin:0;
+  font-family:"Instrument Serif",Georgia,serif;
+  font-weight:400;
+  letter-spacing:-0.03em;
+  color:#232720;
+}
+.square .pain{margin-top:20px;font-size:60px;line-height:1.05}
+.story .pain{margin-top:28px;font-size:87px;line-height:1.02}
+.a5 .pain{margin-top:5mm;font-size:32px;line-height:1.08}
+.yes{margin:0;color:#232720}
+.square .yes{margin-top:14px;font-size:26px;line-height:1.3}
+.story .yes{margin-top:22px;font-size:34px;line-height:1.3}
+.a5 .yes{margin-top:3.5mm;font-size:14px;line-height:1.35}
+.cta{margin:0;font-weight:700;letter-spacing:-0.02em}
+.square .cta{margin-top:10px;font-size:28px;line-height:1.25}
+.story .cta{margin-top:16px;font-size:36px;line-height:1.25}
+.a5 .cta{margin-top:3mm;font-size:15px;line-height:1.3}
+.stage{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:center;min-height:0;margin-top:8px}
+.phone{
+  width:390px;height:292px;overflow:hidden;box-sizing:border-box;
+  border:1px solid #ddd6ca;border-radius:28px;background:#fffcf7;
+  box-shadow:0 18px 40px rgb(35 39 32 / 14%);
+  transform:rotate(-2.2deg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-weight:400;color:#232720;
+}
+.xcard{padding:14px 16px 0}
+.who,.offer{display:flex;align-items:flex-start;gap:10px}
+.ava,.marklet{
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:36px;height:36px;border-radius:999px;background:#efe9de;
+  font-family:"Archivo Rail","Avenir Next",Avenir,sans-serif;font-weight:700;font-size:13px;
+}
+.who strong,.offer strong{display:block;font-size:15px;line-height:1.2;font-weight:700}
+.who em{display:block;margin-top:1px;font-style:normal;font-size:14px;line-height:1.2;color:#3f3a34}
+.post{margin:8px 0 0;font-size:15px;line-height:1.25}
+.media{
+  display:flex;justify-content:space-between;align-items:flex-start;
+  height:48px;margin-top:8px;padding:8px 10px;overflow:hidden;
+  border:1px solid #ddd6ca;border-radius:14px;
+  background-color:#f4f0e8;
+  background-image:radial-gradient(#b7ad9e 0.9px, transparent 1px);
+  background-size:9px 9px;
+  font-family:"Plex Mono Rail",ui-monospace,monospace;font-size:11px;letter-spacing:0.03em;color:#232720;
+}
+.offer{margin-top:8px;padding:10px 12px;border:1px solid #ddd6ca;border-radius:16px;background:#fffcf7}
+.blurb{display:block;margin-top:2px;font-size:14px;line-height:1.25;color:#232720}
+.sponsored{display:block;margin-top:2px;font-size:13px;line-height:1.2;color:#3f3a34}
+.see{display:block;margin-top:3px;font-size:15px;line-height:1.2;color:#1a3d96;text-decoration:underline;text-underline-offset:3px}
+.cap{margin:12px 0 0;font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#232720;text-align:center}
+.square .phone{height:286px}
+.square .media{height:32px;margin-top:6px}
+.square .offer{margin-top:6px;padding:8px 10px}
+.story .phone{width:420px;height:520px;transform:rotate(2deg)}
+.story .media{height:200px}
+.story .cap{font-size:26px}
+.a5 .phone{width:320px;height:236px;border-radius:18px;transform:rotate(-1.6deg)}
+.a5 .xcard{padding:10px 12px 0}
+.a5 .ava,.a5 .marklet{width:26px;height:26px;font-size:11px}
+.a5 .who strong,.a5 .offer strong,.a5 .see{font-size:13px}
+.a5 .who em,.a5 .post{font-size:12px;line-height:1.25}
+.a5 .blurb{font-size:12px}
+.a5 .sponsored{font-size:11px;color:#232720}
+.a5 .see{color:#232720}
+.a5 .media{height:36px;font-size:9px;margin-top:6px;padding:5px 8px}
+.a5 .offer{margin-top:4px;padding:6px 8px;border-radius:10px}
+.a5 .post{margin-top:4px}
+.a5 .cap{margin-top:1.5mm;font-size:11px}
+.foot{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;margin-top:8px}
+.story{padding-bottom:0}
+.story .stage{margin-top:12px}
+.story .foot{
+  flex:0 0 640px;flex-direction:column;align-items:center;justify-content:flex-end;
+  gap:16px;margin-top:0;padding:0 80px 72px;
+}
+.url{
+  margin:0;
+  font-family:"Plex Mono Rail",ui-monospace,monospace;
+  font-weight:500;
+  color:#232720;
+  overflow-wrap:anywhere;
+}
+.square .url{font-size:26px;line-height:1.35;max-width:560px}
+.story .url{font-size:32px;line-height:1.35;max-width:760px;text-align:center}
+.a5 .url{font-size:12px;line-height:1.4;max-width:78mm}
+.qr{display:block;background:#fbf7f0;flex:0 0 auto}
+.square .qr{width:300px;height:300px}
+.story .qr{width:420px;height:420px}
+.a5 .qr{width:38mm;height:38mm}
+.rule{height:8px;width:72px;margin-top:28px;background:#c64f38;border-radius:99px}
+.a5 .rule{height:3px;width:28px;margin-top:5mm}
