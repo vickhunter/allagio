@@ -14,5 +14,7 @@ declare module '@/try/copy.mjs' {
   export const detailsSummary: string
   export const detailsBody: string
   export const setupLinkLabel: string
+  export const feedbackLabel: string
+  export const feedbackHref: string
   export const tryPosts: { id: string; url: string; label: string; hint: string }[]
 }

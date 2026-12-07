@@ -430,6 +430,28 @@ body{margin:0;font-weight:500}
 @keyframes spin-around{0%{transform:translateZ(0) rotate(0)}15%,35%{transform:translateZ(0) rotate(90deg)}65%,85%{transform:translateZ(0) rotate(270deg)}100%{transform:translateZ(0) rotate(360deg)}}
 @keyframes shimmer-slide{to{transform:translate(calc(100cqw - 100%),0)}}
 @media(prefers-reduced-motion:reduce){.shimmer-spark-slide,.shimmer-spark-rotate{animation:none}}
+.try-heading{font-size:1.75rem;line-height:1.05}
+.try-promise{font-size:15px;line-height:1.35}
+@media (min-width:640px){
+  .try-heading{font-size:3.75rem;line-height:1.02}
+  .try-promise{font-size:1.125rem;line-height:1.625}
+}
+@media (max-width:430px){
+  .try-page footer{display:none}
+  #try [data-x-preview-label]{display:none}
+  #try article{padding:8px 10px}
+  #try [data-x-media]{max-height:64px;margin-top:4px}
+  #try [data-card-text]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
+  #try [data-x-actions]{margin-top:0}
+  #try [data-x-metric]{padding-top:0;padding-bottom:0}
+  #try [data-x-card] article>a{min-height:28px}
+  #try [data-x-offer]{margin-top:4px;padding:6px 10px}
+  #try [data-x-offer] a{min-height:32px}
+  #try details{display:none}
+  #try[data-try-state="card"] #try-status:empty{display:none;margin:0}
+  #try [data-pasted-card]>img{max-height:64px;margin-bottom:8px;object-fit:cover}
+  #try[data-try-state="card"] .try-promise{display:none}
+}
 .try-reveal{animation:try-in .35s ease both}
 @keyframes try-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.try-reveal{animation:none}}
