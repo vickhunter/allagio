@@ -429,7 +429,8 @@ test('the hosted bundle and preview source have no referral or ref= link', () =>
   for (const path of paths) {
     // The warm-network cards print the try page's own campaign URL.
     if (path.includes('/share/')) continue
-    const text = readFileSync(path, 'utf8')
+    // POST /api/preview?ref= is the try page's own launch ref, not an offer link.
+    const text = readFileSync(path, 'utf8').replaceAll('/api/preview?ref=', '/api/preview?')
     assert.equal(banned.test(text), false, path)
   }
 })
