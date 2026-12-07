@@ -51,6 +51,10 @@ func TestORPDiscoveryAndDCP(t *testing.T) {
 	if doc["docs"] != "http://127.0.0.1:8080"+orp.DocsPath {
 		t.Fatalf("docs %v", doc["docs"])
 	}
+	policies, _ := doc["policies"].(map[string]any)
+	if policies["terms"] != "http://127.0.0.1:8080/terms" || policies["privacy"] != "http://127.0.0.1:8080/privacy" {
+		t.Fatalf("policies %v", policies)
+	}
 	desc, _ := doc["description"].(string)
 	if !strings.Contains(desc, orp.ProofPageTemplate) || !strings.Contains(desc, orp.DocsPath) {
 		t.Fatalf("description %s", desc)

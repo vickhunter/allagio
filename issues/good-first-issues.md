@@ -52,11 +52,7 @@ Drafts only. These are not open on GitHub. Each one is a small change in this tr
 
 ## 7. Stop saying the protocol license is planned
 
-**Context.** The generated protocol catalog sets `"license": "Apache-2.0 planned"`. `docs/protocol/LICENSE` is already Apache-2.0.
-
-**Files.** `ui/landing/scripts/build-orp-docs.mjs` and the generated catalog it writes.
-
-**Acceptance.** Regenerating the catalog sets the license to Apache-2.0. The protocol page no longer says the license is planned.
+Done in the ORP spec packaging change. The catalog, the protocol page, and the spec header use the Apache License, Version 2.0 sentence. `docs/protocol/LICENSE` was already that license.
 
 ## 8. Document the dashboard screenshot folder
 

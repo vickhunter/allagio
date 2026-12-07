@@ -270,7 +270,7 @@ export function buildCatalog() {
   return {
     version: '0.3',
     versions,
-    license: 'Apache-2.0 planned',
+    license: 'The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.',
     schemas,
     conformance: tests,
     sdk: files(sdkRoot, '.mjs').map((path) => relative(join(repo, 'docs/protocol'), path)),

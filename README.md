@@ -83,4 +83,4 @@ make test-db-up && make test
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). The protocol spec is Apache-2.0 too ([docs/protocol/LICENSE](docs/protocol/LICENSE)).
+Apache-2.0. See [LICENSE](LICENSE). The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.

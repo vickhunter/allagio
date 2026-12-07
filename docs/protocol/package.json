@@ -38,7 +38,7 @@
   "scripts": {
     "test": "node --test schema/test/*.test.mjs conformance/test/*.test.mjs"
   },
-  "devDependencies": {
+  "dependencies": {
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
   },

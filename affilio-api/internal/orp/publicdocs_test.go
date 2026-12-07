@@ -285,9 +285,11 @@ var frozenORP03Roots = []string{
 // frozenORP03SHA256 is sha256 over those files, sorted by repo-relative
 // path. Each file contributes "<path>\n<len>\n" and its bytes. The
 // 2026-12-04 amendment moves spec links and schema $id values from
-// offer-rails.onrender.com to allagio.dev. A shallow checkout has no
-// 8a6c6fa object, so the test uses this digest and does not require git history.
-const frozenORP03SHA256 = "159cfa1ea87562663e294c6adc0dc9db16db270fd6413b2d3cfd7af9c58a1203"
+// offer-rails.onrender.com to allagio.dev. The 2026-12-07 amendment
+// states the Apache-2.0 license the repository LICENSE already applies
+// to SPEC.md. A shallow checkout has no 8a6c6fa object, so the test
+// uses this digest and does not require git history.
+const frozenORP03SHA256 = "9606d742389db47b61bc546a0c8cb2309ab4ae47a20b7c9425eccdfc7927f275"
 
 func frozenORP03Digest(repo string) (string, error) {
 	var files []string

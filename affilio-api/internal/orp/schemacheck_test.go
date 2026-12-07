@@ -59,6 +59,10 @@ func TestDiscoveryDocumentValidates(t *testing.T) {
 	if doc["docs"] != "http://127.0.0.1:8080"+DocsPath {
 		t.Fatalf("docs %v", doc["docs"])
 	}
+	policies, _ := doc["policies"].(map[string]any)
+	if policies["terms"] != "http://127.0.0.1:8080/terms" || policies["privacy"] != "http://127.0.0.1:8080/privacy" {
+		t.Fatalf("policies %v", policies)
+	}
 	desc, _ := doc["description"].(string)
 	if !strings.Contains(desc, ProofPageTemplate) || !strings.Contains(desc, DocsPath) || !strings.Contains(desc, TestingName) {
 		t.Fatalf("description %s", desc)
