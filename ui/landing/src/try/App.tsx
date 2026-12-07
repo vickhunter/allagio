@@ -11,6 +11,8 @@ import {
   detailsBody,
   detailsSummary,
   emptyNext,
+  feedbackHref,
+  feedbackLabel,
   loadingLine,
   loadingNext,
   noOfferLine,
@@ -120,12 +122,12 @@ export function App() {
   const offer = card?.offer
   return (
     <Page page="try">
-      <section id="try" aria-labelledby="try-h" data-try-state={phase} className="mx-auto max-w-3xl px-5 pb-16 pt-10 md:pt-16">
-        <h1 id="try-h" className="h-display text-4xl text-balance sm:text-6xl">{tryHeading}</h1>
-        <p className="mt-4 max-w-xl text-lg leading-relaxed text-t2">{tryPromise}</p>
-        <p data-test-mode className="mt-3 text-sm font-semibold text-t1">{testModeLine}</p>
-        <form noValidate onSubmit={onSubmit} className="mt-8">
-          <div role="group" aria-label={chipGroupLabel} className="flex flex-wrap gap-2">
+      <section id="try" aria-labelledby="try-h" data-try-state={phase} className="mx-auto max-w-3xl px-4 pb-8 pt-3 sm:px-5 sm:pb-16 sm:pt-10 md:pt-16">
+        <h1 id="try-h" className="try-heading h-display text-balance">{tryHeading}</h1>
+        <p className="try-promise mt-2 max-w-xl text-t2 sm:mt-4">{tryPromise}</p>
+        <p data-test-mode className="mt-2 text-sm font-semibold text-t1 sm:mt-3">{testModeLine}</p>
+        <form noValidate onSubmit={onSubmit} className="mt-3 sm:mt-8">
+          <div role="group" aria-label={chipGroupLabel} className="try-chips flex flex-wrap gap-1.5 sm:gap-2">
             {tryPosts.map((post) => {
               const selected = picked === post.url
               return (
@@ -143,7 +145,7 @@ export function App() {
               )
             })}
           </div>
-          <label htmlFor="try-url" className="mt-5 block text-[15px] font-semibold text-t1">{pasteLabel}</label>
+          <label htmlFor="try-url" className="mt-3 block text-[15px] font-semibold text-t1 sm:mt-5">{pasteLabel}</label>
           <input
             id="try-url"
             ref={inputRef}
@@ -160,11 +162,11 @@ export function App() {
             onChange={(event) => setUrl(event.target.value)}
             className="mt-2 min-h-12 w-full rounded-xl border border-line bg-s0 px-3 text-base text-t1 outline-none focus-visible:border-maker-brand focus-visible:ring-2 focus-visible:ring-maker-brand/40"
           />
-          <button type="submit" data-primary-action disabled={phase === 'loading'} aria-busy={phase === 'loading'} className="mt-3 inline-flex min-h-12 items-center justify-center rounded-xl bg-t1 px-5 font-semibold text-s0 transition-colors hover:bg-[rgb(60_66_55)] disabled:opacity-70">
+          <button type="submit" data-primary-action disabled={phase === 'loading'} aria-busy={phase === 'loading'} className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-t1 px-5 text-base font-semibold text-s0 transition-colors hover:bg-[rgb(60_66_55)] disabled:opacity-70 sm:w-auto">
             {submitLabel}
           </button>
         </form>
-        <div id="try-status" role="status" aria-live="polite" aria-atomic="true" aria-busy={phase === 'loading'} className="mt-6 text-[15px] leading-relaxed text-t1">
+        <div id="try-status" role="status" aria-live="polite" aria-atomic="true" aria-busy={phase === 'loading'} className="try-status mt-3 text-[15px] leading-snug text-t1 sm:mt-6 sm:leading-relaxed">
           {phase === 'idle' && <p data-try-next>{emptyNext}</p>}
           {phase === 'loading' && (
             <div>
@@ -184,7 +186,7 @@ export function App() {
             </div>
           )}
         </div>
-        <div className="mt-4" aria-busy={phase === 'loading' || undefined}>
+        <div className="try-result mt-2 sm:mt-4" aria-busy={phase === 'loading' || undefined}>
           {phase === 'loading' && tabFor(url) === 'x' ? <XCardSkeleton /> : null}
           {phase === 'card' && card ? (
             <div className="try-reveal" data-try-card>
@@ -201,6 +203,9 @@ export function App() {
             </div>
           ) : null}
         </div>
+        <p className="mt-3 sm:mt-6">
+          <a data-try-feedback href={feedbackHref} className="inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4">{feedbackLabel}</a>
+        </p>
       </section>
     </Page>
   )

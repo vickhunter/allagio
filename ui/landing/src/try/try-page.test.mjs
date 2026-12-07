@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 import AxeBuilder from '@axe-core/playwright'
-import { tryPosts } from './copy.mjs'
+import { PNG } from 'pngjs'
+import jsQR from 'jsqr'
+import { feedbackHref, feedbackLabel, tryPosts } from './copy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const artifacts = '/opt/cursor/artifacts'
@@ -231,6 +233,128 @@ test('a private or unreadable post names the next step and draws no card', { tim
   assert.match(await slow.page.locator('[data-try-next]').innerText(), /when the read finishes/)
   slow.resume()
   await slow.context.close()
+  await context.close()
+})
+
+const shareDir = join(root, 'public/share')
+const painLine = "I post every day and nobody pays me for it. I don't have a week to chase sponsors."
+const yesLine = 'Nothing goes live until you say yes. Test mode, no money moves.'
+const ctaLine = 'Paste a public post. See what your agent would offer.'
+
+function decodeQr(name) {
+  const png = PNG.sync.read(readFileSync(join(shareDir, name)))
+  const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height)
+  return { width: png.width, height: png.height, data: code ? code.data : '' }
+}
+
+test('try is one-handed at 390', { timeout: 180_000 }, async () => {
+  const { context, page } = await openTry(390, 844)
+  const input = page.locator('#try-url')
+  const submit = page.locator('#try button[type=submit]')
+  const inputBox = await input.boundingBox()
+  const submitBox = await submit.boundingBox()
+  assert.ok(inputBox && submitBox)
+  assert.equal(await page.evaluate(() => window.scrollY), 0)
+  assert.ok(inputBox.y + inputBox.height <= 844, `input bottom ${inputBox.y + inputBox.height}`)
+  assert.ok(submitBox.y + submitBox.height <= 844, `submit bottom ${submitBox.y + submitBox.height}`)
+  const fontSize = await input.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  assert.ok(fontSize >= 16, `input font ${fontSize}`)
+  assert.ok(inputBox.height >= 44, `input height ${inputBox.height}`)
+  assert.ok(submitBox.height >= 44, `submit height ${submitBox.height}`)
+  await page.screenshot({ path: join(artifacts, 'd185-try-390-empty.png') })
+  await page.locator('[data-try-chip="fable"]').click()
+  await page.locator('[data-try-card]').waitFor()
+  await painted(page)
+  const fit = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollHeight,
+    view: document.documentElement.clientHeight,
+    y: window.scrollY,
+  }))
+  assert.equal(fit.y, 0)
+  assert.ok(fit.scroll <= fit.view + 1, `result scroll ${fit.scroll} view ${fit.view}`)
+  const card = await page.locator('[data-try-card]').boundingBox()
+  assert.ok(card && card.y + card.height <= fit.view + 1, `card bottom ${card && card.y + card.height}`)
+  await page.screenshot({ path: join(artifacts, 'd185-try-390-result.png') })
+  await context.close()
+
+  const wide = await openTry(1440, 900)
+  await wide.page.screenshot({ path: join(artifacts, 'd185-try-1440-empty.png') })
+  await wide.page.locator('[data-try-chip="fable"]').click()
+  await wide.page.locator('[data-try-card]').waitFor()
+  await painted(wide.page)
+  await wide.page.locator('#try').screenshot({ path: join(artifacts, 'd185-try-1440-result.png') })
+  await wide.context.close()
+})
+
+test('padova share link or QR opens /try?ref=padova', { timeout: 120_000 }, async () => {
+  for (const name of ['padova-square.png', 'padova-story.png']) {
+    const qr = decodeQr(name)
+    assert.equal(qr.data, 'https://allagio.dev/try?ref=padova', name)
+    if (name.endsWith('square.png')) assert.deepEqual([qr.width, qr.height], [1080, 1080])
+    if (name.endsWith('story.png')) assert.deepEqual([qr.width, qr.height], [1080, 1920])
+    const html = readFileSync(join(shareDir, name.replace(/\.png$/, '.html')), 'utf8')
+    assert.ok(html.includes(painLine) && html.includes(yesLine) && html.includes(ctaLine))
+    copyFileSync(join(shareDir, name), join(artifacts, name))
+  }
+  const { context, page } = await openTry(390, 844)
+  await page.goto(base + 'try/?ref=padova', { waitUntil: 'networkidle' })
+  await page.locator('#try-h').waitFor()
+  const url = new URL(page.url())
+  assert.equal(url.searchParams.get('ref'), 'padova')
+  assert.equal(await page.locator('#try-url').isVisible(), true)
+  assert.equal(await page.locator('#try button[type=submit]').isVisible(), true)
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('or_source')), 'padova')
+  await context.close()
+})
+
+test('ambassador 9:16 and A5 use ref=amb', { timeout: 60_000 }, async () => {
+  for (const name of ['amb-story.png', 'amb-a5.png']) {
+    const qr = decodeQr(name)
+    assert.equal(qr.data, 'https://allagio.dev/try?ref=amb', name)
+    copyFileSync(join(shareDir, name), join(artifacts, name))
+  }
+  const story = decodeQr('amb-story.png')
+  assert.deepEqual([story.width, story.height], [1080, 1920])
+  const storyHtml = readFileSync(join(shareDir, 'amb-story.html'), 'utf8')
+  const a5Html = readFileSync(join(shareDir, 'amb-a5.html'), 'utf8')
+  for (const html of [storyHtml, a5Html]) {
+    assert.ok(html.includes(painLine) && html.includes(yesLine) && html.includes(ctaLine))
+    assert.ok(html.includes('https://allagio.dev/try?ref=amb'))
+  }
+  const pdf = readFileSync(join(shareDir, 'amb-a5.pdf'))
+  const box = pdf.toString('latin1').match(/\/MediaBox \[([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)\]/)
+  assert.ok(box, 'A5 page box')
+  const widthPt = Number(box[3]) - Number(box[1])
+  const heightPt = Number(box[4]) - Number(box[2])
+  assert.ok(Math.abs(widthPt - (148 / 25.4) * 72) < 2, `A5 width ${widthPt}`)
+  assert.ok(Math.abs(heightPt - (210 / 25.4) * 72) < 2, `A5 height ${heightPt}`)
+  const { context, page } = await openTry(390, 844)
+  await page.goto(base + 'try/?ref=amb', { waitUntil: 'networkidle' })
+  await page.locator('#try-h').waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('ref'), 'amb')
+  assert.equal(await page.locator('#try-url').isVisible(), true)
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('or_source')), 'amb')
+  await context.close()
+})
+
+test('feedback link collects no email', { timeout: 60_000 }, async () => {
+  const { context, page } = await openTry(1440)
+  const link = page.locator('[data-try-feedback]')
+  assert.equal((await link.innerText()).trim(), feedbackLabel)
+  const href = await link.getAttribute('href')
+  assert.equal(href, feedbackHref)
+  assert.equal(/mailto:/i.test(href || ''), false)
+  assert.equal(await page.locator('input[type="email"]').count(), 0)
+  assert.equal(await page.locator('form').evaluateAll((nodes) => nodes.some((node) => /mailto:/i.test(node.getAttribute('action') || ''))), false)
+  const yml = readFileSync(resolve(root, '../../.github/ISSUE_TEMPLATE/try-feedback.yml'), 'utf8')
+  assert.match(yml, /What you pasted/)
+  assert.match(yml, /What you expected/)
+  assert.match(yml, /What happened/)
+  assert.match(yml, /\bDevice\b/)
+  assert.equal(/type:\s*email|id:\s*email/i.test(yml), false)
+  const readme = readFileSync(join(shareDir, 'README.md'), 'utf8')
+  assert.ok(readme.includes(feedbackHref))
+  assert.equal(/mailto:/i.test(readme), false)
   await context.close()
 })
 
