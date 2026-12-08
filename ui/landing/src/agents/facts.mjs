@@ -25,7 +25,7 @@ export const steps = [
   },
   {
     title: 'Preview a page',
-    body: 'preview_page is coming soon and is not on this MCP server yet. Until then, pass the page text to preview_revenue. POST /api/preview can fetch a public URL, and it is not an MCP tool. An x post adds card_author (name, handle, avatar_url), media, post_url, and card_source. Images load through GET /api/preview/img.',
+    body: 'preview_page is coming soon and is not on this MCP server yet. Until then, pass the page text to preview_revenue. POST /api/preview can fetch a public URL, and it is not an MCP tool. An x post adds card_author (name, handle, avatar_url), media, post_url, and card_source. replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. Images load through GET /api/preview/img.',
   },
   {
     title: 'Place an offer',
@@ -238,7 +238,7 @@ export const aloneToday = [
   },
   {
     title: 'Matching on English pages',
-    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Tracking query keys are removed from apply_url. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. A catalog read failure is HTTP 500 preview_failed. It writes nothing. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). avatar_url and each media url are GET /api/preview/img. A source failure leaves those card fields null and stays HTTP 200.',
+    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Tracking query keys are removed from apply_url. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. A catalog read failure is HTTP 500 preview_failed. It writes nothing. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. avatar_url and each media url are GET /api/preview/img. If the card source fails but the page reads, you get 200 with null fields; if the page itself can\'t be read, you get 400 blocked_url or 422 unreadable (as in D-168).',
   },
   {
     title: 'Recording a sale and a refund',
