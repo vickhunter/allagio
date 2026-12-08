@@ -7,7 +7,7 @@ import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
 import { DealHandoff } from "@/components/deal-handoff"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
-import { setupHref, tryHref } from "@/home/hero-copy.mjs"
+import { agentBlockHeading, copyConfigLabel, laneLine, mcpSnippet, painLine, peaceLine, setupHref, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref } from "@/home/hero-copy.mjs"
 import { withSource } from "@/lib/source"
 import { useLocale } from "@/i18n"
 
@@ -64,6 +64,21 @@ export function Hero({ source }: { source: string }) {
   const fadeInInView = useInView(fadeInRef, { once: true })
   const reducedMotion = usePrefersReducedMotion()
   const { t } = useLocale()
+  const [copied, setCopied] = useState(false)
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (copyTimer.current) clearTimeout(copyTimer.current)
+  }, [])
+  async function copyConfig() {
+    try {
+      await navigator.clipboard.writeText(mcpSnippet)
+      setCopied(true)
+      if (copyTimer.current) clearTimeout(copyTimer.current)
+      copyTimer.current = setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+    }
+  }
   const steps = t.cta.feed.slice(0, 4)
   const split = [example.publisher, example.maker, example.fee]
 
@@ -94,20 +109,21 @@ export function Hero({ source }: { source: string }) {
         </motion.p>
         <motion.h1
           id="hero-h"
-          className="h-display editorial-title mt-5 max-w-4xl text-5xl leading-[.98] text-balance text-t1 sm:text-6xl md:text-8xl"
+          className="h-display editorial-title mt-4 max-w-3xl text-[1.7rem] leading-[1.12] text-balance text-t1 sm:text-4xl md:text-5xl"
           initial={false}
         >
-          <AnimatedWords active={fadeInInView} text={t.hero.h1} reducedMotion={reducedMotion} />
+          <AnimatedWords active={fadeInInView} text={painLine} reducedMotion={reducedMotion} />
         </motion.h1>
         <motion.p
-          className="mt-5 max-w-[36rem] text-base leading-relaxed text-pretty text-t2 sm:text-lg"
+          className="mt-4 max-w-[36rem] text-base leading-relaxed text-pretty text-t2 sm:text-lg"
           animate={fadeInInView ? "animate" : "initial"}
           variants={fadeUpVariants}
           initial={false}
           transition={{ duration: 0.6, delay: 0.2, ease, type: "spring" }}
         >
-          {t.hero.support}
+          {laneLine}
         </motion.p>
+        <p className="mt-3 max-w-[36rem] text-sm leading-relaxed text-t2">{peaceLine}</p>
         <motion.div
           animate={fadeInInView ? "animate" : "initial"}
           variants={fadeUpVariants}
@@ -155,6 +171,19 @@ export function Hero({ source }: { source: string }) {
             </span>
           </p>
         </motion.div>
+        <div className="mt-8 w-full max-w-xl text-left">
+          <h2 id="agent-config-h" className="text-lg font-semibold tracking-tight text-t1">{agentBlockHeading}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-t2">{testedClientsBefore}<a className="font-semibold text-t1 underline underline-offset-4" href={testedClientsHref}>{testedClientsLink}</a>{testedClientsAfter}</p>
+          <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
+          <button
+            type="button"
+            className="mt-3 inline-flex min-h-11 items-center rounded-full bg-t1 px-5 text-sm font-semibold text-s0"
+            onClick={copyConfig}
+          >
+            {copyConfigLabel}
+          </button>
+          <p role="status" aria-live="polite" className="mt-2 min-h-6 text-sm text-t2">{copied ? 'Copied' : ''}</p>
+        </div>
       </div>
 
       <div className="relative z-10 container mx-auto px-4 pb-12 md:px-10 md:pb-20">
@@ -239,6 +268,7 @@ export function ConnectionCard({ source }: { source: string }) {
             <div className="mt-2">
               <JoinPrompt
                 line={false}
+                showMarks={false}
                 copyLabel={t.connect.copyLabel}
                 copiedLabel={t.connect.copiedLabel}
                 copiedStatus={t.connect.copiedStatus}

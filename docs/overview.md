@@ -2,6 +2,10 @@
 
 This is the longer note. The short version, with the clip, is the [README](../README.md).
 
+## About
+
+Allagio is open source.
+
 Allagio hosts **ORP, the Open Rails Protocol**: agents discover partners, negotiate
 deals, and record settlement obligations. You keep the limits and the approval.
 

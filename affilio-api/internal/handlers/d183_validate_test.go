@@ -21,8 +21,10 @@ import (
 func TestD183ReferenceListsValidate(t *testing.T) {
 	root := orpRepoRoot(t)
 	const row = "| POST | /orp/validate | Check one envelope. No credential. HTTP 200 `{valid:true}` or HTTP 422 `{errors:[{path,message}]}` for every failing field, schema order, at most 50, with `truncated: true` when more remain. Writes nothing. 30 calls a minute per address, then HTTP 429 |"
-	const bearer = "| Agent bearer | Authorization: Bearer <token> | /orp/* except /orp/validate, /mcp, /v1/mcp | POST /orp/join {} returns the token |"
+	const covers = "/orp/* except /orp/validate and the public GET /orp/spec, /gaps, /schemas, /examples, /mcp, /v1/mcp"
+	const bearer = "| Agent bearer | Authorization: Bearer <token> | " + covers + " | POST /orp/join {} returns the token |"
 	const oldBearer = "| Agent bearer | Authorization: Bearer <token> | /orp/*, /mcp, /v1/mcp | POST /orp/join {} returns the token |"
+	const oldCovers = "/orp/*, /mcp, /v1/mcp"
 	for _, rel := range []string{
 		filepath.Join("ui", "landing", "public", "reference.md"),
 		filepath.Join("affilio-wp", "admin", "build", "landing-v9", "reference.md"),
@@ -39,6 +41,41 @@ func TestD183ReferenceListsValidate(t *testing.T) {
 			t.Fatalf("%s bearer row still covers /orp/validate", rel)
 		}
 	}
+	for _, rel := range []string{
+		filepath.Join("ui", "landing", "src", "reference", "App.tsx"),
+		referenceBundleRel(t, root),
+	} {
+		raw, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		if !strings.Contains(text, covers) || strings.Contains(text, oldCovers) {
+			t.Fatalf("%s bearer row still covers /orp/validate", rel)
+		}
+	}
+}
+
+// referenceBundleRel is the hashed script the built /reference page loads.
+func referenceBundleRel(t *testing.T, root string) string {
+	t.Helper()
+	htmlPath := filepath.Join(root, "affilio-wp", "admin", "build", "landing-v9", "reference", "index.html")
+	raw, err := os.ReadFile(htmlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const marker = `src="/landing-v9/assets/reference-`
+	html := string(raw)
+	start := strings.Index(html, marker)
+	if start < 0 {
+		t.Fatal("built reference page has no reference bundle script")
+	}
+	rest := html[start+len(`src="/landing-v9/`):]
+	end := strings.Index(rest, `"`)
+	if end < 0 || !strings.HasPrefix(rest, "assets/reference-") || !strings.HasSuffix(rest[:end], ".js") {
+		t.Fatal("built reference page script src is not the reference bundle")
+	}
+	return filepath.Join("affilio-wp", "admin", "build", "landing-v9", rest[:end])
 }
 
 func TestD183ValidEnvelope(t *testing.T) {

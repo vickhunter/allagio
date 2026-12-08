@@ -32,6 +32,7 @@ export function Footer() {
           <div className="space-y-3">
             <Logo />
             <p className="max-w-[28ch] text-t2">{t.footer.tagline}</p>
+            <p>{t.footer.licenseLine}</p>
             <Blip say={t.footer.blip} />
             <p className="font-mono text-xs text-t2">Press <Kbd>?</Kbd> {t.footer.shortcuts}</p>
           </div>
