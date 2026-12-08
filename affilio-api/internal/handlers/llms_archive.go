@@ -88,27 +88,15 @@ curl -fsS -X POST "${ALLAGIO_URL:-$OFFER_RAILS_URL}/v1/agent-tokens" -H 'Content
 
 ### Cursor
 
-{"mcpServers":{"allagio":{"url":"{{PUBLIC_BASE_URL}}/mcp"}}}
+{"mcpServers":{"allagio":{"url":"{{PUBLIC_BASE_URL}}/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}
 
-Untested. The Cursor client was not run against the hosted MCP server.
+Checked. Cursor CLI 2026.12.04-3564be9, snippet from https://cursor.com/docs/mcp. agent mcp list-tools printed 39 tools. The keyless bearer was revoked.
 
 ### Claude Code
 
-claude mcp add --scope user --transport http allagio {{PUBLIC_BASE_URL}}/mcp
+claude mcp add --transport http allagio {{PUBLIC_BASE_URL}}/mcp --header "Authorization: Bearer your-token"
 
-Untested. Claude Code adds and removes the server, but sign-in to the hosted MCP server is not working yet.
-
-### VS Code
-
-{"servers":{"allagio":{"type":"http","url":"{{PUBLIC_BASE_URL}}/mcp"}}}
-
-Untested. The VS Code client was not run against the hosted MCP server.
-
-### Windsurf
-
-{"mcpServers":{"allagio":{"serverUrl":"{{PUBLIC_BASE_URL}}/mcp"}}}
-
-Untested. The Windsurf client was not run against the hosted MCP server.
+Checked. Claude Code 2.1.337, snippet from https://code.claude.com/docs/en/mcp. claude mcp list printed Connected. The keyless bearer was revoked.
 
 ### Generic
 
