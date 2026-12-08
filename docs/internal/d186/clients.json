@@ -11,7 +11,7 @@
       "result": "tools/list succeeded",
       "tool_count": null,
       "tool_count_note": "claude mcp list printed Connected. The official status table says Connected means the tools fetch succeeded, and Connected · tools fetch failed is the miss. The command does not print a count.",
-      "container": "sudo docker run --rm node:22-bookworm"
+      "setup": "fresh throwaway HOME, no existing client config"
     },
     {
       "name": "Cursor",
@@ -21,17 +21,18 @@
       "result": "tools/list succeeded",
       "tool_count": 39,
       "tool_count_note": "agent mcp list-tools allagio printed 39 tools. No Cursor login.",
-      "container": "sudo docker run --rm node:22-bookworm"
+      "setup": "fresh throwaway HOME, no existing client config"
     },
     {
       "name": "Grok Build",
       "version": "2026.12.04-3564be9",
       "snippet_url": "https://docs.grok.com/build/features/mcp-servers",
       "snippet": "grok mcp add --transport http allagio https://allagio.dev/mcp --header \"Authorization: Bearer ${API_TOKEN}\"",
-      "result": "tools/list succeeded",
-      "tool_count": 39,
-      "tool_count_note": "The official CLI install is curl https://cursor.com/install, and the binary is agent, the same program as the Cursor CLI. agent mcp list-tools allagio printed 39 tools. The grok mcp add spelling is not in that binary.",
-      "container": "sudo docker run --rm node:22-bookworm"
+      "result": "untested",
+      "reason": "the official grok command is not in the installed binary; only agent ran, which is the Cursor CLI",
+      "tool_count": null,
+      "tool_count_note": "grok mcp add never ran. The official grok command is not in the installed binary; only agent ran, which is the Cursor CLI.",
+      "setup": "fresh throwaway HOME, no existing client config"
     },
     {
       "name": "Codex",
@@ -41,7 +42,7 @@
       "result": "untested",
       "reason": "codex mcp add writes the official HTTP config without an account. No Codex command lists tools until a session starts, and codex exec calls the OpenAI Responses API before any tool list. That session did not print tools. No account was created and no sign-in was performed.",
       "tool_count": null,
-      "container": "sudo docker run --rm node:22-bookworm"
+      "setup": "fresh throwaway HOME, no existing client config"
     }
   ]
 }

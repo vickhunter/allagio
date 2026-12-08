@@ -6,8 +6,8 @@
 #   sudo docker pull node:22-bookworm
 #   bash docs/internal/d186/paste-clients.sh
 #
-# Each client is a fresh container. The bearer is minted inside the
-# container and the host log is redacted.
+# Docker is one way to run this script. The recorded paste used a fresh
+# throwaway HOME, no existing client config. The host log is redacted.
 
 set -euo pipefail
 
