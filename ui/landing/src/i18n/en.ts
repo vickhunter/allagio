@@ -30,6 +30,7 @@ import {
   pathWait,
   setupLabel,
   setupSteps,
+  testedClientsLine,
 } from '@/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '@/home/why-copy.mjs'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -99,7 +100,7 @@ export const en: Messages = {
     splitLabels: heroSplitLabels,
   },
   clients: {
-    heading: 'Connect through MCP',
+    heading: testedClientsLine,
     link: 'See client setup and compatibility',
   },
   why: {
@@ -330,6 +331,7 @@ export const en: Messages = {
     heading: 'Allagio Made in Padova.',
     skylineAlt: 'Illustration: the Padova skyline with the domes of the Basilica del Santo, the keel roof of Palazzo della Ragione, the statue ring and canal of Prato della Valle and the Specola tower, with a SIR1 tram passing.',
     tagline: 'Allagio is the marketing-deals implementation built on open agent rails. Made in Padova.',
+    licenseLine: 'Open source.',
     blip: 'Next stop: Prato della Valle.',
     shortcuts: 'for shortcuts',
     product: 'Product',

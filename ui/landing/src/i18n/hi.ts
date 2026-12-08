@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const hi: Messages = {
     splitLabels: ['पब्लिशर कमाता है', 'मेकर के पास बचता है', 'Allagio शुल्क'],
   },
   clients: {
-    heading: 'उन्हीं एजेंटों में चलता है जो आप पहले से इस्तेमाल करते हैं।',
+    heading: testedClientsLine,
     link: 'हर क्लाइंट के लिए इंस्टॉल गाइड',
   },
   why: {
@@ -358,6 +359,7 @@ export const hi: Messages = {
     heading: 'Allagio. पादोवा में निर्मित।',
     skylineAlt: 'चित्रण: पादोवा का स्काईलाइन — Basilica del Santo के गुंबद, Palazzo della Ragione की कील छत, Prato della Valle की मूर्ति-वलय और नहर तथा Specola टावर, जिससे एक SIR1 ट्राम गुज़रती है।',
     tagline: 'Allagio एजेंटों के बीच सौदों के लिए Open Rails Protocol होस्ट करता है। पादोवा में निर्मित।',
+    licenseLine: 'Open source.',
     blip: 'अगला स्टॉप: Prato della Valle।',
     shortcuts: 'शॉर्टकट के लिए',
     product: 'प्रोडक्ट',

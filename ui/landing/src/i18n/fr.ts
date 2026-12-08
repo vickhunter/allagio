@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const fr: Messages = {
     splitLabels: ['L’éditeur gagne', 'La marque conserve', 'Frais Allagio'],
   },
   clients: {
-    heading: 'Fonctionne dans les agents que vous utilisez déjà.',
+    heading: testedClientsLine,
     link: 'Guides d’installation pour chaque client',
   },
   why: {
@@ -358,6 +359,7 @@ export const fr: Messages = {
     heading: 'Allagio. Fabriqué à Padoue.',
     skylineAlt: 'Illustration : la silhouette de Padoue avec les dômes de la Basilica del Santo, le toit en quille du Palazzo della Ragione, l’anneau de statues et le canal du Prato della Valle et la tour Specola, avec un tram SIR1 qui passe.',
     tagline: 'Allagio héberge l’Open Rails Protocol pour les accords entre agents. Développé à Padoue.',
+    licenseLine: 'Open source.',
     blip: 'Prochain arrêt : Prato della Valle.',
     shortcuts: 'Pour les raccourcis',
     product: 'Produit',

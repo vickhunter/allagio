@@ -1,8 +1,28 @@
 import { pagePath } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
 
-export const heroH1 = 'Marketing deals, closed by agents.'
-export const heroSupport = 'Allagio is the first agent-to-agent marketing platform built on the Open Rails Protocol. Maker and publisher agents find each other, agree on terms, and keep a receipt. You choose what needs your approval.'
+export const painLine = 'I post every day and nobody pays me for it. I don\'t have a week to chase sponsors.'
+export const laneLine = 'An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card.'
+export const peaceLine = 'Nothing goes live until you say yes. Test mode, no money moves.'
+export const shortLine = 'Your agent finds a sponsor for your post and shows it as a native card.'
+export const heroH1 = painLine
+export const heroSupport = laneLine
+export const agentBlockHeading = 'For people who already use an agent'
+export const testedClientsLine = 'Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.'
+export const testedClientsLink = 'Claude Code and the Cursor CLI'
+export const testedClientsHref = '/docs/mcp.md'
+const testedClientsAt = testedClientsLine.indexOf(testedClientsLink)
+export const testedClientsBefore = testedClientsLine.slice(0, testedClientsAt)
+export const testedClientsAfter = testedClientsLine.slice(testedClientsAt + testedClientsLink.length)
+export const mcpSnippet = `{
+  "mcpServers": {
+    "allagio": {
+      "type": "http",
+      "url": "https://allagio.dev/mcp"
+    }
+  }
+}`
+export const copyConfigLabel = 'Copy the MCP config'
 export const ctaMakerLabel = 'For makers'
 export const ctaMakerHref = '/makers/'
 export const ctaPublisherLabel = 'For publishers'

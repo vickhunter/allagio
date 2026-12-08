@@ -250,6 +250,7 @@ export interface Messages {
     heading: string
     skylineAlt: string
     tagline: string
+    licenseLine: string
     blip: string
     shortcuts: string
     product: string

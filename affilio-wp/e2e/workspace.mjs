@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
 // Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Marketing deals, closed by agents.';
+const approvedH1 = 'I post every day and nobody pays me for it. I don\'t have a week to chase sponsors.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
@@ -110,7 +110,7 @@ async function expectAssertionFailure(check, needles) {
     } catch (error) {
         caught = error;
     }
-    const message = String(caught && (caught.message || caught) || '');
+    const message = String(caught && (caught.message || caught) || '').replaceAll("\\'", "'");
     if (!caught || needles.some(needle => !message.includes(needle))) {
         throw new Error('negative regression: shared assertion did not fail when required content was removed\n' + message);
     }

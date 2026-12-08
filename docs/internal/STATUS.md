@@ -1,3 +1,7 @@
+## December 8 — front door names the tested clients
+
+The README, the landing agent block, and the hosted home shell say "Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work." That pair is the dated list in [docs/mcp.md](../mcp.md), also served at `/docs/mcp.md`. The pain line, the lane line, and "Nothing goes live until you say yes. Test mode, no money moves." stay. No deploy.
+
 ## December 8 — native card fields on paste preview
 
 `POST /api/preview` now returns the fields a native card needs, and leaves a field null when the public page does not send it. An X post adds `created_at`, `card_author.verified`, `metrics` (`replies`, `reposts`, `likes`, `views`), and `media[].kind` with `media[].duration_s`. `replies` is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. Those come from the same keyless syndication read as the existing card. A count that is absent stays null, including when a video object carries a zero view sentinel that is not the post view counter. A YouTube paste adds `video` (`title`, `channel_name`, `thumbnail_url`, `kind`, `duration_s`) from keyless oEmbed plus `og:video:duration` when that meta is a whole number of seconds. A blog paste adds `article` (`site_name`, `title`, `image_url`, `published_time`) from the one page fetch already used for the preview. `created_at` on that response is the same published time, or null when the page has none. The image proxy also allows `https://i.ytimg.com`. A blog image is proxied only when its host is the pasted page host (`page` on `GET /api/preview/img`). If the card source fails but the page reads, you get 200 with null fields; if the page itself can't be read, you get 400 blocked_url or 422 unreadable (as in D-168). No credentials and no paid API. No deploy.
@@ -17,6 +21,10 @@ The spec stays in `docs/protocol/` inside this repository through launch. [docs/
 ## December 7 — MCP server card and registry metadata
 
 `GET /.well-known/mcp/server-card.json` returns the MCP name, description, version, endpoint, transport, auth, tool names, and repository. Those identity fields are the same Go document as the root `server.json`, and the tool names are the hosted catalog. The registry name is `io.github.vickhunter/allagio`. The description is "Your agent finds a sponsor for your post; you approve it. MCP server, test mode." `server.json` points at `https://github.com/vickhunter/allagio`, keeps the streamable HTTP remote `https://allagio.dev/mcp`, and has no npm `packages` entry. `glama.json` lists maintainer `vickhunter`. Both Dockerfiles run as user `app`, name an explicit command, and carry OCI labels. No deploy. Nothing was submitted to a directory.
+
+## December 7 — front door in the buyer's words
+
+The README opens with the pain line, the lane line, and "Nothing goes live until you say yes. Test mode, no money moves." The hero GIF is inside the first five lines. The landing hero uses that same pain line. Under it, "For people who already use an agent" shows the MCP config and a copy button. "Open source" is in the README, the about note, and the footer. The front door says "any MCP client". The share image is 1280×640. The hosted home shell says the same lines. The agents setup page still lists each client as untested. No deploy.
 
 ## December 7 — launch counts you can check
 

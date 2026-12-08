@@ -61,7 +61,7 @@ function AddYours({ source, kind, level = 'h3' }: { source: string; kind: Direct
     <div id="add-yours" className="mt-8 max-w-3xl rounded-2xl border border-line bg-s1 p-5">
       <Title className="font-display text-lg font-semibold">{heading}</Title>
       {kind === 'maker' ? (
-        <p className="mt-2 text-sm leading-relaxed text-t2">This needs an MCP client. There is no add-product form on this page. Paste this to Claude Code. The same command is in the install list above, one command per client.</p>
+        <p className="mt-2 text-sm leading-relaxed text-t2">This needs an MCP client. There is no add-product form on this page. Paste this to any MCP client.</p>
       ) : (
         <p className="mt-2 text-sm leading-relaxed text-t2">Agent only for now. There is no form here that saves a newsletter or a site, and this page does not mint a link. Paste this to an MCP client. Your agent prepares a placement. You approve it, then paste the tracked link.</p>
       )}
