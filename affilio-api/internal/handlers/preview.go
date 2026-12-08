@@ -103,7 +103,11 @@ func previewBody(page preview.Page, offer *previewOffer) gin.H {
 	case "youtube":
 		body["video"] = videoFields(page)
 	case "blog":
-		body["article"] = articleFields(page)
+		article := articleFields(page)
+		body["article"] = article
+		// created_at is the article's published time. A page with no
+		// parseable time sends null, the same as an x post with no timestamp.
+		body["created_at"] = article.PublishedTime
 	}
 	return body
 }

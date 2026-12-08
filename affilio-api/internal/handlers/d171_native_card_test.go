@@ -129,7 +129,7 @@ func TestNativeCardChannels(t *testing.T) {
 		same := decodePreview(t, postPreview(t, router, `{"url":"https://www.victormotricala.it/ai/mcp-server"}`, "203.0.113.81:5"))
 		article, _ := same["article"].(map[string]any)
 		image, _ := article["image_url"].(string)
-		if same["channel"] != "blog" || article["site_name"] != "Victor Motricala" || article["title"] != "MCP server" || article["published_time"] != "2026-11-10T11:11:03Z" || !strings.Contains(image, "/api/preview/img?u=") || !strings.Contains(image, "page=") {
+		if same["channel"] != "blog" || article["site_name"] != "Victor Motricala" || article["title"] != "MCP server" || article["published_time"] != "2026-11-10T11:11:03Z" || same["created_at"] != "2026-11-10T11:11:03Z" || !strings.Contains(image, "/api/preview/img?u=") || !strings.Contains(image, "page=") {
 			t.Fatalf("blog = %#v", same)
 		}
 		if same["image_url"] != "https://www.victormotricala.it/wp-content/uploads/pic.webp" {
@@ -139,6 +139,24 @@ func TestNativeCardChannels(t *testing.T) {
 		other, _ := foreign["article"].(map[string]any)
 		if other["image_url"] != nil || foreign["image_url"] != "https://cdn.example/pic.jpg" || other["published_time"] != "2026-11-10T11:11:03Z" {
 			t.Fatalf("foreign image = %#v image_url %#v", other, foreign["image_url"])
+		}
+	})
+
+	t.Run("blog page with no published time returns created_at null", func(t *testing.T) {
+		page := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = io.WriteString(w, `<html><head><meta property="og:type" content="article"><meta property="og:site_name" content="Notes"><meta property="og:title" content="Untitled"></head><body><article><p>Hello</p></article></body></html>`)
+		}))
+		t.Cleanup(page.Close)
+		h := &PreviewHandler{Limiter: NewIPRateLimiter(20, time.Minute), Fetch: pinnedPreviewFetcher(page, true)}
+		rec := postPreview(t, newPreviewRouter(h), `{"url":"https://notes.example/no-date"}`, "203.0.113.81:9")
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"created_at":null`) {
+			t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+		}
+		body := decodePreview(t, rec)
+		article, _ := body["article"].(map[string]any)
+		if body["channel"] != "blog" || body["created_at"] != nil || article["published_time"] != nil || article["site_name"] != "Notes" {
+			t.Fatalf("undated blog = %#v", body)
 		}
 	})
 
