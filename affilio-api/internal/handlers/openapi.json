@@ -1197,6 +1197,36 @@
         ]
       }
     },
+    "/orp/validate": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Check one ORP envelope. No credential. Writes nothing.",
+        "description": "Stateless. HTTP 200 {valid:true} when the protocol message schema accepts the envelope. HTTP 422 {errors:[{path,message}]} names the first failing field. The path is a JSON Pointer. The same 30-per-minute address cap as POST /orp/suggest applies. The body is not stored and is not written to the application log.",
+        "responses": {
+          "200": {
+            "description": "{valid:true}"
+          },
+          "422": {
+            "description": "{errors:[{path,message}]}"
+          },
+          "429": {
+            "description": "rate_limited"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/orp/join": {
       "post": {
         "tags": [

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"net/url"
 	"os"
@@ -16,9 +17,9 @@ import (
 	"unicode/utf8"
 )
 
-// This checker exists so tests can validate documents against the canonical
-// schemas in docs/protocol/schema/0.3. Request handling does not call it.
-// GET /orp/schemas serves an embedded copy of those files.
+// This checker validates documents against the canonical schemas. POST
+// /orp/validate calls ValidateMessage. GET /orp/schemas serves an embedded
+// copy of those files. The checker reports the first failing field.
 
 var (
 	catalogMu sync.Mutex
@@ -31,7 +32,7 @@ var schemaAnnotations = map[string]bool{
 }
 
 var schemaKeywords = map[string]bool{
-	"allOf": true, "anyOf": true, "oneOf": true, "if": true, "then": true, "else": true,
+	"allOf": true, "anyOf": true, "oneOf": true, "if": true, "then": true, "else": true, "not": true,
 	"type": true, "const": true, "enum": true, "format": true, "pattern": true,
 	"minLength": true, "maxLength": true, "minimum": true, "maximum": true,
 	"minItems": true, "maxItems": true, "uniqueItems": true, "items": true,
@@ -53,6 +54,29 @@ type catalog struct {
 type invalid struct {
 	path string
 	msg  string
+}
+
+// FieldError is one schema failure. Path is a JSON Pointer. Message is the
+// checker's own text for that field.
+type FieldError struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
+// AsFieldErrors reads the path and message from a ValidateAgainst error.
+func AsFieldErrors(err error) []FieldError {
+	var inv *invalid
+	if errors.As(err, &inv) {
+		path := inv.path
+		if path == "" {
+			path = "/"
+		}
+		return []FieldError{{Path: path, Message: inv.msg}}
+	}
+	if err == nil {
+		return nil
+	}
+	return []FieldError{{Path: "/", Message: err.Error()}}
 }
 
 func (e *invalid) Error() string {
@@ -81,6 +105,73 @@ func ValidateAgainst(schemaFile string, instance any) error {
 		return fmt.Errorf("schema not loaded: %s", abs)
 	}
 	return cat.check(abs, doc.root, instance, "")
+}
+
+var (
+	schemaOnce sync.Once
+	schemaDir  string
+	schemaErr  error
+)
+
+// ValidateMessage checks one ORP envelope with the embedded message schema.
+// orp "0.4" uses the 0.4 message schema. Every other value uses 0.3, which
+// then reports the version field itself when it is not 0.3.
+func ValidateMessage(instance any) error {
+	root, err := messageSchemaDir()
+	if err != nil {
+		return err
+	}
+	version := "0.3"
+	if obj, ok := instance.(map[string]any); ok {
+		if v, _ := obj["orp"].(string); v == "0.4" {
+			version = "0.4"
+		}
+	}
+	return ValidateAgainst(filepath.Join(root, version, "message.schema.json"), instance)
+}
+
+// messageSchemaDir lays the embedded schemas out as schema/0.3 and schema/0.4
+// once, so the existing file loader can resolve $ref. The copy is not a
+// database write.
+func messageSchemaDir() (string, error) {
+	schemaOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "orp-schemas-")
+		if err != nil {
+			schemaErr = err
+			return
+		}
+		err = fs.WalkDir(publicBundle, "bundled/schemas", func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel := strings.TrimPrefix(path, "bundled/schemas")
+			rel = strings.TrimPrefix(rel, "/")
+			if rel == "" {
+				return nil
+			}
+			dest := filepath.Join(dir, "0.3", rel)
+			if rel == "0.4" || strings.HasPrefix(rel, "0.4/") {
+				dest = filepath.Join(dir, rel)
+			}
+			if entry.IsDir() {
+				return os.MkdirAll(dest, 0o755)
+			}
+			raw, err := publicBundle.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(dest, raw, 0o644)
+		})
+		if err != nil {
+			schemaErr = err
+			return
+		}
+		schemaDir = dir
+	})
+	return schemaDir, schemaErr
 }
 
 func schemaRoot(file string) (string, error) {
@@ -278,6 +369,15 @@ func (cat *catalog) checkMap(file string, schema map[string]any, instance any, p
 			if err := cat.check(file, elseSchema, instance, path); err != nil {
 				return err
 			}
+		}
+	}
+	if notSchema, ok := schema["not"]; ok {
+		err := cat.check(file, notSchema, instance, path)
+		if err == nil {
+			return &invalid{path: path, msg: "must not match"}
+		}
+		if !isInvalid(err) {
+			return err
 		}
 	}
 	return nil

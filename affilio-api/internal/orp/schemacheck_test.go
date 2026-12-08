@@ -48,6 +48,21 @@ func TestOfficialExamplesMatchSchemas(t *testing.T) {
 	}
 }
 
+func TestValidateMessageAccepts04Deal(t *testing.T) {
+	root := schemaRootForTest(t)
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(root), "examples", "0.4", "five-party-home-sale.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var instance any
+	if err := json.Unmarshal(raw, &instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateMessage(instance); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDiscoveryDocumentValidates(t *testing.T) {
 	doc := DiscoveryDocument("http://127.0.0.1:8080", "127.0.0.1:8080", "stub")
 	if _, ok := doc["conformance"]; ok {
