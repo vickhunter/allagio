@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const zh: Messages = {
     splitLabels: ['发布者获得', '品牌方保留', 'Allagio 费用'],
   },
   clients: {
-    heading: 'any MCP client',
+    heading: testedClientsLine,
     link: '每个客户端的安装指南',
   },
   why: {

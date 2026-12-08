@@ -53,14 +53,58 @@ func TestHealthReportsCommit(t *testing.T) {
 }
 
 func TestDockerfilesBakeCommit(t *testing.T) {
-	for _, path := range []string{"../../Dockerfile", "../../../Dockerfile.mvp"} {
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := string(raw)
+	for _, path := range dockerfilePaths() {
+		text := readDockerfile(t, path)
 		if !strings.Contains(text, "ARG GIT_COMMIT=unknown") || !strings.Contains(text, "-X affilio-api/internal/version.commit=${GIT_COMMIT}") {
 			t.Fatalf("%s does not inject the commit ldflag", path)
 		}
 	}
+}
+
+func TestDockerfileMCPCatalogRules(t *testing.T) {
+	for _, path := range dockerfilePaths() {
+		text := readDockerfile(t, path)
+		if !strings.Contains(text, "USER app") || strings.Contains(text, "USER root") {
+			t.Fatalf("%s does not run as the non-root app user", path)
+		}
+		if !strings.Contains(text, `CMD ["/bin/affilio"]`) && !strings.Contains(text, `ENTRYPOINT ["/bin/affilio"]`) {
+			t.Fatalf("%s has no explicit process", path)
+		}
+		for _, label := range []string{
+			"org.opencontainers.image.title",
+			"org.opencontainers.image.description",
+			"org.opencontainers.image.source",
+			"org.opencontainers.image.url",
+			"org.opencontainers.image.licenses",
+		} {
+			if !strings.Contains(text, label) {
+				t.Fatalf("%s missing label %s", path, label)
+			}
+		}
+		for _, line := range strings.Split(text, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if !strings.HasPrefix(trimmed, "ENV ") {
+				continue
+			}
+			upper := strings.ToUpper(trimmed)
+			for _, banned := range []string{"SECRET", "PASSWORD", "TOKEN", "API_KEY", "PRIVATE_KEY"} {
+				if strings.Contains(upper, banned) {
+					t.Fatalf("%s bakes a secret-like env: %s", path, trimmed)
+				}
+			}
+		}
+	}
+}
+
+func dockerfilePaths() []string {
+	return []string{"../../Dockerfile", "../../../Dockerfile.mvp"}
+}
+
+func readDockerfile(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
 }

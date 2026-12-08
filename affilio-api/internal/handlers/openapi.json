@@ -52,6 +52,26 @@
     }
   ],
   "paths": {
+    "/.well-known/mcp/server-card.json": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "MCP server card: identity, endpoint, transport, auth, and tools",
+        "responses": {
+          "200": {
+            "description": "MCP server card derived from the registry document and the tool registry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/.well-known/dcp.json": {
       "get": {
         "tags": [
@@ -4723,7 +4743,7 @@
         "summary": "Read a public post URL into one preview card",
         "responses": {
           "200": {
-            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. An x post also returns card_author (name, handle, avatar_url, each nullable), media (image objects whose url is GET /api/preview/img, width and height nullable, empty when there is no image), post_url (canonical https://x.com/<handle>/status/<id>, or null), and card_source (syndication, og, or none). avatar_url is the same proxy. A syndication or page-source failure leaves card_author and post_url null, media empty, and card_source none, and the status stays 200.",
+            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. An x post also returns card_author (name, handle, avatar_url, each nullable), media (image objects whose url is GET /api/preview/img, width and height nullable, empty when there is no image), post_url (canonical https://x.com/<handle>/status/<id>, or null), card_source (syndication, og, or none), created_at (RFC3339 UTC or null), and metrics (replies, reposts, likes, views, each null when absent). replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. A youtube paste returns video (title, channel_name, thumbnail_url, kind, duration_s). A blog paste returns article (site_name, title, image_url, published_time) and created_at, which is that published time or null when the page has none. avatar_url is the same proxy. If the card source fails but the page reads, you get 200 with null fields; if the page itself can't be read, you get 400 blocked_url or 422 unreadable (as in D-168).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4843,6 +4863,89 @@
                         "none"
                       ],
                       "description": "Present for channel x. none when syndication and the post page both fail."
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "RFC3339 UTC, or null. Present for channel x (syndication created_at) and channel blog (the article published time). A blog page with no parseable published time returns null. Omitted for youtube and generic."
+                    },
+                    "metrics": {
+                      "type": "object",
+                      "description": "Present for channel x. Each count is null when syndication does not send it. A present zero stays zero.",
+                      "properties": {
+                        "replies": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "X syndication conversation_count. It may include the whole thread; treat it as an upper bound."
+                        },
+                        "reposts": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "likes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "views": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Top-level views.count only. A video viewCount is not this field."
+                        }
+                      }
+                    },
+                    "video": {
+                      "type": "object",
+                      "description": "Present for channel youtube.",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "channel_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "thumbnail_url": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Same-origin GET /api/preview/img URL, or null"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "video"
+                          ]
+                        },
+                        "duration_s": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Whole seconds from og:video:duration, or null"
+                        }
+                      }
+                    },
+                    "article": {
+                      "type": "object",
+                      "description": "Present for channel blog.",
+                      "properties": {
+                        "site_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "title": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "image_url": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Same-origin GET /api/preview/img URL when the image host is the page host, or null"
+                        },
+                        "published_time": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "RFC3339 UTC, or null when the page has no parseable published time"
+                        }
+                      }
                     }
                   },
                   "required": [

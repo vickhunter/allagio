@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { howLead, makerBenefit, publisherBenefit, railsAutonomy, railsHeading, railsIntro, railsSteps } from '../src/home/desk-copy.mjs'
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
-import { agentBlockHeading, anyMcpClient, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, setupLabel, staticSetupSteps, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
+import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, setupLabel, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '../src/home/why-copy.mjs'
 import { agentDoesLead, publishStepParagraph, youKeep } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
@@ -38,7 +38,7 @@ const homeShell = `<div id="static-landing">
         <p>${heroSupport}</p>
         <p>${peaceLine}</p>
         <h2>${agentBlockHeading}</h2>
-        <p>Paste this into ${anyMcpClient}.</p>
+        <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
         <pre>${mcpSnippet}</pre>
         <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
         <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
@@ -111,7 +111,7 @@ const protocolShell = `<div id="static-landing">
     <main id="main">
       <h1>ORP</h1>
       <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
-      <p>Apache-2.0 planned. Until publication, this is a draft in the repository.</p>
+      <p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>
     </main>
   </div>`
 

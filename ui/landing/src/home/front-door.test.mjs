@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { dirname, join, relative, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { agentBlockHeading, anyMcpClient, laneLine, mcpSnippet, painLine, peaceLine, setupHref, shortLine, tryHref } from './hero-copy.mjs'
+import { agentBlockHeading, laneLine, mcpSnippet, painLine, peaceLine, setupHref, shortLine, testedClientsHref, testedClientsLine, testedClientsLink, tryHref } from './hero-copy.mjs'
 
 const landing = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = resolve(landing, '../..')
@@ -15,7 +15,7 @@ const readmePath = resolve(repo, 'README.md')
 const aboutPath = resolve(repo, 'docs/overview.md')
 const ogPath = resolve(landing, 'public/brand/social-preview.png')
 
-const namedClients = /\bClaude Code\b|\bGrok Build\b|\bCodex\b|\bCursor\b/
+const otherClients = /\bGrok\b|\bCodex\b|\bChatGPT\b|\bDevin\b|\bWindsurf\b/
 const openSource = /open[\s-]?source/i
 const stillBanned = /\bads?\b|fully automatic/i
 
@@ -40,14 +40,23 @@ function contrast(rgb, paper) {
   return (lighter + 0.05) / (darker + 0.05)
 }
 
+function visibleCopy(text) {
+  return text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+}
+
+function strayClients(text) {
+  const stripped = text.replaceAll('Claude Code', '').replaceAll('Cursor CLI', '')
+  return otherClients.test(stripped) || /\bClaude\b|\bCursor\b/.test(stripped)
+}
+
 function githubHtml(markdown) {
   const gif = readFileSync(resolve(repo, 'docs/media/hero.gif')).toString('base64')
   const parts = []
   for (const line of markdown.split('\n')) {
     if (line.startsWith('# ')) parts.push(`<h1>${line.slice(2)}</h1>`)
     else if (line.startsWith('<')) parts.push(line.replaceAll('docs/media/hero.gif', `data:image/gif;base64,${gif}`))
-    else if (line.trim()) parts.push(`<p>${line}</p>`)
-    if (line.includes(shortLine)) break
+    else if (line.trim()) parts.push(`<p>${visibleCopy(line)}</p>`)
+    if (line.includes('Any MCP client should work.')) break
   }
   return `<!doctype html><html><head><style>
     body{margin:0 auto;max-width:1012px;padding:24px 16px;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -76,7 +85,9 @@ test('README line 1 is the pain line, GIF within 5 lines, readable at 390 and de
   assert.match(head, /docs\/media\/hero\.gif/)
   assert.match(head, /prefers-color-scheme:\s*dark/)
   assert.ok(markdown.indexOf(shortLine) > markdown.indexOf('hero.gif'))
-  assert.equal(namedClients.test(markdown), false)
+  assert.equal(strayClients(head), false)
+  assert.ok(visibleCopy(markdown).includes(testedClientsLine))
+  assert.match(markdown, /\]\(docs\/mcp\.md\)/)
   const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
   mkdirSync(artifacts, { recursive: true })
   try {
@@ -100,6 +111,9 @@ test('README line 1 is the pain line, GIF within 5 lines, readable at 390 and de
         await image.evaluate((node) => node.decode())
         assert.ok(await image.evaluate((node) => node.naturalWidth) > 0)
         await page.screenshot({ path: join(artifacts, `d184-readme-${width}-${scheme}.png`), fullPage: true })
+        if (width === 1440) {
+          await page.getByText(testedClientsLine).screenshot({ path: join(artifacts, `d184-readme-agent-${scheme}.png`) })
+        }
         await context.close()
       }
     }
@@ -142,8 +156,10 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).getAttribute('href'), '/makers/')
       assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).getAttribute('href'), '/publishers/')
       assert.equal(await page.locator('#clients').innerText(), expectClients(await page.locator('#clients').innerText()))
-      assert.match(await page.locator('#clients').innerText(), new RegExp(anyMcpClient))
+      assert.match(await page.locator('#clients').innerText(), new RegExp(testedClientsLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       assert.equal(await hero.getByRole('heading', { name: agentBlockHeading }).count(), 1)
+      assert.equal(await hero.getByText(testedClientsLine).innerText(), testedClientsLine)
+      assert.equal(await hero.getByRole('link', { name: testedClientsLink, exact: true }).getAttribute('href'), testedClientsHref)
       assert.match(await hero.locator('pre').innerText(), /https:\/\/allagio\.dev\/mcp/)
       await page.screenshot({ path: join(artifacts, `d184-hero-${width}.png`) })
       const copy = hero.getByRole('button', { name: 'Copy the MCP config', exact: true })
@@ -163,7 +179,7 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
 })
 
 function expectClients(text) {
-  assert.equal(namedClients.test(text), false)
+  assert.equal(strayClients(text), false)
   return text
 }
 
@@ -205,7 +221,7 @@ test('open source only where true, copy lint green', () => {
   assert.match(placeholder, /illustrative/)
 })
 
-test('unnamed clients say any MCP client', () => {
+test('front door names only the paste-tested clients', () => {
   const skip = new Set([
     'src/agents/facts.mjs',
     'src/components/join-prompt.mjs',
@@ -214,22 +230,35 @@ test('unnamed clients say any MCP client', () => {
   const files = [
     readmePath,
     resolve(landing, 'index.html'),
+    resolve(landing, 'scripts/stamp-hosted.mjs'),
+    resolve(repo, 'affilio-wp/admin/build/landing-v9/home.md'),
     ...walk(resolve(landing, 'src'), (name, path) => {
       if (!/\.(mjs|ts|tsx)$/.test(name) || name.endsWith('.test.mjs')) return false
       const rel = relative(resolve(landing, 'src'), path)
       return !skip.has(`src/${rel}`)
     }),
   ]
+  const frontDoor = new Set([
+    relative(repo, readmePath),
+    'ui/landing/src/home/hero-copy.mjs',
+    'ui/landing/src/components/hero-2.tsx',
+    'ui/landing/src/components/client-strip.tsx',
+    'ui/landing/scripts/stamp-hosted.mjs',
+    'affilio-wp/admin/build/landing-v9/home.md',
+  ])
   const hits = []
   for (const path of files) {
-    const text = readFileSync(path, 'utf8')
-    if (namedClients.test(text)) hits.push(relative(repo, path))
-    namedClients.lastIndex = 0
+    const rel = relative(repo, path)
+    const text = visibleCopy(readFileSync(path, 'utf8'))
+    const stripped = text.replaceAll('Claude Code', '').replaceAll('Cursor CLI', '')
+    const banned = frontDoor.has(rel) ? strayClients(text) : /\bGrok Build\b|\bCodex\b|\bCursor\b/.test(stripped)
+    if (banned) hits.push(rel)
   }
   assert.deepEqual(hits, [])
-  assert.match(readFileSync(resolve(landing, 'src/home/hero-copy.mjs'), 'utf8'), new RegExp(anyMcpClient))
-  assert.match(readFileSync(resolve(landing, 'src/i18n/en.ts'), 'utf8'), /heading: 'any MCP client'/)
-  assert.match(readFileSync(readmePath, 'utf8'), new RegExp(anyMcpClient))
+  assert.ok(readFileSync(resolve(landing, 'src/home/hero-copy.mjs'), 'utf8').includes(testedClientsLine))
+  assert.match(readFileSync(resolve(landing, 'src/i18n/en.ts'), 'utf8'), /heading: testedClientsLine/)
+  assert.ok(visibleCopy(readFileSync(readmePath, 'utf8')).includes(testedClientsLine))
+  assert.ok(readFileSync(resolve(repo, 'affilio-wp/admin/build/landing-v9/home.md'), 'utf8').includes(testedClientsLine))
 })
 
 test('og image 1280x640', async () => {

@@ -68,6 +68,36 @@ func NewIPRateLimiter(limit int, window time.Duration) *IPRateLimiter {
 	}
 }
 
+const (
+	// PerIPMinuteFix is the remedy a per-address minute cap tells the caller.
+	PerIPMinuteFix = "Wait a minute, then retry from this address."
+	// PerIPDailyFix is the remedy the daily token-mint cap tells the caller.
+	PerIPDailyFix = "This address is at the daily cap. Retry tomorrow."
+
+	TokenMintMinuteLimit      = "rate limit exceeded. " + PerIPMinuteFix
+	TokenMintDailyLimit       = "rate limit exceeded. " + PerIPDailyFix
+	PreviewMinuteLimit        = "too many previews. " + PerIPMinuteFix
+	RevenuePreviewMinuteLimit = "preview rate limit exceeded. " + PerIPMinuteFix
+	JoinMinuteLimit           = "Too many joins from this address. " + PerIPMinuteFix
+)
+
+// WriteMinuteLimit answers a per-address minute cap. Retry-After matches the
+// sentence in the body.
+func WriteMinuteLimit(c *gin.Context, message string) {
+	c.Header("Retry-After", "60")
+	c.JSON(http.StatusTooManyRequests, gin.H{"error": message})
+}
+
+// LimitPreviewRevenue is the per-address cap on POST /v1/revenue/preview.
+// It returns true when the request was rejected.
+func LimitPreviewRevenue(c *gin.Context, limiter *IPRateLimiter) bool {
+	if limiter != nil && !limiter.Allow(c.ClientIP()) {
+		WriteMinuteLimit(c, RevenuePreviewMinuteLimit)
+		return true
+	}
+	return false
+}
+
 const maxRateLimitEntries = 100000
 
 func (l *IPRateLimiter) Allow(key string) bool {

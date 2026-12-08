@@ -25,7 +25,7 @@ export const steps = [
   },
   {
     title: 'Preview a page',
-    body: 'preview_page is coming soon and is not on this MCP server yet. Until then, pass the page text to preview_revenue. POST /api/preview can fetch a public URL, and it is not an MCP tool. An x post adds card_author (name, handle, avatar_url), media, post_url, and card_source. Images load through GET /api/preview/img.',
+    body: 'preview_page is coming soon and is not on this MCP server yet. Until then, pass the page text to preview_revenue. POST /api/preview can fetch a public URL, and it is not an MCP tool. An x post adds card_author (name, handle, avatar_url), media, post_url, and card_source. replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. Images load through GET /api/preview/img.',
   },
   {
     title: 'Place an offer',
@@ -85,15 +85,8 @@ export const signInNote = 'Join with one line: ' + joinCommand + '. POST /v1/age
 export const agentPrompt = 'Use the Allagio MCP server. Join with POST /v1/agent-tokens and send the bearer token. Do not ask for a role and do not sign in with Google. Find offers for this article, and wait for a person to approve before anything is published.'
 
 export const installs = [
-  { id: 'claude', label: 'Claude Code', tested: false, proof: 'Untested. Claude Code adds and removes the server, but sign-in to the hosted MCP server is not working yet.', snippet: `claude mcp add --scope user --transport http allagio ${origin}/mcp` },
-  { id: 'codex', label: 'Codex', tested: false, proof: 'Untested. The Codex CLI was not run against the hosted MCP server.', snippet: `codex mcp add allagio --url ${origin}/mcp\ncodex mcp login allagio` },
-  { id: 'gemini', label: 'Gemini CLI', tested: false, proof: 'Untested. The Gemini CLI was not run against the hosted MCP server.', snippet: `gemini mcp add --transport http --scope user allagio ${origin}/mcp` },
-  { id: 'cursor', label: 'Cursor', tested: false, proof: 'Untested. The Cursor client was not run against the hosted MCP server.', snippet: `{"mcpServers":{"allagio":{"url":"${origin}/mcp"}}}` },
-  { id: 'vscode', label: 'VS Code', tested: false, proof: 'Untested. The VS Code client was not run against the hosted MCP server.', snippet: `{"servers":{"allagio":{"type":"http","url":"${origin}/mcp"}}}` },
-  { id: 'windsurf', label: 'Windsurf', tested: false, proof: 'Untested. The Windsurf client was not run against the hosted MCP server.', snippet: `{"mcpServers":{"allagio":{"serverUrl":"${origin}/mcp"}}}` },
-  { id: 'chatgpt', label: 'ChatGPT', tested: false, proof: 'Untested. The ChatGPT custom MCP URL was not run against the hosted server.', snippet: `${origin}/mcp` },
-  { id: 'amp', label: 'Amp', tested: false, proof: 'Untested. The Amp client was not run against the hosted MCP server.', snippet: `amp mcp add allagio ${origin}/mcp` },
-  { id: 'opencode', label: 'opencode', tested: false, proof: 'Untested. The opencode client was not run against the hosted MCP server.', snippet: `opencode mcp add allagio --global --url ${origin}/mcp\nopencode mcp auth allagio` },
+  { id: 'claude', label: 'Claude Code', tested: true, proof: 'Checked. Claude Code 2.1.337, snippet from https://code.claude.com/docs/en/mcp. A fresh throwaway HOME, no existing client config, ran claude mcp list against this server. A keyless POST /v1/agent-tokens bearer went in the official Authorization header and was revoked. claude mcp list printed Connected, which means the tools fetch succeeded. That command does not print a tool count.', snippet: `claude mcp add --transport http allagio ${origin}/mcp --header "Authorization: Bearer your-token"` },
+  { id: 'cursor', label: 'Cursor', tested: true, proof: 'Checked. Cursor CLI 2026.12.04-3564be9, snippet from https://cursor.com/docs/mcp. A fresh throwaway HOME, no existing client config, ran agent mcp list-tools against this server. No account and no sign-in. The same keyless bearer was revoked. The tool list printed 39 tools.', snippet: `{"mcpServers":{"allagio":{"url":"${origin}/mcp","headers":{"Authorization":"Bearer \${env:ALLAGIO_TOKEN}"}}}}` },
   { id: 'generic', label: 'Generic', tested: true, proof: 'Checked. JSON-RPC initialize against this URL returned 401 no bearer token.', snippet: mcpConfig },
 ]
 
@@ -198,10 +191,10 @@ export const deviceSignIn = {
 export const rates = [
   { route: '/mcp', limit: '240 a minute', over: '429 rate limit exceeded' },
   { route: '/v1/mcp', limit: '240 a minute', over: '429' },
-  { route: 'POST /api/preview', limit: '10 a minute', over: '429 {"code":"rate_limited","error":"too many previews"}' },
-  { route: 'POST /v1/revenue/preview', limit: '30 a minute', over: '429 preview rate limit exceeded' },
+  { route: 'POST /api/preview', limit: '10 a minute', over: '429 {"code":"rate_limited","error":"too many previews. Wait a minute, then retry from this address."}' },
+  { route: 'POST /v1/revenue/preview', limit: '30 a minute', over: '429 preview rate limit exceeded. Wait a minute, then retry from this address.' },
   { route: 'POST /v1/device/code and POST /v1/device/token', limit: '30 a minute', over: '429' },
-  { route: 'POST /v1/agent-tokens and POST /v1/agent-accounts', limit: '8 a minute and 30 a day, shared', over: '429 {"error":"rate limit exceeded"}' },
+  { route: 'POST /v1/agent-tokens and POST /v1/agent-accounts', limit: '8 a minute and 30 a day, shared', over: 'A token mint over the minute cap is 429 {"error":"rate limit exceeded. Wait a minute, then retry from this address."} The daily token cap is 429 {"error":"rate limit exceeded. This address is at the daily cap. Retry tomorrow."} A new account stays 429 {"error":"rate limit exceeded"}.' },
   { route: 'site register, maker register', limit: '8 a minute', over: '429' },
   { route: 'Placement status poll', limit: '1 call / 2 seconds per placement', over: '429' },
   { route: 'GET /v1/go/*', limit: '120 a minute', over: 'untracked 302, never 429' },
@@ -238,7 +231,7 @@ export const aloneToday = [
   },
   {
     title: 'Matching on English pages',
-    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Tracking query keys are removed from apply_url. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. A catalog read failure is HTTP 500 preview_failed. It writes nothing. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). avatar_url and each media url are GET /api/preview/img. A source failure leaves those card fields null and stays HTTP 200.',
+    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Tracking query keys are removed from apply_url. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. A catalog read failure is HTTP 500 preview_failed. It writes nothing. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. avatar_url and each media url are GET /api/preview/img. If the card source fails but the page reads, you get 200 with null fields; if the page itself can\'t be read, you get 400 blocked_url or 422 unreadable (as in D-168).',
   },
   {
     title: 'Recording a sale and a refund',

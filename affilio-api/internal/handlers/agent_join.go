@@ -40,7 +40,7 @@ func (h *AgentEntry) CreateAgentToken(c *gin.Context) {
 	}
 	ip := h.joinClientIP(c)
 	if h.TokenLimiter != nil && !h.TokenLimiter.Allow(ip) {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
+		WriteMinuteLimit(c, TokenMintMinuteLimit)
 		return
 	}
 	body, err := readJSONBody(c, 1024)
@@ -166,7 +166,7 @@ func (h *AgentEntry) mintJoinToken(c *gin.Context, name string, partyKey map[str
 	}
 	issued, err := h.DB.CreateAgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), services.KeyPrefix(raw), h.clientAddressHash(h.joinClientIP(c)), h.mcpResource(c), name, "join:"+subject, "join-"+hex.EncodeToString(emailNonce)+"@agents.invalid", partyKey)
 	if errors.Is(err, database.ErrJoinLimited) {
-		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, "rate limit exceeded"
+		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, TokenMintDailyLimit
 	}
 	if err != nil {
 		return "", database.AgentJoinIssued{}, http.StatusInternalServerError, "token failed"
@@ -181,7 +181,7 @@ func (h *AgentEntry) MintJoin(c *gin.Context, name string, partyKey map[string]a
 		return "", database.AgentJoinIssued{}, http.StatusForbidden, "loopback host is not accepted from this client"
 	}
 	if h.TokenLimiter != nil && !h.TokenLimiter.Allow(h.joinClientIP(c)) {
-		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, "rate limit exceeded"
+		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, JoinMinuteLimit
 	}
 	return h.mintJoinToken(c, name, partyKey)
 }
@@ -343,7 +343,24 @@ func (h *AgentEntry) clientAddressHash(ip string) string {
 }
 
 func (h *AgentEntry) joinClientIP(c *gin.Context) string {
+	if ip, ok := loadModeAddress(c, h.LoadMode); ok {
+		return ip
+	}
 	return clientAddress(c, h.Render, h.TrustedPlatform)
+}
+
+// loadModeAddress is the rightmost X-Forwarded-For value when load mode is
+// on and the TCP peer is loopback. Any other peer keeps the socket address,
+// so a public listener cannot be aimed at another bucket.
+func loadModeAddress(c *gin.Context, loadMode bool) (string, bool) {
+	if !loadMode || c == nil || c.Request == nil || !remoteAddrIsLoopback(c.Request.RemoteAddr) {
+		return "", false
+	}
+	ip := rightmostForwardedIP(c.GetHeader("X-Forwarded-For"))
+	if ip == "" {
+		return "", false
+	}
+	return ip, true
 }
 
 func (h *AgentEntry) rejectSpoofedLoopbackMint(c *gin.Context) bool {

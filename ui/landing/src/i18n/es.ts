@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const es: Messages = {
     splitLabels: ['Gana el publisher', 'Conserva la marca', 'Tarifa de Allagio'],
   },
   clients: {
-    heading: 'any MCP client',
+    heading: testedClientsLine,
     link: 'Guías de instalación para cada cliente',
   },
   why: {

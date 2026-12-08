@@ -8,7 +8,12 @@ export const shortLine = 'Your agent finds a sponsor for your post and shows it 
 export const heroH1 = painLine
 export const heroSupport = laneLine
 export const agentBlockHeading = 'For people who already use an agent'
-export const anyMcpClient = 'any MCP client'
+export const testedClientsLine = 'Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.'
+export const testedClientsLink = 'Claude Code and the Cursor CLI'
+export const testedClientsHref = '/docs/mcp.md'
+const testedClientsAt = testedClientsLine.indexOf(testedClientsLink)
+export const testedClientsBefore = testedClientsLine.slice(0, testedClientsAt)
+export const testedClientsAfter = testedClientsLine.slice(testedClientsAt + testedClientsLink.length)
 export const mcpSnippet = `{
   "mcpServers": {
     "allagio": {

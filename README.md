@@ -5,7 +5,7 @@
 
 Your agent finds a sponsor for your post and shows it as a native card.
 
-It works with any MCP client.
+Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP client should work.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-6B7C4A)](LICENSE)
 [![CI](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml)
@@ -84,4 +84,4 @@ make test-db-up && make test
 
 ## License
 
-Allagio is open source. Apache-2.0. See [LICENSE](LICENSE). The protocol spec is Apache-2.0 too ([docs/protocol/LICENSE](docs/protocol/LICENSE)).
+Allagio is open source. Apache-2.0. See [LICENSE](LICENSE). The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.

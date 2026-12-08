@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,7 +108,8 @@ func TestPreviewXCardImageTextAndSourceDown(t *testing.T) {
 	elapsed := time.Since(started)
 	hungBody := decodePreview(t, hung)
 	hungMedia, _ := hungBody["media"].([]any)
-	if hung.Code != http.StatusOK || hungBody["card_author"] != nil || hungBody["post_url"] != nil || hungBody["card_source"] != "none" || len(hungMedia) != 0 {
+	hungMetrics, _ := hungBody["metrics"].(map[string]any)
+	if hung.Code != http.StatusOK || hungBody["card_author"] != nil || hungBody["post_url"] != nil || hungBody["created_at"] != nil || hungBody["card_source"] != "none" || len(hungMedia) != 0 || hungMetrics["replies"] != nil || hungMetrics["reposts"] != nil || hungMetrics["likes"] != nil || hungMetrics["views"] != nil {
 		t.Fatalf("source down = %s", hung.Body.String())
 	}
 	if elapsed >= 3*time.Second {
@@ -369,6 +371,69 @@ func TestPreviewLiveXCard(t *testing.T) {
 		}
 	}
 	t.Log(rec.Body.String())
+}
+
+func TestSyndicationFailStill200CardSourceNone(t *testing.T) {
+	t.Run("syndication fail still 200, card_source none", func(t *testing.T) {
+		ginMode(t)
+		textFixture := readXCardFixture(t, "x_card_text.json")
+		oembed := readPreviewFixture(t)
+		var calls int
+		page := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Host == "publish.twitter.com":
+				http.Redirect(w, r, "https://publish.x.com/oembed?"+r.URL.RawQuery, http.StatusMovedPermanently)
+			case r.Host == "publish.x.com":
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(oembed)
+			case r.Host == "cdn.syndication.twimg.com":
+				calls++
+				// One in five syndication reads fails. The page has no og:image,
+				// so the card stays none instead of inventing a photo.
+				if calls%5 == 1 {
+					http.Error(w, "syndication down", http.StatusBadGateway)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(textFixture)
+			case r.Host == "x.com":
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = io.WriteString(w, `<html><body>just setting up my twttr</body></html>`)
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		t.Cleanup(page.Close)
+		h := &PreviewHandler{Limiter: NewIPRateLimiter(20, time.Minute), Fetch: pinnedPreviewFetcher(page, true)}
+		router := newPreviewRouter(h)
+		failed := 0
+		for i := 0; i < 10; i++ {
+			rec := postPreview(t, router, `{"url":"https://x.com/jack/status/20"}`, "203.0.113.80:"+strconv.Itoa(i))
+			body := decodePreview(t, rec)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("preview %d: %d %s", i, rec.Code, rec.Body.String())
+			}
+			text, _ := body["text"].(string)
+			if !strings.Contains(text, "just setting up my twttr") || body["author"] != "jack" || body["offer"] != nil || strings.Contains(text, "could not be read") {
+				t.Fatalf("honest copy %d = %s", i, rec.Body.String())
+			}
+			media, _ := body["media"].([]any)
+			if body["card_source"] == "none" {
+				failed++
+				if body["card_author"] != nil || len(media) != 0 || body["post_url"] != nil {
+					t.Fatalf("none card invented fields %d = %s", i, rec.Body.String())
+				}
+				continue
+			}
+			author, _ := body["card_author"].(map[string]any)
+			if body["card_source"] != "syndication" || author["handle"] != "jack" {
+				t.Fatalf("syndication card %d = %s", i, rec.Body.String())
+			}
+		}
+		if failed != 2 {
+			t.Fatalf("20%% of 10 reads failed, got %d (syndication calls %d)", failed, calls)
+		}
+	})
 }
 
 func readXCardFixture(t *testing.T, name string) []byte {

@@ -84,7 +84,7 @@ export function App() {
           <p className="eyebrow">Start in four steps</p>
           <h2 id="how-h" className="h-display mt-3 text-3xl sm:text-4xl">From your repo to someone else’s page.</h2>
           <ol className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[['Install once', 'Run the command below, pasted as is. It works with any MCP client.'], ['Your agent scans locally', 'You see the exact listing card before the first upload.'], ['Set the offer', `Commission and control. The sale: ${example.product}, ${example.price}, ${example.commission}.`], ['Get found', 'Publishers’ agents match your offer to posts that fit. The digest shows each step you picked.']].map(([h, b], i) => (
+            {[['Install once', 'Run the command below, pasted as is. Claude Code and the Cursor CLI were paste-tested on 2026-12-08. The dated list is at /docs/mcp.md.'], ['Your agent scans locally', 'You see the exact listing card before the first upload.'], ['Set the offer', `Commission and control. The sale: ${example.product}, ${example.price}, ${example.commission}.`], ['Get found', 'Publishers’ agents match your offer to posts that fit. The digest shows each step you picked.']].map(([h, b], i) => (
               <li key={h} className="rounded-2xl border border-line bg-s1 p-5"><span className="font-display text-3xl font-bold text-maker">{i + 1}</span><h3 className="mt-2 font-display text-lg font-semibold">{h}</h3><p className="mt-1 text-sm leading-relaxed text-t2">{b}</p></li>
             ))}
           </ol>

@@ -105,7 +105,7 @@ func TestDiscoveryCopyStaysNeutral(t *testing.T) {
 			t.Fatal("discovery copy contains a secret")
 		}
 	}
-	if strings.Count(string(readme), discoveryLine) != 1 || !strings.Contains(string(readme), "does not serve an Agent Card") {
+	if strings.Count(string(readme), discoveryLine) != 1 || !strings.Contains(string(readme), "The tests of that handler do not show that this host implements Google's Agent2Agent specification.") {
 		t.Fatal("protocol README discovery drifted")
 	}
 	err = filepath.WalkDir(filepath.Join(root, "ui/landing/src"), func(path string, entry os.DirEntry, err error) error {

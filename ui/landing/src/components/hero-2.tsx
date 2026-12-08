@@ -7,7 +7,7 @@ import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
 import { DealHandoff } from "@/components/deal-handoff"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
-import { agentBlockHeading, anyMcpClient, copyConfigLabel, laneLine, mcpSnippet, painLine, peaceLine, setupHref, tryHref } from "@/home/hero-copy.mjs"
+import { agentBlockHeading, copyConfigLabel, laneLine, mcpSnippet, painLine, peaceLine, setupHref, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref } from "@/home/hero-copy.mjs"
 import { withSource } from "@/lib/source"
 import { useLocale } from "@/i18n"
 
@@ -173,7 +173,7 @@ export function Hero({ source }: { source: string }) {
         </motion.div>
         <div className="mt-8 w-full max-w-xl text-left">
           <h2 id="agent-config-h" className="text-lg font-semibold tracking-tight text-t1">{agentBlockHeading}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-t2">Paste this into {anyMcpClient}.</p>
+          <p className="mt-2 text-sm leading-relaxed text-t2">{testedClientsBefore}<a className="font-semibold text-t1 underline underline-offset-4" href={testedClientsHref}>{testedClientsLink}</a>{testedClientsAfter}</p>
           <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
           <button
             type="button"

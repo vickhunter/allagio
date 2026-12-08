@@ -68,6 +68,10 @@ type Page struct {
 	Channel string
 	// Card is the X post card. It is set only for channel x.
 	Card XCard
+	// Video is the YouTube card. It is set only for channel youtube.
+	Video VideoCard
+	// Article is the blog card. It is set only for channel blog.
+	Article ArticleCard
 }
 
 // Document is the raw body of one public response.
@@ -87,6 +91,13 @@ type Fetcher struct {
 	// UseCache keeps a short-lived copy of a successful public preview.
 	// Tests leave it false. The live server turns it on.
 	UseCache bool
+	// FixtureOrigin is one loopback origin a load-mode process may fetch,
+	// including a port other than 80 or 443. Empty means every loopback
+	// address stays blocked.
+	FixtureOrigin *url.URL
+	// FixtureOnly rejects every URL outside FixtureOrigin. Load mode sets
+	// it so a preview cannot leave the machine.
+	FixtureOnly bool
 }
 
 const previewCacheTTL = 45 * time.Second
@@ -143,7 +154,7 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 
-	pageURL, err := parsePublicURL(rawURL)
+	pageURL, err := f.parseTarget(rawURL)
 	if err != nil {
 		return Page{}, err
 	}
@@ -218,6 +229,7 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 			if text := blogPreviewText(string(body)); text != "" {
 				page.Text = text
 			}
+			page.Article = articleFromHTML(string(body), final, page.Title)
 		}
 		return f.remember(cacheKey, page), nil
 	}
@@ -244,7 +256,59 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 			page.Image = page.Card.absoluteImage()
 		}
 	}
+	if page.Channel == "youtube" {
+		// The og read has its own budget, inside the 3s card budget, so a
+		// watch-page hang cannot hold the preview open.
+		cardCtx, cancel := context.WithTimeout(ctx, xCardTimeout)
+		page = f.attachYouTube(cardCtx, pageURL, page)
+		cancel()
+	}
 	return f.remember(cacheKey, page), nil
+}
+
+func (f Fetcher) attachYouTube(ctx context.Context, pageURL *url.URL, page Page) Page {
+	video := VideoCard{Title: cleanLine(page.Title), ChannelName: cleanLine(page.Author), Kind: "video"}
+	if allowlistedImageURL(page.Image) {
+		video.ThumbnailURL = page.Image
+	}
+	if pageURL != nil && ctx.Err() == nil {
+		status, ctype, body, err := f.getPublic(ctx, pageURL.String(), "text/html")
+		if err == nil && status >= 200 && status < 300 && htmlContent(ctype) && len(body) > 0 {
+			metas := readMeta(string(body))
+			if length := durationSeconds(firstMeta(metas, "og:video:duration")); length != nil {
+				video.DurationS = length
+			} else if length := durationSeconds(firstMeta(metas, "video:duration")); length != nil {
+				video.DurationS = length
+			}
+			if video.ThumbnailURL == "" {
+				if image := pageImageURL(string(body), pageURL.String()); allowlistedImageURL(image) {
+					video.ThumbnailURL = image
+				}
+			}
+		}
+	}
+	page.Video = video
+	return page
+}
+
+func articleFromHTML(raw string, pageURL *url.URL, title string) ArticleCard {
+	metas := readMeta(raw)
+	article := ArticleCard{
+		SiteName: cleanLine(firstMeta(metas, "og:site_name")),
+		Title:    cleanLine(firstMeta(metas, "og:title")),
+	}
+	if article.Title == "" {
+		article.Title = cleanLine(title)
+	}
+	if pageURL != nil {
+		if image := pageImageURL(raw, pageURL.String()); sameHostImageURL(image, pageURL.String()) {
+			article.ImageURL = image
+		}
+		if published, ok := isoTimestamp(firstMeta(metas, "article:published_time")); ok {
+			article.Published = published
+		}
+	}
+	return article
 }
 
 func (f Fetcher) remember(key string, page Page) Page {
@@ -334,7 +398,7 @@ func (f Fetcher) clientFor(pins *pinSet, origin *url.URL) *http.Client {
 			return nil, ErrInvalidURL
 		}
 		ip, ok := pins.get(host)
-		if !ok || blockedIP(ip) {
+		if !ok || (blockedIP(ip) && !f.fixtureDial(host, port, ip)) {
 			return nil, ErrBlocked
 		}
 		target := net.JoinHostPort(ip.String(), port)
@@ -367,16 +431,87 @@ func (f Fetcher) screen(ctx context.Context, rawURL string) error {
 }
 
 func (f Fetcher) admit(ctx context.Context, pins *pinSet, rawURL string) error {
-	parsed, err := parseFetchURL(rawURL)
+	parsed, err := f.parseTarget(rawURL)
 	if err != nil {
 		return err
 	}
-	ip, err := f.resolve(ctx, parsed.Hostname())
+	ip, err := f.resolveParsed(ctx, parsed)
 	if err != nil {
 		return err
 	}
 	pins.set(parsed.Hostname(), ip)
 	return nil
+}
+
+func (f Fetcher) parseTarget(raw string) (*url.URL, error) {
+	if f.fixtureURL(raw) {
+		return parseFixtureURL(raw)
+	}
+	if f.FixtureOnly {
+		return nil, ErrBlocked
+	}
+	return parsePublicURL(raw)
+}
+
+// AllowsFixture reports whether raw is the one loopback origin load mode may fetch.
+func (f Fetcher) AllowsFixture(raw string) bool {
+	return f.fixtureURL(raw)
+}
+
+func (f Fetcher) fixtureURL(raw string) bool {
+	origin := f.FixtureOrigin
+	if origin == nil || origin.Port() == "" {
+		return false
+	}
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.User != nil || parsed.Hostname() == "" {
+		return false
+	}
+	return strings.EqualFold(parsed.Scheme, origin.Scheme) &&
+		strings.EqualFold(parsed.Hostname(), origin.Hostname()) &&
+		parsed.Port() == origin.Port()
+}
+
+func parseFixtureURL(raw string) (*url.URL, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > maxURLBytes || strings.ContainsAny(raw, "\r\n\t \\") {
+		return nil, ErrInvalidURL
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil {
+		return nil, ErrInvalidURL
+	}
+	if parsed.Scheme != "http" || !opaquePath(parsed) || parsed.Port() == "" {
+		return nil, ErrInvalidURL
+	}
+	if net.ParseIP(parsed.Hostname()) == nil {
+		return nil, ErrInvalidURL
+	}
+	return parsed, nil
+}
+
+func (f Fetcher) resolveParsed(ctx context.Context, parsed *url.URL) (net.IP, error) {
+	if f.fixtureURL(parsed.String()) {
+		ip := net.ParseIP(parsed.Hostname())
+		if ip == nil || !ip.IsLoopback() {
+			return nil, ErrBlocked
+		}
+		return ip, nil
+	}
+	return f.resolve(ctx, parsed.Hostname())
+}
+
+func (f Fetcher) fixtureDial(host, port string, ip net.IP) bool {
+	origin := f.FixtureOrigin
+	if origin == nil || ip == nil || !ip.IsLoopback() || port == "" || port != origin.Port() {
+		return false
+	}
+	name := strings.Trim(strings.TrimSuffix(host, "."), "[]")
+	if !strings.EqualFold(name, origin.Hostname()) {
+		return false
+	}
+	literal := net.ParseIP(origin.Hostname())
+	return literal != nil && literal.Equal(ip)
 }
 
 func parsePublicURL(raw string) (*url.URL, error) {

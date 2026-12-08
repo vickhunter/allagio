@@ -6,7 +6,11 @@ declare module '@/home/hero-copy.mjs' {
   export const heroH1: string
   export const heroSupport: string
   export const agentBlockHeading: string
-  export const anyMcpClient: string
+  export const testedClientsLink: string
+  export const testedClientsBefore: string
+  export const testedClientsAfter: string
+  export const testedClientsLine: string
+  export const testedClientsHref: string
   export const mcpSnippet: string
   export const copyConfigLabel: string
   export const ctaMakerLabel: string

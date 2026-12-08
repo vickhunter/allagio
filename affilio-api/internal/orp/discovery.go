@@ -121,6 +121,11 @@ func DiscoveryDocument(origin, dns, claimsMode string, hostKeys ...map[string]an
 		}
 		doc["keys"] = keys
 	}
+	// The site already serves these pages. Pointing at them does not claim a level.
+	doc["policies"] = map[string]any{
+		"terms":   origin + "/terms",
+		"privacy": origin + "/privacy",
+	}
 	return doc
 }
 

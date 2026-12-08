@@ -26,6 +26,11 @@ type PreviewHandler struct {
 	Limiter      *IPRateLimiter
 	ImageLimiter *IPRateLimiter
 	Fetch        preview.Fetcher
+	// LoadMode counts X-Forwarded-For from a loopback peer and refuses
+	// every preview that is not the fixture origin. The process refuses
+	// to start with this on unless it is bound to loopback and is not a
+	// release build.
+	LoadMode bool
 }
 
 type previewOffer struct {
@@ -40,13 +45,38 @@ type cardAuthor struct {
 	Name      *string `json:"name"`
 	Handle    *string `json:"handle"`
 	AvatarURL *string `json:"avatar_url"`
+	Verified  *bool   `json:"verified"`
 }
 
 type cardMedia struct {
-	Type   string `json:"type"`
-	URL    string `json:"url"`
-	Width  *int   `json:"width"`
-	Height *int   `json:"height"`
+	Type      string `json:"type"`
+	URL       string `json:"url"`
+	Width     *int   `json:"width"`
+	Height    *int   `json:"height"`
+	Kind      string `json:"kind"`
+	DurationS *int   `json:"duration_s"`
+}
+
+type cardMetrics struct {
+	Replies *int `json:"replies"`
+	Reposts *int `json:"reposts"`
+	Likes   *int `json:"likes"`
+	Views   *int `json:"views"`
+}
+
+type videoCardBody struct {
+	Title        *string `json:"title"`
+	ChannelName  *string `json:"channel_name"`
+	ThumbnailURL *string `json:"thumbnail_url"`
+	Kind         *string `json:"kind"`
+	DurationS    *int    `json:"duration_s"`
+}
+
+type articleCardBody struct {
+	SiteName      *string `json:"site_name"`
+	Title         *string `json:"title"`
+	ImageURL      *string `json:"image_url"`
+	PublishedTime *string `json:"published_time"`
 }
 
 func previewBody(page preview.Page, offer *previewOffer) gin.H {
@@ -61,18 +91,36 @@ func previewBody(page preview.Page, offer *previewOffer) gin.H {
 		"title":     page.Title,
 		"offer":     offer,
 	}
-	if page.Channel != "x" {
-		return body
+	switch page.Channel {
+	case "x":
+		author, media, postURL, source, createdAt, metrics := xCardFields(page.Card)
+		body["card_author"] = author
+		body["media"] = media
+		body["post_url"] = postURL
+		body["card_source"] = source
+		body["created_at"] = createdAt
+		body["metrics"] = metrics
+	case "youtube":
+		body["video"] = videoFields(page)
+	case "blog":
+		article := articleFields(page)
+		body["article"] = article
+		// created_at is the article's published time. A page with no
+		// parseable time sends null, the same as an x post with no timestamp.
+		body["created_at"] = article.PublishedTime
 	}
-	author, media, postURL, source := xCardFields(page.Card)
-	body["card_author"] = author
-	body["media"] = media
-	body["post_url"] = postURL
-	body["card_source"] = source
 	return body
 }
 
-func xCardFields(card preview.XCard) (*cardAuthor, []cardMedia, *string, string) {
+func nullable(raw string) *string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	return &raw
+}
+
+func xCardFields(card preview.XCard) (*cardAuthor, []cardMedia, *string, string, *string, cardMetrics) {
 	source := card.Source
 	if source == "" {
 		source = "none"
@@ -83,7 +131,14 @@ func xCardFields(card preview.XCard) (*cardAuthor, []cardMedia, *string, string)
 		if proxied == "" {
 			continue
 		}
-		item := cardMedia{Type: "image", URL: proxied}
+		kind := image.Kind
+		if kind != "video" {
+			kind = "image"
+		}
+		item := cardMedia{Type: "image", URL: proxied, Kind: kind, DurationS: image.DurationS}
+		if kind != "video" {
+			item.DurationS = nil
+		}
 		if image.Width > 0 {
 			width := image.Width
 			item.Width = &width
@@ -108,13 +163,45 @@ func xCardFields(card preview.XCard) (*cardAuthor, []cardMedia, *string, string)
 		if proxied := previewProxyPath(card.Author.AvatarURL); proxied != "" {
 			author.AvatarURL = &proxied
 		}
+		author.Verified = card.Author.Verified
 	}
 	var postURL *string
 	if card.PostURL != "" {
 		raw := card.PostURL
 		postURL = &raw
 	}
-	return author, media, postURL, source
+	metrics := cardMetrics{
+		Replies: card.Metrics.Replies,
+		Reposts: card.Metrics.Reposts,
+		Likes:   card.Metrics.Likes,
+		Views:   card.Metrics.Views,
+	}
+	return author, media, postURL, source, nullable(card.CreatedAt), metrics
+}
+
+func videoFields(page preview.Page) videoCardBody {
+	kind := "video"
+	thumb := previewProxyPath(page.Video.ThumbnailURL)
+	return videoCardBody{
+		Title:        nullable(page.Video.Title),
+		ChannelName:  nullable(page.Video.ChannelName),
+		ThumbnailURL: nullable(thumb),
+		Kind:         &kind,
+		DurationS:    page.Video.DurationS,
+	}
+}
+
+func articleFields(page preview.Page) articleCardBody {
+	image := ""
+	if preview.SameHostImageURL(page.Article.ImageURL, page.URL) {
+		image = "/api/preview/img?u=" + url.QueryEscape(page.Article.ImageURL) + "&page=" + url.QueryEscape(page.URL)
+	}
+	return articleCardBody{
+		SiteName:      nullable(page.Article.SiteName),
+		Title:         nullable(page.Article.Title),
+		ImageURL:      nullable(image),
+		PublishedTime: nullable(page.Article.Published),
+	}
 }
 
 func previewProxyPath(raw string) string {
@@ -125,16 +212,18 @@ func previewProxyPath(raw string) string {
 }
 
 func (h *PreviewHandler) Preview(c *gin.Context) {
-	ip := strings.TrimSpace(c.ClientIP())
-	if ip == "" {
-		ip = "unknown"
-	}
+	ip := h.clientIP(c)
 	if h.Limiter != nil && !h.Limiter.Allow(ip) {
-		writePreviewError(c, http.StatusTooManyRequests, "rate_limited", "too many previews", "")
+		c.Header("Retry-After", "60")
+		writePreviewError(c, http.StatusTooManyRequests, "rate_limited", PreviewMinuteLimit, "")
 		return
 	}
 	rawURL, ok := previewURL(c)
 	if !ok {
+		return
+	}
+	if h.LoadMode && !h.Fetch.AllowsFixture(rawURL) {
+		writePreviewError(c, http.StatusBadRequest, "blocked_url", "that address is not public", "")
 		return
 	}
 	h.noteLaunch(c)
@@ -149,6 +238,17 @@ func (h *PreviewHandler) Preview(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, previewBody(page, offer))
+}
+
+func (h *PreviewHandler) clientIP(c *gin.Context) string {
+	if ip, ok := loadModeAddress(c, h.LoadMode); ok {
+		return ip
+	}
+	ip := strings.TrimSpace(c.ClientIP())
+	if ip == "" {
+		return "unknown"
+	}
+	return ip
 }
 
 func previewURL(c *gin.Context) (string, bool) {

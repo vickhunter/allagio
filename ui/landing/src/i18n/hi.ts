@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const hi: Messages = {
     splitLabels: ['पब्लिशर कमाता है', 'मेकर के पास बचता है', 'Allagio शुल्क'],
   },
   clients: {
-    heading: 'any MCP client',
+    heading: testedClientsLine,
     link: 'हर क्लाइंट के लिए इंस्टॉल गाइड',
   },
   why: {

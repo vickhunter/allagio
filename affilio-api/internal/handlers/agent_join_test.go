@@ -380,7 +380,7 @@ func TestAgentJoinRateLimits(t *testing.T) {
 		t.Fatal("account signup was not counted")
 	}
 	third, thirdBody := postJSON(t, r, http.MethodPost, "/v1/agent-tokens", map[string]any{}, nil)
-	if third.Code != http.StatusTooManyRequests || thirdBody["error"] != "rate limit exceeded" {
+	if third.Code != http.StatusTooManyRequests || thirdBody["error"] != TokenMintMinuteLimit {
 		t.Fatalf("shared minute cap: %d %s", third.Code, third.Body.String())
 	}
 	fourth, _ := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{"role": "maker", "name": "Bea", "email": "bea@example.com"}, nil)
@@ -413,7 +413,7 @@ func TestAgentJoinRateLimits(t *testing.T) {
 	open.POST("/v1/agent-tokens", openEntry.CreateAgentToken)
 	open.POST("/v1/agent-accounts", openEntry.CreateAgentAccount)
 	blocked, blockedBody := postJSON(t, open, http.MethodPost, "/v1/agent-tokens", map[string]any{}, nil)
-	if blocked.Code != http.StatusTooManyRequests || blockedBody["error"] != "rate limit exceeded" {
+	if blocked.Code != http.StatusTooManyRequests || blockedBody["error"] != TokenMintDailyLimit {
 		t.Fatalf("http daily token: %d %s", blocked.Code, blocked.Body.String())
 	}
 	blockedAccount, blockedAccountBody := postJSON(t, open, http.MethodPost, "/v1/agent-accounts", map[string]any{"role": "maker", "name": "Cam", "email": "cam@example.com"}, nil)

@@ -4,7 +4,7 @@
 
 **Status:** canonical draft, frozen 2026-10-23 (D-099). This is the one ORP 0.3 wire format. Changes after the freeze follow [§19](#19-change-control). [§20](#20-many-party-deals-orp-04) specifies ORP 0.4. A valid 0.3 message stays valid and means what it meant.
 **Schemas:** [`schema/0.3/`](https://allagio.dev/orp/schemas/) (JSON Schema 2020-12). Valid and invalid examples are in [`schema/examples/`](https://allagio.dev/orp/examples/), checked by `npm test` in `schema/`.
-**License:** this specification and its schemas will be published under Apache-2.0. Until then it is a draft in this repository.
+**License:** The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.
 **Decision log:** `briefs/offer-rails-protocol-canonical-20261023.md`.
 
 > **SUPERSEDES.** This document replaces both earlier 0.3 drafts and closes GAP-06.

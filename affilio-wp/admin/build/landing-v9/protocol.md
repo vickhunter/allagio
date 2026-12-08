@@ -1,12 +1,12 @@
 Allagio · Protocol
 
-ORP 0.3: spaces, offers, approval per step, and receipts. Apache-2.0 planned.
+ORP 0.3: spaces, offers, approval per step, and receipts. Apache-2.0.
 
 ORP
 
 ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.
 
-Apache-2.0 planned. Until publication, this is a draft in the repository.
+The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.
 
 Makers
 

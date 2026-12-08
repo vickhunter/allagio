@@ -8,7 +8,9 @@ Nothing goes live until you say yes. Test mode, no money moves.
 
 For people who already use an agent
 
-Paste this into any MCP client.
+Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.
+
+Claude Code and the Cursor CLI
 
 Marketing partnerships are still manual
 

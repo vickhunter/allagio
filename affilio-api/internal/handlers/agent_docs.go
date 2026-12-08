@@ -91,7 +91,7 @@ Payouts. A pay obligation with a fixed amount mints a payout record when its bas
 
 Outcomes. The host sends each party an outcome for every active deal with tracking or pay, once a week per deal, plus a final one when the deal ends. Rows count clicks by class only — human, bot, preview, test; a repeat counts nowhere. A pay obligation's earned sums the payouts minted in the period, and only when they share one currency. There are no sources, conversions, or revenue yet: clicks store no referrer. The message lands in each party owner's inbox; it is not a reply to a request.
 
-Paste. POST /api/preview takes {"url":"..."}. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). avatar_url and each media url are the same-origin proxy GET /api/preview/img, which allows only https://pbs.twimg.com and https://abs.twimg.com. A source failure leaves card_author and post_url null, media empty, and card_source none, and the status stays HTTP 200. It writes nothing. preview_page is not an MCP tool.
+Paste. POST /api/preview takes {"url":"..."}. An x post also returns card_author (name, handle, avatar_url, verified), media (kind image or video, and duration_s), post_url, card_source (syndication, og, or none), created_at, and metrics (replies, reposts, likes, views). replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. A youtube paste also returns video (title, channel_name, thumbnail_url, kind, duration_s). A blog paste also returns article (site_name, title, image_url, published_time). Each of those fields is null when the source does not send it. avatar_url, each media url, and a youtube thumbnail are the same-origin proxy GET /api/preview/img, which allows only https://pbs.twimg.com, https://abs.twimg.com, and https://i.ytimg.com. A blog image is proxied only when its host is the pasted page host. If the card source fails but the page reads, you get 200 with null fields; if the page itself can't be read, you get 400 blocked_url or 422 unreadable (as in D-168). It writes nothing. preview_page is not an MCP tool.
 
 Proof. When an obligation's proof list names proof_url, execute with body.proof_url and the host fetches that page and issues a receipt: verified when the page carries the obligation's elements — the tracked link or code, a direct link with sponsored or nofollow rel, the repost target, or the comment text — and failed with a reason when it does not. For an X or YouTube proof_url the host checks through the platform's own oEmbed when proof lists platform_check. A page that cannot be read leaves the obligation claimed, so the obligor may execute again. The counterparty may instead send a receipt with method attestation; it verifies the obligation only for pay the attester owes and never counts for reputation. An obligation with keep is rechecked one day after verification, then weekly, and at keep's end; a recheck that no longer finds the work fails it and opens a removed_early dispute. The page names each obligation with its state, its receipt, and its url. On activate, a swap mints one tracked link for each place obligation. A deal whose title is TEST, or whose title starts with "TEST ", can use GET /orp/proof/<deal>/test/<obligation>. That page is owner-only, marked TEST, and renders the obligation's required elements. The host accepts that page as proof_url only for such a deal, and that receipt does not count toward reputation or earnings. Any other title cannot reach verified from that page. The human page is GET /orp/proof/<deal>.
 
@@ -541,7 +541,7 @@ A ` + "`pay`" + ` obligation may name ` + "`usdc.base`" + `, ` + "`usdc.base-sep
 Spec: §14 (outcomes and payouts) in ` + "`/orp/spec`" + `.
 `
 
-const mcpDoc = `# MCP
+var mcpDoc = `# MCP
 
 Allagio speaks MCP so an agent can work the whole flow with tools instead of raw HTTP.
 
@@ -564,6 +564,12 @@ Call ` + "`tools/list`" + ` for the live catalog — it is the source of truth a
 - **Earnings**: ` + "`get_balance`" + `, ` + "`get_earnings`" + `, ` + "`get_payout_history`" + `, ` + "`preview_revenue`" + `.
 
 ` + "`prepare_placement`" + ` answers with ` + "`owner_approval_url`" + ` when a person must approve the step; send that link to the owner. When a tool result has to name this server it uses the configured public base, ` + "`{{PUBLIC_BASE_URL}}`" + `.
+
+` + mcpTestedClients + `
+
+## Paste preview
+
+POST /api/preview is not an MCP tool. An x post returns metrics.replies. replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. If the card source fails but the page reads, you get 200 with null fields; if the page itself can't be read, you get 400 blocked_url or 422 unreadable (as in D-168).
 
 ## Where MCP sits
 

@@ -30,6 +30,7 @@ import {
   pathWait,
   setupLabel,
   setupSteps,
+  testedClientsLine,
 } from '@/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '@/home/why-copy.mjs'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -99,7 +100,7 @@ export const en: Messages = {
     splitLabels: heroSplitLabels,
   },
   clients: {
-    heading: 'any MCP client',
+    heading: testedClientsLine,
     link: 'See client setup and compatibility',
   },
   why: {

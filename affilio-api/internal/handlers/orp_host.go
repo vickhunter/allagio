@@ -521,9 +521,13 @@ func (h *ORPHost) mint(c *gin.Context, origin, dns, agentName string, partyKey m
 			return nil, internalProblem(), false
 		}
 	}
-	raw, issued, status, _ := h.Entry.MintJoin(c, name, partyKey)
+	raw, issued, status, message := h.Entry.MintJoin(c, name, partyKey)
 	if status == http.StatusTooManyRequests {
-		return nil, rateLimited("Too many joins from this address."), false
+		problem := rateLimited(message)
+		if message == TokenMintDailyLimit {
+			problem.RetryAfter = 0
+		}
+		return nil, problem, false
 	}
 	if status == http.StatusForbidden {
 		return nil, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "loopback host is not accepted from this client"}, false
