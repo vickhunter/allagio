@@ -4,8 +4,9 @@ title = "Affilio"
 useDefault = true
 
 [allowlist]
-description = "Proven non-secrets from the D-174 full-history scan. Public USDC contract addresses, protocol example tokens, and test fixtures. Not credentials."
+description = "Proven non-secrets from the D-174 full-history scan. Public USDC contract addresses, protocol example tokens, and test fixtures. Not credentials. your-token is the placeholder in the published Claude Code install snippet."
 regexes = [
+  '''your-token''',
   '''0f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778''',
   '''0x036cbd53842c5426634e7929541ec2318f3dcf7e''',
   '''0x833589fcd6edb6e08f4c7c32d4f71b54bda02913''',
