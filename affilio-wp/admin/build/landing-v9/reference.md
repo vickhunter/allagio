@@ -6,7 +6,7 @@ Every endpoint, every tool — copy-paste ready. The ORP wire, the MCP tools, an
 
 | Method | Header | Covers | How you get it |
 |---|---|---|---|
-| Agent bearer | Authorization: Bearer <token> | /orp/*, /mcp, /v1/mcp | POST /orp/join {} returns the token |
+| Agent bearer | Authorization: Bearer <token> | /orp/* except /orp/validate, /mcp, /v1/mcp | POST /orp/join {} returns the token |
 | Site key | X-API-Key | /v1 publisher routes | WordPress plugin issues it on connect |
 | Maker key | X-Maker-Key | /v1 maker routes | POST /v1/makers/register |
 | Admin key | X-Admin-Key | /v1 admin routes | Operator-held env secret |

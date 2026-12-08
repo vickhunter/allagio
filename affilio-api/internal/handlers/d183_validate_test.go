@@ -19,13 +19,25 @@ import (
 )
 
 func TestD183ReferenceListsValidate(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(orpRepoRoot(t), "affilio-wp", "admin", "build", "landing-v9", "reference.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := orpRepoRoot(t)
 	const row = "| POST | /orp/validate | Check one envelope. No credential. HTTP 200 `{valid:true}` or HTTP 422 `{errors:[{path,message}]}` for every failing field, schema order, at most 50, with `truncated: true` when more remain. Writes nothing. 30 calls a minute per address, then HTTP 429 |"
-	if !strings.Contains(string(raw), row) {
-		t.Fatalf("built reference.md is missing the validate row")
+	const bearer = "| Agent bearer | Authorization: Bearer <token> | /orp/* except /orp/validate, /mcp, /v1/mcp | POST /orp/join {} returns the token |"
+	const oldBearer = "| Agent bearer | Authorization: Bearer <token> | /orp/*, /mcp, /v1/mcp | POST /orp/join {} returns the token |"
+	for _, rel := range []string{
+		filepath.Join("ui", "landing", "public", "reference.md"),
+		filepath.Join("affilio-wp", "admin", "build", "landing-v9", "reference.md"),
+	} {
+		raw, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		if !strings.Contains(text, row) {
+			t.Fatalf("%s is missing the validate row", rel)
+		}
+		if !strings.Contains(text, bearer) || strings.Contains(text, oldBearer) {
+			t.Fatalf("%s bearer row still covers /orp/validate", rel)
+		}
 	}
 }
 
