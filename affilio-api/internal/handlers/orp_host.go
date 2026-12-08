@@ -126,7 +126,7 @@ func (h *ORPHost) Validate(c *gin.Context) {
 	}
 	body, problem, ok := readORPBody(c)
 	if !ok {
-		writeValidateErrors(c, []orp.FieldError{{Path: "/", Message: problem.Message}})
+		writeValidateErrors(c, []orp.FieldError{{Path: "/", Message: problem.Message}}, false)
 		return
 	}
 	value, problem, ok := orp.DecodeJSON(body)
@@ -135,23 +135,27 @@ func (h *ORPHost) Validate(c *gin.Context) {
 		if problem.Field != "" {
 			path = problem.Field
 		}
-		writeValidateErrors(c, []orp.FieldError{{Path: path, Message: problem.Message}})
+		writeValidateErrors(c, []orp.FieldError{{Path: path, Message: problem.Message}}, false)
 		return
 	}
 	if err := orp.ValidateMessage(value); err != nil {
-		writeValidateErrors(c, orp.AsFieldErrors(err))
+		writeValidateErrors(c, orp.AsFieldErrors(err), orp.ErrorsTruncated(err))
 		return
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"valid": true})
 }
 
-func writeValidateErrors(c *gin.Context, errors []orp.FieldError) {
+func writeValidateErrors(c *gin.Context, errors []orp.FieldError, truncated bool) {
 	if errors == nil {
 		errors = []orp.FieldError{}
 	}
+	body := gin.H{"errors": errors}
+	if truncated {
+		body["truncated"] = true
+	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusUnprocessableEntity, gin.H{"errors": errors})
+	c.JSON(http.StatusUnprocessableEntity, body)
 }
 
 // Suggest is POST /orp/suggest. One call returns pitches and, when join is

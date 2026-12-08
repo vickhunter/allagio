@@ -18,6 +18,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+func TestD183ReferenceListsValidate(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(orpRepoRoot(t), "affilio-wp", "admin", "build", "landing-v9", "reference.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const row = "| POST | /orp/validate | Check one envelope. No credential. HTTP 200 `{valid:true}` or HTTP 422 `{errors:[{path,message}]}` for every failing field, schema order, at most 50, with `truncated: true` when more remain. Writes nothing. 30 calls a minute per address, then HTTP 429 |"
+	if !strings.Contains(string(raw), row) {
+		t.Fatalf("built reference.md is missing the validate row")
+	}
+}
+
 func TestD183ValidEnvelope(t *testing.T) {
 	t.Run("valid envelope 200, bad envelope 422", func(t *testing.T) {
 		gin.SetMode(gin.TestMode)
@@ -63,6 +74,54 @@ func TestD183ValidEnvelope(t *testing.T) {
 		manyRec := postRaw(t, r, "/orp/validate", string(many), nil)
 		if manyRec.Code != http.StatusOK {
 			t.Fatalf("0.4 %d %s", manyRec.Code, manyRec.Body.String())
+		}
+	})
+
+	t.Run("three bad fields, stable order", func(t *testing.T) {
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		(&ORPHost{Entry: &AgentEntry{BaseURL: "http://127.0.0.1:8080"}}).Mount(r)
+		var envelope map[string]any
+		if err := json.Unmarshal([]byte(d183Hello(t)), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		delete(envelope, "id")
+		delete(envelope, "ts")
+		delete(envelope, "from")
+		raw, err := json.Marshal(envelope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := postRaw(t, r, "/orp/validate", string(raw), nil)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status %d %s", rec.Code, rec.Body.String())
+		}
+		var body struct {
+			Errors    []orp.FieldError `json:"errors"`
+			Truncated bool             `json:"truncated"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Truncated {
+			t.Fatalf("truncated %s", rec.Body.String())
+		}
+		want := []orp.FieldError{
+			{Path: "/id", Message: "required"},
+			{Path: "/ts", Message: "required"},
+			{Path: "/from", Message: "required"},
+		}
+		if len(body.Errors) != len(want) {
+			t.Fatalf("errors %s", rec.Body.String())
+		}
+		for i := range want {
+			if body.Errors[i] != want[i] {
+				t.Fatalf("error %d got %#v want %#v body %s", i, body.Errors[i], want[i], rec.Body.String())
+			}
+		}
+		again := postRaw(t, r, "/orp/validate", string(raw), nil)
+		if again.Body.String() != rec.Body.String() {
+			t.Fatalf("order changed\n%s\n%s", rec.Body.String(), again.Body.String())
 		}
 	})
 }

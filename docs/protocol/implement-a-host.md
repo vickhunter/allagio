@@ -8,7 +8,7 @@ cd allagio
 node examples/orp-host-min/host.mjs
 ```
 
-The process listens on `http://127.0.0.1:8787` and prints that origin. `PORT` picks another port. Nothing else has to be running: no database, no account.
+The process listens on `http://127.0.0.1:8787` and prints that origin. `PORT` picks another port. Nothing else has to be running: no database, no account. The first run of that command runs `npm ci` in `docs/protocol` and needs network. Later runs use the installed packages.
 
 In a second terminal, from the same clone, run the conformance command against that origin. L0 is the envelope checks. L1 adds the link, the signup refusal, the revoke, and the policy document.
 
@@ -34,7 +34,7 @@ curl -sS -D - -o /tmp/orp-validate-good.json \
 {"valid":true}
 ```
 
-The same hello with `ts` removed is HTTP 422. `errors` is one entry per failing field. `path` is a JSON Pointer and `message` is the schema checker's text. The checker reports the first failing field.
+The same hello with `ts` removed is HTTP 422. `errors` lists every failing field. `path` is a JSON Pointer and `message` is the schema checker's text. Order follows the schema: `required` entries in the order they are written, then properties in schema order. Additional property names are sorted. The same failure is listed once. At most 50 entries are returned. When more remain, the response also has `"truncated": true`.
 
 ```bash
 curl -sS -D - -o /tmp/orp-validate-bad.json \
@@ -45,6 +45,12 @@ curl -sS -D - -o /tmp/orp-validate-bad.json \
 
 ```json
 {"errors":[{"path":"/ts","message":"required"}]}
+```
+
+The same hello with `id`, `ts`, and `from` removed returns all three, in that schema order:
+
+```json
+{"errors":[{"path":"/id","message":"required"},{"path":"/ts","message":"required"},{"path":"/from","message":"required"}]}
 ```
 
 The same address cap as `POST /orp/suggest` applies: 30 calls a minute, then HTTP 429.

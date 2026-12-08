@@ -48,6 +48,52 @@ func TestOfficialExamplesMatchSchemas(t *testing.T) {
 	}
 }
 
+func TestFieldErrorsCapIsStable(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "defs.schema.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	required := make([]string, 0, 60)
+	required = append(required, "z")
+	for i := 0; i < 59; i++ {
+		required = append(required, "a"+string(rune('0'+i/10))+string(rune('0'+i%10)))
+	}
+	schema, err := json.Marshal(map[string]any{
+		"type":     "object",
+		"required": required,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "cap.schema.json")
+	if err := os.WriteFile(file, schema, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err = ValidateAgainst(file, map[string]any{})
+	if err == nil {
+		t.Fatal("empty object validated")
+	}
+	got := AsFieldErrors(err)
+	if len(got) != maxFieldErrors || !ErrorsTruncated(err) {
+		t.Fatalf("cap %d truncated %v first %#v", len(got), ErrorsTruncated(err), got)
+	}
+	if got[0].Path != "/z" || got[0].Message != "required" {
+		t.Fatalf("first %#v", got[0])
+	}
+	if got[1].Path != "/a00" {
+		t.Fatalf("second %#v", got[1])
+	}
+	again := AsFieldErrors(ValidateAgainst(file, map[string]any{}))
+	if len(again) != len(got) {
+		t.Fatalf("rerun length %d", len(again))
+	}
+	for i := range got {
+		if again[i] != got[i] {
+			t.Fatalf("rerun %d %#v %#v", i, again[i], got[i])
+		}
+	}
+}
+
 func TestValidateMessageAccepts04Deal(t *testing.T) {
 	root := schemaRootForTest(t)
 	raw, err := os.ReadFile(filepath.Join(filepath.Dir(root), "examples", "0.4", "five-party-home-sale.json"))

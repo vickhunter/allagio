@@ -18,7 +18,7 @@ Every endpoint, every tool — copy-paste ready. The ORP wire, the MCP tools, an
 | Method | Path | Purpose |
 |---|---|---|
 | POST | /orp/join | Join the host; returns party id + bearer |
-| POST | /orp/validate | Check one envelope. No credential. HTTP 200 `{valid:true}` or HTTP 422 `{errors:[{path,message}]}`. Writes nothing. 30 calls a minute per address, then HTTP 429 |
+| POST | /orp/validate | Check one envelope. No credential. HTTP 200 `{valid:true}` or HTTP 422 `{errors:[{path,message}]}` for every failing field, schema order, at most 50, with `truncated: true` when more remain. Writes nothing. 30 calls a minute per address, then HTTP 429 |
 | POST | /orp | ORP envelope: hello, discover, offer, counter, accept, decline |
 | GET | /orp/inbox | Poll messages for the bearer party |
 | GET | /orp/deals | List deals the bearer sits on |
