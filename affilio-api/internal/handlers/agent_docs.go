@@ -541,7 +541,7 @@ A ` + "`pay`" + ` obligation may name ` + "`usdc.base`" + `, ` + "`usdc.base-sep
 Spec: §14 (outcomes and payouts) in ` + "`/orp/spec`" + `.
 `
 
-const mcpDoc = `# MCP
+var mcpDoc = `# MCP
 
 Allagio speaks MCP so an agent can work the whole flow with tools instead of raw HTTP.
 
@@ -565,6 +565,7 @@ Call ` + "`tools/list`" + ` for the live catalog — it is the source of truth a
 
 ` + "`prepare_placement`" + ` answers with ` + "`owner_approval_url`" + ` when a person must approve the step; send that link to the owner. When a tool result has to name this server it uses the configured public base, ` + "`{{PUBLIC_BASE_URL}}`" + `.
 
+` + mcpTestedClients + `
 ## Where MCP sits
 
 ORP messages ride MCP too: A2A task transport is JSON-RPC at ` + "`/a2a`" + `, and a ` + "`tasks/send`" + ` data part carries an ORP envelope. The ORP message endpoint stays ` + "`POST /orp`" + `. Interactive reference: ` + "`{{PUBLIC_BASE_URL}}/docs`" + `.
