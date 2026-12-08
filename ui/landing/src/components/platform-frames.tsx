@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import {
   Bookmark,
-  ChartColumn,
   CircleCheck,
   Heart,
   Mail,
@@ -18,7 +17,7 @@ import {
 
 import { sponsoredSlotParts } from '@/home/preview-section.mjs'
 import { exampleCopy, examplePost } from '@/home/priya-card.mjs'
-import { formatXCount, formatXDuration, formatXTime, normalizeCardText, showCardTitle, stripXCardText, xTextRuns, type previewView } from '@/home/preview-contract.mjs'
+import { formatXCount, formatXDuration, formatXTime, showCardTitle, stripXCardText, xTextRuns, type previewView } from '@/home/preview-contract.mjs'
 import { useLocale } from '@/i18n'
 import type { ShowcaseId, ShowcaseMock } from '@/i18n/messages'
 
@@ -245,39 +244,207 @@ function shownText(text: string) {
   return `${(last > 400 ? cut.slice(0, last) : cut).trimEnd()}…`
 }
 
-export function PastedPreviewCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
+function articleParagraphs(text: string) {
+  return text.replace(/\r\n/g, '\n').trim().split(/\n\s*\n/).map((block) => block.replace(/\s+/g, ' ').trim()).filter(Boolean)
+}
+
+function publishedStamp(iso: string | null | undefined) {
+  if (!iso) return null
+  const time = Date.parse(iso)
+  if (Number.isNaN(time)) return null
+  const date = new Date(time)
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const stamp = `${date.getUTCDate()} ${months[date.getUTCMonth()]}`
+  return date.getUTCFullYear() === new Date().getUTCFullYear() ? stamp : `${stamp} ${date.getUTCFullYear()}`
+}
+
+function shownDuration(seconds: number | null | undefined) {
+  if (typeof seconds !== 'number' || seconds <= 0) return null
+  const text = formatXDuration(seconds)
+  return text && text !== '0:00' ? text : null
+}
+
+function PreviewMark({ name, attr }: { name: string; attr: string }) {
+  const { lang } = useLocale()
+  return (
+    <div className="mb-2 flex items-baseline justify-between gap-3">
+      <p data-platform-name className="text-[13px] font-semibold leading-5 text-t1">{name}</p>
+      <p data-preview-label {...{ [attr]: true }} className="text-[13px] leading-5 text-t2">{exampleCopy(lang).previewCaption}</p>
+    </div>
+  )
+}
+
+function MediaFrame({ url, alt, ratio, badge }: { url: string; alt: string; ratio: string; badge?: string | null }) {
+  const [failed, setFailed] = useState(false)
+  const show = Boolean(url) && !failed
+  return (
+    <div data-media-frame className="relative w-full overflow-hidden rounded-xl bg-s2" style={{ aspectRatio: ratio }} {...(show ? {} : { role: 'img', 'aria-label': alt })}>
+      {show ? <img src={url} alt={alt} className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} /> : null}
+      {badge ? <span data-duration className="absolute bottom-2 right-2 rounded-md bg-t1 px-1.5 py-0.5 text-[12px] font-medium leading-4 text-s0">{badge}</span> : null}
+    </div>
+  )
+}
+
+function ChannelOffer({ card, showLabelledOffer, placement }: { card: PastedCard; showLabelledOffer: boolean; placement: 'card' | 'line' }) {
   const { t } = useLocale()
   const wire = t.preview.wire
-  const showTitle = showCardTitle(card.channel, card.title, card.text)
-  const blog = card.channel === 'blog' || card.channel === 'generic'
-  const normalized = normalizeCardText(card.channel, card.text)
-  const text = blog ? normalized : (normalized ? shownText(normalized) : '')
+  const offer = card.offer
+  if (offer && offer.name) {
+    const blurb = offer.blurb || ''
+    if (placement === 'line') {
+      return (
+        <p data-sponsored data-sponsored-placement data-episode-line className="mt-3 text-[15px] leading-6 text-t1">
+          <span data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</span>
+          {' '}
+          {offer.applyUrl ? (
+            <a href={offer.applyUrl} rel="sponsored nofollow noreferrer" className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4">{offer.name}</a>
+          ) : (
+            <span className="font-semibold text-t1">{offer.name}</span>
+          )}
+          {blurb ? <span className="text-t2">{` — ${blurb}`}</span> : null}
+        </p>
+      )
+    }
+    return (
+      <div data-sponsored data-sponsored-placement className="mt-3 rounded-xl border border-line bg-s1 p-3">
+        <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
+        <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{offer.name}</p>
+        {blurb ? <p className="mt-1 text-[15px] leading-relaxed text-t2">{blurb}</p> : null}
+        {offer.applyUrl ? <a href={offer.applyUrl} rel="sponsored nofollow noreferrer" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-setup underline underline-offset-4">{wire.offerCta}</a> : null}
+      </div>
+    )
+  }
+  if (!showLabelledOffer) return null
+  return <ExampleOffer label={wire.noMatch} />
+}
+
+function cardHeading(card: PastedCard, native: string | null | undefined) {
+  if (native) return native
+  return showCardTitle(card.channel, card.title, card.text) ? card.title : ''
+}
+
+export function YouTubeCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
+  const { lang } = useLocale()
+  const video = card.video
+  const title = cardHeading(card, video?.title)
+  const channelName = video?.channelName || (!video ? card.author : '')
+  const image = video ? (video.thumbnailUrl || '') : card.imageUrl
+  const text = card.text ? shownText(card.text.trim()) : ''
+  const duration = shownDuration(video?.durationS)
   return (
-    <article data-channel-card={card.channel} data-pasted-card className="min-w-0 rounded-2xl border border-line bg-s0 p-5">
-      {card.imageUrl ? <img src={card.imageUrl} alt="" className="mb-4 max-h-72 w-full rounded-xl object-cover" /> : null}
-      {(card.avatarUrl || card.author || card.handle) ? (
-        <div className="flex items-center gap-3">
-          {card.avatarUrl ? <img src={card.avatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" /> : null}
-          <div className="min-w-0">
-            {card.author ? <p className="truncate text-sm font-semibold text-t1">{card.author}</p> : null}
-            {card.handle ? <p className="truncate text-sm text-t2">@{card.handle}</p> : null}
+    <div data-channel-card="youtube" data-pasted-card data-youtube-card className="min-w-0">
+      <PreviewMark name="YouTube" attr="data-youtube-preview-label" />
+      <article className="overflow-hidden rounded-2xl border border-line bg-s0">
+        <div className="relative">
+          <MediaFrame url={image} alt={exampleCopy(lang).imageAlt} ratio="16 / 9" badge={duration} />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-s0 text-t1">
+              <Play className="ml-0.5 h-5 w-5 fill-current" />
+            </span>
+          </span>
+        </div>
+        <div className="grid gap-1 px-4 py-3">
+          {title ? <p className="font-display text-lg font-bold leading-snug text-t1">{title}</p> : null}
+          {channelName ? <p className="truncate text-sm text-t2">{channelName}</p> : null}
+          <ChannelOffer card={card} showLabelledOffer={showLabelledOffer} placement="card" />
+          {text ? <p data-card-text className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-t1">{text}</p> : null}
+        </div>
+      </article>
+    </div>
+  )
+}
+
+function PageCard({ card, showLabelledOffer, surface }: { card: PastedCard; showLabelledOffer: boolean; surface: 'blog' | 'newsletter' | 'podcast' }) {
+  const { lang } = useLocale()
+  const article = card.article
+  const title = cardHeading(card, article?.title)
+  const publication = article?.siteName || ''
+  const byline = card.author && card.author !== publication ? card.author : ''
+  const when = publishedStamp(article?.publishedTime)
+  const image = article ? (article.imageUrl || '') : card.imageUrl
+  const parts = articleParagraphs(card.text || '')
+  const first = parts[0] || ''
+  const rest = parts.slice(1)
+  const names = { blog: 'Blog', newsletter: 'Newsletter', podcast: 'Podcast' } as const
+  const icons = { blog: null, newsletter: Mail, podcast: Mic } as const
+  const Icon = icons[surface]
+  const placement = surface === 'podcast' ? 'line' : 'card'
+  return (
+    <div data-channel-card={surface} data-pasted-card {...{ [`data-${surface}-card`]: true }} className="min-w-0">
+      <PreviewMark name={names[surface]} attr={`data-${surface}-preview-label`} />
+      <article className="overflow-hidden rounded-2xl border border-line bg-s0">
+        {Icon ? (
+          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+            <Icon className="h-4 w-4 text-t2" aria-hidden="true" />
+            <p className="text-sm font-semibold text-t1">{names[surface]}</p>
           </div>
+        ) : null}
+        <div className="grid gap-2 px-4 py-3">
+          {publication || byline || when ? (
+            <p className="text-sm text-t2">
+              {publication ? <span>{publication}</span> : null}
+              {publication && (byline || when) ? <span aria-hidden="true"> · </span> : null}
+              {byline ? <span>{byline}</span> : null}
+              {byline && when ? <span aria-hidden="true"> · </span> : null}
+              {when ? <time dateTime={article?.publishedTime || undefined}>{when}</time> : null}
+            </p>
+          ) : null}
+          {title ? <p className="font-display text-2xl font-bold leading-tight text-t1">{title}</p> : null}
+          {surface !== 'podcast' ? <MediaFrame url={image} alt={exampleCopy(lang).imageAlt} ratio={surface === 'newsletter' ? '2 / 1' : '16 / 9'} /> : null}
+          {first ? <p data-card-text className="line-clamp-6 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1">{first}</p> : null}
+          <ChannelOffer card={card} showLabelledOffer={showLabelledOffer} placement={placement} />
+          {rest.map((paragraph) => <p key={paragraph} data-card-rest className="whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1">{paragraph}</p>)}
         </div>
-      ) : null}
-      {showTitle ? <p className="mt-2 font-display text-2xl font-bold leading-tight text-t1">{card.title}</p> : null}
-      {text ? <p data-card-text className={blog ? 'mt-3 line-clamp-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1' : 'mt-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1'}>{text}</p> : null}
-      {card.offer ? (
-        <div data-sponsored data-sponsored-placement className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
-          <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
-          <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{card.offer.name}</p>
-          <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb || wire.fallbackBlurb}</p>
-          {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
+      </article>
+    </div>
+  )
+}
+
+export function BlogCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
+  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="blog" />
+}
+
+export function NewsletterCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
+  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="newsletter" />
+}
+
+export function PodcastCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
+  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="podcast" />
+}
+
+const socialNames = { instagram: 'Instagram', facebook: 'Facebook', pinterest: 'Pinterest', tiktok: 'TikTok' } as const
+
+export function SocialExample({ surface }: { surface: keyof typeof socialNames }) {
+  const { lang, t } = useLocale()
+  const chrome = exampleCopy(lang)
+  return (
+    <article data-channel-card={surface} data-social-card className="overflow-hidden rounded-2xl border border-line bg-s0">
+      <div className="px-4 pt-3">
+        <PreviewMark name={socialNames[surface]} attr="data-social-preview-label" />
+      </div>
+      <div className="flex items-center gap-3 px-4">
+        <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-s2 font-display text-sm font-bold text-t1">{examplePost.author.slice(0, 1)}</div>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-t1">{examplePost.author}</p>
+          <p className="truncate text-sm text-t2">@{examplePost.handle}</p>
         </div>
-      ) : showLabelledOffer ? (
-        <ExampleOffer label={wire.noMatch} />
-      ) : null}
+      </div>
+      <div className="px-4 pt-3">
+        <div data-media-frame role="img" aria-label={chrome.imageAlt} className={surface === 'tiktok' ? 'aspect-[9/16] max-h-80 w-full overflow-hidden rounded-xl bg-s2' : surface === 'pinterest' ? 'aspect-[3/4] max-h-80 w-full overflow-hidden rounded-xl bg-s2' : 'aspect-square max-h-80 w-full overflow-hidden rounded-xl bg-s2'} />
+      </div>
+      <div className="px-4 py-3">
+        <p className="text-[15px] leading-relaxed text-t1">{examplePost.body}</p>
+        <ExampleOffer label={t.preview.wire.noMatch} />
+      </div>
     </article>
   )
+}
+
+export function PastedPreviewCard({ card, showLabelledOffer = true, surface }: { card: PastedCard; showLabelledOffer?: boolean; surface?: string }) {
+  if (surface === 'newsletter') return <NewsletterCard card={card} showLabelledOffer={showLabelledOffer} />
+  if (surface === 'podcast') return <PodcastCard card={card} showLabelledOffer={showLabelledOffer} />
+  if (surface === 'youtube' || card.channel === 'youtube') return <YouTubeCard card={card} showLabelledOffer={showLabelledOffer} />
+  return <BlogCard card={card} showLabelledOffer={showLabelledOffer} />
 }
 
 function initials(name: string | null, handle: string | null) {
@@ -317,20 +484,28 @@ function XImage({ url, width, height, alt, kind, duration }: { url: string; widt
               <Play className="ml-1 h-7 w-7 fill-current" />
             </span>
           </div>
-          {duration ? <span data-x-duration className="absolute bottom-2 left-2 rounded-md bg-t1/80 px-1.5 py-0.5 text-[12px] font-medium leading-4 text-s0">{duration}</span> : null}
+          {duration && duration !== '0:00' ? <span data-x-duration className="absolute bottom-2 left-2 rounded-md bg-t1/80 px-1.5 py-0.5 text-[12px] font-medium leading-4 text-s0">{duration}</span> : null}
         </>
       ) : null}
     </div>
   )
 }
 
-function XMetric({ name, count, label, icon }: { name: string; count: number | null; label: string; icon: ReactNode }) {
+function shownCount(count: number | null) {
+  if (count === null || count <= 0) return null
   const shown = formatXCount(count)
+  return shown && shown !== '0' ? shown : null
+}
+
+function XMetric({ name, count, label, icon }: { name: string; count: number | null; label: string; icon: ReactNode }) {
+  if (name === 'reposts' || name === 'views') return null
+  const shown = shownCount(count)
+  if (!shown) return null
   return (
     <div data-x-metric={name} className="flex items-center gap-1.5 py-2 text-t2">
       <span aria-hidden="true" className="inline-flex">{icon}</span>
-      <span className="sr-only">{shown === null ? label : `${shown} ${label}`}</span>
-      {shown !== null ? <span aria-hidden="true" className="text-[13px] leading-4">{shown}</span> : null}
+      <span className="sr-only">{`${shown} ${label}`}</span>
+      <span aria-hidden="true" className="text-[13px] leading-4">{shown}</span>
     </div>
   )
 }
@@ -425,14 +600,14 @@ export function XPostCard({ card, showLabelledOffer = true }: { card: PastedCard
           </p>
         ) : null}
         {image ? (
-          <XImage url={image.url} width={image.width} height={image.height} alt={chrome.imageAlt} kind={image.kind} duration={formatXDuration(image.durationS)} />
+          <XImage url={image.url} width={image.width} height={image.height} alt={chrome.imageAlt} kind={image.kind} duration={image.durationS && image.durationS > 0 ? formatXDuration(image.durationS) : null} />
         ) : null}
-        <div data-x-actions className="mt-1 flex items-center justify-between">
-          <XMetric name="replies" count={x?.metrics.replies ?? null} label={chrome.replies} icon={<MessageCircle className={icon} />} />
-          <XMetric name="reposts" count={x?.metrics.reposts ?? null} label={chrome.reposts} icon={<Repeat2 className={icon} />} />
-          <XMetric name="likes" count={x?.metrics.likes ?? null} label={chrome.likes} icon={<Heart className={icon} />} />
-          <XMetric name="views" count={x?.metrics.views ?? null} label={chrome.views} icon={<ChartColumn className={icon} />} />
-        </div>
+        {shownCount(x?.metrics.replies ?? null) || shownCount(x?.metrics.likes ?? null) ? (
+          <div data-x-actions className="mt-1 flex items-center gap-6">
+            <XMetric name="replies" count={x?.metrics.replies ?? null} label={chrome.replies} icon={<MessageCircle className={icon} />} />
+            <XMetric name="likes" count={x?.metrics.likes ?? null} label={chrome.likes} icon={<Heart className={icon} />} />
+          </div>
+        ) : null}
         {x?.postUrl ? (
           <a href={x.postUrl} rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[15px] text-setup underline underline-offset-4">{chrome.viewOnX}</a>
         ) : null}

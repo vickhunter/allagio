@@ -146,8 +146,8 @@ export function PlatformShowcase() {
               : drawnCard
                 ? drawnCard.channel === 'x'
                   ? <XPostCard card={drawnCard} />
-                  : <PastedPreviewCard card={drawnCard} />
-                : <ExamplePreview />}
+                  : <PastedPreviewCard card={drawnCard} surface={platform.id} />
+                : <ExamplePreview surface={platform.id} />}
           </div>
           <SlotPanel />
         </div>

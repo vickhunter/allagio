@@ -386,6 +386,7 @@ test('an X card keeps a verified flag, a time, counts, and a video poster', () =
   assert.equal(formatXCount(null), null)
   assert.equal(formatXDuration(55), '0:55')
   assert.equal(formatXDuration(null), null)
+  assert.equal(formatXDuration(0), '0:00')
   assert.deepEqual(xTextRuns('See @bot and #Lean at https://example.com/a.'), [
     { kind: 'text', text: 'See ' },
     { kind: 'mention', text: '@bot' },
@@ -395,6 +396,95 @@ test('an X card keeps a verified flag, a time, counts, and a video poster', () =
     { kind: 'link', text: 'https://example.com/a' },
     { kind: 'text', text: '.' },
   ])
+})
+
+test('a YouTube card keeps only the video fields the page sent', () => {
+  const thumb = '/api/preview/img?u=' + encodeURIComponent('https://i.ytimg.com/vi/abc/hqdefault.jpg')
+  const view = previewView('youtube', 200, cardBody({
+    channel: 'youtube',
+    url: 'https://www.youtube.com/watch?v=abc',
+    author: 'Kitchen Notes',
+    title: 'A week with the starter',
+    text: 'The crumb opens when the starter is ready.',
+    image_url: '',
+    image: '',
+    video: { title: 'A week with the starter', channel_name: 'Kitchen Notes', thumbnail_url: thumb, kind: 'video', duration_s: 95 },
+  }))
+  assert.equal(view.kind, 'card')
+  assert.deepEqual(view.card.video, {
+    title: 'A week with the starter',
+    channelName: 'Kitchen Notes',
+    thumbnailUrl: thumb,
+    kind: 'video',
+    durationS: 95,
+  })
+  const cleared = previewView('youtube', 200, cardBody({
+    channel: 'youtube',
+    url: 'https://www.youtube.com/watch?v=none',
+    author: null,
+    title: null,
+    text: null,
+    image_url: '',
+    image: '',
+    offer: null,
+    video: { title: null, channel_name: null, thumbnail_url: null, kind: null, duration_s: null },
+  }))
+  assert.deepEqual(cleared.card.video, { title: null, channelName: null, thumbnailUrl: null, kind: null, durationS: null })
+  assert.equal(cleared.card.article, null)
+  assert.equal(cleared.lines.at(-1), 'Example offer, not a real listing')
+  const hotlink = previewView('youtube', 200, cardBody({
+    channel: 'youtube',
+    url: 'https://www.youtube.com/watch?v=hot',
+    image_url: '',
+    image: '',
+    video: { title: 'Short', channel_name: '', thumbnail_url: 'https://i.ytimg.com/vi/abc/hqdefault.jpg', kind: 'clip', duration_s: 0 },
+  }))
+  assert.equal(hotlink.card.video.thumbnailUrl, null)
+  assert.equal(hotlink.card.video.channelName, null)
+  assert.equal(hotlink.card.video.kind, null)
+  assert.equal(hotlink.card.video.durationS, 0)
+})
+
+test('a blog card keeps the article fields and the same created_at', () => {
+  const page = 'https://notes.example/post'
+  const image = '/api/preview/img?u=' + encodeURIComponent('https://notes.example/cover.jpg') + '&page=' + encodeURIComponent(page)
+  const published = '2026-12-01T15:00:00Z'
+  const view = previewView('blog', 200, cardBody({
+    channel: 'blog',
+    url: page,
+    author: 'Ada',
+    title: 'A week with the starter',
+    text: 'The first paragraph names the starter.\n\nThe second paragraph names the bake.',
+    image_url: '',
+    image: '',
+    offer: null,
+    article: { site_name: 'Kitchen Notes', title: 'A week with the starter', image_url: image, published_time: published },
+    created_at: published,
+  }))
+  assert.equal(view.kind, 'card')
+  assert.equal(view.card.article.siteName, 'Kitchen Notes')
+  assert.equal(view.card.article.title, 'A week with the starter')
+  assert.equal(view.card.article.imageUrl, image)
+  assert.equal(view.card.article.publishedTime, '2026-12-01T15:00:00.000Z')
+  assert.equal(view.card.x.createdAt, view.card.article.publishedTime)
+  assert.equal(view.lines.at(-1), 'Example offer, not a real listing')
+  const cleared = previewView('newsletter', 200, cardBody({
+    channel: 'blog',
+    url: 'https://notes.example/empty',
+    author: null,
+    title: null,
+    text: null,
+    image_url: '',
+    image: '',
+    offer: null,
+    article: { site_name: null, title: null, image_url: null, published_time: null },
+    created_at: null,
+  }))
+  assert.equal(cleared.kind, 'card')
+  assert.deepEqual(cleared.card.article, { siteName: null, title: null, imageUrl: null, publishedTime: null })
+  assert.equal(cleared.card.x.createdAt, null)
+  assert.equal(cleared.card.video, null)
+  assert.equal(cleared.lines.at(-1), 'Example offer, not a real listing')
 })
 
 test('section copy still fails partner, official, open source, Victor, Example, and Demo', () => {

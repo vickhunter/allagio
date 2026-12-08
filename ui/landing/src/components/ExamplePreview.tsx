@@ -1,5 +1,6 @@
 import { exampleCopy, examplePost } from '@/home/priya-card.mjs'
 import { useLocale } from '@/i18n'
+import { SocialExample } from '@/components/platform-frames'
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -10,10 +11,18 @@ function Field({ label, value }: { label: string; value: string }) {
   )
 }
 
-export function ExamplePreview() {
+export function ExamplePreview({ surface = 'x' }: { surface?: string }) {
   const { lang } = useLocale()
   const copy = exampleCopy(lang)
   const steps = [copy.offerStep, copy.counterStep, copy.agreed, copy.approved, copy.live]
+  if (surface === 'instagram' || surface === 'pinterest' || surface === 'tiktok' || surface === 'facebook') {
+    return (
+      <div data-priya-card className="grid gap-4">
+        <p data-priya-label className="inline-flex w-fit items-center rounded-full border border-line bg-s2 px-2.5 py-1 text-[13px] font-semibold text-t1">{copy.label}</p>
+        <SocialExample surface={surface} />
+      </div>
+    )
+  }
   return (
     <div data-priya-card className="grid gap-4">
       <p data-priya-label className="inline-flex w-fit items-center rounded-full border border-line bg-s2 px-2.5 py-1 text-[13px] font-semibold text-t1">{copy.label}</p>

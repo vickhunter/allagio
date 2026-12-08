@@ -312,6 +312,33 @@ export function showCardTitle(channel, title, text) {
   return true
 }
 
+// parseVideoCard reads the YouTube object. A missing object stays null.
+// A present field that is empty, estimated, or not a whole number of seconds stays null.
+export function parseVideoCard(body) {
+  if (!body || typeof body !== 'object' || !body.video || typeof body.video !== 'object') return null
+  const source = body.video
+  return {
+    title: nullableText(source.title),
+    channelName: nullableText(source.channel_name),
+    thumbnailUrl: proxyImageUrl(source.thumbnail_url),
+    kind: source.kind === 'video' ? 'video' : null,
+    durationS: nonNegativeInt(source.duration_s),
+  }
+}
+
+// parseArticleCard reads the blog object. created_at on that response is the
+// same published time; the caller keeps them as two fields and does not invent one.
+export function parseArticleCard(body) {
+  if (!body || typeof body !== 'object' || !body.article || typeof body.article !== 'object') return null
+  const source = body.article
+  return {
+    siteName: nullableText(source.site_name),
+    title: nullableText(source.title),
+    imageUrl: proxyImageUrl(source.image_url),
+    publishedTime: parseCreatedAt(source.published_time),
+  }
+}
+
 export function parsePreviewCard(body) {
   if (!body || typeof body !== 'object') return null
   if (body.demo !== true) return null
@@ -323,6 +350,8 @@ export function parsePreviewCard(body) {
   const rawImage = textOf(body.image)
   if ('image_url' in body && 'image' in body && rawImageUrl !== rawImage) return null
   const x = parseXCard(body)
+  const video = parseVideoCard(body)
+  const article = parseArticleCard(body)
   const fallbackImage = safeImageUrl(rawImageUrl || rawImage)
   return {
     channel,
@@ -333,6 +362,8 @@ export function parsePreviewCard(body) {
     url,
     offer: parseOffer(body.offer),
     x,
+    video,
+    article,
   }
 }
 

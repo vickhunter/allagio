@@ -140,7 +140,13 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         const cardText = await card.innerText()
         assert.match(cardText, /Priya/)
         assert.match(cardText, /@priya_ships/)
-        assert.match(cardText, /agent negotiation/i)
+        if (id === 'instagram' || id === 'pinterest' || id === 'tiktok') {
+          assert.match(cardText, /Preview on Allagio/)
+          assert.match(cardText, /Example offer, not a real listing/)
+          assert.equal(await card.locator('[data-social-card]').count(), 1)
+        } else {
+          assert.match(cardText, /agent negotiation/i)
+        }
         assert.equal(await card.locator('a, button').count(), 0)
         assert.equal(await card.locator('[data-sponsored-placement]').count(), 0)
         assert.equal(cardText.toLowerCase().includes('apply_url'), false)
@@ -289,7 +295,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       await page.getByRole('tab', { name }).click()
       await page.getByLabel('Paste a post URL').fill('https://journal.test/post')
       await page.getByRole('button', { name: 'Preview this post' }).click()
-      const card = page.locator('[data-pasted-card][data-channel-card="generic"]')
+      const card = page.locator(`[data-pasted-card][data-channel-card="${name.toLowerCase()}"]`)
       await card.waitFor()
       assert.match(await card.innerText(), /A public web page card\./)
     }

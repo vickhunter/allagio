@@ -1,4 +1,17 @@
 declare module '@/home/preview-contract.mjs' {
+  export type PreviewVideo = {
+    title: string | null
+    channelName: string | null
+    thumbnailUrl: string | null
+    kind: 'video' | null
+    durationS: number | null
+  }
+  export type PreviewArticle = {
+    siteName: string | null
+    title: string | null
+    imageUrl: string | null
+    publishedTime: string | null
+  }
   export type PreviewX = {
     name: string | null
     handle: string | null
@@ -18,6 +31,8 @@ declare module '@/home/preview-contract.mjs' {
   export function absoluteHttp(value: unknown): string
   export function proxyImageUrl(value: unknown): string | null
   export function parseXCard(body: unknown): PreviewX
+  export function parseVideoCard(body: unknown): PreviewVideo | null
+  export function parseArticleCard(body: unknown): PreviewArticle | null
   export function safeImageUrl(value: unknown): string
   export function proxyImagePath(value: unknown): string
   export function tabForChannel(channel: string): string
@@ -49,6 +64,8 @@ declare module '@/home/preview-contract.mjs' {
       applyUrl: string
     } | null
     x: PreviewX
+    video: PreviewVideo | null
+    article: PreviewArticle | null
   } | null
   export function parsePreviewIssue(status: number, body: unknown): { code: string; channel: string }
   export function previewView(tab: string, status: number, body: unknown, wire?: unknown): {
@@ -72,6 +89,8 @@ declare module '@/home/preview-contract.mjs' {
         applyUrl: string
       } | null
       x: PreviewX
+      video: PreviewVideo | null
+      article: PreviewArticle | null
     } | null
     applyUrl: string
     imageUrl?: string
