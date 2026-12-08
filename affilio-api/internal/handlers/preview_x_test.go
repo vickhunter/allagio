@@ -108,7 +108,8 @@ func TestPreviewXCardImageTextAndSourceDown(t *testing.T) {
 	elapsed := time.Since(started)
 	hungBody := decodePreview(t, hung)
 	hungMedia, _ := hungBody["media"].([]any)
-	if hung.Code != http.StatusOK || hungBody["card_author"] != nil || hungBody["post_url"] != nil || hungBody["card_source"] != "none" || len(hungMedia) != 0 {
+	hungMetrics, _ := hungBody["metrics"].(map[string]any)
+	if hung.Code != http.StatusOK || hungBody["card_author"] != nil || hungBody["post_url"] != nil || hungBody["created_at"] != nil || hungBody["card_source"] != "none" || len(hungMedia) != 0 || hungMetrics["replies"] != nil || hungMetrics["reposts"] != nil || hungMetrics["likes"] != nil || hungMetrics["views"] != nil {
 		t.Fatalf("source down = %s", hung.Body.String())
 	}
 	if elapsed >= 3*time.Second {

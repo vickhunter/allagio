@@ -76,6 +76,7 @@ func TestAllowlistedImageHostIsExact(t *testing.T) {
 		"https://pbs.twimg.com/media/a.jpg",
 		"https://PBS.TWIMG.COM/media/a.jpg",
 		"https://abs.twimg.com/emoji/a.png",
+		"https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
 	} {
 		if !allowlistedImageURL(raw) {
 			t.Fatalf("refused %s", raw)

@@ -68,6 +68,10 @@ type Page struct {
 	Channel string
 	// Card is the X post card. It is set only for channel x.
 	Card XCard
+	// Video is the YouTube card. It is set only for channel youtube.
+	Video VideoCard
+	// Article is the blog card. It is set only for channel blog.
+	Article ArticleCard
 }
 
 // Document is the raw body of one public response.
@@ -225,6 +229,7 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 			if text := blogPreviewText(string(body)); text != "" {
 				page.Text = text
 			}
+			page.Article = articleFromHTML(string(body), final, page.Title)
 		}
 		return f.remember(cacheKey, page), nil
 	}
@@ -251,7 +256,59 @@ func (f Fetcher) Fetch(ctx context.Context, rawURL string) (Page, error) {
 			page.Image = page.Card.absoluteImage()
 		}
 	}
+	if page.Channel == "youtube" {
+		// The og read has its own budget, inside the 3s card budget, so a
+		// watch-page hang cannot hold the preview open.
+		cardCtx, cancel := context.WithTimeout(ctx, xCardTimeout)
+		page = f.attachYouTube(cardCtx, pageURL, page)
+		cancel()
+	}
 	return f.remember(cacheKey, page), nil
+}
+
+func (f Fetcher) attachYouTube(ctx context.Context, pageURL *url.URL, page Page) Page {
+	video := VideoCard{Title: cleanLine(page.Title), ChannelName: cleanLine(page.Author), Kind: "video"}
+	if allowlistedImageURL(page.Image) {
+		video.ThumbnailURL = page.Image
+	}
+	if pageURL != nil && ctx.Err() == nil {
+		status, ctype, body, err := f.getPublic(ctx, pageURL.String(), "text/html")
+		if err == nil && status >= 200 && status < 300 && htmlContent(ctype) && len(body) > 0 {
+			metas := readMeta(string(body))
+			if length := durationSeconds(firstMeta(metas, "og:video:duration")); length != nil {
+				video.DurationS = length
+			} else if length := durationSeconds(firstMeta(metas, "video:duration")); length != nil {
+				video.DurationS = length
+			}
+			if video.ThumbnailURL == "" {
+				if image := pageImageURL(string(body), pageURL.String()); allowlistedImageURL(image) {
+					video.ThumbnailURL = image
+				}
+			}
+		}
+	}
+	page.Video = video
+	return page
+}
+
+func articleFromHTML(raw string, pageURL *url.URL, title string) ArticleCard {
+	metas := readMeta(raw)
+	article := ArticleCard{
+		SiteName: cleanLine(firstMeta(metas, "og:site_name")),
+		Title:    cleanLine(firstMeta(metas, "og:title")),
+	}
+	if article.Title == "" {
+		article.Title = cleanLine(title)
+	}
+	if pageURL != nil {
+		if image := pageImageURL(raw, pageURL.String()); sameHostImageURL(image, pageURL.String()) {
+			article.ImageURL = image
+		}
+		if published, ok := isoTimestamp(firstMeta(metas, "article:published_time")); ok {
+			article.Published = published
+		}
+	}
+	return article
 }
 
 func (f Fetcher) remember(key string, page Page) Page {
