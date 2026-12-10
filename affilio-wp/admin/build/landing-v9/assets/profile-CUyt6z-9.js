@@ -1,0 +1,1 @@
+import{d as e,l as t}from"./Page-d5LztUaf.js";import{t as n}from"./Directory-DG_V6yYW.js";var r=e();t(`profile`,(0,r.jsx)(n,{}));

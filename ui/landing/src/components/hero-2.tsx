@@ -1,6 +1,8 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { motion, useInView } from "motion/react"
 
+import { Button } from "@heroui/react/button"
+import { Card } from "@heroui/react/card"
 import { BorderBeam } from "@/components/ui/border-beam"
 import { ShimmerButton } from "@/components/ui/shimmer-button"
 import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
@@ -171,19 +173,27 @@ export function Hero({ source }: { source: string }) {
             </span>
           </p>
         </motion.div>
-        <div className="mt-8 w-full max-w-xl text-left">
-          <h2 id="agent-config-h" className="text-lg font-semibold tracking-tight text-t1">{agentBlockHeading}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-t2">{testedClientsBefore}<a className="font-semibold text-t1 underline underline-offset-4" href={testedClientsHref}>{testedClientsLink}</a>{testedClientsAfter}</p>
-          <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
-          <button
-            type="button"
-            className="mt-3 inline-flex min-h-11 items-center rounded-full bg-t1 px-5 text-sm font-semibold text-s0"
-            onClick={copyConfig}
-          >
-            {copyConfigLabel}
-          </button>
-          <p role="status" aria-live="polite" className="mt-2 min-h-6 text-sm text-t2">{copied ? 'Copied' : ''}</p>
-        </div>
+        <Card variant="secondary" className="mt-8 w-full max-w-xl p-5 text-left shadow-none ring-1 ring-line">
+          <Card.Header>
+            <h2 id="agent-config-h" className="text-lg font-semibold tracking-tight text-t1">{agentBlockHeading}</h2>
+            <Card.Description className="mt-2 text-sm leading-relaxed text-t2">{testedClientsBefore}<a className="font-semibold text-t1 underline underline-offset-4" href={testedClientsHref}>{testedClientsLink}</a>{testedClientsAfter}</Card.Description>
+          </Card.Header>
+          <Card.Content>
+            <pre className="whitespace-pre-wrap break-words rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
+          </Card.Content>
+          <Card.Footer className="items-center gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              className="min-h-11 px-5 text-sm font-semibold"
+              onPress={copyConfig}
+            >
+              {copyConfigLabel}
+            </Button>
+            <p role="status" aria-live="polite" className="min-h-6 text-sm text-t2">{copied ? 'Copied' : ''}</p>
+          </Card.Footer>
+        </Card>
       </div>
 
       <div className="relative z-10 container mx-auto px-4 pb-12 md:px-10 md:pb-20">
