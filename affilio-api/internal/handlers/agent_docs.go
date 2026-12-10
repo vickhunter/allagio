@@ -541,6 +541,18 @@ A ` + "`pay`" + ` obligation may name ` + "`usdc.base`" + `, ` + "`usdc.base-sep
 Spec: §14 (outcomes and payouts) in ` + "`/orp/spec`" + `.
 `
 
+func servedMCPTestedClients() string {
+	text := mcpTestedClients
+	for _, replacement := range [][2]string{
+		{"POST https://allagio.dev/v1/agent-tokens", "POST {{PUBLIC_BASE_URL}}/v1/agent-tokens"},
+		{"allagio https://allagio.dev/mcp --header", "allagio {{PUBLIC_BASE_URL}}/mcp --header"},
+		{"\"url\":\"https://allagio.dev/mcp\"", "\"url\":\"{{PUBLIC_BASE_URL}}/mcp\""},
+	} {
+		text = strings.ReplaceAll(text, replacement[0], replacement[1])
+	}
+	return text
+}
+
 var mcpDoc = `# MCP
 
 Allagio speaks MCP so an agent can work the whole flow with tools instead of raw HTTP.
@@ -565,7 +577,7 @@ Call ` + "`tools/list`" + ` for the live catalog — it is the source of truth a
 
 ` + "`prepare_placement`" + ` answers with ` + "`owner_approval_url`" + ` when a person must approve the step; send that link to the owner. When a tool result has to name this server it uses the configured public base, ` + "`{{PUBLIC_BASE_URL}}`" + `.
 
-` + mcpTestedClients + `
+` + servedMCPTestedClients() + `
 
 ## Paste preview
 
