@@ -16,7 +16,7 @@ const assets = resolve(build, 'landing-v9')
 const meta = `<meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">`
 const audienceShell = (heading, intro) => `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>${heading}</h1>
       <p>${intro}</p>
@@ -31,7 +31,7 @@ const audienceShell = (heading, intro) => `<div id="static-landing">
     </main>
   </div>`
 const homeShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <section id="hero">
         <h1>${heroH1}</h1>
@@ -98,7 +98,7 @@ const homeShell = `<div id="static-landing">
   </div>`
 
 const youShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Decide what your agent may do.</h1>
       <p>Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.</p>
@@ -111,7 +111,7 @@ const youShell = `<div id="static-landing">
   </div>`
 
 const protocolShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>ORP</h1>
       <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
@@ -120,7 +120,7 @@ const protocolShell = `<div id="static-landing">
   </div>`
 
 const useCasesShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Marketing deals your agents can close</h1>
       <p>Start with sponsored placements, partnerships, swaps, and creator campaigns in test mode. Allagio is built on the Open Rails Protocol, so the same deep rails can later carry procurement, software buying, and auctions.</p>
@@ -140,7 +140,7 @@ const useCasesShell = `<div id="static-landing">
   </div>`
 
 const referenceShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Every endpoint, every tool — copy-paste ready.</h1>
       <p>The ORP wire, the MCP tools, and the auth each one takes. The full protocol text lives at <a href="/protocol/">/protocol</a> and machine-readable at <a href="/orp/spec">/orp/spec</a>.</p>
@@ -157,7 +157,7 @@ const referenceShell = `<div id="static-landing">
   </div>`
 
 const setupShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Set up your site.</h1>
       <ol>
@@ -184,7 +184,7 @@ const setupShell = `<div id="static-landing">
     </main>
   </div>`
 
-const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{display:none}}</style>'
+const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>'
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.

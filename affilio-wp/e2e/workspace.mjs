@@ -29,7 +29,26 @@ async function screenshot(page, name) {
     await page.screenshot({ path: join(fixture.screenshots, name + '.png') });
 }
 async function noHorizontalOverflow(page) {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const metrics = await page.evaluate(() => {
+        const width = window.innerWidth;
+        const offenders = [];
+        for (const el of document.querySelectorAll('body *')) {
+            const rect = el.getBoundingClientRect();
+            if ((rect.right > width + 1 || rect.left < -1) && rect.width > 1) {
+                const chain = [];
+                let parent = el.parentElement;
+                while (parent && chain.length < 7) {
+                    const style = getComputedStyle(parent);
+                    chain.push([parent.tagName, parent.id, String(parent.className).slice(0, 70), style.overflowX, style.display, Math.round(parent.getBoundingClientRect().width)]);
+                    parent = parent.parentElement;
+                }
+                offenders.push({ tag: el.tagName, id: el.id, cls: String(el.className).slice(0, 100), text: (el.textContent || '').trim().slice(0, 70), left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), chain });
+            }
+        }
+        return { width, scrollWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, offenders: offenders.slice(0, 12) };
+    });
+    if (metrics.scrollWidth > metrics.width) console.log('horizontal-overflow', JSON.stringify(metrics));
+    expect(metrics.scrollWidth <= metrics.width).toBe(true);
 }
 async function assertApprovedHeading(page) {
     await expect(page.getByRole('heading', { level: 1, name: approvedH1, exact: true })).toBeVisible();
