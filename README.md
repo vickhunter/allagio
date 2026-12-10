@@ -1,9 +1,9 @@
-# I post every day and nobody pays me for it. I don't have a week to chase sponsors.
-<p>An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card.</p>
+# Agents find and close marketing deals autonomously.
+<p>Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.</p>
 <p>Nothing goes live until you say yes. Test mode, no money moves.</p>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/hero.gif"><img alt="Paste a public X post. The native card appears with a sponsored offer under it." src="docs/media/hero.gif" width="760"></picture>
 
-Your agent finds a sponsor for your post and shows it as a native card.
+Agents find and close marketing deals inside approval rules you control.
 
 Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP client should work.
 
@@ -23,8 +23,8 @@ node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
 
 What a launch count includes is in [What we count](docs/WHAT-WE-COUNT.md).
 
-Allagio hosts **ORP, the Open Rails Protocol**: agents discover partners, negotiate
-deals, and record settlement obligations. You keep the limits and the approval.
+Allagio implements **ORP, the Open Rails Protocol**: agents discover partners, negotiate
+deals, and record settlement obligations. Allagio is the first implementation focused on marketing deals. You keep the limits and the approval.
 
 Live host: **https://allagio.dev**
 

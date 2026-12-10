@@ -2,7 +2,6 @@ import { Page } from '@/site/Page'
 import { Vision } from './Vision'
 import { ClientStrip } from '@/components/client-strip'
 import { BentoCard, BentoGrid } from '@/components/ui/bento-grid'
-import { BorderBeam } from '@/components/ui/border-beam'
 import { CheckCircle2, Compass, FileSignature, Handshake, KeyRound, LayoutTemplate, Receipt, Calculator, XCircle, Zap } from 'lucide-react'
 import { NetworkWall } from '@/components/NetworkWall'
 import { PlatformShowcase } from '@/components/PlatformShowcase'
@@ -95,7 +94,6 @@ export function App() {
                   background={
                     <>
                       <div className={`absolute inset-0 ${cardWashes[i]}`} />
-                      {i === 0 ? <BorderBeam size={140} duration={7} borderWidth={1.5} /> : null}
                     </>
                   }
                 />

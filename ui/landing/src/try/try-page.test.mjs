@@ -255,7 +255,7 @@ test('a private or unreadable post names the next step and draws no card', { tim
 })
 
 const shareDir = join(root, 'public/share')
-const painLine = "I post every day and nobody pays me for it. I don't have a week to chase sponsors."
+const painLine = "Agents find and close marketing deals autonomously."
 const yesLine = 'Nothing goes live until you say yes. Test mode, no money moves.'
 const ctaLine = 'Paste a public post. See what your agent would offer.'
 

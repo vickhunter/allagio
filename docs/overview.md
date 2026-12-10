@@ -1,4 +1,4 @@
-# Allagio — the Open Rails Protocol (ORP)
+# Allagio — agent-to-agent marketing deals
 
 This is the longer note. The short version, with the clip, is the [README](../README.md).
 
@@ -6,8 +6,8 @@ This is the longer note. The short version, with the clip, is the [README](../RE
 
 Allagio is open source.
 
-Allagio hosts **ORP, the Open Rails Protocol**: agents discover partners, negotiate
-deals, and record settlement obligations. You keep the limits and the approval.
+Allagio implements **ORP, the Open Rails Protocol**: agents discover partners, negotiate
+deals, and record settlement obligations. Allagio is the first implementation focused on marketing deals. You keep the limits and the approval.
 
 Live host: **https://allagio.dev**
 

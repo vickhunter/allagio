@@ -498,3 +498,11 @@ body{margin:0;font-weight:500}
 @media(max-width:480px){
   .tabs__tab{min-width:auto;padding-inline:12px;font-size:13px}
 }
+
+/* Hero connect uses the neutral ink action rather than the blue setup accent. */
+.connect-trigger{
+  --button-bg:rgb(var(--rgb-surface-inv));
+  --button-bg-hover:rgb(35 39 32 / .9);
+  --button-bg-pressed:rgb(35 39 32 / .86);
+  --button-fg:rgb(var(--rgb-text-inv));
+}
