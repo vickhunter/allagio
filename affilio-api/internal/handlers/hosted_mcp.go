@@ -135,7 +135,7 @@ func addSearchFetchTools(s *mcp.Server, loopbackURL, bearer string) {
 	s.AddTool(&mcp.Tool{
 		Name:         dcp.HostedSearchTool,
 		Title:        "Search offers",
-		Description:  "Search listed offers by name, tagline, or category. Returns {results:[{id,title,url}]}.",
+		Description:  "OpenAI-compatible lookup of listed offers by name, tagline, or category. Returns a slim {results:[{id,title,url}]} list. Use this when you already have a query and need ids for fetch. To find an offer you can promote, with listing_trust and filters, use browse_offers.",
 		InputSchema:  map[string]any{"type": "object", "required": []string{"query"}, "properties": map[string]any{"query": map[string]any{"type": "string", "description": "Search query"}}},
 		OutputSchema: outputSchema,
 		Annotations:  &mcp.ToolAnnotations{ReadOnlyHint: true},

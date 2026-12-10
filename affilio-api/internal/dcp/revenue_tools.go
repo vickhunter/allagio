@@ -31,7 +31,7 @@ var PreviewTools = []Tool{{
 	},
 }, {
 	Name:        "browse_offers",
-	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. The cursor carries the q and trust filters. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q or trust is HTTP 400 cursor_filter.",
+	Description: "Find an offer you can promote. Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. The cursor carries the q and trust filters. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q or trust is HTTP 400 cursor_filter.",
 	InputSchema: schema(nil, map[string]interface{}{
 		"q":      str("Optional search text, such as newsletter tools"),
 		"trust":  str("Optional listing_trust filter: verified, joined, or unverified"),
@@ -96,7 +96,7 @@ var RevenueTools = []Tool{
 	},
 	{
 		Name:        "list_agent_tasks",
-		Description: "Poll this publisher's durable placement inbox. Pending means owner review; approved means commit once. IDs and receipts persist across agent restarts.",
+		Description: "Check placement status and publication receipts. Poll this publisher's durable placement inbox. Pending means owner review; approved means commit once. IDs and receipts persist across agent restarts. For ORP deal messages, use check_deals.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.DoSite(http.MethodGet, "/v1/placements", nil)

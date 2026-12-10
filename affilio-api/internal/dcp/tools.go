@@ -309,7 +309,7 @@ var PublisherTools = []Tool{
 	},
 	{
 		Name:        "get_balance",
-		Description: "Publisher balances by currency and test/live/legacy mode: pending, cleared_unpaid, reserved, payment_reported and paid. Paid means owner-confirmed receipt; this is not independent bank verification.",
+		Description: "Use this to see how payout is proven. Publisher balances by currency and test/live/legacy mode: pending, cleared_unpaid, reserved, payment_reported and paid. Paid means owner-confirmed receipt; this is not independent bank verification.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.DoSite(http.MethodGet, "/v1/payouts/balance", nil)
@@ -317,7 +317,7 @@ var PublisherTools = []Tool{
 	},
 	{
 		Name:        "get_payout_history",
-		Description: "The publisher site's payouts and recent commission ledger entries.",
+		Description: "List the publisher site's payout records and recent commission ledger entries. This is a ledger, not proof that money arrived: paid entries are still owner-confirmed. To see how payout is proven (paid vs payment_reported, and that this is not independent bank verification), use get_balance.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.DoSite(http.MethodGet, "/v1/payouts/history", nil)

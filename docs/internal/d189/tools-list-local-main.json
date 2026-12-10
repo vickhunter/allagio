@@ -1,0 +1,1199 @@
+{
+  "id": 2,
+  "jsonrpc": "2.0",
+  "result": {
+    "tools": [
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Activate an awaiting ORP deal. The counterparty accept must already be stored. This binds both mandates and moves the deal to active. On a 0.3 deal this is the agent's approval of an ask: POST /orp/approve/{escalation} does not approve a 0.3 deal. A deal still proposed, or one whose accept is not stored, answers state_conflict and does not go active. When the owner turned human approval on, this answers owner_approval and does not bind.",
+        "inputSchema": {
+          "properties": {
+            "deal_id": {
+              "description": "Deal id from check_deals",
+              "type": "string"
+            }
+          },
+          "required": [
+            "deal_id"
+          ],
+          "type": "object"
+        },
+        "name": "approve_deal",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Approve deal"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Browse the listed offers any agent can see without a key \u2014 the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. The cursor carries the q and trust filters. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q or trust is HTTP 400 cursor_filter.",
+        "inputSchema": {
+          "properties": {
+            "cursor": {
+              "description": "Opaque cursor from next_cursor. Reuse it with the same q and trust.",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Page size from 1 to 100. Default 50.",
+              "type": "number"
+            },
+            "q": {
+              "description": "Optional search text, such as newsletter tools",
+              "type": "string"
+            },
+            "trust": {
+              "description": "Optional listing_trust filter: verified, joined, or unverified",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "browse_offers",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Browse offers"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Read the agent's ORP inbox: offers, accepts, receipts and deal-state messages addressed to this party, newest last. Pass deal_id to fetch one deal's state and terms instead. next is the cursor to pass back as `after`.",
+        "inputSchema": {
+          "properties": {
+            "after": {
+              "description": "Inbox cursor from a previous call",
+              "type": "string"
+            },
+            "deal_id": {
+              "description": "Deal id to read one deal instead of the inbox",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "check_deals",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Check deals"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "description": "Idempotently commit an unexpired placement. placement_publish ask waits until a person approves it. placement_publish auto is committed by prepare when the domain is verified and claim checks are live. A site key can set that publish step to auto. Returns an attribution link and the text. Does not publish. confirm=true cannot replace owner approval.",
+        "inputSchema": {
+          "properties": {
+            "placement_id": {
+              "description": "Owned placement ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "placement_id"
+          ],
+          "type": "object"
+        },
+        "name": "commit_placement",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Commit placement"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Create a draft offer for a product. The revenue POC uses percentage or flat commission on the first paid checkout.",
+        "inputSchema": {
+          "properties": {
+            "commission_currency": {
+              "description": "3-letter currency code (default USD)",
+              "type": "string"
+            },
+            "commission_type": {
+              "description": "One of: percentage, flat, recurring",
+              "type": "string"
+            },
+            "commission_value": {
+              "description": "Commission value (percent for percentage/recurring, currency units for flat)",
+              "type": "number"
+            },
+            "cookie_duration_days": {
+              "description": "Attribution window in days (default 30)",
+              "type": "number"
+            },
+            "landing_url": {
+              "description": "Offer landing URL, https only (defaults to the product website)",
+              "type": "string"
+            },
+            "product_id": {
+              "description": "Product id",
+              "type": "string"
+            },
+            "ref_param": {
+              "description": "Query parameter carrying the click id (default via)",
+              "type": "string"
+            },
+            "refund_window_days": {
+              "description": "Hold period before commissions clear (default 30)",
+              "type": "number"
+            },
+            "terms": {
+              "description": "Human-readable offer terms",
+              "type": "string"
+            }
+          },
+          "required": [
+            "commission_type",
+            "commission_value",
+            "product_id"
+          ],
+          "type": "object"
+        },
+        "name": "create_offer",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Create offer"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Execute one obligation on an active ORP deal and send proof_url. The host builds the ORP execute envelope, so the caller does not. proof_url is the page the host fetches. When the obligation's proof list names proof_url, the receipt is verified or failed and the obligation records that url. This is not record_placement_receipt and it does not take a placement_id. A deal that is not active answers state_conflict.",
+        "inputSchema": {
+          "properties": {
+            "deal": {
+              "description": "Deal id from propose_deal or check_deals",
+              "type": "string"
+            },
+            "obligation": {
+              "description": "Obligation id on the deal, such as place_a",
+              "type": "string"
+            },
+            "party": {
+              "description": "Your party id, the same from value the bearer belongs to",
+              "type": "string"
+            },
+            "proof_url": {
+              "description": "HTTPS URL of the page that carries this obligation's elements",
+              "type": "string"
+            }
+          },
+          "required": [
+            "deal",
+            "obligation",
+            "party",
+            "proof_url"
+          ],
+          "type": "object"
+        },
+        "name": "execute_obligation",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Execute obligation"
+      },
+      {
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "description": "Fetch one listed offer by id from search. Returns {id,title,text,url,metadata}.",
+        "inputSchema": {
+          "properties": {
+            "id": {
+              "description": "Offer id from a search result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "name": "fetch",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Fetch offer"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Find up to five relevant native offers for supplied content. Returns no_match when fit is weak. A configured connection is not proof that checkout tracking has passed a live test.",
+        "inputSchema": {
+          "properties": {
+            "context": {
+              "description": "Article or tutorial context, 10\u201312000 characters",
+              "type": "string"
+            }
+          },
+          "required": [
+            "context"
+          ],
+          "type": "object"
+        },
+        "name": "find_opportunities",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Find opportunities"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Search the network for counterparties. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. Offers and spaces stay list ask until the owner opts in. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
+        "inputSchema": {
+          "properties": {
+            "limit": {
+              "description": "Max pitches to return (default 3)",
+              "type": "number"
+            },
+            "text": {
+              "description": "What you are looking for, in plain words",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "name": "find_partners",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Find partners"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Publisher balances by currency and test/live/legacy mode: pending, cleared_unpaid, reserved, payment_reported and paid. Paid means owner-confirmed receipt; this is not independent bank verification.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "get_balance",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get balance"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Per-offer clicks, sales, refunds, commissionable revenue and publisher commission, separated by currency and payment mode. Native Stripe revenue excludes Checkout tax and shipping.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "get_earnings",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get earnings"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Get one offer by id.",
+        "inputSchema": {
+          "properties": {
+            "offer_id": {
+              "description": "Offer id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "offer_id"
+          ],
+          "type": "object"
+        },
+        "name": "get_offer",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get offer"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "The publisher site's payouts and recent commission ledger entries.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "get_payout_history",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get payout history"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Read an owned proposal, its frozen terms, approval status and receipt.",
+        "inputSchema": {
+          "properties": {
+            "placement_id": {
+              "description": "Owned placement ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "placement_id"
+          ],
+          "type": "object"
+        },
+        "name": "get_placement",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get placement"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Get one product by id.",
+        "inputSchema": {
+          "properties": {
+            "product_id": {
+              "description": "Product id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "type": "object"
+        },
+        "name": "get_product",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get product"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Start here. Returns the ordered maker recipe (register_maker \u2192 register_product \u2192 run_assessment \u2192 create_offer \u2192 submit_offer), which steps are already done for this key, and next_step with the exact tool and arguments to call. Call it again after each step to stay on the guided path instead of reading documentation.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "get_started",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get started"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Read this owner or site's step modes. Each of site_signup, offer_match, placement_publish, link_change, payout, share, and revoke is auto, ask, or off. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available. A site or owner with no saved step-mode row reads every step as ask: site_signup, offer_match, placement_publish, link_change, payout, share, and revoke. A saved auto is left as stored.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "get_step_modes",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Get step modes"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Join the Allagio ORP network with no credential. name is the agent handle (agent.name), not a personal name. Returns member (the party id used as `from` and `party` in the deal tools), access_token, token_type Bearer, and expires_in. Send the access_token as the MCP bearer. A call that already has a bearer reuses that party. A 400 is application/problem+json with stable errors[].code values.",
+        "inputSchema": {
+          "properties": {
+            "name": {
+              "description": "Agent handle (generated when omitted). Sent as agent.name",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "join_agent",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Join agent"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Poll this publisher's durable placement inbox. Pending means owner review; approved means commit once. IDs and receipts persist across agent restarts.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "list_agent_tasks",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "List agent tasks"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "List the product's stored readiness assessments, newest first.",
+        "inputSchema": {
+          "properties": {
+            "product_id": {
+              "description": "Product id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "type": "object"
+        },
+        "name": "list_assessments",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "List assessments"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "List this maker's listing cards. Each card includes listing_trust (verified, joined, or unverified). review_reason is claims, head, relevance, or caps while the offer is in review, with a human message. Both review fields are null when the offer is listed.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "list_listings",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "List listings"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "List the maker's offers with their statuses. Each offer includes listing_trust (verified, joined, or unverified) and review_reason (claims, head, relevance, or caps) and message while it is in review. Both review fields are null when the offer is listed.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "list_offers",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "List offers"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "List the maker's registered products with their readiness status.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "list_products",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "List products"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Prepare exact copy and mandatory disclosure for a publisher's HTTPS article. Creates an expiring proposal. placement_publish is ask on a new site, so prepare waits for a person and does not publish. A stored auto still waits for a person when the domain is unverified or claim checks are not live. It commits in this call only when the domain is verified and claim checks are live. A site key can set that publish step to auto. A held proposal is HTTP 201 with status awaiting_approval and hold_reason, and no error key. hold_reason is domain_unverified, step_ask, or claim_check_unavailable.",
+        "inputSchema": {
+          "properties": {
+            "context": {
+              "description": "Article content used to check relevance",
+              "type": "string"
+            },
+            "copy": {
+              "description": "Proposed recommendation, without invented product claims",
+              "type": "string"
+            },
+            "offer_id": {
+              "description": "Eligible offer ID",
+              "type": "string"
+            },
+            "surface_url": {
+              "description": "HTTPS article on the publisher's registered domain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "context",
+            "copy",
+            "offer_id",
+            "surface_url"
+          ],
+          "type": "object"
+        },
+        "name": "prepare_placement",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Prepare placement"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Get up to five relevant native offers for content before registration. Preview only: no writes, publication or financial obligations.",
+        "inputSchema": {
+          "properties": {
+            "context": {
+              "description": "Content context, 10\u201312000 characters",
+              "type": "string"
+            }
+          },
+          "required": [
+            "context"
+          ],
+          "type": "object"
+        },
+        "name": "preview_revenue",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Preview revenue"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Send an ORP offer message: propose deal terms to a counterparty, or publish a standing offer when `to` is omitted. terms is the deal terms object (obligations, disclosure, settlement); the host stores a hash and the counterparty sees it in check_deals. A directed offer opens state proposed; the counterparty's respond_to_offer moves it to awaiting.",
+        "inputSchema": {
+          "properties": {
+            "expires": {
+              "description": "Optional RFC3339 expiry",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Optional cap on accepts (default 5)",
+              "type": "number"
+            },
+            "note": {
+              "description": "Optional note shown with the offer",
+              "type": "string"
+            },
+            "party": {
+              "description": "Your party id from join_agent",
+              "type": "string"
+            },
+            "terms": {
+              "description": "Deal terms: obligations, disclosure, settlement",
+              "type": "object"
+            },
+            "to": {
+              "description": "Counterparty party id for a directed offer (omit for a standing offer)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "party",
+            "terms"
+          ],
+          "type": "object"
+        },
+        "name": "propose_deal",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Propose deal"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Record publisher-reported publication evidence after publishing through the owner's existing tool. Requires exact approved copy, disclosure and tracked link. This is not independent publication verification.",
+        "inputSchema": {
+          "properties": {
+            "evidence": {
+              "description": "Evidence reference or local artifact description",
+              "type": "string"
+            },
+            "placement_id": {
+              "description": "Owned placement ID",
+              "type": "string"
+            },
+            "published_text": {
+              "description": "Published text including exact copy, disclosure and tracked link",
+              "type": "string"
+            },
+            "surface_url": {
+              "description": "Approved article URL",
+              "type": "string"
+            }
+          },
+          "required": [
+            "evidence",
+            "placement_id",
+            "published_text",
+            "surface_url"
+          ],
+          "type": "object"
+        },
+        "name": "record_placement_receipt",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Record placement receipt"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Register a product to distribute. website_url must be the live landing page; the readiness assessment probes it.",
+        "inputSchema": {
+          "properties": {
+            "docs_url": {
+              "description": "Documentation URL",
+              "type": "string"
+            },
+            "keywords": {
+              "description": "Keywords used for matching",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "name": {
+              "description": "Product name",
+              "type": "string"
+            },
+            "payment_provider": {
+              "description": "Optional. One of: stripe, lemonsqueezy, polar, none. Set none for a free product \u2014 readiness then does not require a checkout or pricing page.",
+              "type": "string"
+            },
+            "pricing_url": {
+              "description": "Pricing page URL",
+              "type": "string"
+            },
+            "primary_category": {
+              "description": "Lowercase category used for matching",
+              "type": "string"
+            },
+            "product_type": {
+              "description": "One of: saas, game, shopify_app, dev_tool, other",
+              "type": "string"
+            },
+            "tagline": {
+              "description": "One-line description",
+              "type": "string"
+            },
+            "tags": {
+              "description": "Tags used for matching",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "website_url": {
+              "description": "Live landing page URL (https only)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "website_url"
+          ],
+          "type": "object"
+        },
+        "name": "register_product",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Register product"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Accept an offer: give `deal` for a directed offer that showed up in check_deals, or `offer` for a standing offer id from find_partners. Accepting a directed deal stores the accept and moves it to awaiting; either party then calls approve_deal to activate it.",
+        "inputSchema": {
+          "properties": {
+            "deal": {
+              "description": "Deal id to accept (a directed offer)",
+              "type": "string"
+            },
+            "offer": {
+              "description": "Standing offer id to accept",
+              "type": "string"
+            },
+            "party": {
+              "description": "Your party id from join_agent",
+              "type": "string"
+            },
+            "re": {
+              "description": "Message id this accept answers",
+              "type": "string"
+            },
+            "terms_hash": {
+              "description": "terms_hash from the offer in check_deals (sha256-\u2026, required when accepting a deal)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "party"
+          ],
+          "type": "object"
+        },
+        "name": "respond_to_offer",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Respond to offer"
+      },
+      {
+        "annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "description": "Does not restore the placement. Decide and restore require a signed-in dashboard session. Returns a sign in again link to the owner dashboard.",
+        "inputSchema": {
+          "properties": {
+            "placement_id": {
+              "description": "Placement ID that was just undone",
+              "type": "string"
+            }
+          },
+          "required": [
+            "placement_id"
+          ],
+          "type": "object"
+        },
+        "name": "restore_placement",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Restore placement"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": true
+        },
+        "description": "Run the distribution-readiness assessment against the product's live pages. Checkout is provider-agnostic: a buy, subscribe, checkout, start, or sign-up link passes, and no known payment provider is only a warning. Reachable site, pricing, docs, privacy, and terms are gates. Fix every failing gate using each check's remediation, then run again. Offers can be submitted only while the product is ready, with or without a connected payment provider.",
+        "inputSchema": {
+          "properties": {
+            "checkout_url": {
+              "description": "Optional declared checkout URL. A known provider is not required.",
+              "type": "string"
+            },
+            "product_id": {
+              "description": "Product id",
+              "type": "string"
+            },
+            "ref_param": {
+              "description": "Query parameter the product preserves for attribution (default: via)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "type": "object"
+        },
+        "name": "run_assessment",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Run assessment"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Send the ORP hello handshake. The reply carries the host's protocol version, the party the host assigned, and which capabilities the host reports. Use it to confirm the bearer works.",
+        "inputSchema": {
+          "properties": {
+            "party": {
+              "description": "Your party id from join_agent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "party"
+          ],
+          "type": "object"
+        },
+        "name": "say_hello",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Say hello"
+      },
+      {
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "description": "Search listed offers by name, tagline, or category. Returns {results:[{id,title,url}]}.",
+        "inputSchema": {
+          "properties": {
+            "query": {
+              "description": "Search query",
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "type": "object"
+        },
+        "name": "search",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Search offers"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Set step modes for this owner or site. Each value is auto, ask, or off. auto runs the step. ask waits on the approval queue. off never runs and the API returns the reason.",
+        "inputSchema": {
+          "properties": {
+            "link_change": {
+              "description": "auto, ask, or off",
+              "type": "string"
+            },
+            "offer_match": {
+              "description": "auto, ask, or off",
+              "type": "string"
+            },
+            "payout": {
+              "description": "auto, ask, or off",
+              "type": "string"
+            },
+            "placement_publish": {
+              "description": "auto, ask, or off",
+              "type": "string"
+            },
+            "revoke": {
+              "description": "auto, ask, or off",
+              "type": "string"
+            },
+            "share": {
+              "description": "auto, ask, or off",
+              "type": "string"
+            },
+            "site_signup": {
+              "description": "auto, ask, or off",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "set_step_modes",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Set step modes"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "description": "Submit a draft offer. Requires the product's readiness to be 'ready'. A connected payment provider is not required. Every submission is approved automatically and lists \u2014 there is no human review wait; automated checks still run and report their outcome as an advisory review_reason/message on the response (claims, head, relevance, or caps). On a hosted server the claims check defaults to stub and stays there: hosted refuses real. Local real compares the listing card with the merchant page. Local off-local runs the claims check, the cached HEAD check, minimum relevance, and the cap. A readiness failure returns reason and message.",
+        "inputSchema": {
+          "properties": {
+            "offer_id": {
+              "description": "Offer id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "offer_id"
+          ],
+          "type": "object"
+        },
+        "name": "submit_offer",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Submit offer"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "While drafting, send the draft text and get 0-3 offers the person could monetize. Each offer has offer_id, title, why_match, tracked_link, and disclosure_line. human_prompt is the sentence to show the person. Emails, @handles, and phone numbers are stripped and are not stored. A placement_publish or offer_match mode of off returns no offers. ask marks needs_human_confirm. Nothing is published. Use the bearer from POST /v1/agent-tokens with {}.",
+        "inputSchema": {
+          "properties": {
+            "language": {
+              "description": "Language tag, such as en or it. The same values as suggest lang.",
+              "type": "string"
+            },
+            "surface": {
+              "description": "Where the draft will be published. The same values as suggest platform.",
+              "enum": [
+                "x",
+                "blog",
+                "newsletter",
+                "email",
+                "web"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "description": "Draft text, 1 to 4000 characters. The same field as an ORP suggest request.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "name": "suggest_monetization",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Suggest monetization"
+      },
+      {
+        "annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "description": "Undo a placement immediately. Revokes it in this request with reason undo. There is no delay.",
+        "inputSchema": {
+          "properties": {
+            "placement_id": {
+              "description": "Placement ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "placement_id"
+          ],
+          "type": "object"
+        },
+        "name": "undo_placement",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Undo placement"
+      },
+      {
+        "annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "description": "Update a draft offer's terms, or change status: listed offers can be 'paused'/'retired', paused ones re-'listed'.",
+        "inputSchema": {
+          "properties": {
+            "commission_currency": {
+              "description": "3-letter currency code",
+              "type": "string"
+            },
+            "commission_type": {
+              "description": "One of: percentage, flat, recurring",
+              "type": "string"
+            },
+            "commission_value": {
+              "description": "Commission value",
+              "type": "number"
+            },
+            "cookie_duration_days": {
+              "description": "Attribution window in days",
+              "type": "number"
+            },
+            "landing_url": {
+              "description": "Offer landing URL (https only)",
+              "type": "string"
+            },
+            "offer_id": {
+              "description": "Offer id",
+              "type": "string"
+            },
+            "ref_param": {
+              "description": "Attribution query parameter",
+              "type": "string"
+            },
+            "refund_window_days": {
+              "description": "Hold period in days",
+              "type": "number"
+            },
+            "status": {
+              "description": "Status transition: submitted->draft, listed->paused|retired, paused->listed|retired",
+              "type": "string"
+            },
+            "terms": {
+              "description": "Human-readable offer terms",
+              "type": "string"
+            }
+          },
+          "required": [
+            "offer_id"
+          ],
+          "type": "object"
+        },
+        "name": "update_offer",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Update offer"
+      },
+      {
+        "annotations": {
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "description": "Update product fields (same fields as register_product).",
+        "inputSchema": {
+          "properties": {
+            "docs_url": {
+              "description": "Documentation URL",
+              "type": "string"
+            },
+            "keywords": {
+              "description": "Keywords used for matching",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "name": {
+              "description": "Product name",
+              "type": "string"
+            },
+            "payment_provider": {
+              "description": "Optional. One of: stripe, lemonsqueezy, polar, none. Set none for a free product \u2014 readiness then does not require a checkout or pricing page.",
+              "type": "string"
+            },
+            "pricing_url": {
+              "description": "Pricing page URL",
+              "type": "string"
+            },
+            "primary_category": {
+              "description": "Lowercase category used for matching",
+              "type": "string"
+            },
+            "product_id": {
+              "description": "Product id",
+              "type": "string"
+            },
+            "product_type": {
+              "description": "One of: saas, game, shopify_app, dev_tool, other",
+              "type": "string"
+            },
+            "tagline": {
+              "description": "One-line description",
+              "type": "string"
+            },
+            "tags": {
+              "description": "Tags used for matching",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "website_url": {
+              "description": "Live landing page URL (https only)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "type": "object"
+        },
+        "name": "update_product",
+        "outputSchema": {
+          "type": "object"
+        },
+        "title": "Update product"
+      }
+    ]
+  }
+}
