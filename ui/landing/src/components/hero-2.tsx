@@ -180,7 +180,7 @@ export function Hero({ source }: { source: string }) {
           </Card.Header>
           <Card.Content>
             <p className="text-sm font-semibold text-t1">1. Create a 24-hour agent token.</p>
-            <pre className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{tokenSnippet}</pre>
+            <pre className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{tokenSnippet}</pre>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Button
                 type="button"
@@ -194,7 +194,7 @@ export function Hero({ source }: { source: string }) {
               <p role="status" aria-live="polite" className="min-h-6 text-sm text-t2">{copied === 'token' ? 'Copied' : ''}</p>
             </div>
             <p className="mt-5 text-sm font-semibold text-t1">2. Add the server to your MCP client.</p>
-            <pre className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
+            <pre className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
           </Card.Content>
           <Card.Footer className="items-center gap-3">
             <Button
