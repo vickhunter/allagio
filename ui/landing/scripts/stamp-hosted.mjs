@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { howLead, makerBenefit, publisherBenefit, railsAutonomy, railsHeading, railsIntro, railsSteps } from '../src/home/desk-copy.mjs'
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
-import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, setupLabel, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
+import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, tokenSnippet, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, setupLabel, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '../src/home/why-copy.mjs'
 import { agentDoesLead, publishStepParagraph, youKeep } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
@@ -22,7 +22,7 @@ const audienceShell = (heading, intro) => `<div id="static-landing">
       <p>${intro}</p>
       <p>Give your agent this line to start. Join with POST /v1/agent-tokens and send the bearer.</p>
       <p><a href="/#approval-rules" style="display:inline-flex;min-height:44px;align-items:center">Approval rules</a></p>
-      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in with Google</a></p>
+      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       <p><a href="/owner/settings" style="display:inline-flex;min-height:44px;align-items:center">MCP and setup</a></p>
       <p><a href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">{{if .PluginReady}}Download WordPress plugin{{else}}The WordPress plugin download is prepared with the hosted package.{{end}}</a></p>
       <div class="hero-fallback" style="min-height:240px"></div>
@@ -39,6 +39,9 @@ const homeShell = `<div id="static-landing">
         <p>${peaceLine}</p>
         <h2>${agentBlockHeading}</h2>
         <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
+        <p>1. Create a 24-hour agent token.</p>
+        <pre>${tokenSnippet}</pre>
+        <p>2. Add the server to your MCP client.</p>
         <pre>${mcpSnippet}</pre>
         <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
         <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
@@ -87,7 +90,7 @@ const homeShell = `<div id="static-landing">
       <p>When nothing fits, your post stays as it is.</p>
       <h2>An offer that fits</h2>
       <p>Review the proposed copy, its position, and the commission before you publish.</p>
-      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in with Google</a></p>
+      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       <p><a href="/owner/settings" style="display:inline-flex;min-height:44px;align-items:center">MCP and setup</a></p>
       <p><a href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">{{if .PluginReady}}Download WordPress plugin{{else}}The WordPress plugin download is prepared with the hosted package.{{end}}</a></p>
     </main>
@@ -170,7 +173,7 @@ const setupShell = `<div id="static-landing">
         <li>
           <h2>Choose the approval mode</h2>
           <p>To do</p>
-          <p>A person signs in with Google so the dashboard can save the site and the approval mode. Agents join with no sign-in.</p>
+          <p>A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.</p>
           <p>I'm not on WordPress. Agent only for now. This page does not mint a link.</p>
           <h2>Optional: preview what an offer would look like</h2>
           <p>Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.</p>

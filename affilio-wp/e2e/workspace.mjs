@@ -62,13 +62,13 @@ async function copyJoinLine(page) {
     await expect(prompt.getByRole('status')).toHaveText('Copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(joinLine);
 }
-async function revealGoogleSignIn(page) {
-    const link = page.getByRole('link', { name: 'Sign in with Google', exact: true });
+async function revealSignIn(page) {
+    const link = page.getByRole('link', { name: 'Sign in', exact: true });
     await expect(link).toBeVisible();
 }
 async function assertStaticHome(page) {
     await assertApprovedHeading(page);
-    await expect(page.getByRole('link', { name: 'Sign in with Google', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await expect(page.locator('#hero')).toBeVisible();
     await expect(page.locator('#how')).toBeVisible();
     await expect(page.locator('#publishers')).toBeVisible();
@@ -129,7 +129,7 @@ async function proveMissingContent() {
         await fulfillStripped(route, withoutApprovedHeading);
     });
     await headingPage.goto(fixture.base + '/');
-    await expect(headingPage.getByRole('link', { name: 'Sign in with Google', exact: true }).first()).toBeVisible();
+    await expect(headingPage.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await expect(headingPage.locator('#how')).toBeVisible();
     await expectAssertionFailure(() => assertApprovedHeading(headingPage), ['toBeVisible', approvedH1, 'element(s) not found']);
 
@@ -164,7 +164,7 @@ async function journey() {
     // Reduced motion only has to keep the non-animated fallback readable;
     // the canvas itself may already be suspended by the browser.
     await expect(builder.locator('[data-hero-bg="fallback"]')).toBeVisible();
-    await revealGoogleSignIn(builder);
+    await revealSignIn(builder);
     await builder.setViewportSize(mobile);
     await noHorizontalOverflow(builder);
     await screenshot(builder, 'home-mobile-390x844');
@@ -189,7 +189,7 @@ async function journey() {
     noGPUPage.on('pageerror', error => errors.push(error.message));
     await noGPUPage.goto(fixture.base + '/');
     await assertHydratedHome(noGPUPage);
-    await revealGoogleSignIn(noGPUPage);
+    await revealSignIn(noGPUPage);
     await builder.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await builder.goto(fixture.base + '/owner/settings');
     await assertWorkspaceChrome(builder);

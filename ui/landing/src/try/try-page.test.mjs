@@ -11,9 +11,9 @@ import jsQR from 'jsqr'
 import { feedbackHref, feedbackLabel, tryPosts } from './copy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const artifacts = '/opt/cursor/artifacts'
+const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
 const releasePng = join(root, 'public/brand/release-card/release-card.png')
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
+const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome', '/home/ubuntu/.local/bin/google-chrome'].find((path) => existsSync(path))
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../home/fixtures')
 const fableAvatar = readFileSync(join(fixtureDir, 'fable-avatar.jpg'))
@@ -42,15 +42,17 @@ function xBody(url, extra) {
 }
 
 function bodyFor(url) {
-  if (url === fable.url) {
+  const cleanUrl = url.split('?')[0]
+  const dropOffer = url.includes('drop-offer=1')
+  if (cleanUrl === fable.url) {
     return xBody(url, {
       author: 'Victor Motricala',
       handle: 'VictorMotricala',
       text: '1,000 Claude Fable 5.2 agents formalized Fermat\'s Last Theorem in Lean in 30 hours.',
-      offer: { id: 'elevenlabs', name: 'ElevenLabs', blurb: 'Voice generation for creators.', listing_trust: 'joined', apply_url: 'https://elevenlabs.io/' },
+      offer: dropOffer ? null : { id: 'elevenlabs', name: 'ElevenLabs', blurb: 'Voice generation for creators.', listing_trust: 'joined', apply_url: 'https://elevenlabs.io/' },
     })
   }
-  if (url === mcp.url) {
+  if (cleanUrl === mcp.url) {
     return {
       channel: 'blog',
       demo: true,
@@ -60,10 +62,10 @@ function bodyFor(url) {
       text: 'Un MCP server collega Claude, Cursor o Grok a Gmail, Drive e al tuo CMS.',
       image_url: 'https://www.victormotricala.it/og.png',
       image: 'https://www.victormotricala.it/og.png',
-      offer: { id: 'instapage', name: 'Instapage', blurb: 'Landing pages that convert.', listing_trust: 'joined', apply_url: 'https://instapage.com/' },
+      offer: dropOffer ? null : { id: 'instapage', name: 'Instapage', blurb: 'Landing pages that convert.', listing_trust: 'joined', apply_url: 'https://instapage.com/' },
     }
   }
-  if (url === none.url) {
+  if (cleanUrl === none.url) {
     return xBody(url, {
       author: 'jack',
       handle: 'jack',
@@ -207,6 +209,21 @@ test('Enter and the three chips draw the card, the second post, and the no-offer
   const nomatchAxe = await new AxeBuilder({ page: narrow.page }).include('#try').analyze()
   assert.deepEqual(nomatchAxe.violations, [])
   await narrow.context.close()
+})
+
+test('a curated post with no live offer gets a labelled public-info example', { timeout: 120_000 }, async () => {
+  const { context, page } = await openTry(390, 844)
+  const section = page.locator('#try')
+  await section.locator('#try-url').fill(`${fable.url}?drop-offer=1`)
+  await section.locator('#try-url').press('Enter')
+  await section.locator('[data-x-card]').waitFor()
+  await painted(page)
+  assert.match(await section.innerText(), /ElevenLabs/)
+  assert.match(await section.innerText(), /Example sponsor card from public program info/)
+  assert.match(await section.locator('[data-try-example-offer]').innerText(), /No live affiliate link is attached yet/)
+  assert.equal(await section.locator('[data-x-offer] a').getAttribute('href'), 'https://elevenlabs.io/affiliates')
+  assert.equal(await section.locator('[data-try-empty-offer]').count(), 0)
+  await context.close()
 })
 
 test('a private or unreadable post names the next step and draws no card', { timeout: 120_000 }, async () => {

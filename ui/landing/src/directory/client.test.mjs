@@ -120,7 +120,7 @@ test('fixtures are TEST data and are not imported by the page', () => {
   assert.equal(agentPrompt.includes(installCommand), true)
   assert.equal(makerPrompt.includes(installCommand), true)
   assert.match(installCommand, /claude mcp add --transport http allagio /)
-  assert.match(installCommand, /--header "Authorization: Bearer your-token"/)
+  assert.match(installCommand, /--header "Authorization: Bearer \$ALLAGIO_TOKEN"/)
   assert.equal(installLead.includes('offer-rails'), false)
   assert.doesNotMatch(agentPrompt, /connector|marketplace|github\.com/i)
 })

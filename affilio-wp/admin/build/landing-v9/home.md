@@ -146,7 +146,7 @@ When nothing fits, your post stays as it is.
 
 Review the proposed copy, its position, and the commission before you publish.
 
-Sign in with Google
+Sign in
 
 MCP and setup
 

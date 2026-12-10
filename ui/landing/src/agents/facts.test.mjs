@@ -9,7 +9,7 @@ import { agentAccount, agentPrompt, aloneToday, approvalNote, deployNote, device
 const banned = /grok|marketplace|\blisted\b|github\.com|distributoor|affilio|connector/i
 
 function withoutOfferJoin(text) {
-  return text.replaceAll('/v1/marketplace/', '/v1/offer-join/')
+  return text.replaceAll('/v1/marketplace/', '/v1/offer-join/').replaceAll('list_marketplace_offers', 'list_offers')
 }
 
 test('llms.txt matches the agent facts', () => {
@@ -85,9 +85,9 @@ test('llms.txt matches the agent facts', () => {
   assert.match(text, /The browser step needs a human sign-in/)
   assert.match(text, /What an agent can do alone today/)
   assert.match(text, /Placing an offer needs approval for now/)
-  assert.match(text, /No Google sign-in and no role/)
+  assert.match(text, /No browser sign-in and no role/)
   assert.match(text, /POST \/v1\/agent-tokens/)
-  assert.equal(text.includes(joinCommand), true)
+  assert.equal(hosted.includes(joinCommand), true)
   assert.equal(text.includes('/mcp needs the Google sign-in'), false)
   assert.equal(text.includes('This server needs a Google sign-in today'), false)
   assert.match(text, /claude mcp add --transport http allagio/)
@@ -110,7 +110,7 @@ test('llms.txt matches the agent facts', () => {
     if (item.tested) assert.equal(item.proof.startsWith('Checked.'), true)
     else assert.match(item.proof, /^Untested\./)
     assert.equal(/orat_[A-Za-z0-9]/.test(item.snippet), false)
-    if (item.id === 'generic') assert.equal(item.snippet.includes('Authorization'), false)
+    if (item.id === 'generic') assert.equal(item.snippet.includes('Bearer ${env:ALLAGIO_TOKEN}'), true)
   }
   assert.deepEqual(installs.filter((item) => item.tested).map((item) => item.id), ['claude', 'cursor', 'generic'])
   for (const tool of tools) assert.match(text, new RegExp(tool.name))
@@ -118,6 +118,14 @@ test('llms.txt matches the agent facts', () => {
   assert.equal(banned.test(withoutOfferJoin(file)), false)
   assert.equal(banned.test(withoutOfferJoin(text)), false)
   assert.equal(/OfferRails|OFFERRAILS/.test(file + text), false)
+})
+
+
+test('the token command is paste-ready against the public origin', () => {
+  const origin = mcpUrl.slice(0, -'/mcp'.length)
+  assert.equal(joinCommand.startsWith(`export ALLAGIO_TOKEN=$(curl -fsS -X POST ${origin}/v1/agent-tokens`), true)
+  assert.equal(joinCommand.includes('python3 -c'), true)
+  assert.equal(joinCommand.includes('$OFFER_RAILS_URL'), false)
 })
 
 test('ordered steps name the hosted join, prepare, receipt, and sale bodies', () => {
@@ -140,13 +148,13 @@ test('ordered steps name the hosted join, prepare, receipt, and sale bodies', ()
   assert.match(step(10).body, /amount_refunded_minor or full:true/)
   assert.match(step(10).body, /Refunds take no click_id/)
   assert.match(step(10).body, /maker who owns the clicked offer, or the server answers 404/)
-  assert.match(signInNote, /No Google sign-in and no role/)
+  assert.match(signInNote, /No browser sign-in and no role/)
   assert.equal(signInNote.includes('/mcp needs the Google sign-in'), false)
   assert.equal(text.includes('Keys from /v1/agent-accounts work on the REST API only'), false)
   const claude = installs.find((item) => item.id === 'claude')
   assert.equal(claude.tested, true)
   assert.match(claude.proof, /^Checked\. Claude Code 2\.1\.337, snippet from https:\/\/code\.claude\.com\/docs\/en\/mcp/)
-  assert.equal(claude.snippet, `claude mcp add --transport http allagio ${mcpUrl} --header "Authorization: Bearer your-token"`)
+  assert.equal(claude.snippet, `claude mcp add --transport http allagio ${mcpUrl} --header "Authorization: Bearer $ALLAGIO_TOKEN"`)
   assert.equal(text.includes('Needs authentication'), false)
   assert.equal(text.includes('Tested: add and remove'), false)
   assert.equal(JSON.stringify(orderedSteps).includes('Needs authentication'), false)

@@ -1,4 +1,35 @@
+## Quick start
+
+Create a keyless bearer token and store it in your shell:
+
+```sh
+export ALLAGIO_TOKEN=$(curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+```
+
+Then add the MCP server to your client.
+
+Claude Code:
+
+```sh
+claude mcp add --transport http allagio https://allagio.dev/mcp --header "Authorization: Bearer $ALLAGIO_TOKEN"
+```
+
+Cursor:
+
+```json
+{"mcpServers":{"allagio":{"url":"https://allagio.dev/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}
+```
+
+Generic remote MCP configuration:
+
+```json
+{"mcpServers":{"allagio":{"type":"http","url":"https://allagio.dev/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}
+```
+
+A request without the bearer is HTTP 401. Revoke the token with `POST /v1/agent-tokens/revoke` using the same bearer.
+
 ## Tested clients
+
 
 Paste-tested on 2026-12-08 in a fresh throwaway HOME, no existing client config. Each run was read-only: MCP `initialize` and `tools/list` against `https://allagio.dev/mcp`. No write tool was called. `/mcp` requires a bearer, so each run used the documented keyless join, `POST /v1/agent-tokens` with `{}`, and revoked that bearer with `POST /v1/agent-tokens/revoke` before that HOME was discarded. No account was created and no sign-in was performed.
 

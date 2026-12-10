@@ -185,7 +185,7 @@ test.describe('public landing contrast and tap targets', () => {
       await expect(page.locator('#publishers')).toHaveCount(1);
       expect(await axeContrast(page, ['#hero-h', '#join-h'])).toEqual([]);
 
-      for (const name of [/Sign in with Google/, /Download WordPress plugin/, /MCP and setup/]) {
+      for (const name of [/Sign in/, /Download WordPress plugin/, /MCP and setup/]) {
         const box = await page.getByRole('link', { name }).first().boundingBox();
         expect(box.height).toBeGreaterThanOrEqual(44);
       }

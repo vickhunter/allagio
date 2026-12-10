@@ -7,6 +7,7 @@ import { previewTimeoutMs } from '@/lib/preview-map.mjs'
 import { Page } from '@/site/Page'
 import { launchRefFrom } from '@/lib/launch-ref.mjs'
 import { publicApplyUrl } from '@/try/apply-url.mjs'
+import { exampleOfferFor, exampleOfferNote } from '@/try/example-offers.mjs'
 import {
   chipGroupLabel,
   detailsBody,
@@ -105,7 +106,7 @@ export function App() {
     const view = previewView(tab, result.status, result.body, t.preview.wire)
     if (view.kind === 'card' && view.card) {
       const offer = view.card.offer
-      const cleaned = offer ? { ...offer, applyUrl: publicApplyUrl(offer.applyUrl) } : null
+      const cleaned = offer ? { ...offer, applyUrl: publicApplyUrl(offer.applyUrl) } : exampleOfferFor(next)
       setCard({ ...view.card, offer: cleaned })
       setNotice([])
       setPhase('card')
@@ -187,6 +188,7 @@ export function App() {
               <p data-try-next className="mt-1">{noOfferNext}</p>
             </div>
           )}
+          {phase === 'card' && offer?.example ? <p data-try-example-offer className="mt-2 text-sm text-t2">{exampleOfferNote}</p> : null}
         </div>
         <div className="try-result mt-2 sm:mt-4" aria-busy={phase === 'loading' || undefined}>
           {phase === 'loading' && tabFor(url) === 'x' ? <XCardSkeleton /> : null}

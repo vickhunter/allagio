@@ -320,7 +320,7 @@ export const en: Messages = {
     heading: 'Start your first marketing deal',
     lead: 'Connect your client, then ask your agent to find a sponsor, prepare a placement, or negotiate a partnership for review.',
     primary: 'View the setup prompt',
-    signIn: 'Sign in with Google',
+    signIn: 'Sign in',
     setup: 'MCP and setup',
     whoMaker: 'Maker',
     whoAgent: 'Agent',
