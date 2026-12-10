@@ -219,6 +219,23 @@ button[data-primary-action]:hover,a.button[data-primary-action]:hover{box-shadow
 }
 #human-approval input[type=checkbox]:checked{background:var(--action);border-color:var(--action)}
 #human-approval input[type=checkbox]:checked::before{transform:translateX(18px)}
+@media(forced-colors:active){
+  #human-approval input[type=checkbox]{
+    forced-color-adjust:none;
+    border-color:ButtonBorder;
+    background:Field;
+  }
+  #human-approval input[type=checkbox]::before{
+    forced-color-adjust:none;
+    background:FieldText;
+    box-shadow:none;
+  }
+  #human-approval input[type=checkbox]:checked{
+    border-color:Highlight;
+    background:Highlight;
+  }
+  #human-approval input[type=checkbox]:checked::before{background:HighlightText}
+}
 @media(prefers-reduced-motion:reduce){
   #human-approval input[type=checkbox],
   #human-approval input[type=checkbox]::before{transition:none}
