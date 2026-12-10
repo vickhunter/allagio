@@ -1,6 +1,37 @@
 @import "tailwindcss";
+@import "@heroui/styles/base" layer(base);
+@import "@heroui/styles/themes/default" layer(theme);
+@import "@heroui/styles/utilities";
+@import "@heroui/styles/components/button.css" layer(components);
+@import "@heroui/styles/components/card.css" layer(components);
+@import "@heroui/styles/components/chip.css" layer(components);
+@import "@heroui/styles/components/tabs.css" layer(components);
 
 @custom-variant dark (&:is(.dark *));
+
+/* HeroUI behavior, Allagio palette. Keep these tokens warm/paper instead of the default cool gray. */
+:root{
+  --background:rgb(248 245 238);
+  --foreground:rgb(35 39 32);
+  --surface:rgb(255 252 247);
+  --surface-secondary:rgb(239 233 222);
+  --surface-tertiary:rgb(226 218 204);
+  --surface-foreground:var(--foreground);
+  --surface-secondary-foreground:var(--foreground);
+  --surface-tertiary-foreground:var(--foreground);
+  --border:rgb(221 214 202);
+  --separator:rgb(221 214 202);
+  --accent:rgb(35 82 201);
+  --accent-foreground:rgb(255 252 247);
+  --focus:var(--accent);
+  --fill:rgb(35 39 32 / .055);
+  --fill-hover:rgb(35 39 32 / .085);
+  --default:rgb(239 233 222);
+  --default-foreground:var(--foreground);
+  --segment:var(--surface);
+  --segment-foreground:var(--foreground);
+  --radius:.625rem;
+}
 
 /* Offer Rails tokens (DESIGN.md v7, copied from d032-ui/assets/offer-rails.css). RGB triplets. Shared by A, B, C. */
 @font-face{font-family:"Archivo Rail";src:url(/landing-v9/fonts/archivo-600.woff2) format("woff2");font-weight:600;font-display:swap}
@@ -455,3 +486,15 @@ body{margin:0;font-weight:500}
 .try-reveal{animation:try-in .35s ease both}
 @keyframes try-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.try-reveal{animation:none}}
+
+/* HeroUI uses muted as a foreground color; this app's legacy token uses it as a surface. Scope the foreground meaning to HeroUI slots. */
+.tabs__tab,
+.card__description{
+  color:rgb(var(--rgb-text-2));
+}
+.tabs__tab[data-selected="true"]{
+  color:var(--segment-foreground);
+}
+@media(max-width:480px){
+  .tabs__tab{min-width:auto;padding-inline:12px;font-size:13px}
+}

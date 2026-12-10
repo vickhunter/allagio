@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react'
+import { Chip } from '@heroui/react/chip'
+import { Tabs } from '@heroui/react/tabs'
 import { Page } from '@/site/Page'
 import { withSource, useSource } from '@/lib/source'
 import { useCaseLinks } from '@/use-cases/links.mjs'
@@ -79,8 +82,64 @@ const cases: { id: string; title: string; problem: string; how: string; tools: s
   },
 ]
 
+type UseCase = (typeof cases)[number]
+type UseCaseIcon = (typeof caseIcons)[number]
+
+function UseCaseCard({ c, Icon }: { c: UseCase; Icon: UseCaseIcon }) {
+  return (
+    <section id={c.id} aria-labelledby={`${c.id}-h`} className="group relative scroll-mt-32 overflow-hidden rounded-xl border border-line bg-s1 p-6 shadow-[0_1px_2px_rgb(35_39_32/.05)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+      <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-pub/50 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+      <div className="flex items-center gap-3">
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-s0 text-t1 transition-transform duration-300 group-hover:scale-110">
+          <Icon aria-hidden="true" className="h-5 w-5" />
+        </span>
+        <div>
+          <h2 id={`${c.id}-h`} className="h-display text-xl sm:text-2xl">{c.title}</h2>
+          {c.status ? (
+            <Chip className="mt-1" color="warning" size="sm" variant="secondary">
+              <Chip.Label>{c.status}</Chip.Label>
+            </Chip>
+          ) : null}
+        </div>
+      </div>
+      <p className="mt-4 text-[15px] leading-relaxed text-t2">{c.problem}</p>
+      <p className="mt-3 text-[15px] leading-relaxed text-t1">{c.how}</p>
+      <p className="mt-4 rounded-lg bg-s2/60 px-3 py-2 font-mono text-[12.5px] leading-relaxed text-t2">{c.tools}</p>
+    </section>
+  )
+}
+
+function UseCaseGrid({ items, offset }: { items: UseCase[]; offset: number }) {
+  return (
+    <div className="grid gap-5 md:grid-cols-2">
+      {items.map((c, i) => <UseCaseCard key={c.id} c={c} Icon={caseIcons[offset + i]} />)}
+    </div>
+  )
+}
+
+function initialUseCaseGroup() {
+  if (typeof window === 'undefined') return 'live'
+  const id = window.location.hash.slice(1)
+  return cases.findIndex((c) => c.id === id) >= 8 ? 'future' : 'live'
+}
+
 export function App() {
   const source = useSource()
+  const [group, setGroup] = useState(initialUseCaseGroup)
+  useEffect(() => {
+    const syncHash = () => setGroup(initialUseCaseGroup())
+    window.addEventListener('hashchange', syncHash)
+    return () => window.removeEventListener('hashchange', syncHash)
+  }, [])
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (!id) return
+    const index = cases.findIndex((c) => c.id === id)
+    if (index < 0 || group !== (index >= 8 ? 'future' : 'live')) return
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
+  }, [group])
+  const liveCases = cases.slice(0, 8)
+  const futureCases = cases.slice(8)
   return (
     <Page page="use-cases">
       <section aria-labelledby="uc-h" className="mx-auto max-w-6xl px-5 pb-4 pt-10 md:pt-16">
@@ -90,25 +149,33 @@ export function App() {
         <p className="mt-4"><a className={linkClass} href={withSource('/agents', source)}>Set up your agent</a></p>
       </section>
 
-      <div className="mx-auto grid max-w-6xl gap-5 px-5 pb-16 md:grid-cols-2">
-        {cases.map((c, i) => {
-          const Icon = caseIcons[i]
-          return (
-            <section key={c.id} id={c.id} aria-labelledby={`${c.id}-h`} className="group relative scroll-mt-32 overflow-hidden rounded-xl border border-line bg-s1 p-6 transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-lg">
-              <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-pub/50 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-s0 text-t1 transition-transform duration-300 group-hover:scale-110">
-                  <Icon aria-hidden="true" className="h-5 w-5" />
-                </span>
-                <div><h2 id={`${c.id}-h`} className="h-display text-xl sm:text-2xl">{c.title}</h2>{c.status ? <span className="mt-1 inline-flex rounded-full border border-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-t2">{c.status}</span> : null}</div>
-              </div>
-              <p className="mt-4 text-[15px] leading-relaxed text-t2">{c.problem}</p>
-              <p className="mt-3 text-[15px] leading-relaxed text-t1">{c.how}</p>
-              <p className="mt-4 rounded-lg bg-s2/60 px-3 py-2 font-mono text-[12.5px] leading-relaxed text-t2">{c.tools}</p>
-            </section>
-          )
-        })}
-      </div>
+      <Tabs
+        className="mx-auto max-w-6xl px-5 pb-16"
+        selectedKey={group}
+        onSelectionChange={(key) => setGroup(String(key))}
+      >
+        <Tabs.ListContainer className="w-fit max-w-full">
+          <Tabs.List aria-label="Use case groups">
+            <Tabs.Tab id="live" className="w-auto min-w-36 px-5">
+              Live in test mode
+              <span className="ml-2 rounded-full bg-s2 px-2 py-0.5 font-mono text-[11px] text-t2">{liveCases.length}</span>
+              <Tabs.Indicator />
+            </Tabs.Tab>
+            <Tabs.Tab id="future" className="w-auto min-w-36 px-5">
+              Protocol horizon
+              <span className="ml-2 rounded-full bg-s2 px-2 py-0.5 font-mono text-[11px] text-t2">{futureCases.length}</span>
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.ListContainer>
+        <Tabs.Panel id="live" className="mt-6">
+          <UseCaseGrid items={liveCases} offset={0} />
+        </Tabs.Panel>
+        <Tabs.Panel id="future" className="mt-6">
+          <p className="mb-5 max-w-2xl rounded-xl border border-line bg-s2/45 px-4 py-3 text-sm leading-relaxed text-t2">These are ORP deep-dive examples, not current Allagio workflows. The live product stays focused on verifiable marketing partnerships first.</p>
+          <UseCaseGrid items={futureCases} offset={8} />
+        </Tabs.Panel>
+      </Tabs>
     </Page>
   )
 }
