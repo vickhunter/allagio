@@ -184,7 +184,7 @@ const setupShell = `<div id="static-landing">
     </main>
   </div>`
 
-const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>'
+const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important;background:Canvas;color:CanvasText;padding:8px;z-index:10}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>'
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
