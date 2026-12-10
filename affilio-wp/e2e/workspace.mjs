@@ -63,7 +63,7 @@ async function copyJoinLine(page) {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(joinLine);
 }
 async function revealSignIn(page) {
-    const link = page.getByRole('link', { name: 'Sign in', exact: true });
+    const link = page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true });
     await expect(link).toBeVisible();
 }
 async function assertStaticHome(page) {
