@@ -9,7 +9,7 @@ import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
 import { DealHandoff } from "@/components/deal-handoff"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
-import { agentBlockHeading, copyConfigLabel, laneLine, mcpSnippet, painLine, peaceLine, setupHref, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref } from "@/home/hero-copy.mjs"
+import { agentBlockHeading, copyConfigLabel, copyTokenLabel, laneLine, mcpSnippet, painLine, peaceLine, setupHref, tokenNote, tokenSnippet, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref } from "@/home/hero-copy.mjs"
 import { withSource } from "@/lib/source"
 import { useLocale } from "@/i18n"
 
@@ -66,19 +66,19 @@ export function Hero({ source }: { source: string }) {
   const fadeInInView = useInView(fadeInRef, { once: true })
   const reducedMotion = usePrefersReducedMotion()
   const { t } = useLocale()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState('')
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => {
     if (copyTimer.current) clearTimeout(copyTimer.current)
   }, [])
-  async function copyConfig() {
+  async function copyValue(value: string, kind: string) {
     try {
-      await navigator.clipboard.writeText(mcpSnippet)
-      setCopied(true)
+      await navigator.clipboard.writeText(value)
+      setCopied(kind)
       if (copyTimer.current) clearTimeout(copyTimer.current)
-      copyTimer.current = setTimeout(() => setCopied(false), 2000)
+      copyTimer.current = setTimeout(() => setCopied(''), 2000)
     } catch {
-      setCopied(false)
+      setCopied('')
     }
   }
   const steps = t.cta.feed.slice(0, 4)
@@ -179,7 +179,23 @@ export function Hero({ source }: { source: string }) {
             <Card.Description className="mt-2 text-sm leading-relaxed text-t2">{testedClientsBefore}<a className="font-semibold text-t1 underline underline-offset-4" href={testedClientsHref}>{testedClientsLink}</a>{testedClientsAfter}</Card.Description>
           </Card.Header>
           <Card.Content>
-            <pre className="whitespace-pre-wrap break-words rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
+            <p className="text-sm font-semibold text-t1">1. Create a 24-hour agent token.</p>
+            <pre className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{tokenSnippet}</pre>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="min-h-11 px-5 text-sm font-semibold"
+                onPress={() => copyValue(tokenSnippet, 'token')}
+              >
+                {copyTokenLabel}
+              </Button>
+              <p role="status" aria-live="polite" className="min-h-6 text-sm text-t2">{copied === 'token' ? 'Copied' : ''}</p>
+            </div>
+            <p className="mt-5 text-sm font-semibold text-t1">2. Add the server to your MCP client.</p>
+            <pre className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
+            <p className="mt-3 text-sm leading-relaxed text-t2">{tokenNote}</p>
           </Card.Content>
           <Card.Footer className="items-center gap-3">
             <Button
@@ -187,11 +203,11 @@ export function Hero({ source }: { source: string }) {
               variant="primary"
               size="lg"
               className="min-h-11 px-5 text-sm font-semibold"
-              onPress={copyConfig}
+              onPress={() => copyValue(mcpSnippet, 'config')}
             >
               {copyConfigLabel}
             </Button>
-            <p role="status" aria-live="polite" className="min-h-6 text-sm text-t2">{copied ? 'Copied' : ''}</p>
+            <p role="status" aria-live="polite" className="min-h-6 text-sm text-t2">{copied === 'config' ? 'Copied' : ''}</p>
           </Card.Footer>
         </Card>
       </div>

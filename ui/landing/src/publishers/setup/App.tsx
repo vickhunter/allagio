@@ -29,7 +29,7 @@ export function App() {
   const saveHref = signInHref('/owner', source)
   const steps: { title: string; body: string; href: string; action: string; status: StepStatus; track: Record<string, string>; extra?: 'mode' }[] = [
     { title: 'Install the plugin', body: 'Upload it in WordPress and turn it on.', href: '/downloads/offer-rails.zip', action: 'Download the plugin', status: 'todo', track: { 'data-track': 'zip_download' } },
-    { title: 'Connect your site', body: 'Sign in with Google, then link the site where you installed the plugin.', href: connectHref, action: 'Connect your site', status: 'todo', track: { 'data-track': 'cta_click', 'data-track-cta': 'connect_site', 'data-track-kind': 'sign_in_click' } },
+    { title: 'Connect your site', body: 'Sign in securely, then link the site where you installed the plugin.', href: connectHref, action: 'Connect your site', status: 'todo', track: { 'data-track': 'cta_click', 'data-track-cta': 'connect_site', 'data-track-kind': 'sign_in_click' } },
     { title: 'Choose the approval mode', body: `${approvalModes[0].name} is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available. Sign in to save it on your account.`, href: saveHref, action: 'Save this mode', status: 'todo', track: { 'data-track': 'cta_click', 'data-track-cta': 'save_mode', 'data-track-kind': 'sign_in_click' }, extra: 'mode' },
   ]
   const primary = steps.findIndex((step) => step.status === 'todo')
@@ -44,7 +44,7 @@ export function App() {
           <summary className="cursor-pointer text-[15px] font-semibold">I'm not on WordPress</summary>
           <div className="mt-3 text-[15px] leading-relaxed text-t2">
             <p>Agent only for now. A newsletter, Substack, Ghost, or any other place you can paste a link does not use this plugin, and this page does not mint a link.</p>
-            <p className="mt-2">Your agent prepares a placement. You sign in with Google to approve it on the dashboard. Then you paste the tracked link. Click counts are in testing.</p>
+            <p className="mt-2">Your agent prepares a placement. You sign in securely to approve it on the dashboard. Then you paste the tracked link. Click counts are in testing.</p>
             <p className="mt-3"><a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/publishers/#add-yours">Add your site or newsletter</a></p>
           </div>
         </details>

@@ -23,23 +23,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card." />
     <title>Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors.</title>
-    <script type="module" crossorigin src="/landing-v9/assets/index-DYhjcpSc.js"></script>
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-d5LztUaf.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/compose-Bp4l6w-8.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/x-DBtoXT85.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/share-2-BXFtJXw-.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/platform-frames-CZSz5YPN.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/badge-Bsby9b_A.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/card-C0mE7LPK.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PostPreview-CHSFyScf.js">
+    <script type="module" crossorigin src="/landing-v9/assets/index-BWlIjOjj.js"></script>
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-B0EDFlFS.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/compose-DSrf3GKL.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/x-DKcBzHCs.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/share-2-CXkvXZVM.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/platform-frames-CwuNhvXY.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/badge-XQgNI_Dh.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/card-uUG3t7ff.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/default-feed-DZgtiR5I.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PostPreview-DevZwRve.js">
     <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-DDXW6kMy.css">
       <meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">
-    <style>@media (scripting:enabled){#static-landing{display:none}}</style>
+    <style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important;background:Canvas;color:CanvasText;padding:8px;z-index:10}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>
   </head>
   <body>
     <div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <section id="hero">
         <h1>I post every day and nobody pays me for it. I don't have a week to chase sponsors.</h1>
@@ -47,14 +48,11 @@
         <p>Nothing goes live until you say yes. Test mode, no money moves.</p>
         <h2>For people who already use an agent</h2>
         <p>Tested with <a href="/docs/mcp.md">Claude Code and the Cursor CLI</a> (8 Dec 2026). Any MCP client should work.</p>
-        <pre>{
-  "mcpServers": {
-    "allagio": {
-      "type": "http",
-      "url": "https://allagio.dev/mcp"
-    }
-  }
-}</pre>
+        <p>1. Create a 24-hour agent token.</p>
+        <pre>export ALLAGIO_TOKEN=$(curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')</pre>
+        <p>2. Add the server to your MCP client.</p>
+        <pre>{"mcpServers":{"allagio":{"type":"http","url":"https://allagio.dev/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}</pre>
+        <p>Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.</p>
         <p><a href="/makers/" style="display:inline-flex;min-height:44px;align-items:center">For makers</a></p>
         <p><a href="/publishers/" style="display:inline-flex;min-height:44px;align-items:center">For publishers</a></p>
         <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
@@ -110,7 +108,7 @@
       <p>When nothing fits, your post stays as it is.</p>
       <h2>An offer that fits</h2>
       <p>Review the proposed copy, its position, and the commission before you publish.</p>
-      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in with Google</a></p>
+      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       <p><a href="/owner/settings" style="display:inline-flex;min-height:44px;align-items:center">MCP and setup</a></p>
       <p><a href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">{{if .PluginReady}}Download WordPress plugin{{else}}The WordPress plugin download is prepared with the hosted package.{{end}}</a></p>
     </main>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { agentAccount, agentPrompt, aloneToday, approvalNote, deployNote, deviceSignIn, errors, installCheck, installs, mcpUrl, modes, orderedSteps, rates, signInNote, tools } from '@/agents/facts.mjs'
+import { agentAccount, agentPrompt, aloneToday, approvalNote, deployNote, deviceSignIn, errors, installCheck, installs, joinCommand, mcpUrl, modes, orderedSteps, rates, signInNote, tools } from '@/agents/facts.mjs'
 import { publishStepParagraph } from '@/vision.mjs'
 import { Page } from '@/site/Page'
 
@@ -52,7 +52,11 @@ function InstallTabs() {
   const current = installs.find((item) => item.id === active) ?? installs[0]
   return (
     <div className="mt-4">
-      <div role="tablist" aria-label="Install" className="flex flex-wrap gap-2"
+      <p className="text-[15px] font-semibold text-t1">1. Mint a 24-hour agent token.</p>
+      <pre className="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap wrap-anywhere rounded-2xl border border-line bg-s1 p-4 font-mono text-[13px] leading-relaxed text-t1">{joinCommand}</pre>
+      <CopyButton value={joinCommand} label="Copy token command" statusName="token" />
+      <p className="mt-6 text-[15px] font-semibold text-t1">2. Add the server to your client.</p>
+      <div role="tablist" aria-label="Install" className="mt-3 flex flex-wrap gap-2"
         onKeyDown={(event) => {
           const names = ['ArrowRight', 'ArrowLeft']
           if (!names.includes(event.key)) return
@@ -79,9 +83,12 @@ function InstallTabs() {
         ))}
       </div>
       <div role="tabpanel" id={`install-panel-${current.id}`} aria-labelledby={`install-tab-${current.id}`} className="mt-4">
-        <p className="text-[15px] leading-relaxed text-t1">{current.proof}</p>
-        <pre className="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-2xl border border-line bg-s1 p-4 font-mono text-[13px] leading-relaxed text-t1">{current.snippet}</pre>
+        <pre className="max-w-full overflow-x-auto whitespace-pre-wrap wrap-anywhere rounded-2xl border border-line bg-s1 p-4 font-mono text-[13px] leading-relaxed text-t1">{current.snippet}</pre>
         <CopyButton value={current.snippet} label={current.id === 'generic' ? 'Copy config' : `Copy ${current.label}`} statusName={current.id === 'generic' ? 'config' : current.id} />
+        <details className="mt-3">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold">Paste-test notes</summary>
+          <p className="pb-2 text-[15px] leading-relaxed text-t2">{current.proof}</p>
+        </details>
       </div>
     </div>
   )
@@ -152,7 +159,7 @@ export function App() {
         <div className="min-w-0 px-5 pb-8 md:col-start-2 md:row-start-2">
           <section id="tell" aria-labelledby="tell-h" className={sectionClass}>
             <h2 id="tell-h" className="h-display text-2xl sm:text-3xl">Tell your agent</h2>
-            <pre className="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-2xl border border-line bg-s1 p-4 font-mono text-[13px] leading-relaxed text-t1">{agentPrompt}</pre>
+            <pre className="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap wrap-anywhere rounded-2xl border border-line bg-s1 p-4 font-mono text-[13px] leading-relaxed text-t1">{agentPrompt}</pre>
             <CopyButton value={agentPrompt} label="Copy prompt" statusName="prompt" />
           </section>
 

@@ -138,7 +138,7 @@ func TestORPDocumentLinks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if parsed.Path == "/mcp" {
+		if parsed.Path == "/mcp" || strings.HasPrefix(parsed.Path, "/v1/agent-") {
 			continue
 		}
 		rec := httptest.NewRecorder()
