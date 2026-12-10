@@ -80,7 +80,9 @@ export const tools = [
 
 export const joinCommand = `export ALLAGIO_TOKEN=$(curl -fsS -X POST ${origin}/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')`
 
-export const signInNote = 'Run the token command first. POST /v1/agent-tokens takes an empty object. No browser sign-in and no role. The 201 body is a bearer token, and the command stores it in ALLAGIO_TOKEN. Send it as Authorization: Bearer on /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent, expires in 24 hours, and one address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still uses secure sign-in for the owner dashboard.'
+export const tokenEnvironmentNote = 'Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.'
+
+export const signInNote = 'Run the token command first. POST /v1/agent-tokens takes an empty object. No browser sign-in and no role. The 201 body is a bearer token, and the command stores it in ALLAGIO_TOKEN. Send it as Authorization: Bearer on /mcp. ' + tokenEnvironmentNote + ' Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent, expires in 24 hours, and one address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still uses secure sign-in for the owner dashboard.'
 
 export const agentPrompt = `Use the Allagio MCP server at ${origin}/mcp. Join by sending POST ${origin}/v1/agent-tokens with {}. Read access_token from the 201 response and send it as Authorization: Bearer on /mcp. Do not ask for a role or a browser sign-in. Find offers for this article, and wait for a person to approve before anything is published.`
 

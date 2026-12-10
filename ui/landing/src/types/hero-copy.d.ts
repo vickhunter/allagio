@@ -12,6 +12,7 @@ declare module '@/home/hero-copy.mjs' {
   export const testedClientsLine: string
   export const testedClientsHref: string
   export const tokenSnippet: string
+  export const tokenNote: string
   export const mcpSnippet: string
   export const copyTokenLabel: string
   export const copyConfigLabel: string

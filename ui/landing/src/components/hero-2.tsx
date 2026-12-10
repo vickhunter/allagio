@@ -9,7 +9,7 @@ import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
 import { DealHandoff } from "@/components/deal-handoff"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
-import { agentBlockHeading, copyConfigLabel, copyTokenLabel, laneLine, mcpSnippet, painLine, peaceLine, setupHref, tokenSnippet, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref } from "@/home/hero-copy.mjs"
+import { agentBlockHeading, copyConfigLabel, copyTokenLabel, laneLine, mcpSnippet, painLine, peaceLine, setupHref, tokenNote, tokenSnippet, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref } from "@/home/hero-copy.mjs"
 import { withSource } from "@/lib/source"
 import { useLocale } from "@/i18n"
 
@@ -195,6 +195,7 @@ export function Hero({ source }: { source: string }) {
             </div>
             <p className="mt-5 text-sm font-semibold text-t1">2. Add the server to your MCP client.</p>
             <pre className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-xl border border-line bg-s0 p-4 font-mono text-[13px] leading-relaxed text-t1">{mcpSnippet}</pre>
+            <p className="mt-3 text-sm leading-relaxed text-t2">{tokenNote}</p>
           </Card.Content>
           <Card.Footer className="items-center gap-3">
             <Button

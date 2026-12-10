@@ -4,6 +4,7 @@ declare module '@/agents/facts.mjs' {
   export const aliasPath: string
   export const mcpConfig: string
   export const joinCommand: string
+  export const tokenEnvironmentNote: string
   export const signInNote: string
   export const agentPrompt: string
   export const installs: readonly { id: string; label: string; snippet: string; tested: boolean; proof: string }[]

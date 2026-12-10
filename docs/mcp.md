@@ -26,6 +26,8 @@ Generic remote MCP configuration:
 {"mcpServers":{"allagio":{"type":"http","url":"https://allagio.dev/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}
 ```
 
+If a desktop client is already running, restart it after the export so it can read `ALLAGIO_TOKEN`, or paste the token value in place of `${env:ALLAGIO_TOKEN}`.
+
 A request without the bearer is HTTP 401. Revoke the token with `POST /v1/agent-tokens/revoke` using the same bearer.
 
 ## Tested clients

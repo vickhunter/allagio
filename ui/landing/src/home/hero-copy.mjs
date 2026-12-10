@@ -1,4 +1,4 @@
-import { joinCommand, mcpConfig, pagePath } from '../agents/facts.mjs'
+import { joinCommand, mcpConfig, pagePath, tokenEnvironmentNote } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
 
 export const painLine = 'I post every day and nobody pays me for it. I don\'t have a week to chase sponsors.'
@@ -16,6 +16,7 @@ export const testedClientsBefore = testedClientsLine.slice(0, testedClientsAt)
 export const testedClientsAfter = testedClientsLine.slice(testedClientsAt + testedClientsLink.length)
 export const tokenSnippet = joinCommand
 export const mcpSnippet = mcpConfig
+export const tokenNote = tokenEnvironmentNote
 export const copyTokenLabel = 'Copy the token command'
 export const copyConfigLabel = 'Copy the MCP config'
 export const ctaMakerLabel = 'For makers'

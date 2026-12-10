@@ -12,6 +12,12 @@ Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should w
 
 Claude Code and the Cursor CLI
 
+1. Create a 24-hour agent token.
+
+2. Add the server to your MCP client.
+
+Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.
+
 Marketing partnerships are still manual
 
 Give your agent the setup prompt
