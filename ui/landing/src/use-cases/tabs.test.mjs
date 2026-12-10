@@ -50,6 +50,16 @@ test('use case tabs separate live marketing cases from protocol examples and kee
     assert.equal(await deep.getByRole('tab', { name: /Protocol horizon/ }).getAttribute('data-selected'), 'true')
     assert.equal(await deep.locator('#ai-procurement').isVisible(), true)
     assert.equal(await deep.locator('#affiliate-marketing').isHidden(), true)
+
+    await deep.getByRole('tab', { name: /Live in test mode/ }).click()
+    assert.equal(await deep.evaluate(() => window.location.hash), '')
+    await deep.getByRole('link', { name: /Use cases/ }).first().hover()
+    const procurementLink = deep.getByRole('link', { name: 'AI procurement' })
+    await procurementLink.evaluate((node) => node.setAttribute('href', `${window.location.pathname}${window.location.search}#ai-procurement`))
+    await procurementLink.click()
+    await deep.waitForTimeout(100)
+    assert.equal(await deep.getByRole('tab', { name: /Protocol horizon/ }).getAttribute('data-selected'), 'true')
+    assert.equal(await deep.locator('#ai-procurement').isVisible(), true)
     await deep.close()
   } finally {
     await browser.close()

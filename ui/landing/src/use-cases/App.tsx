@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Key } from 'react'
 import { Chip } from '@heroui/react/chip'
 import { Tabs } from '@heroui/react/tabs'
 import { Page } from '@/site/Page'
@@ -140,6 +140,12 @@ export function App() {
   }, [group])
   const liveCases = cases.slice(0, 8)
   const futureCases = cases.slice(8)
+  const selectGroup = (key: Key) => {
+    setGroup(String(key))
+    if (window.location.hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+    }
+  }
   return (
     <Page page="use-cases">
       <section aria-labelledby="uc-h" className="mx-auto max-w-6xl px-5 pb-4 pt-10 md:pt-16">
@@ -152,7 +158,7 @@ export function App() {
       <Tabs
         className="mx-auto max-w-6xl px-5 pb-16"
         selectedKey={group}
-        onSelectionChange={(key) => setGroup(String(key))}
+        onSelectionChange={selectGroup}
       >
         <Tabs.ListContainer className="w-fit max-w-full">
           <Tabs.List aria-label="Use case groups">
