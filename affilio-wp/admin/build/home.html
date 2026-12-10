@@ -10,30 +10,30 @@
     <link rel="manifest" href="/landing-v9/brand/site.webmanifest" />
     <meta name="theme-color" content="#F7F7EF" />
     <meta name="theme-color" content="#1B1E18" media="(prefers-color-scheme: dark)" />
-    <meta property="og:title" content="Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors." />
-    <meta property="og:description" content="An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card." />
+    <meta property="og:title" content="Allagio · Agents find and close marketing deals autonomously." />
+    <meta property="og:description" content="Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card." />
     <meta property="og:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta property="og:image:alt" content="A native card with a sponsored offer under the post" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors." />
-    <meta name="twitter:description" content="An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card." />
+    <meta name="twitter:title" content="Allagio · Agents find and close marketing deals autonomously." />
+    <meta name="twitter:description" content="Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card." />
     <meta name="twitter:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card." />
-    <title>Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors.</title>
-    <script type="module" crossorigin src="/landing-v9/assets/index-BWlIjOjj.js"></script>
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-B0EDFlFS.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/compose-DSrf3GKL.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/x-DKcBzHCs.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/share-2-CXkvXZVM.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/platform-frames-CwuNhvXY.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/badge-XQgNI_Dh.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/card-uUG3t7ff.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/default-feed-DZgtiR5I.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PostPreview-DevZwRve.js">
-    <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-DDXW6kMy.css">
+    <meta name="description" content="Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card." />
+    <title>Allagio · Agents find and close marketing deals autonomously.</title>
+    <script type="module" crossorigin src="/landing-v9/assets/index-CPs9E-DL.js"></script>
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-DUQXHdp8.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/icons-vjlSSAfe.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/x-HLXSlB2H.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/share-2-CJT7MRN0.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/platform-frames-BAVe_rtK.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/badge-cn9260Ge.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/card-Ce_Aw5DS.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/default-feed-1c1ys_k0.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PostPreview-IFYovKN0.js">
+    <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-D7Qy3qFY.css">
       <meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">
     <style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important;background:Canvas;color:CanvasText;padding:8px;z-index:10}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>
@@ -43,10 +43,10 @@
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <section id="hero">
-        <h1>I post every day and nobody pays me for it. I don't have a week to chase sponsors.</h1>
-        <p>An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card.</p>
+        <h1>Agents find and close marketing deals autonomously.</h1>
+        <p>Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.</p>
         <p>Nothing goes live until you say yes. Test mode, no money moves.</p>
-        <h2>For people who already use an agent</h2>
+        <h2>Connect Allagio</h2>
         <p>Tested with <a href="/docs/mcp.md">Claude Code and the Cursor CLI</a> (8 Dec 2026). Any MCP client should work.</p>
         <p>1. Create a 24-hour agent token.</p>
         <pre>export ALLAGIO_TOKEN=$(curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')</pre>

@@ -1,13 +1,13 @@
 import { joinCommand, mcpConfig, pagePath, tokenEnvironmentNote } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
 
-export const painLine = 'I post every day and nobody pays me for it. I don\'t have a week to chase sponsors.'
-export const laneLine = 'An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card.'
+export const painLine = 'Agents find and close marketing deals autonomously.'
+export const laneLine = 'Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.'
 export const peaceLine = 'Nothing goes live until you say yes. Test mode, no money moves.'
-export const shortLine = 'Your agent finds a sponsor for your post and shows it as a native card.'
+export const shortLine = 'Agents find and close marketing deals inside approval rules you control.'
 export const heroH1 = painLine
 export const heroSupport = laneLine
-export const agentBlockHeading = 'For people who already use an agent'
+export const agentBlockHeading = 'Connect Allagio'
 export const testedClientsLine = 'Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.'
 export const testedClientsLink = 'Claude Code and the Cursor CLI'
 export const testedClientsHref = '/docs/mcp.md'

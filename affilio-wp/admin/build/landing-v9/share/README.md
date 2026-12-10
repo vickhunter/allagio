@@ -2,7 +2,7 @@
 
 Printed and chat cards for two campaign tags. Each card carries the same lines:
 
-I post every day and nobody pays me for it. I don't have a week to chase sponsors.
+Agents find and close marketing deals autonomously.
 
 Nothing goes live until you say yes. Test mode, no money moves.
 

@@ -1,12 +1,12 @@
-Allagio · I post every day and nobody pays me for it. I don't have a week to chase sponsors.
+Allagio · Agents find and close marketing deals autonomously.
 
-An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card.
+Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.
 
-I post every day and nobody pays me for it. I don't have a week to chase sponsors.
+Agents find and close marketing deals autonomously.
 
 Nothing goes live until you say yes. Test mode, no money moves.
 
-For people who already use an agent
+Connect Allagio
 
 Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.
 

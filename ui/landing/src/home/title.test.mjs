@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { heroSupport } from './hero-copy.mjs'
 
 const landing = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const title = 'Allagio · I post every day and nobody pays me for it. I don\'t have a week to chase sponsors.'
+const title = 'Allagio · Agents find and close marketing deals autonomously.'
 
 test('home title and description name the marketing-deals implementation and ORP foundation', () => {
   const html = readFileSync(resolve(landing, 'index.html'), 'utf8')
