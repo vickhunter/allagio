@@ -174,10 +174,12 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       await claudeItem.waitFor()
       await claudeItem.click()
       await page.getByRole('status').filter({ hasText: 'Copied Claude Code setup' }).waitFor()
-      const expectedSetup = `1. Create a 24-hour agent token.
+      const expectedSetup = `Allagio MCP setup for ${claude.label}
+
+1. Run this in your terminal to create a 24-hour agent token:
 ${localTokenSnippet}
 
-2. Add the server to your MCP client.
+2. Add the server to ${claude.label} with this step:
 ${localInstallSnippet}
 
 ${tokenNote}`

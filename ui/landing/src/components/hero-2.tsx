@@ -155,10 +155,12 @@ export function Hero({ source }: { source: string }) {
                 <Dropdown.Menu aria-label="Choose an MCP client" onAction={(key) => {
                   const install = installs.find((item) => item.id === String(key))
                   if (install) {
-                    const setup = `1. Create a 24-hour agent token.
+                    const setup = `Allagio MCP setup for ${install.label}
+
+1. Run this in your terminal to create a 24-hour agent token:
 ${tokenSnippet}
 
-2. Add the server to your MCP client.
+2. Add the server to ${install.label} with this step:
 ${install.snippet}
 
 ${tokenNote}`
@@ -169,7 +171,7 @@ ${tokenNote}`
                     <Dropdown.Item key={install.id} id={install.id} textValue={install.label}>
                       <div className="flex min-w-56 flex-col py-0.5">
                         <Label>{install.label}</Label>
-                        <Description>Copy the two-step setup</Description>
+                        <Description>{install.id === 'claude' ? 'Copy terminal instructions' : 'Copy terminal and config instructions'}</Description>
                       </div>
                     </Dropdown.Item>
                   ))}
