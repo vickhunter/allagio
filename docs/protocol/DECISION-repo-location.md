@@ -1,21 +1,20 @@
 # Where the ORP spec lives
 
-Decision, 7 December 2026. The spec stays in `docs/protocol/` inside [vickhunter/allagio](https://github.com/vickhunter/allagio) through launch. No new public repository before Tuesday 15 December 2026. This note does not create a repository.
+Decision, 10 December 2026. The Open Rails Protocol is extracted from [vickhunter/allagio](https://github.com/vickhunter/allagio) into [vickhunter/orp](https://github.com/vickhunter/orp) so the protocol and the first implementation can evolve independently.
 
-## Extract trigger
+This supersedes the 7 December 2026 decision to keep the spec inside Allagio until launch and until a second independent host existed. The owner explicitly changed the direction: ORP is the neutral protocol repository; Allagio is the first implementation focused on agent-to-agent marketing deals.
 
-Move the spec out only when a second independent host implements ORP. Allagio's own API is the first host and does not count. If that second host exists before 15 December 2026, record it and still wait. The move does not happen before that date, and it does not happen after that date until the second host exists.
+## Compatibility plan
 
-## Redirect plan for the extract day
+Extracting the repository must not break existing implementers. Schema `$id` values and already published `https://allagio.dev/orp/...` document URLs remain stable during the transition. The independent protocol website at <https://orp.dailystarapp.workers.dev> is the human-facing documentation home first; any machine-facing schema `$id` migration needs a versioned compatibility window and redirects.
 
-The repository name below is a placeholder. It is not created by this decision.
+## Migration order
 
-| Item | Plan |
-|---|---|
-| New repo | `vickhunter/orp` |
-| What moves | The contents of `docs/protocol/`: the spec, schemas, examples, reference host, conformance suite, license, notice, this decision, `GOVERNANCE.md`, and `SECURITY.md` |
-| What stays | The Go API, the WordPress plugin, the landing site, and the CLI remain in `vickhunter/allagio` |
-| Old git paths | `docs/protocol/` in `vickhunter/allagio` becomes a short README that names the new repository and the same relative paths. GitHub does not redirect a file URL from one repository to another |
-| Spec URL | `https://allagio.dev/orp/spec` and `https://allagio.dev/orp/schemas/` stay the spec URLs. The host serves them. Schema `$id` values stay on `https://allagio.dev/orp/schemas/` |
-| Issues | Protocol issues can be transferred to the new repository with GitHub's issue transfer. Until that transfer, they stay on `vickhunter/allagio` |
-| Pull requests | GitHub cannot transfer pull requests. Open protocol pull requests finish on `vickhunter/allagio`, or they are opened again on the new repository. This decision does not move any of them |
+1. Create the independent ORP repository with the protocol history and tooling.
+2. Keep Allagio's bundled copy temporarily so its served documents and tests do not break.
+3. Build and deploy the independent protocol documentation site.
+4. Change Allagio links to point to the protocol site for human documentation while preserving legacy document and schema URLs.
+5. Consume the ORP repository as a versioned package or submodule in Allagio, then remove the duplicated canonical copy.
+6. Consider schema `$id` migration only after the independent site is stable and redirects are in place.
+
+Steps 1–4 are complete. This directory is now a temporary compatibility copy, not the canonical protocol home.

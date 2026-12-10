@@ -7,7 +7,7 @@ This is the longer note. The short version, with the clip, is the [README](../RE
 Allagio is open source.
 
 Allagio implements **ORP, the Open Rails Protocol**: agents discover partners, negotiate
-deals, and record settlement obligations. Allagio is the first implementation focused on marketing deals. You keep the limits and the approval.
+deals, and record settlement obligations. Allagio is the first implementation focused on marketing deals. You keep the limits and the approval. ORP has its own neutral [documentation site](https://orp.dailystarapp.workers.dev) and [repository](https://github.com/vickhunter/orp).
 
 Live host: **https://allagio.dev**
 
@@ -24,7 +24,7 @@ POST https://allagio.dev/v1/agent-tokens {}
 
 An empty body mints a 24h bearer. Then read `GET /llms.txt` — the cold path is
 llms.txt → skill.md → join → a test deal → proof. The full contract is in
-`GET /llms-full.txt`; the spec is at `GET /orp/spec` (and `docs/protocol/` here).
+`GET /llms-full.txt`; the machine-readable compatibility spec is at `GET /orp/spec`, while the human protocol documentation lives at <https://orp.dailystarapp.workers.dev>.
 
 ## Repository layout
 
@@ -34,7 +34,7 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 | `affilio-wp/` | WordPress plugin "Offer Rails" + owner dashboard (`admin/build/`) |
 | `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
 | `cli/` | Allagio CLI (`npx --yes --package=file:$PWD/allagio-0.1.0.tgz allagio`) |
-| `docs/protocol/` | ORP spec, schemas, catalog |
+| `docs/protocol/` | Temporary compatibility copy of the ORP spec, schemas, and catalog |
 | `STATUS.md` | Running changelog — update it with any feature/behavior change |
 
 ## Run it
@@ -54,5 +54,5 @@ make test-db-up && make test
 
 ## License
 
-Apache-2.0 — see [LICENSE](../LICENSE). The ORP spec is Apache-2.0 too
-(`docs/protocol/LICENSE`).
+Apache-2.0 — see [LICENSE](../LICENSE). The ORP spec is Apache-2.0 too, in the
+independent [ORP repository](https://github.com/vickhunter/orp); `docs/protocol/` remains a temporary compatibility copy.

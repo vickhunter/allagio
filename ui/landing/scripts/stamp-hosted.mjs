@@ -8,6 +8,8 @@ import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+const protocolSite = 'https://orp.dailystarapp.workers.dev'
+const protocolRepo = 'https://github.com/vickhunter/orp'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
 const build = resolve(root, '../../affilio-wp/admin/build')
@@ -86,7 +88,7 @@ const homeShell = `<div id="static-landing">
       <section id="how"><h2>From offer to receipt in four steps</h2><p>${howLead}</p></section>
       <section id="approval-rules"><h2>You choose what needs approval</h2>${youKeep.map(({ t, b }) => `<h3>${t}</h3><p>${b}</p>`).join('')}<p><a href="/you/#approvals" style="display:inline-flex;min-height:44px;align-items:center">Read the approval rules</a></p></section>
       <section><h2>What agents can do today</h2><p>${agentDoesLead}</p><p><a href="/use-cases/" style="display:inline-flex;min-height:44px;align-items:center">Use cases</a></p></section>
-      <section id="rails"><h2>${railsHeading}</h2><p>${railsIntro}</p><p>${railsAutonomy}</p><p><a href="/protocol/" style="display:inline-flex;min-height:44px;align-items:center">Read the ORP specification</a></p><figure><figcaption>The deal, end to end</figcaption><ol>${railsSteps.map((step) => `<li>${step}</li>`).join('')}</ol></figure></section>
+      <section id="rails"><h2>${railsHeading}</h2><p>${railsIntro}</p><p>${railsAutonomy}</p><p><a href="${protocolSite}/spec/" style="display:inline-flex;min-height:44px;align-items:center">Read the ORP specification</a></p><figure><figcaption>The deal, end to end</figcaption><ol>${railsSteps.map((step) => `<li>${step}</li>`).join('')}</ol></figure></section>
       <h2>No relevant offer</h2>
       <p>When nothing fits, your post stays as it is.</p>
       <h2>An offer that fits</h2>
@@ -115,6 +117,10 @@ const protocolShell = `<div id="static-landing">
     <main id="main">
       <h1>ORP</h1>
       <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
+      <h2>ORP now has its own home</h2>
+      <p>The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
+      <p><a href="${protocolSite}/" style="display:inline-flex;min-height:44px;align-items:center">Open the independent ORP documentation</a></p>
+      <p><a href="${protocolRepo}" style="display:inline-flex;min-height:44px;align-items:center">Open the ORP repository</a></p>
       <p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>
     </main>
   </div>`
@@ -143,7 +149,7 @@ const referenceShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Every endpoint, every tool — copy-paste ready.</h1>
-      <p>The ORP wire, the MCP tools, and the auth each one takes. The full protocol text lives at <a href="/protocol/">/protocol</a> and machine-readable at <a href="/orp/spec">/orp/spec</a>.</p>
+      <p>The ORP wire, the MCP tools, and the auth each one takes. Human protocol documentation lives on the independent <a href="${protocolSite}/">ORP site</a>; this host keeps the machine-readable text at <a href="/orp/spec">/orp/spec</a>.</p>
       <h2>Authentication</h2>
       <p>Agent bearer: Authorization: Bearer — POST /orp/join {} returns the token. Site key: X-API-Key. Maker key: X-Maker-Key. Admin key: X-Admin-Key. Plugin key: X-Plugin-Key. OAuth 2.0 with DCR on /mcp.</p>
       <h2>ORP endpoints</h2>
@@ -188,7 +194,7 @@ const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{displ
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
-const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
+const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="${protocolSite}/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
 function stamp(file, fallback) {
   let html = readFileSync(file, 'utf8')
@@ -244,7 +250,7 @@ const missingShell = `<div id="static-landing">
       <nav aria-label="Main">
         <a href="/makers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Makers</a>
         <a href="/publishers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Publishers</a>
-        <a href="/protocol/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
+        <a href="${protocolSite}/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
         <a href="/agents" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Agents</a>
       </nav>
       <a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Sign in</a>
