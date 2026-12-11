@@ -124,8 +124,8 @@ func TestCatalogExpansionParses(t *testing.T) {
 	if len(rejected) != 0 {
 		t.Fatalf("expansion rejected %#v", rejected[:min(3, len(rejected))])
 	}
-	if len(programs) != 273 {
-		t.Fatalf("expansion has %d rows, want 273", len(programs))
+	if len(programs) != 274 {
+		t.Fatalf("expansion has %d rows, want 274", len(programs))
 	}
 	var reclaim Program
 	for _, p := range programs {
