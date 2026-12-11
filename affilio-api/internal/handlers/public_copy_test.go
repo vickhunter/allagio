@@ -121,11 +121,13 @@ var publicCopyIgnoredExt = map[string]bool{
 	".dockerignore": true,
 }
 
-// publicCopyIgnoredNames are extensionless build files. Any other
-// extensionless name is unknown.
+// publicCopyIgnoredNames are extensionless build files, plus the coverage
+// profile ci-test writes in this tree while the scan is running. Any other
+// name, including another .out file, is unknown.
 var publicCopyIgnoredNames = map[string]bool{
-	"Dockerfile": true,
-	"Makefile":   true,
+	"Dockerfile":   true,
+	"Makefile":     true,
+	"coverage.out": true,
 }
 
 const (
@@ -213,13 +215,26 @@ func TestPublicCopyUnknownExtensionFails(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(`{"ok":true}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "coverage.out"), []byte("mode: atomic"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "notes.out"), []byte("ads"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var hits, unknown []string
 	walkPublicCopy(t, dir, &hits, &unknown)
 	if len(hits) != 0 {
 		t.Fatalf("hits = %v", hits)
 	}
-	if len(unknown) != 1 || !strings.HasSuffix(unknown[0], "note.page") {
-		t.Fatalf("unknown = %v, want note.page only", unknown)
+	if len(unknown) != 2 {
+		t.Fatalf("unknown = %v, want note.page and notes.out", unknown)
+	}
+	got := map[string]bool{}
+	for _, path := range unknown {
+		got[filepath.Base(path)] = true
+	}
+	if !got["note.page"] || !got["notes.out"] || got["coverage.out"] {
+		t.Fatalf("unknown = %v, want note.page and notes.out", unknown)
 	}
 	if publicCopyKind("excerpt.txt") != publicCopyScan {
 		t.Fatal("excerpt txt must be scanned")
