@@ -42,13 +42,14 @@ type MarketplaceOffer struct {
 	LastChecked        *time.Time
 	ApplyURL           string
 	PlacementScope     string
+	Category           string
 }
 
 func (d *DB) ListMarketplaceOffers(ctx context.Context, siteID string) ([]MarketplaceOffer, error) {
-	return d.SearchMarketplaceOffers(ctx, siteID, "", "")
+	return d.SearchMarketplaceOffers(ctx, siteID, "", "", "")
 }
 
-func (d *DB) SearchMarketplaceOffers(ctx context.Context, siteID, query, trust string) ([]MarketplaceOffer, error) {
+func (d *DB) SearchMarketplaceOffers(ctx context.Context, siteID, query, trust, category string) ([]MarketplaceOffer, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_category,''),
        COALESCE(p.keywords,'{}'), COALESCE(p.tags,'{}'),
@@ -56,12 +57,13 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        o.cookie_duration_days, o.refund_window_days, COALESCE(o.terms,''),
        o.program_id, c.tracking_code, c.status,
        o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
-       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,'')
+       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,'')
 FROM offers o
 JOIN products p ON p.id = o.product_id
 LEFT JOIN campaigns c ON c.offer_id = o.id AND c.site_id = $1
 WHERE o.status='listed'
   AND ($2 = '' OR o.listing_trust = $2)
+  AND ($4 = '' OR o.category = $4)
   AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
        OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
@@ -69,7 +71,7 @@ WHERE o.status='listed'
        OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
 ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
          o.last_checked DESC NULLS LAST,
-         o.created_at DESC`, siteID, trust, likePattern(query))
+         o.created_at DESC`, siteID, trust, likePattern(query), category)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +84,7 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
 			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
 			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
 			&m.ProgramID, &m.TrackingCode, &m.CampaignStatus,
-			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope); err != nil {
+			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -102,10 +104,10 @@ type PublicOfferCursor struct {
 // ListPublicOffers returns the listed offers for the public feed: the same
 // offer terms a publisher sees, minus site-scoped fields (ranking, tracking).
 func (d *DB) ListPublicOffers(ctx context.Context, limit int) ([]MarketplaceOffer, error) {
-	return d.SearchPublicOffers(ctx, limit, "", "", nil)
+	return d.SearchPublicOffers(ctx, limit, "", "", "", nil)
 }
 
-func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust string, after *PublicOfferCursor) ([]MarketplaceOffer, error) {
+func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust, category string, after *PublicOfferCursor) ([]MarketplaceOffer, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -129,11 +131,12 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        o.cookie_duration_days, o.refund_window_days, COALESCE(o.terms,''),
        o.program_id,
        o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
-       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,'')
+       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,'')
 FROM offers o
 JOIN products p ON p.id = o.product_id
 WHERE o.status='listed'
   AND ($2 = '' OR o.listing_trust = $2)
+  AND ($8 = '' OR o.category = $8)
   AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
        OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
@@ -156,7 +159,7 @@ WHERE o.status='listed'
 ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
          o.last_checked DESC NULLS LAST,
          o.id ASC
-LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id)
+LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +172,7 @@ LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id)
 			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
 			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
 			&m.ProgramID,
-			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope); err != nil {
+			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

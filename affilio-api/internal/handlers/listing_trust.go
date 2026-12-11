@@ -6,9 +6,22 @@ import (
 	"strings"
 	"time"
 
+	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
 	"github.com/gin-gonic/gin"
 )
+
+func categoryFilter(c *gin.Context) (string, bool) {
+	slug := strings.TrimSpace(c.Query("category"))
+	if slug == "" || catalogtax.Known(slug) {
+		return slug, true
+	}
+	c.JSON(http.StatusBadRequest, gin.H{
+		"code":  "category_unknown",
+		"error": "category must be a taxonomy slug",
+	})
+	return "", false
+}
 
 func listingTrustFilter(c *gin.Context) (string, bool) {
 	trust := strings.TrimSpace(c.Query("trust"))
@@ -33,6 +46,11 @@ const (
 func listingFields(offer database.MarketplaceOffer) gin.H {
 	card := listingCard(offer.ListingTrust, offer.SourceURL, offer.CommissionText, offer.CommissionSource, offer.ApplyURL, offer.LastChecked)
 	card["apply_url"] = publicApplyURL(offer.ApplyURL)
+	if offer.Category == "" {
+		card["category"] = nil
+	} else {
+		card["category"] = offer.Category
+	}
 	return card
 }
 
