@@ -2,7 +2,10 @@
 // The default is a dry-run. -write stores rows. The key is the program id, so
 // a second write creates nothing new. -coverage prints quoted and total
 // counts per category and listing_trust counts, plus unmapped export rows.
-// It exits non-zero when a category has fewer than 15 quoted or 20 total.
+// With -file, those counts are the catalog the import would leave, including
+// a dry run that stores nothing. Without -file, -coverage reads what is
+// already stored. It exits non-zero when a category has fewer than 15 quoted
+// or 20 total.
 package main
 
 import (
@@ -10,8 +13,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/seedcatalog"
@@ -50,7 +51,7 @@ func main() {
 		}
 		resolvedMap := *mapPath
 		if resolvedMap == "" {
-			resolvedMap = findCatalog("category-map.json", *catalogDir)
+			resolvedMap = seedcatalog.FindCatalogFile("category-map.json", *catalogDir)
 		}
 		if resolvedMap == "" {
 			fmt.Fprintln(os.Stderr, "seed-catalog: category map not found")
@@ -63,7 +64,7 @@ func main() {
 		}
 		resolvedWhy := *whyPath
 		if resolvedWhy == "" {
-			resolvedWhy = findCatalog("export-why.json", *catalogDir)
+			resolvedWhy = seedcatalog.FindCatalogFile("export-why.json", *catalogDir)
 		}
 		if resolvedWhy == "" {
 			fmt.Fprintln(os.Stderr, "seed-catalog: export why not found")
@@ -74,28 +75,38 @@ func main() {
 			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
 			os.Exit(1)
 		}
-		seedcatalog.AttachExportWhy(programs, why)
 		resolvedExpansion := *expansionPath
 		if resolvedExpansion == "" {
-			resolvedExpansion = findCatalog("expansion.jsonl", *catalogDir)
+			resolvedExpansion = seedcatalog.FindCatalogFile("expansion.jsonl", *catalogDir)
 		}
 		expansion, rejected, err := seedcatalog.ParseExpansionFile(resolvedExpansion)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
 			os.Exit(1)
 		}
-		report, err := seedcatalog.ApplySources(ctx, db, programs, expansion, categories, *write)
+		report, planned, err := seedcatalog.Import(ctx, db, seedcatalog.ImportRequest{
+			Export:     programs,
+			Expansion:  expansion,
+			Rejected:   rejected,
+			Categories: categories,
+			Why:        why,
+		}, *write)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
 			os.Exit(1)
-		}
-		for _, action := range rejected {
-			fmt.Printf("%s %s %s\n", action.Kind, action.ID, action.Detail)
 		}
 		fmt.Print(report.Text(*write))
 		if len(rejected) > 0 {
 			os.Exit(1)
 		}
+		if *coverage {
+			fmt.Print(planned.Text())
+			if err := planned.Gate(); err != nil {
+				fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
+				os.Exit(1)
+			}
+		}
+		return
 	}
 	if *coverage {
 		text, err := seedcatalog.CoverageText(ctx, db)
@@ -106,58 +117,5 @@ func main() {
 			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
 			os.Exit(1)
 		}
-	}
-}
-
-// findCatalog locates catalog/<name>. An explicit directory wins. Otherwise
-// the search walks from the working directory up to the filesystem root, then
-// from the binary's directory, and returns the first catalog/<name> that exists.
-func findCatalog(name, catalogDir string) string {
-	if dir := strings.TrimSpace(catalogDir); dir != "" {
-		path := filepath.Join(dir, name)
-		if _, err := os.Stat(path); err == nil {
-			return path
-		}
-		return ""
-	}
-	return findCatalogIn(catalogSearchRoots(), name)
-}
-
-func catalogSearchRoots() []string {
-	var roots []string
-	if wd, err := os.Getwd(); err == nil {
-		roots = append(roots, parentDirs(wd)...)
-	}
-	if exe, err := os.Executable(); err == nil {
-		roots = append(roots, parentDirs(filepath.Dir(exe))...)
-	}
-	return roots
-}
-
-func findCatalogIn(roots []string, name string) string {
-	seen := map[string]struct{}{}
-	for _, dir := range roots {
-		if _, ok := seen[dir]; ok {
-			continue
-		}
-		seen[dir] = struct{}{}
-		path := filepath.Join(dir, "catalog", name)
-		if _, err := os.Stat(path); err == nil {
-			return path
-		}
-	}
-	return ""
-}
-
-func parentDirs(start string) []string {
-	var out []string
-	dir := filepath.Clean(start)
-	for {
-		out = append(out, dir)
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return out
-		}
-		dir = parent
 	}
 }

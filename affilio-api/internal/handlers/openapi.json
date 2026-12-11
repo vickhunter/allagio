@@ -52,6 +52,111 @@
     }
   ],
   "paths": {
+    "/admin/v1/catalog/import": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Import the tracked catalog. Dry-run unless dry_run=false",
+        "description": "Reads a JSON document with programs (the export rows seed-catalog -file reads) and expansion (the expansion.jsonl rows). Both keys are required. An empty document, a missing key, JSONL, or any other shape is 400 and stores nothing. The handler calls seedcatalog.Import, the same function as seed-catalog, so expansion validation, referral-parameter rejection, host dedupe, and category slugs apply. The route is not mounted when ALLAGIO_ADMIN_TOKEN is unset, so the server answers 404. The bearer is that env value. It is not an agent token and not X-Admin-Key. dry_run defaults to true and writes no offer rows. dry_run=false stores rows. A second identical write creates nothing new. The response includes the coverage report and coverage_ok, using the same gate as seed-catalog -coverage (15 quoted and 20 total per category). On a dry run, coverage_ok is the catalog the import would leave, not the rows already stored, and no offer row is written. Each authenticated call writes one catalog_import_audits row.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "description": "true plans the import and writes no offer rows. false stores rows."
+          }
+        ],
+        "security": [
+          {
+            "catalogAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "programs",
+                  "expansion"
+                ],
+                "properties": {
+                  "programs": {
+                    "type": "array",
+                    "description": "Export rows, the programs array seed-catalog -file reads.",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "expansion": {
+                    "type": "array",
+                    "description": "Expansion rows, the same objects as catalog/expansion.jsonl.",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Counts from seedcatalog.Import. created is the number of new offer rows this call would store, or did store. coverage_ok is the seed-catalog coverage gate on the catalog after this import. A dry run reports that planned catalog and stores no offer rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "created": {
+                      "type": "integer"
+                    },
+                    "updated": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    },
+                    "rejected": {
+                      "type": "integer"
+                    },
+                    "coverage_ok": {
+                      "type": "boolean",
+                      "description": "False when any taxonomy category has fewer than 15 quoted or 20 total listed offers."
+                    },
+                    "coverage": {
+                      "type": "object",
+                      "description": "Quoted and total counts per taxonomy slug, plus offers with no category, trust counts, and unmapped ids."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer"
+          },
+          "400": {
+            "description": "dry_run is not true or false, or the body is empty, missing programs or expansion, or not that JSON document"
+          },
+          "404": {
+            "description": "ALLAGIO_ADMIN_TOKEN is unset, so this route is not mounted"
+          },
+          "413": {
+            "description": "Body is over the cap"
+          }
+        }
+      }
+    },
     "/.well-known/mcp/server-card.json": {
       "get": {
         "tags": [
@@ -7327,6 +7432,11 @@
         "in": "header",
         "name": "X-Admin-Key",
         "description": "Operator-held env secret"
+      },
+      "catalogAdmin": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Catalog import bearer from ALLAGIO_ADMIN_TOKEN. Not an agent token and not X-Admin-Key. The route is absent when the variable is unset."
       },
       "pluginKey": {
         "type": "apiKey",
