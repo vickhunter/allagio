@@ -58,7 +58,7 @@
           "Catalog"
         ],
         "summary": "Import the tracked catalog. Dry-run unless dry_run=false",
-        "description": "Reads the same programs document as seed-catalog -file and calls the same parser and Apply. The route is not mounted when ALLAGIO_ADMIN_TOKEN is unset, so the server answers 404. The bearer is that env value. It is not an agent token and not X-Admin-Key. dry_run defaults to true and writes no offer rows. dry_run=false stores rows. A second identical write creates nothing new. Each authenticated call writes one catalog_import_audits row.",
+        "description": "Reads a JSON document with programs (the export rows seed-catalog -file reads) and expansion (the expansion.jsonl rows). Both keys are required. An empty document, a missing key, JSONL, or any other shape is 400 and stores nothing. The handler calls seedcatalog.Import, the same function as seed-catalog, so expansion validation, referral-parameter rejection, host dedupe, and category slugs apply. The route is not mounted when ALLAGIO_ADMIN_TOKEN is unset, so the server answers 404. The bearer is that env value. It is not an agent token and not X-Admin-Key. dry_run defaults to true and writes no offer rows. dry_run=false stores rows. A second identical write creates nothing new. The response includes the coverage report and coverage_ok, using the same gate as seed-catalog -coverage (15 quoted and 20 total per category). Each authenticated call writes one catalog_import_audits row.",
         "parameters": [
           {
             "name": "dry_run",
@@ -82,9 +82,21 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "programs",
+                  "expansion"
+                ],
                 "properties": {
                   "programs": {
                     "type": "array",
+                    "description": "Export rows, the programs array seed-catalog -file reads.",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "expansion": {
+                    "type": "array",
+                    "description": "Expansion rows, the same objects as catalog/expansion.jsonl.",
                     "items": {
                       "type": "object"
                     }
@@ -96,7 +108,7 @@
         },
         "responses": {
           "200": {
-            "description": "Counts from seedcatalog.Apply. created is the number of new offer rows this call would store, or did store.",
+            "description": "Counts from seedcatalog.Import. created is the number of new offer rows this call would store, or did store. coverage_ok uses the seed-catalog coverage gate.",
             "content": {
               "application/json": {
                 "schema": {
@@ -116,6 +128,14 @@
                     },
                     "rejected": {
                       "type": "integer"
+                    },
+                    "coverage_ok": {
+                      "type": "boolean",
+                      "description": "False when any taxonomy category has fewer than 15 quoted or 20 total listed offers."
+                    },
+                    "coverage": {
+                      "type": "object",
+                      "description": "Quoted and total counts per taxonomy slug, plus offers with no category, trust counts, and unmapped ids."
                     }
                   }
                 }
@@ -124,6 +144,9 @@
           },
           "401": {
             "description": "Missing or wrong bearer"
+          },
+          "400": {
+            "description": "dry_run is not true or false, or the body is empty, missing programs or expansion, or not that JSON document"
           },
           "404": {
             "description": "ALLAGIO_ADMIN_TOKEN is unset, so this route is not mounted"

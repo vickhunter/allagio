@@ -139,12 +139,68 @@ func CoverageGate(quoted, total map[string]int) error {
 	return fmt.Errorf("%w: %s", ErrCoverageShort, strings.Join(problems, ", "))
 }
 
-// CoverageText counts listed offers per taxonomy slug and per listing_trust.
-// Every taxonomy slug is printed, including zeros, with quoted and total.
-// Rows with no category are "(none)". A category under 15 quoted or 20 total
-// returns ErrCoverageShort after the text, so the command can print the
-// report and exit non-zero.
-func CoverageText(ctx context.Context, db *database.DB) (string, error) {
+// CategoryCoverage is quoted and total listed offers for one taxonomy slug.
+type CategoryCoverage struct {
+	Slug   string `json:"slug"`
+	Quoted int    `json:"quoted"`
+	Total  int    `json:"total"`
+}
+
+// CoverageReport is the same count seed-catalog -coverage prints.
+// Categories lists every taxonomy slug, including zeros. None is offers
+// with no category. OK is false when any slug is under 15 quoted or 20 total.
+type CoverageReport struct {
+	Categories []CategoryCoverage `json:"categories"`
+	None       CoverageCounts     `json:"none"`
+	Trust      map[string]int     `json:"trust"`
+	Unmapped   []string           `json:"unmapped"`
+	Offers     int                `json:"offers"`
+}
+
+// OK reports the -coverage gate: every taxonomy slug has at least 15 quoted
+// commission texts and 20 listed offers.
+func (r CoverageReport) OK() bool {
+	quoted := map[string]int{}
+	total := map[string]int{}
+	for _, row := range r.Categories {
+		quoted[row.Slug] = row.Quoted
+		total[row.Slug] = row.Total
+	}
+	return CoverageGate(quoted, total) == nil
+}
+
+// Text is the seed-catalog -coverage printout.
+func (r CoverageReport) Text() string {
+	var b strings.Builder
+	b.WriteString("coverage\n")
+	for _, row := range r.Categories {
+		fmt.Fprintf(&b, "category %s quoted=%d total=%d\n", row.Slug, row.Quoted, row.Total)
+	}
+	fmt.Fprintf(&b, "category (none) quoted=%d total=%d\n", r.None.Quoted, r.None.Total)
+	for _, trust := range []string{TrustVerified, TrustJoined, TrustUnverified} {
+		fmt.Fprintf(&b, "trust %s=%d\n", trust, r.Trust[trust])
+	}
+	var extra []string
+	for trust := range r.Trust {
+		if trust != TrustVerified && trust != TrustJoined && trust != TrustUnverified {
+			extra = append(extra, trust)
+		}
+	}
+	sort.Strings(extra)
+	for _, trust := range extra {
+		fmt.Fprintf(&b, "trust %s=%d\n", trust, r.Trust[trust])
+	}
+	for _, id := range r.Unmapped {
+		fmt.Fprintf(&b, "unmapped %s\n", id)
+	}
+	fmt.Fprintf(&b, "offers=%d\n", r.Offers)
+	return b.String()
+}
+
+// Coverage counts listed offers per taxonomy slug and per listing_trust.
+// Every taxonomy slug is included, including zeros. Rows with no category
+// are None.
+func Coverage(ctx context.Context, db *database.DB) (CoverageReport, error) {
 	rows, err := db.Pool.Query(ctx, `
 SELECT COALESCE(category, ''), listing_trust,
        COUNT(*) FILTER (
@@ -156,7 +212,7 @@ FROM offers
 WHERE status = 'listed'
 GROUP BY 1, 2`)
 	if err != nil {
-		return "", err
+		return CoverageReport{}, err
 	}
 	defer rows.Close()
 	byCategory := map[string]int{}
@@ -170,59 +226,70 @@ GROUP BY 1, 2`)
 		var category, trust string
 		var quoted, n int
 		if err := rows.Scan(&category, &trust, &quoted, &n); err != nil {
-			return "", err
+			return CoverageReport{}, err
 		}
 		byCategory[category] += n
 		quotedByCategory[category] += quoted
 		byTrust[trust] += n
 	}
 	if err := rows.Err(); err != nil {
-		return "", err
+		return CoverageReport{}, err
 	}
-	var b strings.Builder
-	b.WriteString("coverage\n")
-	offers := 0
+	report := CoverageReport{
+		Trust:    byTrust,
+		None:     CoverageCounts{Quoted: quotedByCategory[""], Total: byCategory[""]},
+		Unmapped: []string{},
+	}
 	for _, slug := range catalogtax.Slugs() {
-		fmt.Fprintf(&b, "category %s quoted=%d total=%d\n", slug, quotedByCategory[slug], byCategory[slug])
-		offers += byCategory[slug]
+		report.Categories = append(report.Categories, CategoryCoverage{
+			Slug:   slug,
+			Quoted: quotedByCategory[slug],
+			Total:  byCategory[slug],
+		})
+		report.Offers += byCategory[slug]
 	}
-	fmt.Fprintf(&b, "category (none) quoted=%d total=%d\n", quotedByCategory[""], byCategory[""])
-	offers += byCategory[""]
-	for _, trust := range []string{TrustVerified, TrustJoined, TrustUnverified} {
-		fmt.Fprintf(&b, "trust %s=%d\n", trust, byTrust[trust])
-	}
-	var extra []string
-	for trust := range byTrust {
-		if trust != TrustVerified && trust != TrustJoined && trust != TrustUnverified {
-			extra = append(extra, trust)
-		}
-	}
-	sort.Strings(extra)
-	for _, trust := range extra {
-		fmt.Fprintf(&b, "trust %s=%d\n", trust, byTrust[trust])
-	}
+	report.Offers += byCategory[""]
 	unmapped, err := db.Pool.Query(ctx, `
 SELECT COALESCE(NULLIF(seed_program_id, ''), id::text)
 FROM offers
 WHERE status = 'listed' AND category IS NULL
 ORDER BY 1`)
 	if err != nil {
-		return "", err
+		return CoverageReport{}, err
 	}
 	defer unmapped.Close()
 	for unmapped.Next() {
 		var id string
 		if err := unmapped.Scan(&id); err != nil {
-			return "", err
+			return CoverageReport{}, err
 		}
-		fmt.Fprintf(&b, "unmapped %s\n", id)
+		report.Unmapped = append(report.Unmapped, id)
 	}
 	if err := unmapped.Err(); err != nil {
+		return CoverageReport{}, err
+	}
+	return report, nil
+}
+
+// CoverageText counts listed offers per taxonomy slug and per listing_trust.
+// Every taxonomy slug is printed, including zeros, with quoted and total.
+// Rows with no category are "(none)". A category under 15 quoted or 20 total
+// returns ErrCoverageShort after the text, so the command can print the
+// report and exit non-zero.
+func CoverageText(ctx context.Context, db *database.DB) (string, error) {
+	report, err := Coverage(ctx, db)
+	if err != nil {
 		return "", err
 	}
-	fmt.Fprintf(&b, "offers=%d\n", offers)
-	if err := CoverageGate(quotedByCategory, byCategory); err != nil {
-		return b.String(), err
+	text := report.Text()
+	quoted := map[string]int{}
+	total := map[string]int{}
+	for _, row := range report.Categories {
+		quoted[row.Slug] = row.Quoted
+		total[row.Slug] = row.Total
 	}
-	return b.String(), nil
+	if err := CoverageGate(quoted, total); err != nil {
+		return text, err
+	}
+	return text, nil
 }

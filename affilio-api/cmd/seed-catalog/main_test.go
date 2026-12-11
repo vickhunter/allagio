@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"affilio-api/internal/seedcatalog"
 )
 
 func TestFindCatalogWalksParentsAndHonorsFlag(t *testing.T) {
@@ -20,7 +22,7 @@ func TestFindCatalogWalksParentsAndHonorsFlag(t *testing.T) {
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	got := findCatalogIn(parentDirs(nested), name)
+	got := seedcatalog.FindCatalogIn(seedcatalog.ParentDirs(nested), name)
 	if got != filepath.Join(catalog, name) {
 		t.Fatalf("walked to %q", got)
 	}
@@ -28,10 +30,10 @@ func TestFindCatalogWalksParentsAndHonorsFlag(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(flagDir, "expansion.jsonl"), []byte(""), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := findCatalog("expansion.jsonl", flagDir); got != filepath.Join(flagDir, "expansion.jsonl") {
+	if got := seedcatalog.FindCatalogFile("expansion.jsonl", flagDir); got != filepath.Join(flagDir, "expansion.jsonl") {
 		t.Fatalf("flag dir %q", got)
 	}
-	if got := findCatalog("missing.json", flagDir); got != "" {
+	if got := seedcatalog.FindCatalogFile("missing.json", flagDir); got != "" {
 		t.Fatalf("missing file returned %q", got)
 	}
 }

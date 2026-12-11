@@ -34,6 +34,7 @@ COPY --from=build /bin/affilio /bin/affilio
 COPY --from=releases /release /app/downloads
 COPY affilio-wp/admin/build/workspace.html affilio-wp/admin/build/home.html affilio-wp/admin/build/makers.html affilio-wp/admin/build/publishers.html affilio-wp/admin/build/publishers-setup.html affilio-wp/admin/build/protocol.html affilio-wp/admin/build/you.html affilio-wp/admin/build/use-cases.html affilio-wp/admin/build/marketplace.html affilio-wp/admin/build/workspace.css affilio-wp/admin/build/workspace.js affilio-wp/admin/build/setup-controls.js affilio-wp/admin/build/landing.css affilio-wp/admin/build/landing.js affilio-wp/admin/build/landing-scene.bundle.js affilio-wp/admin/build/landing-scene.bundle.js.LEGAL.txt affilio-wp/admin/build/THIRD_PARTY_NOTICES.md /app/assets/
 COPY affilio-wp/admin/build/landing-v9 /app/assets/landing-v9
+COPY catalog/category-map.json catalog/export-why.json /app/catalog/
 RUN groupadd -r app && useradd -r -g app -u 10001 app \
  && mkdir -p /tmp && chmod 1777 /tmp
 LABEL org.opencontainers.image.title="Allagio" \
@@ -41,7 +42,7 @@ LABEL org.opencontainers.image.title="Allagio" \
       org.opencontainers.image.source="https://github.com/vickhunter/allagio" \
       org.opencontainers.image.url="https://allagio.dev" \
       org.opencontainers.image.licenses="Apache-2.0"
-ENV GIN_MODE=release UI_ASSETS_PATH=/app/assets DOWNLOADS_PATH=/app/downloads
+ENV GIN_MODE=release UI_ASSETS_PATH=/app/assets DOWNLOADS_PATH=/app/downloads CATALOG_DIR=/app/catalog
 USER app
 EXPOSE 8080
 CMD ["/bin/affilio"]

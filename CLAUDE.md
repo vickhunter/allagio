@@ -76,6 +76,7 @@ go run ./cmd/server                 # Starts API on :8080
 | `API_KEY_SECRET`   | No       | `dev-secret`                                     | Secret for site API key generation |
 | `ADMIN_API_KEY`    | No       | (empty)                                          | Admin-only endpoint auth key   |
 | `ALLAGIO_ADMIN_TOKEN` | No    | (empty)                                          | Bearer for POST /admin/v1/catalog/import. Unset, that route is not mounted. |
+| `CATALOG_DIR`      | No       | walk up from the working directory               | Directory of category-map.json and export-why.json for that import. |
 | `STRIPE_WEBHOOK_SECRET` | No  | (empty)                                          | Stripe webhook signature secret (Allagio conversions) |
 | `LEMONSQUEEZY_WEBHOOK_SECRET` | No | (empty)                                     | Lemon Squeezy webhook signature secret |
 | `POLAR_WEBHOOK_SECRET` | No   | (empty)                                          | Polar webhook signature secret |

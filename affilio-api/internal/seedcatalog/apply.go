@@ -57,6 +57,17 @@ func (r Report) Text(write bool) string {
 	return b.String()
 }
 
+// Rejected counts expansion rows the parser or the category check refused.
+func (r Report) Rejected() int {
+	n := 0
+	for _, action := range r.Actions {
+		if action.Kind == "reject" {
+			n++
+		}
+	}
+	return n
+}
+
 func writeCounts(b *strings.Builder, label string, counts map[string]int) {
 	keys := make([]string, 0, len(counts))
 	for key := range counts {

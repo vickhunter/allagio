@@ -20,6 +20,11 @@ const catalogImportToken = "catalog-test-token"
 const catalogImportBody = `{"programs":[
   {"id":"d192-a","programma":"Example A","fonte":"https://a.example/affiliates","apply_url":"https://a.example/affiliates","last_checked":"2026-12-11","status":"verified","payout_quote":"Example only: 10%."},
   {"id":"d192-b","programma":"Example B","fonte":"https://b.example/affiliates","apply_url":"https://b.example/affiliates","last_checked":"2026-12-11","status":"verified","payout_quote":"Example only: 20%."}
+],"expansion":[]}`
+
+const catalogReferralBody = `{"programs":[],"expansion":[
+  {"id":"d192-keep","programma":"Example Keep","vendor":"Example","brand_domain":"keep.example","category":"ai-video","source_url":"https://keep.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-11","apply_url":"https://keep.example/affiliates"},
+  {"id":"d192-ref","programma":"Example Ref","vendor":"Example","brand_domain":"ref.example","category":"ai-video","source_url":"https://ref.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-11","apply_url":"https://ref.example/affiliates?ref=abc"}
 ]}`
 
 func TestCatalogImportUnauthReturns401(t *testing.T) {
@@ -105,7 +110,14 @@ func TestCatalogImportWriteThenRewriteCreatesThenZero(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
 	r := gin.New()
-	MountCatalogImport(r, CatalogImportHandler{DB: db, Token: catalogImportToken})
+	MountCatalogImport(r, CatalogImportHandler{
+		DB:    db,
+		Token: catalogImportToken,
+		Categories: map[string]string{
+			"d192-a": "design",
+			"d192-b": "web3",
+		},
+	})
 
 	first := postCatalog(r, catalogImportToken, "false", catalogImportBody)
 	if first.Code != http.StatusOK {
@@ -120,6 +132,13 @@ func TestCatalogImportWriteThenRewriteCreatesThenZero(t *testing.T) {
 	}
 	if offers := countSeedOffers(t, db); offers != 2 {
 		t.Fatalf("stored %d offers, want 2", offers)
+	}
+	var category string
+	if err := db.Pool.QueryRow(context.Background(), `SELECT category FROM offers WHERE seed_program_id='d192-a'`).Scan(&category); err != nil {
+		t.Fatal(err)
+	}
+	if category != "design" {
+		t.Fatalf("category %q, want design", category)
 	}
 
 	second := postCatalog(r, catalogImportToken, "false", catalogImportBody)
@@ -142,6 +161,117 @@ func TestCatalogImportWriteThenRewriteCreatesThenZero(t *testing.T) {
 	}
 	if audits != 2 {
 		t.Fatalf("audit rows %d, want 2", audits)
+	}
+}
+
+func TestCatalogImportReferralExpansionRowIsRejected(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	r := gin.New()
+	MountCatalogImport(r, CatalogImportHandler{DB: db, Token: catalogImportToken})
+
+	rec := postCatalog(r, catalogImportToken, "false", catalogReferralBody)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["created"] != float64(1) || body["rejected"] != float64(1) {
+		t.Fatalf("response %#v", body)
+	}
+	var kept, referred int
+	if err := db.Pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM offers WHERE seed_program_id='d192-keep'`).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM offers WHERE seed_program_id='d192-ref'`).Scan(&referred); err != nil {
+		t.Fatal(err)
+	}
+	if kept != 1 || referred != 0 {
+		t.Fatalf("kept %d referred %d", kept, referred)
+	}
+	var category string
+	if err := db.Pool.QueryRow(context.Background(), `SELECT category FROM offers WHERE seed_program_id='d192-keep'`).Scan(&category); err != nil {
+		t.Fatal(err)
+	}
+	if category != "ai-video" {
+		t.Fatalf("category %q", category)
+	}
+	if strings.Contains(rec.Body.String(), "ref=abc") {
+		t.Fatal("response echoes the referral url")
+	}
+}
+
+func TestCatalogImportCoverageShortfallReportsNotOK(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	r := gin.New()
+	MountCatalogImport(r, CatalogImportHandler{DB: db, Token: catalogImportToken})
+
+	rec := postCatalog(r, catalogImportToken, "", catalogImportBody)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["coverage_ok"] != false {
+		t.Fatalf("coverage_ok %#v", body["coverage_ok"])
+	}
+	coverage, _ := body["coverage"].(map[string]any)
+	categories, _ := coverage["categories"].([]any)
+	short := false
+	for _, item := range categories {
+		row, _ := item.(map[string]any)
+		total, _ := row["total"].(float64)
+		quoted, _ := row["quoted"].(float64)
+		if total < 20 || quoted < 15 {
+			short = true
+			break
+		}
+	}
+	if !short || len(categories) == 0 {
+		t.Fatalf("coverage %#v", body["coverage"])
+	}
+	if offers := countSeedOffers(t, db); offers != 0 {
+		t.Fatalf("shortfall dry run stored %d offers", offers)
+	}
+}
+
+func TestCatalogImportEmptyOrUnknownBodyReturns400(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	r := gin.New()
+	MountCatalogImport(r, CatalogImportHandler{DB: db, Token: catalogImportToken})
+
+	bodies := []string{
+		``,
+		`{}`,
+		`{"programs":[]}`,
+		`{"programs":[],"expansion":[]}`,
+		`{"hello":true}`,
+		"{\"id\":\"d192-jsonl\",\"category\":\"ai-video\",\"source_url\":\"https://jsonl.example/a\",\"commission_quote\":\"Example only: 10%.\",\"apply_url\":\"https://jsonl.example/a?ref=abc\",\"last_checked\":\"2026-12-11\"}\n",
+	}
+	for _, body := range bodies {
+		rec := postCatalog(r, catalogImportToken, "false", body)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("body %q status %d response %s", body, rec.Code, rec.Body.String())
+		}
+		if strings.Contains(rec.Body.String(), catalogImportToken) {
+			t.Fatal("response contains the token")
+		}
+	}
+	var stored int
+	if err := db.Pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM offers WHERE seed_program_id LIKE 'd192-%'`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != 0 {
+		t.Fatalf("invalid bodies stored %d offers", stored)
 	}
 }
 

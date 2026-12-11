@@ -53,8 +53,7 @@ func ParseExpansionFile(path string) ([]Program, []Action, error) {
 func ParseExpansion(r io.Reader) ([]Program, []Action, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	var programs []Program
-	var rejected []Action
+	var rows []ExpansionRow
 	lineNo := 0
 	for sc.Scan() {
 		lineNo++
@@ -66,20 +65,32 @@ func ParseExpansion(r io.Reader) ([]Program, []Action, error) {
 		if err := json.Unmarshal([]byte(line), &row); err != nil {
 			return nil, nil, fmt.Errorf("expansion line %d: %w", lineNo, err)
 		}
+		rows = append(rows, row)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, nil, err
+	}
+	programs, rejected := ProgramsFromExpansion(rows)
+	return programs, rejected, nil
+}
+
+// ProgramsFromExpansion validates expansion rows with expansionProgram.
+// ParseExpansion and the admin catalog document both use it.
+func ProgramsFromExpansion(rows []ExpansionRow) ([]Program, []Action) {
+	var programs []Program
+	var rejected []Action
+	for i, row := range rows {
 		program, action, ok := expansionProgram(row)
 		if !ok {
 			if action.ID == "" {
-				action.ID = fmt.Sprintf("line-%d", lineNo)
+				action.ID = fmt.Sprintf("row-%d", i+1)
 			}
 			rejected = append(rejected, action)
 			continue
 		}
 		programs = append(programs, program)
 	}
-	if err := sc.Err(); err != nil {
-		return nil, nil, err
-	}
-	return programs, rejected, nil
+	return programs, rejected
 }
 
 func expansionProgram(row ExpansionRow) (Program, Action, bool) {

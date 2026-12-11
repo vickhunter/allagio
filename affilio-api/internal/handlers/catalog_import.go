@@ -17,11 +17,14 @@ import (
 // CatalogImportMaxBody is the largest catalog document this route reads.
 const CatalogImportMaxBody = 2 << 20
 
-// CatalogImportHandler runs seedcatalog.Parse and seedcatalog.Apply.
-// Token empty means the route is not offered.
+// CatalogImportHandler runs seedcatalog.ParseCatalogDocument and seedcatalog.Import.
+// Token empty means the route is not offered. Categories and Why are the
+// same files seed-catalog reads. A nil map leaves export categories empty.
 type CatalogImportHandler struct {
-	DB    *database.DB
-	Token string
+	DB         *database.DB
+	Token      string
+	Categories map[string]string
+	Why        map[string]seedcatalog.WhyNote
 }
 
 // MountCatalogImport registers POST /admin/v1/catalog/import when token is set.
@@ -33,8 +36,9 @@ func MountCatalogImport(r gin.IRoutes, h CatalogImportHandler) {
 	r.POST("/admin/v1/catalog/import", h.Import)
 }
 
-// Import reads the same programs document as seed-catalog -file.
+// Import reads {"programs":[...], "expansion":[...]}.
 // dry_run defaults to true. A write happens only when dry_run=false.
+// An empty or unknown body is 400 and stores nothing.
 func (h CatalogImportHandler) Import(c *gin.Context) {
 	if strings.TrimSpace(h.Token) == "" {
 		c.Status(http.StatusNotFound)
@@ -62,15 +66,23 @@ func (h CatalogImportHandler) Import(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_catalog"})
 		return
 	}
-	programs, err := seedcatalog.Parse(strings.NewReader(string(body)))
+	req, err := seedcatalog.ParseCatalogDocument(strings.NewReader(string(body)))
 	if err != nil {
 		h.writeAudit(c, dryRun, seedcatalog.Report{})
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_catalog"})
 		return
 	}
-	report, err := seedcatalog.Apply(c.Request.Context(), h.DB, programs, !dryRun)
+	req.Categories = h.Categories
+	req.Why = h.Why
+	report, err := seedcatalog.Import(c.Request.Context(), h.DB, req, !dryRun)
 	if err != nil {
 		h.writeAudit(c, dryRun, seedcatalog.Report{})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "import_failed"})
+		return
+	}
+	coverage, err := seedcatalog.Coverage(c.Request.Context(), h.DB)
+	if err != nil {
+		h.writeAudit(c, dryRun, report)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "import_failed"})
 		return
 	}
@@ -78,33 +90,23 @@ func (h CatalogImportHandler) Import(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "import_failed"})
 		return
 	}
-	rejected := 0
-	for _, action := range report.Actions {
-		if action.Kind == "reject" {
-			rejected++
-		}
-	}
 	c.JSON(http.StatusOK, gin.H{
-		"dry_run":  dryRun,
-		"created":  report.Create,
-		"updated":  report.Update,
-		"skipped":  report.Skip,
-		"rejected": rejected,
+		"dry_run":     dryRun,
+		"created":     report.Create,
+		"updated":     report.Update,
+		"skipped":     report.Skip,
+		"rejected":    report.Rejected(),
+		"coverage_ok": coverage.OK(),
+		"coverage":    coverage,
 	})
 }
 
 func (h CatalogImportHandler) writeAudit(c *gin.Context, dryRun bool, report seedcatalog.Report) error {
-	rejected := 0
-	for _, action := range report.Actions {
-		if action.Kind == "reject" {
-			rejected++
-		}
-	}
 	_, err := h.DB.Pool.Exec(c.Request.Context(), `
 INSERT INTO catalog_import_audits
     (dry_run, created_count, updated_count, skipped_count, rejected_count, caller_ip)
 VALUES ($1,$2,$3,$4,$5,$6)`,
-		dryRun, report.Create, report.Update, report.Skip, rejected, c.ClientIP())
+		dryRun, report.Create, report.Update, report.Skip, report.Rejected(), c.ClientIP())
 	return err
 }
 
