@@ -5,7 +5,8 @@
 //   commission_text, commission_source, apply_url.
 // The server never sends an empty listing_trust. A missing, blank, or unknown
 // value still renders as unverified. Optional trust= is sent on the request.
-// The server orders verified, then joined, then unverified, then last_checked
+// The server orders verified, then joined, then unverified, then by category,
+// then a quoted commission before terms on application, then last_checked
 // descending (nulls last), then offer id ascending. This adapter keeps that
 // order. trust=verified with no verified rows is an empty list. Pages carry
 // next_cursor; the client does not re-sort a live response.
@@ -107,6 +108,8 @@ export function adaptOffer(raw) {
     name,
     tagline: cleanText(raw.product_tagline),
     listing_trust: trust,
+    category: cleanText(raw.category),
+    terms_rank: cleanText(raw.commission_text).toLowerCase() === 'terms on application' ? 1 : 0,
     last_checked: cleanText(raw.last_checked),
     source_url: trust === 'unverified' ? httpsUrl(raw.source_url) : null,
     commission_text: trust === 'unverified' ? cleanText(raw.commission_text) : '',
@@ -133,6 +136,10 @@ export function sortOffers(offers) {
   return offers.slice().sort((a, b) => {
     const tier = TRUSTS.indexOf(a.listing_trust) - TRUSTS.indexOf(b.listing_trust)
     if (tier !== 0) return tier
+    const category = (a.category || '').localeCompare(b.category || '')
+    if (category !== 0) return category
+    const terms = (a.terms_rank || 0) - (b.terms_rank || 0)
+    if (terms !== 0) return terms
     const checked = checkedTime(b) - checkedTime(a)
     if (checked !== 0) return checked
     if (a.id < b.id) return -1
@@ -151,9 +158,11 @@ export function offersUrl(search, cursor) {
   const source = new URLSearchParams(search || '')
   const trust = trustFromSearch(search)
   const q = (source.get('q') || '').trim()
+  const category = (source.get('category') || '').trim()
   const limit = source.get('limit')
   if (q) params.set('q', q)
   if (trust) params.set('trust', trust)
+  if (category) params.set('category', category)
   if (limit != null && limit.trim() !== '') params.set('limit', limit.trim())
   if (cursor) params.set('cursor', cursor)
   const query = params.toString()

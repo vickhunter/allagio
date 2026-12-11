@@ -100,7 +100,55 @@ func proseStrings(src string) string {
 	return b.String()
 }
 
-func walkPublicCopy(t *testing.T, root string, hits *[]string) {
+// publicCopyScannedExt is prose this test reads for banned words.
+var publicCopyScannedExt = map[string]bool{
+	".html": true, ".htm": true, ".js": true,
+	".go": true, ".tsx": true, ".ts": true, ".mjs": true,
+	".txt": true, ".css": true, ".php": true,
+}
+
+// publicCopyIgnoredExt is every other extension that already lives under
+// ui/landing, affilio-api, or affilio-wp and is not the scanned prose:
+// markdown docs, data, images, packages, and translations. An extension
+// in neither map fails the scan. Renaming a text file to .page, or any
+// new extension, cannot hide it.
+var publicCopyIgnoredExt = map[string]bool{
+	".json": true, ".jsonl": true, ".sql": true, ".yml": true, ".md": true,
+	".mod": true, ".sum": true, ".po": true, ".mo": true,
+	".png": true, ".svg": true, ".jpg": true, ".webp": true, ".ico": true,
+	".pdf": true, ".webmanifest": true,
+	".dist": true, ".example": true,
+	".dockerignore": true,
+}
+
+// publicCopyIgnoredNames are extensionless build files. Any other
+// extensionless name is unknown.
+var publicCopyIgnoredNames = map[string]bool{
+	"Dockerfile": true,
+	"Makefile":   true,
+}
+
+const (
+	publicCopyScan = iota
+	publicCopyIgnore
+	publicCopyUnknown
+)
+
+func publicCopyKind(name string) int {
+	if publicCopyIgnoredNames[name] {
+		return publicCopyIgnore
+	}
+	ext := filepath.Ext(name)
+	if publicCopyScannedExt[ext] {
+		return publicCopyScan
+	}
+	if publicCopyIgnoredExt[ext] {
+		return publicCopyIgnore
+	}
+	return publicCopyUnknown
+}
+
+func walkPublicCopy(t *testing.T, root string, hits, unknown *[]string) {
 	t.Helper()
 	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
@@ -110,23 +158,27 @@ func walkPublicCopy(t *testing.T, root string, hits *[]string) {
 			return nil
 		}
 		name := entry.Name()
+		switch publicCopyKind(name) {
+		case publicCopyIgnore:
+			return nil
+		case publicCopyUnknown:
+			*unknown = append(*unknown, path)
+			return nil
+		}
 		if strings.HasSuffix(name, "_test.go") || strings.Contains(name, ".test.") || strings.HasSuffix(name, ".d.ts") {
 			return nil
 		}
-		ext := filepath.Ext(name)
 		body, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
+		ext := filepath.Ext(name)
 		text := string(body)
 		switch ext {
 		case ".html", ".htm":
 			text = stripEmbeddedCode(text)
 		case ".js":
 			text = proseStrings(text)
-		case ".go", ".tsx", ".ts", ".mjs", ".txt", ".css", ".php":
-		default:
-			return nil
 		}
 		if ext == ".go" {
 			var kept []string
@@ -153,9 +205,30 @@ func TestBannedCopyIncludesPlurals(t *testing.T) {
 	}
 }
 
+func TestPublicCopyUnknownExtensionFails(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "note.page"), []byte("a third-party page"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(`{"ok":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var hits, unknown []string
+	walkPublicCopy(t, dir, &hits, &unknown)
+	if len(hits) != 0 {
+		t.Fatalf("hits = %v", hits)
+	}
+	if len(unknown) != 1 || !strings.HasSuffix(unknown[0], "note.page") {
+		t.Fatalf("unknown = %v, want note.page only", unknown)
+	}
+	if publicCopyKind("excerpt.txt") != publicCopyScan {
+		t.Fatal("excerpt txt must be scanned")
+	}
+}
+
 func TestPublicPagesAvoidBannedCopy(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	var hits []string
+	var hits, unknown []string
 
 	r := gin.New()
 	(&HostedHandler{BaseURL: "http://127.0.0.1:8080"}).mountDemo(r.Group("/"))
@@ -181,11 +254,14 @@ func TestPublicPagesAvoidBannedCopy(t *testing.T) {
 	addPublicCopyHits(t, &hits, "stripe connect page", stripEmbeddedCode(string(page)))
 
 	repo := filepath.Join("..", "..", "..")
-	walkPublicCopy(t, filepath.Join(repo, "ui", "landing"), &hits)
-	walkPublicCopy(t, filepath.Join(repo, "affilio-api"), &hits)
-	walkPublicCopy(t, filepath.Join(repo, "affilio-wp"), &hits)
+	walkPublicCopy(t, filepath.Join(repo, "ui", "landing"), &hits, &unknown)
+	walkPublicCopy(t, filepath.Join(repo, "affilio-api"), &hits, &unknown)
+	walkPublicCopy(t, filepath.Join(repo, "affilio-wp"), &hits, &unknown)
 
+	if len(unknown) > 0 {
+		t.Errorf("public-copy scan does not know these files. An unknown extension fails the test, so renaming copy to a new extension cannot hide it:\n%s", strings.Join(unknown, "\n"))
+	}
 	if len(hits) > 0 {
-		t.Fatalf("public copy:\n%s", strings.Join(hits, "\n"))
+		t.Errorf("public copy:\n%s", strings.Join(hits, "\n"))
 	}
 }

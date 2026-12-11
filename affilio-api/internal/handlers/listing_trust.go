@@ -6,9 +6,22 @@ import (
 	"strings"
 	"time"
 
+	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
 	"github.com/gin-gonic/gin"
 )
+
+func categoryFilter(c *gin.Context) (string, bool) {
+	slug := strings.TrimSpace(c.Query("category"))
+	if slug == "" || catalogtax.Known(slug) {
+		return slug, true
+	}
+	c.JSON(http.StatusBadRequest, gin.H{
+		"code":  "category_unknown",
+		"error": "category must be a taxonomy slug",
+	})
+	return "", false
+}
 
 func listingTrustFilter(c *gin.Context) (string, bool) {
 	trust := strings.TrimSpace(c.Query("trust"))
@@ -33,6 +46,11 @@ const (
 func listingFields(offer database.MarketplaceOffer) gin.H {
 	card := listingCard(offer.ListingTrust, offer.SourceURL, offer.CommissionText, offer.CommissionSource, offer.ApplyURL, offer.LastChecked)
 	card["apply_url"] = publicApplyURL(offer.ApplyURL)
+	if offer.Category == "" {
+		card["category"] = nil
+	} else {
+		card["category"] = offer.Category
+	}
 	return card
 }
 
@@ -55,6 +73,7 @@ func listingDate(checked *time.Time) string {
 }
 
 // sortByListingTrust orders verified, then joined, then unverified, then
+// category, then a quoted commission before "terms on application", then
 // last_checked descending. Relevance is the tie-break inside that order.
 func sortByListingTrust(offers []database.MarketplaceOffer, order []int, scores []int) []int {
 	idxs := append([]int(nil), order...)
@@ -63,6 +82,12 @@ func sortByListingTrust(offers []database.MarketplaceOffer, order []int, scores 
 		b := offers[idxs[j]]
 		if ra, rb := trustRank(a.ListingTrust), trustRank(b.ListingTrust); ra != rb {
 			return ra < rb
+		}
+		if a.Category != b.Category {
+			return a.Category < b.Category
+		}
+		if ta, tb := termsRank(a.CommissionText), termsRank(b.CommissionText); ta != tb {
+			return ta < tb
 		}
 		aHas, aAt := checkedAt(a.LastChecked)
 		bHas, bAt := checkedAt(b.LastChecked)
@@ -75,6 +100,16 @@ func sortByListingTrust(offers []database.MarketplaceOffer, order []int, scores 
 		return scores[idxs[i]] > scores[idxs[j]]
 	})
 	return idxs
+}
+
+// termsRank is 1 when the stored commission text is exactly "terms on
+// application". Quoted terms, and an empty withheld quote, stay at 0 so
+// they sort first inside the same trust tier and category.
+func termsRank(text string) int {
+	if strings.EqualFold(strings.TrimSpace(text), "terms on application") {
+		return 1
+	}
+	return 0
 }
 
 func trustRank(trust string) int {

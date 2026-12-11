@@ -148,7 +148,7 @@ func TestCatalogImportWriteThenRewriteCreatesThenZero(t *testing.T) {
 func TestCatalogImportAuditDown(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
-	down, err := os.ReadFile(filepath.Join("..", "migrations", "down", "071_catalog_import_audit.sql"))
+	down, err := os.ReadFile(filepath.Join("..", "migrations", "down", "072_catalog_import_audit.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,6 +29,15 @@ test('fixture shelf has every tier represented and verified is empty', () => {
   }
 })
 
+test('terms on application sorts after a quoted commission in the same trust tier and category', () => {
+  const offers = sortOffers(adaptOffers([
+    { offer_id: 'application-new', product_name: 'Application New', listing_trust: 'unverified', category: 'web3', commission_text: 'terms on application', last_checked: '2026-12-11', source_url: 'https://programs.test/new', apply_url: 'https://programs.test/new' },
+    { offer_id: 'quoted-old', product_name: 'Quoted Old', listing_trust: 'unverified', category: 'web3', commission_text: 'Earn 20% of the first payment.', last_checked: '2026-01-01', source_url: 'https://programs.test/old', apply_url: 'https://programs.test/old' },
+    { offer_id: 'quoted-other', product_name: 'Quoted Other', listing_trust: 'unverified', category: 'ai-video', commission_text: 'Earn 10% of the first payment.', last_checked: '2026-12-01', source_url: 'https://programs.test/other', apply_url: 'https://programs.test/other' },
+  ]))
+  assert.deepEqual(offers.map((offer) => offer.id), ['quoted-other', 'quoted-old', 'application-new'])
+})
+
 test('sorts verified, then joined, then unverified, and last_checked descending inside a tier', () => {
   const offers = sortOffers(adaptOffers([...catalogFixtureRows(), sampleVerified]))
   assert.deepEqual(offers.map((offer) => offer.id), [
@@ -109,6 +118,7 @@ test('loadCatalog sends trust= and keeps the order GET /v1/offers returns', asyn
     return Promise.resolve({ ok: true, json: () => Promise.resolve({ offers: [] }) })
   }, '?trust=verified')
   assert.equal(offersUrl('?trust=verified'), '/v1/offers?trust=verified')
+  assert.equal(offersUrl('?category=ai-video'), '/v1/offers?category=ai-video')
   assert.deepEqual(seen[1], '/v1/offers?trust=verified')
   assert.deepEqual(empty, [])
 })
@@ -155,7 +165,7 @@ test('a cursor error reloads page one once and does not loop', async () => {
   const again = []
   const failed = await continueOffers((url) => {
     again.push(url)
-    return json(400, { code: 'cursor_filter', error: 'cursor does not match the q or trust filter' })
+    return json(400, { code: 'cursor_filter', error: 'cursor does not match the q, trust, or category filter' })
   }, '?trust=joined', 'stale-cursor')
   assert.equal(again.length, 2)
   assert.equal(String(again[1]).includes('cursor='), false)

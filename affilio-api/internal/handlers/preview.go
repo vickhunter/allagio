@@ -305,7 +305,7 @@ func (h *PreviewHandler) joinedOffer(c *gin.Context, page preview.Page) (*previe
 	if h.DB == nil || !victorProperty(page.URL) {
 		return nil, nil
 	}
-	offers, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", "", "joined")
+	offers, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", "", "joined", "")
 	if err != nil {
 		return nil, err
 	}
@@ -450,7 +450,7 @@ func (h *PreviewHandler) DefaultOffers(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"offers": []any{}, "pairings": pairings})
 		return
 	}
-	found, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", "", "joined")
+	found, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), "00000000-0000-0000-0000-000000000000", "", "joined", "")
 	if err != nil {
 		writePreviewError(c, http.StatusInternalServerError, "preview_failed", "preview failed", "")
 		return

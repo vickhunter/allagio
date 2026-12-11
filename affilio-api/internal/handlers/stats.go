@@ -121,11 +121,15 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	if !ok {
 		return
 	}
-	limit, q, after, ok := offerPage(c, trust)
+	category, ok := categoryFilter(c)
 	if !ok {
 		return
 	}
-	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), limit+1, q, trust, after)
+	limit, q, after, ok := offerPage(c, trust, category)
+	if !ok {
+		return
+	}
+	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), limit+1, q, trust, category, after)
 	if err != nil {
 		c.Status(500)
 		return
@@ -133,7 +137,7 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	var next any
 	if len(offers) > limit {
 		offers = offers[:limit]
-		next = encodeOfferCursor(trust, q, offers[len(offers)-1])
+		next = encodeOfferCursor(trust, q, category, offers[len(offers)-1])
 	}
 	out := make([]gin.H, 0, len(offers))
 	for _, offer := range offers {
