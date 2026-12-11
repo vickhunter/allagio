@@ -16,7 +16,7 @@ To do
 
 Download the plugin
 
-A person signs in with Google so the dashboard can save the site and the approval mode. Agents join with no sign-in.
+A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.
 
 I'm not on WordPress. Agent only for now. This page does not mint a link.
 

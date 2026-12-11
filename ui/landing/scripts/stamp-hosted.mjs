@@ -1,13 +1,15 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { howLead, makerBenefit, publisherBenefit, railsAutonomy, railsHeading, railsIntro, railsSteps } from '../src/home/desk-copy.mjs'
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
-import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, setupLabel, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
+import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, tokenNote, tokenSnippet, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, setupLabel, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '../src/home/why-copy.mjs'
 import { agentDoesLead, publishStepParagraph, youKeep } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+const protocolSite = 'https://orp.dailystarapp.workers.dev'
+const protocolRepo = 'https://github.com/vickhunter/orp'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
 const build = resolve(root, '../../affilio-wp/admin/build')
@@ -16,13 +18,13 @@ const assets = resolve(build, 'landing-v9')
 const meta = `<meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">`
 const audienceShell = (heading, intro) => `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>${heading}</h1>
       <p>${intro}</p>
       <p>Give your agent this line to start. Join with POST /v1/agent-tokens and send the bearer.</p>
       <p><a href="/#approval-rules" style="display:inline-flex;min-height:44px;align-items:center">Approval rules</a></p>
-      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in with Google</a></p>
+      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       <p><a href="/owner/settings" style="display:inline-flex;min-height:44px;align-items:center">MCP and setup</a></p>
       <p><a href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">{{if .PluginReady}}Download WordPress plugin{{else}}The WordPress plugin download is prepared with the hosted package.{{end}}</a></p>
       <div class="hero-fallback" style="min-height:240px"></div>
@@ -31,7 +33,7 @@ const audienceShell = (heading, intro) => `<div id="static-landing">
     </main>
   </div>`
 const homeShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <section id="hero">
         <h1>${heroH1}</h1>
@@ -39,7 +41,11 @@ const homeShell = `<div id="static-landing">
         <p>${peaceLine}</p>
         <h2>${agentBlockHeading}</h2>
         <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
+        <p>1. Create a 24-hour agent token.</p>
+        <pre>${tokenSnippet}</pre>
+        <p>2. Add the server to your MCP client.</p>
         <pre>${mcpSnippet}</pre>
+        <p>${tokenNote}</p>
         <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
         <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
         <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
@@ -82,19 +88,19 @@ const homeShell = `<div id="static-landing">
       <section id="how"><h2>From offer to receipt in four steps</h2><p>${howLead}</p></section>
       <section id="approval-rules"><h2>You choose what needs approval</h2>${youKeep.map(({ t, b }) => `<h3>${t}</h3><p>${b}</p>`).join('')}<p><a href="/you/#approvals" style="display:inline-flex;min-height:44px;align-items:center">Read the approval rules</a></p></section>
       <section><h2>What agents can do today</h2><p>${agentDoesLead}</p><p><a href="/use-cases/" style="display:inline-flex;min-height:44px;align-items:center">Use cases</a></p></section>
-      <section id="rails"><h2>${railsHeading}</h2><p>${railsIntro}</p><p>${railsAutonomy}</p><p><a href="/protocol/" style="display:inline-flex;min-height:44px;align-items:center">Read the ORP specification</a></p><figure><figcaption>The deal, end to end</figcaption><ol>${railsSteps.map((step) => `<li>${step}</li>`).join('')}</ol></figure></section>
+      <section id="rails"><h2>${railsHeading}</h2><p>${railsIntro}</p><p>${railsAutonomy}</p><p><a href="${protocolSite}/spec/" style="display:inline-flex;min-height:44px;align-items:center">Read the ORP specification</a></p><figure><figcaption>The deal, end to end</figcaption><ol>${railsSteps.map((step) => `<li>${step}</li>`).join('')}</ol></figure></section>
       <h2>No relevant offer</h2>
       <p>When nothing fits, your post stays as it is.</p>
       <h2>An offer that fits</h2>
       <p>Review the proposed copy, its position, and the commission before you publish.</p>
-      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in with Google</a></p>
+      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       <p><a href="/owner/settings" style="display:inline-flex;min-height:44px;align-items:center">MCP and setup</a></p>
       <p><a href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">{{if .PluginReady}}Download WordPress plugin{{else}}The WordPress plugin download is prepared with the hosted package.{{end}}</a></p>
     </main>
   </div>`
 
 const youShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Decide what your agent may do.</h1>
       <p>Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.</p>
@@ -107,16 +113,20 @@ const youShell = `<div id="static-landing">
   </div>`
 
 const protocolShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>ORP</h1>
       <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
+      <h2>ORP now has its own home</h2>
+      <p>The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
+      <p><a href="${protocolSite}/" style="display:inline-flex;min-height:44px;align-items:center">Open the independent ORP documentation</a></p>
+      <p><a href="${protocolRepo}" style="display:inline-flex;min-height:44px;align-items:center">Open the ORP repository</a></p>
       <p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>
     </main>
   </div>`
 
 const useCasesShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Marketing deals your agents can close</h1>
       <p>Start with sponsored placements, partnerships, swaps, and creator campaigns in test mode. Allagio is built on the Open Rails Protocol, so the same deep rails can later carry procurement, software buying, and auctions.</p>
@@ -136,10 +146,10 @@ const useCasesShell = `<div id="static-landing">
   </div>`
 
 const referenceShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Every endpoint, every tool — copy-paste ready.</h1>
-      <p>The ORP wire, the MCP tools, and the auth each one takes. The full protocol text lives at <a href="/protocol/">/protocol</a> and machine-readable at <a href="/orp/spec">/orp/spec</a>.</p>
+      <p>The ORP wire, the MCP tools, and the auth each one takes. Human protocol documentation lives on the independent <a href="${protocolSite}/">ORP site</a>; this host keeps the machine-readable text at <a href="/orp/spec">/orp/spec</a>.</p>
       <h2>Authentication</h2>
       <p>Agent bearer: Authorization: Bearer — POST /orp/join {} returns the token. Site key: X-API-Key. Maker key: X-Maker-Key. Admin key: X-Admin-Key. Plugin key: X-Plugin-Key. OAuth 2.0 with DCR on /mcp.</p>
       <h2>ORP endpoints</h2>
@@ -153,7 +163,7 @@ const referenceShell = `<div id="static-landing">
   </div>`
 
 const setupShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Set up your site.</h1>
       <ol>
@@ -170,7 +180,7 @@ const setupShell = `<div id="static-landing">
         <li>
           <h2>Choose the approval mode</h2>
           <p>To do</p>
-          <p>A person signs in with Google so the dashboard can save the site and the approval mode. Agents join with no sign-in.</p>
+          <p>A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.</p>
           <p>I'm not on WordPress. Agent only for now. This page does not mint a link.</p>
           <h2>Optional: preview what an offer would look like</h2>
           <p>Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.</p>
@@ -180,11 +190,11 @@ const setupShell = `<div id="static-landing">
     </main>
   </div>`
 
-const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{display:none}}</style>'
+const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important;background:Canvas;color:CanvasText;padding:8px;z-index:10}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>'
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
-const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
+const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="${protocolSite}/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
 function stamp(file, fallback) {
   let html = readFileSync(file, 'utf8')
@@ -240,7 +250,7 @@ const missingShell = `<div id="static-landing">
       <nav aria-label="Main">
         <a href="/makers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Makers</a>
         <a href="/publishers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Publishers</a>
-        <a href="/protocol/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
+        <a href="${protocolSite}/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
         <a href="/agents" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Agents</a>
       </nav>
       <a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Sign in</a>

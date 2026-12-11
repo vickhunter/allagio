@@ -3,14 +3,14 @@ import { ArrowRight, Package, PanelTop, X } from 'lucide-react'
 import { track } from '@/lib/track'
 import { roleReturn, signInHref, useSource, withSource } from '@/lib/source'
 
-// "I sell a product" opens a short step, then Google sign-in back to /owner?setup=maker.
+// "I sell a product" opens a short step, then secure sign-in back to /owner?setup=maker.
 // "I run a site" opens /publishers/setup. Native <dialog>.showModal() traps focus; Esc closes it.
 type Role = 'maker' | 'publisher'
 
 const makerCopy = {
   title: 'You sell a product',
   steps: [
-    'Sign in with Google for the dashboard.',
+    'Sign in securely for the dashboard.',
     'Add your product from an MCP client. This page does not have that form.',
     'Set the commission you will pay on each sale.',
     'You pay only when a sale comes from a publisher’s post.',
@@ -47,7 +47,7 @@ export function SignInChoice({ where, only }: { where: string; only?: Role }) {
           <p className="mt-4 rounded-xl border border-line bg-s1 p-3 text-sm text-t2">{makerCopy.note}</p>
           <a href={signInHref(roleReturn('maker'), source)} data-primary-action data-track="cta_click" data-track-cta="google_maker" data-track-kind="sign_in_click"
             className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-t1 px-5 font-semibold text-s0 transition-colors duration-150 hover:bg-[rgb(60_66_55)]">
-            Continue with Google <ArrowRight className="size-4" aria-hidden /></a>
+            Continue securely <ArrowRight className="size-4" aria-hidden /></a>
         </div>
       </dialog>}
     </div>

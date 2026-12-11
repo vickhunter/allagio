@@ -61,7 +61,7 @@ export function endLine(count) {
 }
 
 export const staticShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>${pageTitle}</h1>
       <p>${agentLine}</p>

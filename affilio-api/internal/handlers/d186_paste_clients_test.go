@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"affilio-api/internal/config"
 )
 
 func TestD186PasteClients(t *testing.T) {
@@ -115,7 +117,11 @@ func TestD186PasteClients(t *testing.T) {
 		if string(dated) != string(embed) {
 			t.Fatal("docs/mcp.md drifted from the served section")
 		}
-		if !strings.Contains(mcpDoc, string(dated)) {
+		testedClients := string(dated)
+		if at := strings.Index(testedClients, "## Tested clients"); at >= 0 {
+			testedClients = testedClients[at:]
+		}
+		if !strings.Contains(mcpDoc, testedClients) {
 			t.Fatal("served mcp.md dropped the dated list")
 		}
 		if !strings.Contains(string(dated), "| date | client | version | snippet source | result | tool count seen |") {
@@ -144,6 +150,24 @@ func TestD186PasteClients(t *testing.T) {
 		} {
 			if !strings.Contains(string(script), needle) {
 				t.Fatalf("paste script missing %s", needle)
+			}
+		}
+	})
+
+	t.Run("self-hosted quick start uses the configured public base", func(t *testing.T) {
+		body := config.ExpandPublicBase(mcpDoc, "https://self-hosted.example")
+		start := strings.Index(body, "## Quick start")
+		end := strings.Index(body, "## Tested clients")
+		if start < 0 || end <= start {
+			t.Fatal("quick start boundaries missing")
+		}
+		quick := body[start:end]
+		if strings.Contains(quick, "https://allagio.dev") {
+			t.Fatal("quick start still points at production")
+		}
+		for _, needle := range []string{"https://self-hosted.example/v1/agent-tokens", "https://self-hosted.example/mcp"} {
+			if !strings.Contains(quick, needle) {
+				t.Fatalf("quick start missing %s", needle)
 			}
 		}
 	})

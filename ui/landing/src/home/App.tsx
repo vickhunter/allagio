@@ -2,7 +2,6 @@ import { Page } from '@/site/Page'
 import { Vision } from './Vision'
 import { ClientStrip } from '@/components/client-strip'
 import { BentoCard, BentoGrid } from '@/components/ui/bento-grid'
-import { BorderBeam } from '@/components/ui/border-beam'
 import { CheckCircle2, Compass, FileSignature, Handshake, KeyRound, LayoutTemplate, Receipt, Calculator, XCircle, Zap } from 'lucide-react'
 import { NetworkWall } from '@/components/NetworkWall'
 import { PlatformShowcase } from '@/components/PlatformShowcase'
@@ -14,6 +13,7 @@ import { TradeOffs } from '@/components/trade-offs'
 import { BuiltTrust } from '@/components/built-trust'
 import { CallToAction } from '@/components/call-to-action-1'
 import { useOfferConfig, useSource, withSource } from '@/lib/source'
+import { protocolSite } from '@/lib/protocol'
 import { NumberTicker } from '@/components/ui/number-ticker'
 import { example } from '@/content'
 import { useLocale } from '@/i18n'
@@ -72,7 +72,7 @@ export function App() {
             <h2 id="rails-h" className="editorial-title mt-3 max-w-3xl text-4xl font-normal tracking-tight text-balance sm:text-5xl">{t.rails.heading}</h2>
             <p className="mt-4 text-lg leading-relaxed text-t2">{t.rails.intro}</p>
             <p className="mt-4 text-[15px] leading-relaxed text-t2">{t.rails.autonomy}</p>
-            <p><a className={linkClass} href={withSource('/protocol/', source)}>{t.rails.protocolLink}</a></p>
+            <p><a className={linkClass} href={`${protocolSite}/spec/`}>{t.rails.protocolLink}</a></p>
           </div>
           <figure className="mt-10">
             <figcaption className="sr-only">{t.rails.figcaption}</figcaption>
@@ -95,7 +95,6 @@ export function App() {
                   background={
                     <>
                       <div className={`absolute inset-0 ${cardWashes[i]}`} />
-                      {i === 0 ? <BorderBeam size={140} duration={7} borderWidth={1.5} /> : null}
                     </>
                   }
                 />
@@ -179,7 +178,7 @@ export function App() {
       </div>
 
       <div className="border-t border-line bg-s2/50">
-        <BuiltTrust source={source} />
+        <BuiltTrust />
       </div>
 
       <div className="border-t border-line bg-s1">

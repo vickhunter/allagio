@@ -267,8 +267,9 @@ export function PastedPreviewCard({ card, showLabelledOffer = true }: { card: Pa
       {showTitle ? <p className="mt-2 font-display text-2xl font-bold leading-tight text-t1">{card.title}</p> : null}
       {text ? <p data-card-text className={blog ? 'mt-3 line-clamp-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1' : 'mt-3 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-t1'}>{text}</p> : null}
       {card.offer ? (
-        <div data-sponsored data-sponsored-placement className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
-          <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
+        <div data-sponsored data-sponsored-placement {...(card.offer.example ? { 'data-example-offer': true } : {})} className="mt-4 rounded-xl border border-line bg-s2/60 p-3">
+          {card.offer.example ? <p data-example-offer-label className="text-[13px] font-semibold leading-5 text-t1">{card.offer.exampleLabel}</p> : null}
+          <p data-sponsored-label className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
           <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{card.offer.name}</p>
           <p className="mt-1 break-words text-[15px] leading-relaxed text-t1">{card.offer.blurb || wire.fallbackBlurb}</p>
           {card.offer.applyUrl ? <a href={card.offer.applyUrl} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4">{wire.offerCta}</a> : null}
@@ -438,7 +439,7 @@ export function XPostCard({ card, showLabelledOffer = true }: { card: PastedCard
         ) : null}
       </article>
       {card.offer ? (
-        <XOffer name={card.offer.name} line={card.offer.blurb || wire.fallbackBlurb} sponsored={wire.sponsored} applyUrl={card.offer.applyUrl} cta={wire.offerCta} />
+        <XOffer name={card.offer.name} line={card.offer.blurb || wire.fallbackBlurb} sponsored={wire.sponsored} applyUrl={card.offer.applyUrl} cta={wire.offerCta} label={card.offer.example ? card.offer.exampleLabel : undefined} />
       ) : showLabelledOffer ? (
         <XOffer name={examplePost.offerName} line={chrome.offerBlurb} sponsored={wire.sponsored} applyUrl="" cta="" label={wire.noMatch} />
       ) : null}

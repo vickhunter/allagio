@@ -2,6 +2,8 @@
 
 The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.
 
+> This is a temporary compatibility copy. The canonical neutral protocol repository is [vickhunter/orp](https://github.com/vickhunter/orp), and the independent human documentation site is <https://orp.dailystarapp.workers.dev>.
+
 [`implement-a-host.md`](implement-a-host.md) is the afternoon host: one command, then the conformance command, then a good and a bad envelope on `POST /orp/validate`. [`SPEC.md`](SPEC.md) is the protocol. [`schema/`](schema/) is the JSON Schema. [`sdk/`](sdk/) is a reference host and a small client, used only by the conformance suite. [`conformance/test/`](conformance/test/) is that suite. [`GAPS.md`](GAPS.md) is the ranked list of hosted pitfalls from the D-099 agent-as-user run, with the dispositions from that report. [`DECISION-repo-location.md`](DECISION-repo-location.md) records where this directory lives. [`GOVERNANCE.md`](GOVERNANCE.md) and [`SECURITY.md`](SECURITY.md) are the short notes for changes and reports.
 
 The reference host lists L0, L1, L2, and L3 in discovery only as the subject of this suite. A failing run voids the claim. The Allagio hosted API is not this host and claims no level.

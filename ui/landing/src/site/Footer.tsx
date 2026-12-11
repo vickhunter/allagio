@@ -4,6 +4,7 @@ import { Blip } from '@/components/Blip'
 import { Kbd } from '@/components/ui/input'
 import { Skyline, Tram } from './Padova'
 import { useSource, withSource } from '@/lib/source'
+import { protocolSite } from '@/lib/protocol'
 import { useLocale } from '@/i18n'
 
 // Footer on every page: hand-drawn Padova skyline (own SVG, no copied assets) + one SIR1 tram.
@@ -49,7 +50,7 @@ export function Footer() {
           </nav>
           <nav aria-label="Paper" className="foot-cols">
             <p>{t.footer.paper}</p>
-            <a href={withSource('/protocol/', source)}>{t.footer.protocol}</a>
+            <a href={`${protocolSite}/`}>{t.footer.protocol}</a>
             <a href={withSource('/reference', source)}>{t.footer.reference}</a>
             <a href={withSource('/privacy', source)}>{t.footer.privacy}</a>
             <a href={withSource('/terms', source)}>{t.footer.terms}</a>

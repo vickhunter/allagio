@@ -11,8 +11,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('setup copy stays the public join line and the navigation target is the agents page', () => {
   assert.equal(joinPrompt, 'Join with POST /v1/agent-tokens and send the bearer.')
-  assert.equal(heroH1, 'I post every day and nobody pays me for it. I don\'t have a week to chase sponsors.')
-  assert.equal(heroSupport, 'An MCP server for the agent you already use: it finds a sponsor for your post, you approve it, it shows up as a native card.')
+  assert.equal(heroH1, 'Agents find and close marketing deals autonomously.')
+  assert.equal(heroSupport, 'Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.')
   assert.equal(manualSetup, 'Setup is manual. You send the bearer yourself.')
   assert.equal(comingLine, 'Offer suggestions while you write: Works today.')
   assert.equal(noSignIn, 'No sign-in link.')

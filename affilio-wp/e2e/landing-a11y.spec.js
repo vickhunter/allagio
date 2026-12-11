@@ -178,14 +178,14 @@ test.describe('public landing contrast and tap targets', () => {
       const page = await context.newPage();
       await page.goto(landing.base + '/landing', { waitUntil: 'networkidle' });
       // The home h1 is the approved line. Contrast and tap-target checks below stay.
-      await expect(page.getByRole('heading', { name: 'I post every day and nobody pays me for it. I don\'t have a week to chase sponsors.', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Agents find and close marketing deals autonomously.', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Copy setup prompt', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Set up your agent', exact: true }).first()).toBeVisible();
       await expect(page.locator('#how')).toHaveCount(1);
       await expect(page.locator('#publishers')).toHaveCount(1);
       expect(await axeContrast(page, ['#hero-h', '#join-h'])).toEqual([]);
 
-      for (const name of [/Sign in with Google/, /Download WordPress plugin/, /MCP and setup/]) {
+      for (const name of [/Sign in/, /Download WordPress plugin/, /MCP and setup/]) {
         const box = await page.getByRole('link', { name }).first().boundingBox();
         expect(box.height).toBeGreaterThanOrEqual(44);
       }

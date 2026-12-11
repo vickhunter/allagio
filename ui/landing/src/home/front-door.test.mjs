@@ -5,11 +5,12 @@ import { chromium } from 'playwright-core'
 import { dirname, join, relative, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { agentBlockHeading, laneLine, mcpSnippet, painLine, peaceLine, setupHref, shortLine, testedClientsHref, testedClientsLine, testedClientsLink, tryHref } from './hero-copy.mjs'
+import { laneLine, painLine, tokenNote, tokenSnippet, peaceLine, setupHref, shortLine, testedClientsLine, tryHref } from './hero-copy.mjs'
+import { installs } from '../agents/facts.mjs'
 
 const landing = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = resolve(landing, '../..')
-const artifacts = '/opt/cursor/artifacts'
+const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
 const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 const readmePath = resolve(repo, 'README.md')
 const aboutPath = resolve(repo, 'docs/overview.md')
@@ -91,7 +92,7 @@ test('README line 1 is the pain line, GIF within 5 lines, readable at 390 and de
   const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
   mkdirSync(artifacts, { recursive: true })
   try {
-    for (const width of [390, 1440]) {
+    for (const width of [390, 768, 1440]) {
       for (const scheme of ['light', 'dark']) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, deviceScaleFactor: 1 })
         const page = await context.newPage()
@@ -137,9 +138,9 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
   const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
   mkdirSync(artifacts, { recursive: true })
   try {
-    for (const width of [390, 1440]) {
+    for (const width of [390, 768, 1440]) {
       const context = await browser.newContext({
-        viewport: { width, height: width === 390 ? 844 : 900 },
+        viewport: { width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 },
         reducedMotion: 'reduce',
         deviceScaleFactor: 1,
       })
@@ -150,24 +151,39 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       assert.equal(await hero.getByRole('heading', { level: 1 }).innerText(), painLine)
       assert.match(await hero.innerText(), new RegExp(laneLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       assert.match(await hero.innerText(), /Nothing goes live until you say yes/)
-      assert.equal(await hero.getByRole('link', { name: 'Set up your agent', exact: true }).getAttribute('href'), setupHref)
       assert.equal(await hero.getByRole('link', { name: 'Try it on your own post', exact: true }).getAttribute('href'), tryHref)
       assert.equal(await hero.getByRole('link', { name: 'See how it works', exact: true }).getAttribute('href'), '#how')
       assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).getAttribute('href'), '/makers/')
       assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).getAttribute('href'), '/publishers/')
       assert.equal(await page.locator('#clients').innerText(), expectClients(await page.locator('#clients').innerText()))
       assert.match(await page.locator('#clients').innerText(), new RegExp(testedClientsLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-      assert.equal(await hero.getByRole('heading', { name: agentBlockHeading }).count(), 1)
-      assert.equal(await hero.getByText(testedClientsLine).innerText(), testedClientsLine)
-      assert.equal(await hero.getByRole('link', { name: testedClientsLink, exact: true }).getAttribute('href'), testedClientsHref)
-      assert.match(await hero.locator('pre').innerText(), /https:\/\/allagio\.dev\/mcp/)
+      const localOrigin = new URL(base).origin
+      const localTokenSnippet = tokenSnippet.replaceAll('https://allagio.dev', localOrigin)
+      const claude = installs.find((install) => install.id === 'claude')
+      assert.ok(claude)
+      const localInstallSnippet = claude.snippet.replaceAll('https://allagio.dev', localOrigin)
+      assert.equal(await hero.locator('pre').count(), 0)
+      assert.doesNotMatch(await hero.innerText(), /curl -fsS|mcpServers/)
+      assert.equal(await hero.getByRole('link', { name: 'Inspect the commands', exact: true }).getAttribute('href'), setupHref)
       await page.screenshot({ path: join(artifacts, `d184-hero-${width}.png`) })
-      const copy = hero.getByRole('button', { name: 'Copy the MCP config', exact: true })
-      await copy.focus()
-      assert.equal(await copy.evaluate((node) => node === document.activeElement), true)
+      const connect = hero.getByRole('button', { name: /Connect Allagio/ })
+      await connect.focus()
+      assert.equal(await connect.evaluate((node) => node === document.activeElement), true)
       await page.keyboard.press('Enter')
-      await page.getByRole('status').filter({ hasText: 'Copied' }).first().waitFor()
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), mcpSnippet)
+      const claudeItem = page.getByRole('menuitem', { name: /Claude Code/ })
+      await claudeItem.waitFor()
+      await claudeItem.click()
+      await page.getByRole('status').filter({ hasText: 'Copied Claude Code setup' }).waitFor()
+      const expectedSetup = `Allagio MCP setup for ${claude.label}
+
+1. Run this in your terminal to create a 24-hour agent token:
+${localTokenSnippet}
+
+2. Add the server to ${claude.label} with this step:
+${localInstallSnippet}
+
+${tokenNote}`
+      await page.waitForFunction((expected) => navigator.clipboard.readText().then((text) => text === expected), expectedSetup)
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
       assert.ok(scrollWidth <= width, `home scroll ${scrollWidth} at ${width}`)
       await context.close()
