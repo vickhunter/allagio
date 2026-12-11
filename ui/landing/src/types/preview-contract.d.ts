@@ -43,6 +43,8 @@ declare module '@/home/preview-contract.mjs' {
     blurb: string
     listingTrust: 'joined'
     applyUrl: string
+    example?: boolean
+    exampleLabel?: string
   } | null
   export function stripXCardText(text: string): string
   export function normalizeCardText(channel: string, text: string): string
@@ -62,6 +64,8 @@ declare module '@/home/preview-contract.mjs' {
       blurb: string
       listingTrust: 'joined'
       applyUrl: string
+      example?: boolean
+      exampleLabel?: string
     } | null
     x: PreviewX
     video: PreviewVideo | null
@@ -87,6 +91,8 @@ declare module '@/home/preview-contract.mjs' {
         blurb: string
         listingTrust: 'joined'
         applyUrl: string
+        example?: boolean
+        exampleLabel?: string
       } | null
       x: PreviewX
       video: PreviewVideo | null

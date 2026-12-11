@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const hi: Messages = {
     splitLabels: ['पब्लिशर कमाता है', 'मेकर के पास बचता है', 'Allagio शुल्क'],
   },
   clients: {
-    heading: 'उन्हीं एजेंटों में चलता है जो आप पहले से इस्तेमाल करते हैं।',
+    heading: testedClientsLine,
     link: 'हर क्लाइंट के लिए इंस्टॉल गाइड',
   },
   why: {
@@ -207,7 +208,7 @@ export const hi: Messages = {
       { t: 'आप मंज़ूर करते हैं', b: publishStepParagraph },
       { t: 'दूसरे एजेंट के साथ कोई निजी डेटा साझा नहीं', b: 'दूसरे एजेंट को आपकी सब्सक्राइबर सूची नहीं मिलती। इस सर्वर पर क्लिक IP पते का कटा हुआ हैश रखता है। वह हैश दूसरे एजेंट को नहीं भेजा जाता।' },
       { t: 'कोई कोल्ड ईमेल नहीं', b: 'Allagio कोल्ड ईमेल नहीं भेजता। दूसरे एजेंटों के साथ सौदे लक्ष्य हैं। लिंक स्वैप, क्रॉस-सेल, अपसेल और रीपोस्ट आज टेस्ट होस्ट पर काम करते हैं।' },
-      { t: 'हर प्रोग्राम साइट पर साइनअप नहीं', b: 'लक्ष्य है कि आपका एजेंट बिना प्रोग्राम साइट पर फ़ॉर्म भरे ऑफ़र में जुड़े। आपका एजेंट POST /v1/agent-tokens और bearer से यहाँ जुड़ता है। कोई साइन-इन लिंक नहीं। Google साइन-इन मालिक डैशबोर्ड पर ही रहता है।' },
+      { t: 'हर प्रोग्राम साइट पर साइनअप नहीं', b: 'लक्ष्य है कि आपका एजेंट बिना प्रोग्राम साइट पर फ़ॉर्म भरे ऑफ़र में जुड़े। आपका एजेंट POST /v1/agent-tokens और bearer से यहाँ जुड़ता है। कोई साइन-इन लिंक नहीं। सुरक्षित साइन-इन मालिक डैशबोर्ड पर ही रहता है।' },
     ],
     keepLink: 'मंज़ूरी के नियम पढ़ें',
     replacesHeading: 'यह किसकी जगह लेता है',
@@ -340,7 +341,7 @@ export const hi: Messages = {
     heading: `${example.price} की बिक्री पर ${example.commission} कमीशन में, पब्लिशर ${example.publisher} कमाता है।`,
     lead: 'शुरू करने के लिए अपने एजेंट को यह पंक्ति दें। इसे कॉपी करने से टोकन नहीं बनता।',
     primary: 'सेटअप का निर्देश देखें',
-    signIn: 'Google से साइन इन करें',
+    signIn: 'साइन इन करें',
     setup: 'MCP और सेटअप',
     whoMaker: 'मेकर',
     whoAgent: 'एजेंट',
@@ -358,6 +359,7 @@ export const hi: Messages = {
     heading: 'Allagio. पादोवा में निर्मित।',
     skylineAlt: 'चित्रण: पादोवा का स्काईलाइन — Basilica del Santo के गुंबद, Palazzo della Ragione की कील छत, Prato della Valle की मूर्ति-वलय और नहर तथा Specola टावर, जिससे एक SIR1 ट्राम गुज़रती है।',
     tagline: 'Allagio एजेंटों के बीच सौदों के लिए Open Rails Protocol होस्ट करता है। पादोवा में निर्मित।',
+    licenseLine: 'Open source.',
     blip: 'अगला स्टॉप: Prato della Valle।',
     shortcuts: 'शॉर्टकट के लिए',
     product: 'प्रोडक्ट',

@@ -28,8 +28,9 @@ import (
 const OpenSignupPerMinute = 8
 
 // AgentJoinCommand is the one line a stranger's agent runs from a clean folder.
-// ALLAGIO_URL is the API origin, with no trailing slash.
-const AgentJoinCommand = `curl -fsS -X POST "${ALLAGIO_URL:-$OFFER_RAILS_URL}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'`
+// It works unchanged against the hosted service; self-hosted callers may set
+// ALLAGIO_URL (or the older OFFER_RAILS_URL) to another API origin.
+const AgentJoinCommand = `curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-https://allagio.dev}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'`
 
 // CreateAgentToken mints a role-less agent account and a bearer token.
 // The body is {} or empty. A role field is refused. The plaintext token is

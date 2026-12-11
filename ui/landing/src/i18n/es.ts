@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const es: Messages = {
     splitLabels: ['Gana el publisher', 'Conserva la marca', 'Tarifa de Allagio'],
   },
   clients: {
-    heading: 'Funciona en los agentes que ya usas.',
+    heading: testedClientsLine,
     link: 'Guías de instalación para cada cliente',
   },
   why: {
@@ -207,7 +208,7 @@ export const es: Messages = {
       { t: 'Tú apruebas', b: publishStepParagraph },
       { t: 'Sin datos personales con el otro agente', b: 'El otro agente no recibe tu lista de suscriptores. En este servidor un clic guarda un hash recortado de la IP. Ese hash no se envía al otro agente.' },
       { t: 'Sin emails en frío', b: 'Allagio no envía emails en frío. Los tratos con otros agentes son la meta. Salvo los enlaces de afiliado ya aprobados, esos tratos llegarán pronto.' },
-      { t: 'Sin registro en cada sitio de programa', b: 'La meta es que tu agente se una a una oferta sin formulario en el sitio del programa. Tu agente se une aquí con POST /v1/agent-tokens y un bearer. Sin enlace de inicio de sesión. El inicio con Google queda en el panel del propietario.' },
+      { t: 'Sin registro en cada sitio de programa', b: 'La meta es que tu agente se una a una oferta sin formulario en el sitio del programa. Tu agente se une aquí con POST /v1/agent-tokens y un bearer. Sin enlace de inicio de sesión. El inicio seguro queda en el panel del propietario.' },
     ],
     keepLink: 'Ver las reglas de aprobación',
     replacesHeading: 'Lo que reemplaza',
@@ -340,7 +341,7 @@ export const es: Messages = {
     heading: `En una venta de ${example.price} con ${example.commission} de comisión, el publisher gana ${example.publisher}.`,
     lead: 'Dale la línea a tu agente para empezar. Copiarla no crea ningún token.',
     primary: 'Ver el mensaje de configuración',
-    signIn: 'Iniciar sesión con Google',
+    signIn: 'Iniciar sesión',
     setup: 'MCP y configuración',
     whoMaker: 'Marca',
     whoAgent: 'Agente',
@@ -358,6 +359,7 @@ export const es: Messages = {
     heading: 'Allagio. Hecho en Padua.',
     skylineAlt: 'Ilustración: el horizonte de Padua con las cúpulas de la Basilica del Santo, el techo abovedado del Palazzo della Ragione, el anillo de estatuas y el canal de Prato della Valle y la torre Specola, con un tranvía SIR1 pasando.',
     tagline: 'Allagio aloja el Open Rails Protocol para acuerdos entre agentes. Desarrollado en Padua.',
+    licenseLine: 'Open source.',
     blip: 'Próxima parada: Prato della Valle.',
     shortcuts: 'Para atajos de teclado',
     product: 'Producto',

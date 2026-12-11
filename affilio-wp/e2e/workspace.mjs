@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
 // Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Marketing deals, closed by agents.';
+const approvedH1 = 'Agents find and close marketing deals autonomously.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
@@ -29,7 +29,26 @@ async function screenshot(page, name) {
     await page.screenshot({ path: join(fixture.screenshots, name + '.png') });
 }
 async function noHorizontalOverflow(page) {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const metrics = await page.evaluate(() => {
+        const width = window.innerWidth;
+        const offenders = [];
+        for (const el of document.querySelectorAll('body *')) {
+            const rect = el.getBoundingClientRect();
+            if ((rect.right > width + 1 || rect.left < -1) && rect.width > 1) {
+                const chain = [];
+                let parent = el.parentElement;
+                while (parent && chain.length < 7) {
+                    const style = getComputedStyle(parent);
+                    chain.push([parent.tagName, parent.id, String(parent.className).slice(0, 70), style.overflowX, style.display, Math.round(parent.getBoundingClientRect().width)]);
+                    parent = parent.parentElement;
+                }
+                offenders.push({ tag: el.tagName, id: el.id, cls: String(el.className).slice(0, 100), text: (el.textContent || '').trim().slice(0, 70), left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), chain });
+            }
+        }
+        return { width, scrollWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, offenders: offenders.slice(0, 12) };
+    });
+    if (metrics.scrollWidth > metrics.width) console.log('horizontal-overflow', JSON.stringify(metrics));
+    expect(metrics.scrollWidth <= metrics.width).toBe(true);
 }
 async function assertApprovedHeading(page) {
     await expect(page.getByRole('heading', { level: 1, name: approvedH1, exact: true })).toBeVisible();
@@ -62,13 +81,13 @@ async function copyJoinLine(page) {
     await expect(prompt.getByRole('status')).toHaveText('Copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(joinLine);
 }
-async function revealGoogleSignIn(page) {
-    const link = page.getByRole('link', { name: 'Sign in with Google', exact: true });
+async function revealSignIn(page) {
+    const link = page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true });
     await expect(link).toBeVisible();
 }
 async function assertStaticHome(page) {
     await assertApprovedHeading(page);
-    await expect(page.getByRole('link', { name: 'Sign in with Google', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await expect(page.locator('#hero')).toBeVisible();
     await expect(page.locator('#how')).toBeVisible();
     await expect(page.locator('#publishers')).toBeVisible();
@@ -110,7 +129,7 @@ async function expectAssertionFailure(check, needles) {
     } catch (error) {
         caught = error;
     }
-    const message = String(caught && (caught.message || caught) || '');
+    const message = String(caught && (caught.message || caught) || '').replaceAll("\\'", "'");
     if (!caught || needles.some(needle => !message.includes(needle))) {
         throw new Error('negative regression: shared assertion did not fail when required content was removed\n' + message);
     }
@@ -129,7 +148,7 @@ async function proveMissingContent() {
         await fulfillStripped(route, withoutApprovedHeading);
     });
     await headingPage.goto(fixture.base + '/');
-    await expect(headingPage.getByRole('link', { name: 'Sign in with Google', exact: true }).first()).toBeVisible();
+    await expect(headingPage.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await expect(headingPage.locator('#how')).toBeVisible();
     await expectAssertionFailure(() => assertApprovedHeading(headingPage), ['toBeVisible', approvedH1, 'element(s) not found']);
 
@@ -164,7 +183,7 @@ async function journey() {
     // Reduced motion only has to keep the non-animated fallback readable;
     // the canvas itself may already be suspended by the browser.
     await expect(builder.locator('[data-hero-bg="fallback"]')).toBeVisible();
-    await revealGoogleSignIn(builder);
+    await revealSignIn(builder);
     await builder.setViewportSize(mobile);
     await noHorizontalOverflow(builder);
     await screenshot(builder, 'home-mobile-390x844');
@@ -189,7 +208,7 @@ async function journey() {
     noGPUPage.on('pageerror', error => errors.push(error.message));
     await noGPUPage.goto(fixture.base + '/');
     await assertHydratedHome(noGPUPage);
-    await revealGoogleSignIn(noGPUPage);
+    await revealSignIn(noGPUPage);
     await builder.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await builder.goto(fixture.base + '/owner/settings');
     await assertWorkspaceChrome(builder);

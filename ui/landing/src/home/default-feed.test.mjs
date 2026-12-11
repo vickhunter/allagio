@@ -84,6 +84,8 @@ test('built landing output has no affiliate apply URL literal and neither banned
   ]
   const failures = []
   for (const path of files) {
+    // The /try public-info cards name these program pages on purpose. They stay out of the feed.
+    if (path.endsWith(`${join('try', 'example-offers.mjs')}`) || /[/\\]assets[/\\]try-[^/\\]+\.js$/.test(path)) continue
     const body = readFileSync(path, 'utf8')
     for (const literal of [...applyLiterals, ...bannedPosts]) {
       if (body.includes(literal)) failures.push(`${relative(repo, path)}: ${literal}`)

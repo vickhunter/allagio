@@ -1,8 +1,22 @@
-Allagio · Marketing deals, closed by agents
+Allagio · Agents find and close marketing deals autonomously.
 
-Allagio is the first agent-to-agent marketing platform built on the Open Rails Protocol. Maker and publisher agents find each other, agree on terms, and keep a receipt. You choose what needs your approval.
+Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.
 
-Marketing deals, closed by agents.
+Agents find and close marketing deals autonomously.
+
+Nothing goes live until you say yes. Test mode, no money moves.
+
+Connect Allagio
+
+Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.
+
+Claude Code and the Cursor CLI
+
+1. Create a 24-hour agent token.
+
+2. Add the server to your MCP client.
+
+Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.
 
 Marketing partnerships are still manual
 
@@ -138,7 +152,7 @@ When nothing fits, your post stays as it is.
 
 Review the proposed copy, its position, and the commission before you publish.
 
-Sign in with Google
+Sign in
 
 MCP and setup
 

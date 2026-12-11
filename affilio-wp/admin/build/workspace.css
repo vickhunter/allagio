@@ -97,3 +97,146 @@ button[data-primary-action]:hover,a.button[data-primary-action]:hover{box-shadow
 .spark rect{fill:var(--action)}
 .spark rect.spark-empty{fill:var(--line)}
 .spark .stat-note{display:flex;justify-content:space-between}
+
+/* HeroUI-inspired workspace hierarchy: semantic surfaces, 1px rings, restrained motion. */
+.workspace{
+  --workspace-radius:14px;
+  --workspace-ring:0 0 0 1px rgba(35,39,32,.045) inset;
+  --workspace-shadow:0 1px 2px rgba(35,39,32,.055),0 12px 32px -28px rgba(35,39,32,.28);
+}
+.workspace section,
+.workspace .card,
+.workspace .empty,
+.workspace .wake,
+.workspace .offer-rail,
+.workspace .stat-card{
+  border-radius:var(--workspace-radius);
+  box-shadow:var(--workspace-ring),var(--workspace-shadow);
+}
+.workspace .card,
+.workspace .empty{
+  background:color-mix(in srgb,var(--panel) 78%,var(--paper));
+}
+.workspace .empty{
+  border-style:solid;
+  padding:28px 22px;
+}
+.workspace button,
+.workspace .button{
+  min-height:42px;
+  border-radius:999px;
+  padding:10px 17px;
+  transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .12s ease;
+}
+.workspace button:active,
+.workspace .button:active{transform:scale(.975)}
+.workspace button.secondary,
+.workspace .button.secondary{
+  background:color-mix(in srgb,var(--panel) 72%,transparent);
+  border-color:var(--line);
+}
+.workspace button.secondary:hover,
+.workspace .button.secondary:hover{background:var(--panel)}
+.workspace button:focus-visible,
+.workspace .button:focus-visible,
+.workspace a:focus-visible,
+.workspace input:focus-visible,
+.workspace textarea:focus-visible,
+.workspace select:focus-visible,
+.workspace summary:focus-visible{
+  outline:2px solid var(--action);
+  outline-offset:3px;
+}
+.workspace input,
+.workspace textarea,
+.workspace select{
+  border-radius:10px;
+  transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease;
+}
+.workspace input:focus,
+.workspace textarea:focus,
+.workspace select:focus{
+  border-color:var(--action);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--action) 14%,transparent);
+}
+.workspace .sidebar nav a{
+  border-radius:10px;
+  min-height:40px;
+}
+.workspace .sidebar nav a[aria-current=page]{
+  box-shadow:var(--workspace-ring);
+  color:var(--ink);
+}
+.workspace .topbar{
+  background:color-mix(in srgb,var(--paper) 88%,transparent);
+  backdrop-filter:blur(10px);
+}
+.workspace .table-wrap tr:hover td{background:color-mix(in srgb,var(--tint) 58%,transparent)}
+.workspace .wake{
+  border-color:color-mix(in srgb,var(--action) 28%,var(--line));
+  background:color-mix(in srgb,var(--panel) 82%,#e8eef9);
+}
+.workspace .wake-bar{background:var(--action)}
+.workspace .field-error{border-radius:10px}
+.workspace .check{border-radius:10px}
+.workspace .deal.waiting{
+  border-color:color-mix(in srgb,var(--accent) 55%,var(--line));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 9%,transparent),var(--workspace-ring),var(--workspace-shadow);
+}
+.workspace .deal-party,
+.workspace .pill{border-radius:999px}
+@media(prefers-reduced-motion:reduce){
+  .workspace button,
+  .workspace .button,
+  .workspace input,
+  .workspace textarea,
+  .workspace select{transition:none}
+}
+#human-approval input[type=checkbox]{
+  appearance:none;
+  width:42px;
+  height:24px;
+  margin-top:1px;
+  padding:0;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:color-mix(in srgb,var(--line) 68%,var(--panel));
+  position:relative;
+  cursor:pointer;
+  transition:background-color .15s ease,border-color .15s ease;
+}
+#human-approval input[type=checkbox]::before{
+  content:'';
+  position:absolute;
+  top:2px;
+  left:2px;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:var(--panel);
+  box-shadow:0 1px 2px rgba(35,39,32,.24);
+  transition:transform .15s ease;
+}
+#human-approval input[type=checkbox]:checked{background:var(--action);border-color:var(--action)}
+#human-approval input[type=checkbox]:checked::before{transform:translateX(18px)}
+@media(forced-colors:active){
+  #human-approval input[type=checkbox]{
+    forced-color-adjust:none;
+    border-color:ButtonBorder;
+    background:Field;
+  }
+  #human-approval input[type=checkbox]::before{
+    forced-color-adjust:none;
+    background:FieldText;
+    box-shadow:none;
+  }
+  #human-approval input[type=checkbox]:checked{
+    border-color:Highlight;
+    background:Highlight;
+  }
+  #human-approval input[type=checkbox]:checked::before{background:HighlightText}
+}
+@media(prefers-reduced-motion:reduce){
+  #human-approval input[type=checkbox],
+  #human-approval input[type=checkbox]::before{transition:none}
+}

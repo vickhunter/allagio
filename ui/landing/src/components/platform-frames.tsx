@@ -291,23 +291,29 @@ function ChannelOffer({ card, showLabelledOffer, placement }: { card: PastedCard
   const offer = card.offer
   if (offer && offer.name) {
     const blurb = offer.blurb || ''
+    const exampleMark = offer.example ? { 'data-example-offer': true } : {}
+    const exampleLabel = offer.example ? <p data-example-offer-label className="text-[13px] font-semibold leading-5 text-t1">{offer.exampleLabel}</p> : null
     if (placement === 'line') {
       return (
-        <p data-sponsored data-sponsored-placement data-episode-line className="mt-3 text-[15px] leading-6 text-t1">
-          <span data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</span>
-          {' '}
-          {offer.applyUrl ? (
-            <a href={offer.applyUrl} rel="sponsored nofollow noreferrer" className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4">{offer.name}</a>
-          ) : (
-            <span className="font-semibold text-t1">{offer.name}</span>
-          )}
-          {blurb ? <span className="text-t2">{` — ${blurb}`}</span> : null}
-        </p>
+        <div {...exampleMark}>
+          {exampleLabel}
+          <p data-sponsored data-sponsored-placement data-episode-line className="mt-3 text-[15px] leading-6 text-t1">
+            <span data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</span>
+            {' '}
+            {offer.applyUrl ? (
+              <a href={offer.applyUrl} rel="sponsored nofollow noreferrer" className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4">{offer.name}</a>
+            ) : (
+              <span className="font-semibold text-t1">{offer.name}</span>
+            )}
+            {blurb ? <span className="text-t2">{` — ${blurb}`}</span> : null}
+          </p>
+        </div>
       )
     }
     return (
-      <div data-sponsored data-sponsored-placement className="mt-3 rounded-xl border border-line bg-s1 p-3">
-        <p data-sponsored-label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-t2">{wire.sponsored}</p>
+      <div data-sponsored data-sponsored-placement {...exampleMark} className="mt-3 rounded-xl border border-line bg-s1 p-3">
+        {exampleLabel}
+        <p data-sponsored-label className={`${offer.example ? 'mt-1 ' : ''}text-[11px] font-semibold uppercase tracking-[0.14em] text-t2`}>{wire.sponsored}</p>
         <p className="mt-1 font-display text-lg font-semibold leading-snug text-t1">{offer.name}</p>
         {blurb ? <p className="mt-1 text-[15px] leading-relaxed text-t2">{blurb}</p> : null}
         {offer.applyUrl ? <a href={offer.applyUrl} rel="sponsored nofollow noreferrer" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-setup underline underline-offset-4">{wire.offerCta}</a> : null}
@@ -613,7 +619,7 @@ export function XPostCard({ card, showLabelledOffer = true }: { card: PastedCard
         ) : null}
       </article>
       {card.offer ? (
-        <XOffer name={card.offer.name} line={card.offer.blurb || wire.fallbackBlurb} sponsored={wire.sponsored} applyUrl={card.offer.applyUrl} cta={wire.offerCta} />
+        <XOffer name={card.offer.name} line={card.offer.blurb || wire.fallbackBlurb} sponsored={wire.sponsored} applyUrl={card.offer.applyUrl} cta={wire.offerCta} label={card.offer.example ? card.offer.exampleLabel : undefined} />
       ) : showLabelledOffer ? (
         <XOffer name={examplePost.offerName} line={chrome.offerBlurb} sponsored={wire.sponsored} applyUrl="" cta="" label={wire.noMatch} />
       ) : null}

@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -73,7 +74,7 @@ export const fr: Messages = {
     splitLabels: ['L’éditeur gagne', 'La marque conserve', 'Frais Allagio'],
   },
   clients: {
-    heading: 'Fonctionne dans les agents que vous utilisez déjà.',
+    heading: testedClientsLine,
     link: 'Guides d’installation pour chaque client',
   },
   why: {
@@ -207,7 +208,7 @@ export const fr: Messages = {
       { t: 'Vous approuvez', b: publishStepParagraph },
       { t: 'Aucune donnée personnelle partagée avec l’autre agent', b: 'L’autre agent ne reçoit pas votre liste d’abonnés. Sur ce serveur, un clic stocke un hash tronqué de l’IP. Ce hash n’est pas envoyé à l’autre agent.' },
       { t: 'Pas d’emails à froid', b: 'Allagio n’envoie pas d’emails à froid. Les accords avec d’autres agents sont l’objectif. Échanges de liens, ventes croisées, montées en gamme et republications fonctionnent aujourd’hui sur l’hôte de test.' },
-      { t: 'Pas d’inscription sur chaque site de programme', b: 'L’objectif est que votre agent rejoigne une offre sans formulaire sur le site du programme. Votre agent rejoint ici avec POST /v1/agent-tokens et un bearer. Pas de lien de connexion. La connexion Google reste sur le tableau de bord propriétaire.' },
+      { t: 'Pas d’inscription sur chaque site de programme', b: 'L’objectif est que votre agent rejoigne une offre sans formulaire sur le site du programme. Votre agent rejoint ici avec POST /v1/agent-tokens et un bearer. Pas de lien de connexion. La connexion sécurisée reste sur le tableau de bord propriétaire.' },
     ],
     keepLink: 'Lire les règles d’approbation',
     replacesHeading: 'Ce que ça remplace',
@@ -340,7 +341,7 @@ export const fr: Messages = {
     heading: `Sur une vente de ${example.price} avec ${example.commission} de commission, l’éditeur gagne ${example.publisher}.`,
     lead: 'Donnez la ligne à votre agent pour commencer. La copier ne crée aucun token.',
     primary: 'Voir le message de configuration',
-    signIn: 'Se connecter avec Google',
+    signIn: 'Se connecter',
     setup: 'MCP et configuration',
     whoMaker: 'Marque',
     whoAgent: 'Agent',
@@ -358,6 +359,7 @@ export const fr: Messages = {
     heading: 'Allagio. Fabriqué à Padoue.',
     skylineAlt: 'Illustration : la silhouette de Padoue avec les dômes de la Basilica del Santo, le toit en quille du Palazzo della Ragione, l’anneau de statues et le canal du Prato della Valle et la tour Specola, avec un tram SIR1 qui passe.',
     tagline: 'Allagio héberge l’Open Rails Protocol pour les accords entre agents. Développé à Padoue.',
+    licenseLine: 'Open source.',
     blip: 'Prochain arrêt : Prato della Valle.',
     shortcuts: 'Pour les raccourcis',
     product: 'Produit',

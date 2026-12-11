@@ -165,6 +165,12 @@ const homepagePhrases = [
   'Example sale',
   'Worked example · illustrative',
   'Example wording. Not a live agreement.',
+  'Example sponsor card from public program info',
+  'No live affiliate link is attached yet. This example shows how a matched sponsor card renders.',
+  'data-example-offer',
+  'data-try-example-offer',
+  'example-offers',
+  'example-${offer.name.toLowerCase()}',
 ]
 
 function withoutHomepage(source) {
@@ -178,6 +184,8 @@ function scrub(source) {
     .replaceAll('Example offer, not a real listing', '')
     .replace(/(['"`])Example\1/g, '$1$1')
     .replace(/\.example\b/gi, '')
+    .replace(/\bexample:!/g, '!')
+    .replace(/`example-\$\{/g, '`${')
     .replace(/\bdemo\s*:/g, '')
     .replace(/\.demo\b/g, '')
     .replace(/\band demo\b/g, 'and flag')

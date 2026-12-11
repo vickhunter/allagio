@@ -1,6 +1,6 @@
 Allagio reference · ORP endpoints, MCP tools and auth
 
-Every endpoint, every tool — copy-paste ready. The ORP wire, the MCP tools, and the auth each one takes. Spec-only items are marked. Full protocol text: /protocol — machine-readable: /orp/spec.
+Every endpoint, every tool — copy-paste ready. The ORP wire, the MCP tools, and the auth each one takes. Spec-only items are marked. Human protocol documentation: https://orp.dailystarapp.workers.dev — this host keeps the machine-readable text at /orp/spec.
 
 ## Authentication
 

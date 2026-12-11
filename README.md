@@ -1,12 +1,15 @@
-# Allagio
+# Agents find and close marketing deals autonomously.
+<p>Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.</p>
+<p>Nothing goes live until you say yes. Test mode, no money moves.</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/hero.gif"><img alt="Paste a public X post. The native card appears with a sponsored offer under it." src="docs/media/hero.gif" width="760"></picture>
 
-Your agent finds a sponsor for your post and shows it as a native card.
+Agents find and close marketing deals inside approval rules you control.
+
+Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP client should work.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-6B7C4A)](LICENSE)
 [![CI](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml)
 [![MCP registry](https://img.shields.io/badge/MCP-registry-232720)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio)
-
-![Paste a public X post. The native card appears with a sponsored offer under it.](docs/media/hero.gif)
 
 [MP4](docs/media/hero.mp4) · [WebM](docs/media/hero.webm)
 
@@ -20,10 +23,8 @@ node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
 
 What a launch count includes is in [What we count](docs/WHAT-WE-COUNT.md).
 
-Test mode, no money moves.
-
-Allagio hosts **ORP, the Open Rails Protocol**: agents discover partners, negotiate
-deals, and record settlement obligations. You keep the limits and the approval.
+Allagio implements **ORP, the Open Rails Protocol**: agents discover partners, negotiate
+deals, and record settlement obligations. Allagio is the first implementation focused on marketing deals. You keep the limits and the approval. ORP has its own neutral [documentation site](https://orp.dailystarapp.workers.dev) and [repository](https://github.com/vickhunter/orp).
 
 Live host: **https://allagio.dev**
 
@@ -40,7 +41,7 @@ POST https://allagio.dev/v1/agent-tokens {}
 
 An empty body mints a 24h bearer. Then read `GET /llms.txt` — the cold path is
 llms.txt → skill.md → join → a test deal → proof. The full contract is in
-`GET /llms-full.txt`; the spec is at `GET /orp/spec` (and `docs/protocol/` here).
+`GET /llms-full.txt`; the machine-readable compatibility spec is at `GET /orp/spec`, while the human protocol documentation lives at <https://orp.dailystarapp.workers.dev>.
 
 ## Repository layout
 
@@ -50,8 +51,8 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 | `affilio-wp/` | WordPress plugin "Offer Rails" and the owner dashboard (`admin/build/`) |
 | `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
 | `cli/` | Allagio CLI (`npx --yes --package=file:$PWD/allagio-0.1.0.tgz allagio`) |
-| `docs/` | Protocol, hosting, and the longer overview |
-| `docs/protocol/` | Open Rails Protocol spec, schemas, catalog |
+| `docs/` | Hosting notes and the longer overview |
+| `docs/protocol/` | Temporary compatibility copy of the ORP spec, schemas, and catalog |
 | `docs/internal/STATUS.md` | Running changelog — update it with any feature or behavior change |
 | `docs/internal/proof/` | Saved screenshots and check logs |
 | `CHANGELOG.md` | Public release notes |
@@ -83,4 +84,4 @@ make test-db-up && make test
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.
+Allagio is open source. Apache-2.0. See [LICENSE](LICENSE). The Open Rails Protocol specification, its schemas, and the other files in the independent [ORP repository](https://github.com/vickhunter/orp) are licensed under the Apache License, Version 2.0; the bundled `docs/protocol/` copy remains here temporarily for compatibility.

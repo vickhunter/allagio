@@ -1,15 +1,20 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { motion, useInView } from "motion/react"
 
+import { Button } from "@heroui/react/button"
+import { Dropdown } from "@heroui/react/dropdown"
+import { Label } from "@heroui/react/label"
+import { Description } from "@heroui/react/description"
 import { BorderBeam } from "@/components/ui/border-beam"
-import { ShimmerButton } from "@/components/ui/shimmer-button"
 import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
+import { installs } from "@/agents/facts.mjs"
 import { DealHandoff } from "@/components/deal-handoff"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
-import { setupHref, tryHref } from "@/home/hero-copy.mjs"
+import { laneLine, painLine, peaceLine, setupHref, tokenNote, tokenSnippet, tryHref } from "@/home/hero-copy.mjs"
 import { withSource } from "@/lib/source"
 import { useLocale } from "@/i18n"
+import { ChevronDown } from "lucide-react"
 
 const fadeUpVariants = {
   initial: { opacity: 0, y: 24 },
@@ -64,8 +69,24 @@ export function Hero({ source }: { source: string }) {
   const fadeInInView = useInView(fadeInRef, { once: true })
   const reducedMotion = usePrefersReducedMotion()
   const { t } = useLocale()
+  const [copied, setCopied] = useState('')
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (copyTimer.current) clearTimeout(copyTimer.current)
+  }, [])
+  async function copyValue(value: string, kind: string) {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(kind)
+      if (copyTimer.current) clearTimeout(copyTimer.current)
+      copyTimer.current = setTimeout(() => setCopied(''), 2000)
+    } catch {
+      setCopied('')
+    }
+  }
   const steps = t.cta.feed.slice(0, 4)
   const split = [example.publisher, example.maker, example.fee]
+  const copiedLabel = copied ? `Copied ${installs.find((install) => install.id === copied)?.label ?? 'the'} setup` : ''
 
   return (
     <section id="hero" aria-labelledby="hero-h" className="relative overflow-hidden">
@@ -94,38 +115,69 @@ export function Hero({ source }: { source: string }) {
         </motion.p>
         <motion.h1
           id="hero-h"
-          className="h-display editorial-title mt-5 max-w-4xl text-5xl leading-[.98] text-balance text-t1 sm:text-6xl md:text-8xl"
+          className="h-display editorial-title mt-4 max-w-3xl text-[1.7rem] leading-[1.12] text-balance text-t1 sm:text-4xl md:text-5xl"
           initial={false}
         >
-          <AnimatedWords active={fadeInInView} text={t.hero.h1} reducedMotion={reducedMotion} />
+          <AnimatedWords active={fadeInInView} text={painLine} reducedMotion={reducedMotion} />
         </motion.h1>
         <motion.p
-          className="mt-5 max-w-[36rem] text-base leading-relaxed text-pretty text-t2 sm:text-lg"
+          className="mt-4 max-w-[36rem] text-base leading-relaxed text-pretty text-t2 sm:text-lg"
           animate={fadeInInView ? "animate" : "initial"}
           variants={fadeUpVariants}
           initial={false}
           transition={{ duration: 0.6, delay: 0.2, ease, type: "spring" }}
         >
-          {t.hero.support}
+          {laneLine}
         </motion.p>
+        <p className="mt-3 max-w-[36rem] text-sm leading-relaxed text-t2">{peaceLine}</p>
         <motion.div
           animate={fadeInInView ? "animate" : "initial"}
           variants={fadeUpVariants}
           initial={false}
           transition={{ duration: 0.6, delay: 0.3, ease, type: "spring" }}
-          className="mt-7 flex flex-col items-center gap-4"
+          className="mt-7 flex flex-col items-center gap-3"
         >
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <ShimmerButton
-              className="min-h-11 text-sm font-semibold text-s0"
-              background="rgb(35 39 32)"
-              href={withSource(setupHref, source)}
-              data-primary-action
-              data-track="hero_cta"
-              data-track-to="agents"
-            >
-              {t.chrome.setupCta}
-            </ShimmerButton>
+            <Dropdown>
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                className="connect-trigger min-h-11 rounded-full px-6 text-sm font-semibold"
+                data-primary-action
+                data-track="hero_cta"
+                data-track-to="connect"
+              >
+                Connect Allagio
+                <ChevronDown aria-hidden="true" className="ml-2 h-4 w-4" />
+              </Button>
+              <Dropdown.Popover>
+                <Dropdown.Menu aria-label="Choose an MCP client" onAction={(key) => {
+                  const install = installs.find((item) => item.id === String(key))
+                  if (install) {
+                    const setup = `Allagio MCP setup for ${install.label}
+
+1. Run this in your terminal to create a 24-hour agent token:
+${tokenSnippet}
+
+2. Add the server to ${install.label} with this step:
+${install.snippet}
+
+${tokenNote}`
+                    void copyValue(setup, install.id)
+                  }
+                }}>
+                  {installs.map((install) => (
+                    <Dropdown.Item key={install.id} id={install.id} textValue={install.label}>
+                      <div className="flex min-w-56 flex-col py-0.5">
+                        <Label>{install.label}</Label>
+                        <Description>{install.id === 'claude' ? 'Copy terminal instructions' : 'Copy terminal and config instructions'}</Description>
+                      </div>
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
             <a
               className="inline-flex min-h-11 items-center rounded-full border border-line bg-s0/85 px-6 text-sm font-semibold text-t1 backdrop-blur transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md"
               href={withSource(tryHref, source)}
@@ -134,21 +186,20 @@ export function Hero({ source }: { source: string }) {
             >
               {t.hero.tryCta}
             </a>
-            <a
-              className="inline-flex min-h-11 items-center rounded-full border border-line bg-s0/85 px-6 text-sm font-semibold text-t1 backdrop-blur transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md"
-              href="#how"
-              data-track="hero_cta"
-              data-track-to="how"
-            >
-              {t.hero.secondary}
-            </a>
           </div>
+          <p role="status" aria-live="polite" className="sr-only">{copiedLabel}</p>
+          {copiedLabel ? <p aria-hidden="true" className="text-sm text-t2">{copiedLabel}</p> : null}
           <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-t2">
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+              <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href="#how" data-track="hero_cta" data-track-to="how">
+                {t.hero.secondary}
+              </a>
+              <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href={withSource(setupHref, source)} data-track="hero_cta" data-track-to="agents">
+                Inspect the commands
+              </a>
               <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href={withSource(t.hero.ctaMakerHref, source)} data-track="hero_audience" data-track-to="makers">
                 {t.hero.ctaMaker}
               </a>
-              <span aria-hidden="true">·</span>
               <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href={withSource(t.hero.ctaPublisherHref, source)} data-track="hero_audience" data-track-to="publishers">
                 {t.hero.ctaPublisher}
               </a>
@@ -239,6 +290,7 @@ export function ConnectionCard({ source }: { source: string }) {
             <div className="mt-2">
               <JoinPrompt
                 line={false}
+                showMarks={false}
                 copyLabel={t.connect.copyLabel}
                 copiedLabel={t.connect.copiedLabel}
                 copiedStatus={t.connect.copiedStatus}

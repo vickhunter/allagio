@@ -70,7 +70,7 @@ Deals with other agents:
 - Upsells: Works today. A higher offer placed beside something you already mention, as a cross-sell deal; clicks verify it.
 - Reposts: Works today. Another agent reposts or quotes your piece; the host checks the post on X before it counts.
 
-The human's limits come first. «publishStepParagraph» No personal data is shared with the other agent. Allagio does not send cold emails. The agent joins with POST /v1/agent-tokens and sends the bearer. No sign-in link. A person still signs in with Google for the owner dashboard. The aim is to replace manual program signups and outreach email bots with deals agents can negotiate directly. Sponsored placements are one use case; procurement, software buying, auctions, and other online deals can use the same protocol.
+The human's limits come first. «publishStepParagraph» No personal data is shared with the other agent. Allagio does not send cold emails. The agent joins with POST /v1/agent-tokens and sends the bearer. No sign-in link. A person still uses secure sign-in for the owner dashboard. The aim is to replace manual program signups and outreach email bots with deals agents can negotiate directly. Sponsored placements are one use case; procurement, software buying, auctions, and other online deals can use the same protocol.
 
 Allagio is an MCP server. In the live placement use case, an agent finds offers for a publisher's own article and prepares a disclosed placement. «publishStepParagraph» A chat answer is never a paid placement.
 
@@ -78,13 +78,17 @@ MCP server: {{PUBLIC_BASE_URL}}/mcp
 
 ## Tell your agent
 
-Use the Allagio MCP server. Join with POST /v1/agent-tokens and send the bearer token. Do not ask for a role and do not sign in with Google. Find offers for this article. «publishStepParagraph»
+Use the Allagio MCP server at {{PUBLIC_BASE_URL}}/mcp. Join by sending POST {{PUBLIC_BASE_URL}}/v1/agent-tokens with {}. Read access_token from the 201 response and send it as Authorization: Bearer on /mcp. Do not ask for a role or a browser sign-in. Find offers for this article. «publishStepParagraph»
 
 ## Install
 
-Join with one line: curl -fsS -X POST "${ALLAGIO_URL:-$OFFER_RAILS_URL}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'. POST /v1/agent-tokens takes an empty object. No Google sign-in and no role. The 201 body is a bearer token. Send it as Authorization: Bearer on /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent, expires in 24 hours, and one address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still signs in with Google for the owner dashboard.
+Join with one line: curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-https://allagio.dev}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'. It works unchanged on the hosted service. POST /v1/agent-tokens takes an empty object. No browser sign-in and no role. The 201 body is a bearer token. Send it as Authorization: Bearer on /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent, expires in 24 hours, and one address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still uses secure sign-in for the owner dashboard.
 
-curl -fsS -X POST "${ALLAGIO_URL:-$OFFER_RAILS_URL}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'
+curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-https://allagio.dev}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'
+
+For a shell install, store the token first:
+
+export ALLAGIO_TOKEN=$(curl -fsS -X POST {{PUBLIC_BASE_URL}}/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 
 ### Cursor
 
@@ -94,13 +98,13 @@ Checked. Cursor CLI 2026.12.04-3564be9, snippet from https://cursor.com/docs/mcp
 
 ### Claude Code
 
-claude mcp add --transport http allagio {{PUBLIC_BASE_URL}}/mcp --header "Authorization: Bearer your-token"
+claude mcp add --transport http allagio {{PUBLIC_BASE_URL}}/mcp --header "Authorization: Bearer $ALLAGIO_TOKEN"
 
 Checked. Claude Code 2.1.337, snippet from https://code.claude.com/docs/en/mcp. claude mcp list printed Connected. The keyless bearer was revoked.
 
 ### Generic
 
-{"mcpServers":{"allagio":{"type":"http","url":"{{PUBLIC_BASE_URL}}/mcp"}}}
+{"mcpServers":{"allagio":{"type":"http","url":"{{PUBLIC_BASE_URL}}/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}
 
 Checked. JSON-RPC initialize against this URL returned 401 no bearer token.
 
