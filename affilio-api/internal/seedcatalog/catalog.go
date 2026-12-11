@@ -167,6 +167,22 @@ func cleanURL(s string) string {
 	return s
 }
 
+// CatalogHost is the brand host used to skip an expansion row that repeats
+// an export program. The public export has no brand_domain field, so the
+// host is brand_domain, then fonte, then apply_url. A leading www. is not
+// part of the brand, and the host is lowercase.
+func CatalogHost(p Program) string {
+	raw := strings.TrimSpace(p.BrandDomain)
+	if raw == "" {
+		raw = SourceURL(p)
+	}
+	host := WebsiteHost(raw)
+	if strings.HasPrefix(host, "www.") {
+		host = strings.TrimPrefix(host, "www.")
+	}
+	return host
+}
+
 // WebsiteHost is the lowercase host of a URL or bare domain.
 func WebsiteHost(raw string) string {
 	raw = strings.TrimSpace(raw)

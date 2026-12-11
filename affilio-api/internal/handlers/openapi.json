@@ -2956,13 +2956,43 @@
           "Marketplace & directory"
         ],
         "summary": "Offers open to publishers",
+        "description": "Optional category is one taxonomy slug.",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Taxonomy slug. An unknown slug is HTTP 400 category_unknown."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Offer list",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "offer_id": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Taxonomy slug, or null when the row has none."
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -7015,6 +7045,7 @@
                           },
                           "category": {
                             "type": "string",
+                            "nullable": true,
                             "description": "Taxonomy slug, or null when the row has none."
                           },
                           "keywords": {

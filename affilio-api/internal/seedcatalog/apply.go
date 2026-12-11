@@ -88,14 +88,15 @@ func ApplySources(ctx context.Context, db *database.DB, export, expansion []Prog
 }
 
 // prepareImport assigns taxonomy slugs and drops expansion rows that repeat
-// an export brand domain. Rejected expansion rows are not included; the
-// parser reports those before this runs.
+// an export brand host. The host comes from brand_domain, then fonte, then
+// apply_url, with a leading www. removed. Rejected expansion rows are not
+// included; the parser reports those before this runs.
 func prepareImport(export, expansion []Program, categories map[string]string) ([]Program, Report) {
 	extra := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
 	domains := map[string]struct{}{}
 	stored := make([]Program, 0, len(export)+len(expansion))
 	for _, p := range export {
-		if h := WebsiteHost(p.BrandDomain); h != "" {
+		if h := CatalogHost(p); h != "" {
 			domains[h] = struct{}{}
 		}
 		if categories != nil && !blocked(p) {
@@ -109,7 +110,7 @@ func prepareImport(export, expansion []Program, categories map[string]string) ([
 		stored = append(stored, p)
 	}
 	for _, p := range expansion {
-		if h := WebsiteHost(p.BrandDomain); h != "" {
+		if h := CatalogHost(p); h != "" {
 			if _, taken := domains[h]; taken {
 				extra.Actions = append(extra.Actions, Action{ID: p.ID, Kind: "skip", Detail: "brand domain already in the export"})
 				extra.Skip++
