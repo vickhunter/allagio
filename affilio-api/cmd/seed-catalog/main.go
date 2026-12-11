@@ -2,7 +2,10 @@
 // The default is a dry-run. -write stores rows. The key is the program id, so
 // a second write creates nothing new. -coverage prints quoted and total
 // counts per category and listing_trust counts, plus unmapped export rows.
-// It exits non-zero when a category has fewer than 15 quoted or 20 total.
+// With -file, those counts are the catalog the import would leave, including
+// a dry run that stores nothing. Without -file, -coverage reads what is
+// already stored. It exits non-zero when a category has fewer than 15 quoted
+// or 20 total.
 package main
 
 import (
@@ -81,7 +84,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
 			os.Exit(1)
 		}
-		report, err := seedcatalog.Import(ctx, db, seedcatalog.ImportRequest{
+		report, planned, err := seedcatalog.Import(ctx, db, seedcatalog.ImportRequest{
 			Export:     programs,
 			Expansion:  expansion,
 			Rejected:   rejected,
@@ -96,6 +99,14 @@ func main() {
 		if len(rejected) > 0 {
 			os.Exit(1)
 		}
+		if *coverage {
+			fmt.Print(planned.Text())
+			if err := planned.Gate(); err != nil {
+				fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
+				os.Exit(1)
+			}
+		}
+		return
 	}
 	if *coverage {
 		text, err := seedcatalog.CoverageText(ctx, db)

@@ -160,13 +160,18 @@ type CoverageReport struct {
 // OK reports the -coverage gate: every taxonomy slug has at least 15 quoted
 // commission texts and 20 listed offers.
 func (r CoverageReport) OK() bool {
+	return r.Gate() == nil
+}
+
+// Gate is the -coverage failure, with the short categories named.
+func (r CoverageReport) Gate() error {
 	quoted := map[string]int{}
 	total := map[string]int{}
 	for _, row := range r.Categories {
 		quoted[row.Slug] = row.Quoted
 		total[row.Slug] = row.Total
 	}
-	return CoverageGate(quoted, total) == nil
+	return CoverageGate(quoted, total)
 }
 
 // Text is the seed-catalog -coverage printout.
@@ -201,7 +206,11 @@ func (r CoverageReport) Text() string {
 // Every taxonomy slug is included, including zeros. Rows with no category
 // are None.
 func Coverage(ctx context.Context, db *database.DB) (CoverageReport, error) {
-	rows, err := db.Pool.Query(ctx, `
+	return coverageOn(ctx, db.Pool)
+}
+
+func coverageOn(ctx context.Context, q catalogDB) (CoverageReport, error) {
+	rows, err := q.Query(ctx, `
 SELECT COALESCE(category, ''), listing_trust,
        COUNT(*) FILTER (
          WHERE btrim(commission_text) <> ''
@@ -249,7 +258,7 @@ GROUP BY 1, 2`)
 		report.Offers += byCategory[slug]
 	}
 	report.Offers += byCategory[""]
-	unmapped, err := db.Pool.Query(ctx, `
+	unmapped, err := q.Query(ctx, `
 SELECT COALESCE(NULLIF(seed_program_id, ''), id::text)
 FROM offers
 WHERE status = 'listed' AND category IS NULL
