@@ -1,0 +1,53 @@
+Skip to main content
+Search for articles...
+All Collections
+Frequently Asked Questions
+Account & Billing
+What is the Mouseflow Referral Program?
+What is the Mouseflow Referral Program?
+August 14, 2026
+
+Q: What is the Mouseflow Referral Program?
+
+A: The referral program lets you give 1,000 extra sessions to colleagues or contacts when they sign up with your custom referral link.
+
+Your colleague gets 1,000 bonus sessions added to their trial.
+
+Once they start recording, you’ll automatically receive extra sessions based on your plan:
+​
+
+Free plan → 500 sessions
+
+Essential → 1,500 sessions
+
+Advanced → 5,000 sessions
+
+Premium & Enterprise → 15,000 sessions
+
+New Mouseflow plans were launched 1st October 2025 - Legacy plans are shown below:
+
+Starter: 1,500 sessions
+
+Growth: 5,000 sessions
+
+Business / Pro / Enterprise → 15,000 sessions
+
+Custom plan → 1,000 sessions
+
+You can find and share your referral link inside the app under “Refer and get sessions.”
+
+Disclaimer: Mouseflow reserves the right to withhold sessions in cases of fraudulent behavior. Referees must start recording on a new domain not already in Mouseflow to qualify.
+
+Related Articles
+Data collected by/transmitted to Mouseflow
+Introduction to Mouseflow API (REST vs. JavaScript)
+How does Mouseflow capture and interpret referrer information for sessions?
+Mouseflow and AI
+Mouseflow MCP Server - Setup Guide
+Did this answer your question?
+Disappointed Reaction
+😞
+Neutral Reaction
+😐
+Smiley Reaction
+😃
