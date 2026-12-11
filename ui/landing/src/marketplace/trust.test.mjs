@@ -109,6 +109,7 @@ test('loadCatalog sends trust= and keeps the order GET /v1/offers returns', asyn
     return Promise.resolve({ ok: true, json: () => Promise.resolve({ offers: [] }) })
   }, '?trust=verified')
   assert.equal(offersUrl('?trust=verified'), '/v1/offers?trust=verified')
+  assert.equal(offersUrl('?category=ai-video'), '/v1/offers?category=ai-video')
   assert.deepEqual(seen[1], '/v1/offers?trust=verified')
   assert.deepEqual(empty, [])
 })
@@ -155,7 +156,7 @@ test('a cursor error reloads page one once and does not loop', async () => {
   const again = []
   const failed = await continueOffers((url) => {
     again.push(url)
-    return json(400, { code: 'cursor_filter', error: 'cursor does not match the q or trust filter' })
+    return json(400, { code: 'cursor_filter', error: 'cursor does not match the q, trust, or category filter' })
   }, '?trust=joined', 'stale-cursor')
   assert.equal(again.length, 2)
   assert.equal(String(again[1]).includes('cursor='), false)

@@ -15,23 +15,24 @@ import (
 
 // offerCursorPayload is the opaque GET /v1/offers cursor. It carries the sort
 // position and every query filter that produced the page, so a cursor cannot
-// be resumed under a different q or trust.
+// be resumed under a different q, trust, or category.
 type offerCursorPayload struct {
-	V     int    `json:"v"`
-	Trust string `json:"trust"`
-	Q     string `json:"q"`
-	Rank  int    `json:"rank"`
-	Date  string `json:"date"`
-	ID    string `json:"id"`
+	V        int    `json:"v"`
+	Trust    string `json:"trust"`
+	Q        string `json:"q"`
+	Category string `json:"category"`
+	Rank     int    `json:"rank"`
+	Date     string `json:"date"`
+	ID       string `json:"id"`
 }
 
-func offerPage(c *gin.Context, trust string) (int, string, *database.PublicOfferCursor, bool) {
+func offerPage(c *gin.Context, trust, category string) (int, string, *database.PublicOfferCursor, bool) {
 	limit, ok := offerPageLimit(c)
 	if !ok {
 		return 0, "", nil, false
 	}
 	q := strings.TrimSpace(c.Query("q"))
-	after, code := decodeOfferCursor(c.Query("cursor"), trust, q)
+	after, code := decodeOfferCursor(c.Query("cursor"), trust, q, category)
 	if code != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": code, "error": offerCursorError(code)})
 		return 0, "", nil, false
@@ -54,19 +55,20 @@ func offerPageLimit(c *gin.Context) (int, bool) {
 
 func offerCursorError(code string) string {
 	if code == "cursor_filter" {
-		return "cursor does not match the q or trust filter"
+		return "cursor does not match the q, trust, or category filter"
 	}
 	return "cursor is not valid"
 }
 
-func encodeOfferCursor(trust, q string, offer database.MarketplaceOffer) string {
+func encodeOfferCursor(trust, q, category string, offer database.MarketplaceOffer) string {
 	payload := offerCursorPayload{
-		V:     1,
-		Trust: trust,
-		Q:     q,
-		Rank:  trustRank(offer.ListingTrust),
-		Date:  listingDate(offer.LastChecked),
-		ID:    offer.OfferID,
+		V:        1,
+		Trust:    trust,
+		Q:        q,
+		Category: category,
+		Rank:     trustRank(offer.ListingTrust),
+		Date:     listingDate(offer.LastChecked),
+		ID:       offer.OfferID,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -75,7 +77,7 @@ func encodeOfferCursor(trust, q string, offer database.MarketplaceOffer) string 
 	return base64.RawURLEncoding.EncodeToString(encoded)
 }
 
-func decodeOfferCursor(raw, trust, q string) (*database.PublicOfferCursor, string) {
+func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCursor, string) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, ""
@@ -93,7 +95,7 @@ func decodeOfferCursor(raw, trust, q string) (*database.PublicOfferCursor, strin
 			return nil, "cursor_invalid"
 		}
 	}
-	if payload.Trust != trust || payload.Q != q {
+	if payload.Trust != trust || payload.Q != q || payload.Category != category {
 		return nil, "cursor_filter"
 	}
 	return &database.PublicOfferCursor{Rank: payload.Rank, Date: payload.Date, ID: payload.ID}, ""
