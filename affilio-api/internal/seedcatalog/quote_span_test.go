@@ -55,7 +55,9 @@ func TestExcludedReferralQuotesAreSingleSpans(t *testing.T) {
 			t.Fatalf("%s: %v", line, err)
 		}
 		n++
-		page, err := os.ReadFile("testdata/excluded-pages/" + row.ID + ".txt")
+		// .page, not .txt: these are the other company's rendered page, and the
+		// public-copy walk reads .txt as our own copy.
+		page, err := os.ReadFile("testdata/excluded-pages/" + row.ID + ".page")
 		if err != nil {
 			t.Fatalf("%s: %v", row.ID, err)
 		}
