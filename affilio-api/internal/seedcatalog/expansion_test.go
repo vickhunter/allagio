@@ -64,8 +64,26 @@ func TestExpansionRejectsReferralApplyURL(t *testing.T) {
 			t.Fatalf("raw %s programs %#v rejected %#v", raw, programs, rejected)
 		}
 	}
+	reclaim := "https://reclaim.ai/affiliate-program?gsxid=k5cfafOtWVRcL6&gspk=Y2hyaXNtYXR0aGV3"
+	if !TrackingApplyURL(reclaim) {
+		t.Fatal("Reclaim GrowSurf URL was accepted")
+	}
+	if TrackingApplyURL("https://reclaim.ai/affiliate-program") {
+		t.Fatal("clean Reclaim URL was rejected")
+	}
+	if TrackingApplyURL("https://www.totalav.com/affiliate?forceLang=nl") {
+		t.Fatal("forceLang was treated as a referral")
+	}
+	sourceOnly := `{"id":"reclaim-affiliate","programma":"Reclaim","vendor":"Reclaim","brand_domain":"reclaim.ai","category":"productivity-notes","source_url":"` + reclaim + `","commission_quote":"Example only: 25%.","last_checked":"2026-12-11","apply_url":"https://reclaim.ai/affiliate-program"}`
+	programs, rejected, err := ParseExpansion(strings.NewReader(sourceOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(programs) != 0 || len(rejected) != 1 || rejected[0].Detail != "referral_link" {
+		t.Fatalf("source url programs %#v rejected %#v", programs, rejected)
+	}
 	clean := `{"id":"example-clean","programma":"Example","vendor":"Example","brand_domain":"clean.example","category":"ai-video","source_url":"https://clean.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://clean.example/affiliates"}`
-	programs, rejected, err := ParseExpansion(strings.NewReader(clean))
+	programs, rejected, err = ParseExpansion(strings.NewReader(clean))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,6 +126,15 @@ func TestCatalogExpansionParses(t *testing.T) {
 	}
 	if len(programs) != 273 {
 		t.Fatalf("expansion has %d rows, want 273", len(programs))
+	}
+	var reclaim Program
+	for _, p := range programs {
+		if p.ID == "reclaim-affiliate" {
+			reclaim = p
+		}
+	}
+	if reclaim.ApplyURL != "https://reclaim.ai/affiliate-program" || strings.Contains(reclaim.Fonte, "gsxid") || strings.Contains(reclaim.Fonte, "gspk") {
+		t.Fatalf("reclaim still carries a referral query: %#v", reclaim)
 	}
 }
 

@@ -13,6 +13,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// offerCursorVersion is the sort the cursor encodes. Version 1 is the D-190
+// cursor, which has no category or terms position. A cursor from that sort
+// is rejected instead of being read as the start of the new order.
+const offerCursorVersion = 2
+
 // offerCursorPayload is the opaque GET /v1/offers cursor. It carries the sort
 // position and every query filter that produced the page, so a cursor cannot
 // be resumed under a different q, trust, or category.
@@ -64,7 +69,7 @@ func offerCursorError(code string) string {
 
 func encodeOfferCursor(trust, q, category string, offer database.MarketplaceOffer) string {
 	payload := offerCursorPayload{
-		V:           1,
+		V:           offerCursorVersion,
 		Trust:       trust,
 		Q:           q,
 		Category:    category,
@@ -91,7 +96,7 @@ func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCur
 		return nil, "cursor_invalid"
 	}
 	var payload offerCursorPayload
-	if err := json.Unmarshal(encoded, &payload); err != nil || payload.V != 1 || payload.Rank < 0 || payload.Rank > 2 || !validOfferID(payload.ID) {
+	if err := json.Unmarshal(encoded, &payload); err != nil || payload.V != offerCursorVersion || payload.Rank < 0 || payload.Rank > 2 || !validOfferID(payload.ID) {
 		return nil, "cursor_invalid"
 	}
 	if payload.Date != "" {

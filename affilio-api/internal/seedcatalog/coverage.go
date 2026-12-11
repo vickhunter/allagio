@@ -85,6 +85,7 @@ func AttachExportWhy(programs []Program, notes map[string]WhyNote) {
 		if !ok {
 			continue
 		}
+		// why and why_url are kept for a later trending sort. They are not listing fields.
 		if strings.TrimSpace(programs[i].Why) == "" {
 			programs[i].Why = note.Why
 		}

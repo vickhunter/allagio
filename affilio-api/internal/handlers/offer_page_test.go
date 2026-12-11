@@ -116,6 +116,7 @@ VALUES($1,'listed','percentage',10,'https://paging.example','verified','2024-06-
 	assertOffer400(t, r, "/v1/offers?cursor="+url.QueryEscape("%%%"), "cursor_invalid")
 	assertOffer400(t, r, "/v1/offers?cursor="+url.QueryEscape(base64.RawURLEncoding.EncodeToString([]byte(`{}`))), "cursor_invalid")
 	assertOffer400(t, r, "/v1/offers?cursor="+url.QueryEscape(base64.RawURLEncoding.EncodeToString([]byte(`{"v":1,"trust":"","q":"","rank":9,"date":"","id":"11111111-1111-1111-1111-111111111111"}`))), "cursor_invalid")
+	assertOffer400(t, r, "/v1/offers?cursor="+url.QueryEscape(base64.RawURLEncoding.EncodeToString([]byte(`{"v":1,"trust":"","q":"","category":"","rank":2,"date":"2026-12-11","id":"11111111-1111-1111-1111-111111111111"}`))), "cursor_invalid")
 	assertOffer400(t, r, "/v1/offers?limit=101", "limit_invalid")
 	assertOffer400(t, r, "/v1/offers?limit=abc", "limit_invalid")
 	unknown, unknownBody := doJSON(t, r, http.MethodGet, "/v1/offers?trust=nope", "", nil)
