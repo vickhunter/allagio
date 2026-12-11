@@ -220,7 +220,7 @@ test('a curated post with no live offer gets a labelled public-info example', { 
   await painted(page)
   assert.match(await section.innerText(), /ElevenLabs/)
   assert.match(await section.innerText(), /Example sponsor card from public program info/)
-  assert.match(await section.locator('[data-try-example-offer]').innerText(), /No live affiliate link is attached yet/)
+  assert.match(await section.locator('[data-try-public-info]').innerText(), /No live affiliate link is attached yet/)
   assert.equal(await section.locator('[data-x-offer] a').getAttribute('href'), 'https://elevenlabs.io/affiliates')
   assert.equal(await section.locator('[data-try-empty-offer]').count(), 0)
   await page.screenshot({ path: join(artifacts, 'd185-try-390-example-offer.png') })

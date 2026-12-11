@@ -7,7 +7,7 @@ import { previewTimeoutMs } from '@/lib/preview-map.mjs'
 import { Page } from '@/site/Page'
 import { launchRefFrom } from '@/lib/launch-ref.mjs'
 import { publicApplyUrl } from '@/try/apply-url.mjs'
-import { exampleOfferFor, exampleOfferNote } from '@/try/example-offers.mjs'
+import { exampleOfferFor, exampleOfferNote } from '@/try/public-info-offers.mjs'
 import {
   chipGroupLabel,
   detailsBody,
@@ -188,7 +188,7 @@ export function App() {
               <p data-try-next className="mt-1">{noOfferNext}</p>
             </div>
           )}
-          {phase === 'card' && offer?.example ? <p data-try-example-offer className="mt-2 text-sm text-t2">{exampleOfferNote}</p> : null}
+          {phase === 'card' && offer?.publicInfo ? <p data-try-public-info className="mt-2 text-sm text-t2">{exampleOfferNote}</p> : null}
         </div>
         <div className="try-result mt-2 sm:mt-4" aria-busy={phase === 'loading' || undefined}>
           {phase === 'loading' && tabFor(url) === 'x' ? <XCardSkeleton /> : null}

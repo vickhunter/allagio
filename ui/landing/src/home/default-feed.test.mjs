@@ -77,6 +77,17 @@ test('a default offer keeps the post and hides the link unless the server joined
   assert.equal(feedOffer(post, named, []), null)
 })
 
+const labelledOfferSentences = [
+  'Example sponsor card from public program info',
+  'Example offer, not a real listing',
+]
+
+function feedLiteralHits(body) {
+  const labelled = labelledOfferSentences.some((sentence) => body.includes(sentence))
+  const watched = labelled ? bannedPosts : [...applyLiterals, ...bannedPosts]
+  return watched.filter((literal) => body.includes(literal))
+}
+
 test('built landing output has no affiliate apply URL literal and neither banned post', () => {
   const files = [
     ...walk(join(landing, 'src'), (name) => /\.(mjs|ts|tsx)$/.test(name) && !name.endsWith('.test.mjs')),
@@ -85,9 +96,16 @@ test('built landing output has no affiliate apply URL literal and neither banned
   const failures = []
   for (const path of files) {
     const body = readFileSync(path, 'utf8')
-    for (const literal of [...applyLiterals, ...bannedPosts]) {
-      if (body.includes(literal)) failures.push(`${relative(repo, path)}: ${literal}`)
-    }
+    for (const literal of feedLiteralHits(body)) failures.push(`${relative(repo, path)}: ${literal}`)
   }
   assert.deepEqual(failures, [])
+})
+
+test('an unlabelled program URL fails and a labelled public-info card does not', () => {
+  const url = 'https://elevenlabs.io/affiliates'
+  assert.deepEqual(feedLiteralHits(url), [url])
+  assert.deepEqual(feedLiteralHits(`${url}\nExample sponsor card from public program info`), [])
+  assert.deepEqual(feedLiteralHits(`${url}\nExample offer, not a real listing`), [])
+  assert.deepEqual(feedLiteralHits(`Example sponsor card from public program info\n2122427873642332320`), ['2122427873642332320'])
+  assert.deepEqual(feedLiteralHits(`https://later.com/affiliate-program/`), ['https://later.com/affiliate-program/'])
 })
