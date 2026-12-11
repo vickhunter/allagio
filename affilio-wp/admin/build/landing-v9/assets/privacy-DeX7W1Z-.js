@@ -1,1 +1,0 @@
-import{d as e,p as t}from"./Page-Cr-O0joC.js";import{n,t as r}from"./Document-CG3VY3jL.js";var i=t();function a(){return(0,i.jsx)(r,{title:n.title,lede:n.lede,sections:n.sections,otherHref:`/terms`,otherLabel:`Read the terms draft`})}e(`privacy`,(0,i.jsx)(a,{}));

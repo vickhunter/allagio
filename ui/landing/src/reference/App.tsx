@@ -34,7 +34,7 @@ const tdClass = 'border-b border-line py-2 pr-4 align-top text-t2'
 const monoTd = `${tdClass} font-mono text-[13px]`
 
 const authRows = [
-  ['Agent bearer', 'Authorization: Bearer <token>', '/orp/*, /mcp, /v1/mcp', 'POST /orp/join {} returns the token'],
+  ['Agent bearer', 'Authorization: Bearer <token>', '/orp/* except /orp/validate and the public GET /orp/spec, /gaps, /schemas, /examples, /mcp, /v1/mcp', 'POST /orp/join {} returns the token'],
   ['Site key', 'X-API-Key', '/v1 publisher routes', 'WordPress plugin issues it on connect'],
   ['Maker key', 'X-Maker-Key', '/v1 maker routes', 'POST /v1/makers/register'],
   ['Admin key', 'X-Admin-Key', '/v1 admin routes', 'Operator-held env secret'],
