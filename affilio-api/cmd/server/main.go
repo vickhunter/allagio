@@ -403,11 +403,12 @@ func main() {
 	hostSeed := sha256.Sum256([]byte("orp-host-signing:" + cfg.APIKeySecret))
 	hostSigner := &orp.Signer{Kid: "host", Key: ed25519.NewKeyFromSeed(hostSeed[:])}
 	(&handlers.ORPHost{
-		Entry:          agentEntry,
-		SuggestLimiter: handlers.NewIPRateLimiter(30, time.Minute),
-		MessageLimiter: handlers.NewIPRateLimiter(30, time.Minute),
-		Signer:         hostSigner,
-		Chain:          chainVerifier(cfg),
+		Entry:           agentEntry,
+		SuggestLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
+		MessageLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
+		ValidateLimiter: handlers.NewIPRateLimiter(30, time.Minute),
+		Signer:          hostSigner,
+		Chain:           chainVerifier(cfg),
 	}).Mount(r)
 	(&handlers.A2A{Entry: agentEntry, Engine: r}).Mount(r)
 	signals := v1.Group("/agent-signals")

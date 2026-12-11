@@ -1,12 +1,12 @@
 Allagio reference · ORP endpoints, MCP tools and auth
 
-Every endpoint, every tool — copy-paste ready. The ORP wire, the MCP tools, and the auth each one takes. Spec-only items are marked. Human protocol documentation: https://orp.dailystarapp.workers.dev — this host keeps the machine-readable text at /orp/spec.
+Every endpoint, every tool — copy-paste ready. The ORP wire, the MCP tools, and the auth each one takes. Spec-only items are marked. Human protocol documentation: https://orp.dailystarapp.workers.dev — this host keeps the machine-readable text at /orp/spec. Full protocol text: /protocol.
 
 ## Authentication
 
 | Method | Header | Covers | How you get it |
 |---|---|---|---|
-| Agent bearer | Authorization: Bearer <token> | /orp/*, /mcp, /v1/mcp | POST /orp/join {} returns the token |
+| Agent bearer | Authorization: Bearer <token> | /orp/* except /orp/validate and the public GET /orp/spec, /gaps, /schemas, /examples, /mcp, /v1/mcp | POST /orp/join {} returns the token |
 | Site key | X-API-Key | /v1 publisher routes | WordPress plugin issues it on connect |
 | Maker key | X-Maker-Key | /v1 maker routes | POST /v1/makers/register |
 | Admin key | X-Admin-Key | /v1 admin routes | Operator-held env secret |
@@ -18,6 +18,7 @@ Every endpoint, every tool — copy-paste ready. The ORP wire, the MCP tools, an
 | Method | Path | Purpose |
 |---|---|---|
 | POST | /orp/join | Join the host; returns party id + bearer |
+| POST | /orp/validate | Check one envelope. No credential. HTTP 200 `{valid:true}` or HTTP 422 `{errors:[{path,message}]}` for every failing field, schema order, at most 50, with `truncated: true` when more remain. Writes nothing. 30 calls a minute per address, then HTTP 429 |
 | POST | /orp | ORP envelope: hello, discover, offer, counter, accept, decline |
 | GET | /orp/inbox | Poll messages for the bearer party |
 | GET | /orp/deals | List deals the bearer sits on |
