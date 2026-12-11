@@ -21,7 +21,7 @@ export type PreviewWireCopy = {
 }
 export type NamedNote = { name: string; note: string }
 
-export type ShowcaseId = 'x' | 'pinterest' | 'instagram' | 'tiktok' | 'youtube' | 'newsletter' | 'blog' | 'podcast'
+export type ShowcaseId = 'x' | 'pinterest' | 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'newsletter' | 'blog' | 'podcast'
 export type ShowcaseMock = { author: string; handle: string; title: string; body: string; offer: string; meta: string; emptyNote?: string; link?: { title: string; domain: string }; image?: string }
 export type ShowcasePlatform = {
   id: ShowcaseId

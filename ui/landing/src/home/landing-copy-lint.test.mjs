@@ -103,8 +103,14 @@ function stringsOf(source, path) {
   return found
 }
 
+const labelledExampleSentences = [
+  'Example offer, not a real listing',
+  'Example sponsor card from public program info',
+]
+
 function allowLabelledExample(text) {
-  const stripped = text.replaceAll('Example offer, not a real listing', '')
+  let stripped = text
+  for (const sentence of labelledExampleSentences) stripped = stripped.replaceAll(sentence, '')
   const bare = stripped.replace(/^['"`]|['"`]$/g, '').trim()
   return bare === 'Example' ? '' : stripped
 }
@@ -174,8 +180,9 @@ function withoutHomepage(source) {
 }
 
 function scrub(source) {
-  return withoutHomepage(source)
-    .replaceAll('Example offer, not a real listing', '')
+  let text = withoutHomepage(source)
+  for (const sentence of labelledExampleSentences) text = text.replaceAll(sentence, '')
+  return text
     .replace(/(['"`])Example\1/g, '$1$1')
     .replace(/\.example\b/gi, '')
     .replace(/\bdemo\s*:/g, '')
@@ -235,4 +242,14 @@ test('the copy lint ignores comparison operators in non-TSX sources', () => {
 
 test('the copy lint ignores comparison operators inside JSX expressions', () => {
   assert.deepEqual(hits('<div>{a > 0 && body.demo !== true && b < 2}</div>', 'selftest.tsx'), [])
+})
+
+test('an unlabelled example offer still fails the copy lint', () => {
+  assert.ok(hits('<p>This example shows a sponsor card.</p>', 'selftest.tsx').includes('Example'))
+  assert.ok(hits('const id = `example-${name}`', 'selftest.mjs').includes('Example'))
+  assert.ok(rawHits(scrub('const offer = { example: true }')).includes('Example'))
+  assert.deepEqual(hits('<p>Example sponsor card from public program info</p>', 'selftest.tsx'), [])
+  assert.deepEqual(hits('<p>Example offer, not a real listing</p>', 'selftest.tsx'), [])
+  assert.deepEqual(rawHits(scrub('Example sponsor card from public program info')), [])
+  assert.ok(rawHits(scrub('Example sponsor card from public program info. This example shows more.')).includes('Example'))
 })

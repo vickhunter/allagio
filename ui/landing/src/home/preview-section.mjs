@@ -35,6 +35,7 @@ export const showcaseCopy = {
     { id: 'x', name: 'X', mock: emptyMock },
     { id: 'pinterest', name: 'Pinterest', mock: emptyMock },
     { id: 'instagram', name: 'Instagram', mock: emptyMock },
+    { id: 'facebook', name: 'Facebook', mock: emptyMock },
     { id: 'tiktok', name: 'TikTok', mock: emptyMock },
     { id: 'youtube', name: 'YouTube', mock: emptyMock },
     { id: 'newsletter', name: 'Newsletter', mock: emptyMock },
@@ -278,11 +279,14 @@ const unsupportedDomains = [
   ...pinterestCountryDomains,
   'pin.it',
   'tiktok.com',
+  'facebook.com',
+  'fb.com',
+  'fb.watch',
   'linkedin.com',
   'lnkd.in',
 ]
 
-const unsupportedTabs = new Set(['instagram', 'pinterest', 'tiktok', 'linkedin'])
+const unsupportedTabs = new Set(['instagram', 'pinterest', 'tiktok', 'facebook', 'linkedin'])
 const genericPageTabs = new Set(['newsletter', 'blog', 'podcast'])
 
 function hostnameOf(url) {
