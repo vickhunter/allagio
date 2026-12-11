@@ -15,6 +15,7 @@ const tabs = [
   ['X', 'x'],
   ['Pinterest', 'pinterest'],
   ['Instagram', 'instagram'],
+  ['Facebook', 'facebook'],
   ['TikTok', 'tiktok'],
   ['YouTube', 'youtube'],
   ['Newsletter', 'newsletter'],

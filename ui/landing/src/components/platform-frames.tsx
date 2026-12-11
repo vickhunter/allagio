@@ -13,6 +13,7 @@ import {
   Repeat2,
   Share2,
   SquarePlay,
+  ThumbsUp,
 } from 'lucide-react'
 
 import { sponsoredSlotParts } from '@/home/preview-section.mjs'
@@ -27,6 +28,7 @@ export function platformFromHostname(hostname: string): ShowcaseId {
   if (/(^|\.)pinterest\.com$/.test(host) || /(^|\.)pin\.it$/.test(host)) return 'pinterest'
   if (/(^|\.)instagram\.com$/.test(host)) return 'instagram'
   if (/(^|\.)tiktok\.com$/.test(host)) return 'tiktok'
+  if (/(^|\.)facebook\.com$/.test(host) || /(^|\.)fb\.com$/.test(host) || /(^|\.)fb\.watch$/.test(host)) return 'facebook'
   if (/(^|\.)youtube\.com$/.test(host) || /(^|\.)youtu\.be$/.test(host)) return 'youtube'
   if (host.endsWith('substack.com') || /(^|\.)(beehiiv\.com|buttondown\.com|buttondown\.email)$/.test(host)) return 'newsletter'
   return 'blog'
@@ -182,6 +184,27 @@ function NewsletterFrame({ mock }: { mock: ShowcaseMock }) {
   )
 }
 
+function FacebookFrame({ mock }: { mock: ShowcaseMock }) {
+  return (
+    <div data-channel-card="facebook" data-layout="facebook" className="mx-auto w-full max-w-[500px] rounded-2xl border border-line bg-s0 p-4">
+      <div className="flex items-center gap-3">
+        <Mark letter={mock.author} />
+        <div className="min-w-0">
+          <p className="truncate font-display text-base font-bold text-t1">{mock.author}</p>
+          {mock.meta ? <p className="truncate text-sm text-t2">{mock.meta}</p> : null}
+        </div>
+      </div>
+      {mock.body ? <p className="mt-3 text-[15px] leading-relaxed text-t1">{mock.body}</p> : null}
+      <SlotLine line={mock.offer} emptyNote={mock.emptyNote} />
+      <div data-fb-reactions className="mt-4 flex items-center justify-around text-t2" aria-hidden="true">
+        <ThumbsUp className="h-4 w-4" />
+        <MessageCircle className="h-4 w-4" />
+        <Share2 className="h-4 w-4" />
+      </div>
+    </div>
+  )
+}
+
 function BlogFrame({ mock }: { mock: ShowcaseMock }) {
   return (
     <div data-channel-card="blog" className="rounded-2xl border border-line bg-s0 p-5">
@@ -222,6 +245,7 @@ const frames: Record<ShowcaseId, (props: { mock: ShowcaseMock }) => ReactNode> =
   x: XFrame,
   pinterest: PinterestFrame,
   instagram: InstagramFrame,
+  facebook: FacebookFrame,
   tiktok: TikTokFrame,
   youtube: YouTubeFrame,
   newsletter: NewsletterFrame,
@@ -262,6 +286,18 @@ function shownDuration(seconds: number | null | undefined) {
   if (typeof seconds !== 'number' || seconds <= 0) return null
   const text = formatXDuration(seconds)
   return text && text !== '0:00' ? text : null
+}
+
+// oEmbed stores the video title and channel as the post text. Those lines
+// already render above the offer, so they are not printed again beneath it.
+function withoutRepeatedHeading(text: string, title: string, channel: string) {
+  const drop = new Set([title.trim(), channel.trim()].filter(Boolean))
+  return text
+    .replace(/\r\n/g, '\n')
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter((line) => line && !drop.has(line))
+    .join('\n\n')
 }
 
 function PreviewMark({ name, attr }: { name: string; attr: string }) {
@@ -329,38 +365,38 @@ function cardHeading(card: PastedCard, native: string | null | undefined) {
   return showCardTitle(card.channel, card.title, card.text) ? card.title : ''
 }
 
-export function YouTubeCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
+export function YouTubeCard({ card, showLabelledOffer = true, pasted = true }: { card: PastedCard; showLabelledOffer?: boolean; pasted?: boolean }) {
   const { lang } = useLocale()
   const video = card.video
   const title = cardHeading(card, video?.title)
   const channelName = video?.channelName || (!video ? card.author : '')
   const image = video ? (video.thumbnailUrl || '') : card.imageUrl
-  const text = card.text ? shownText(card.text.trim()) : ''
+  const caption = card.text ? shownText(withoutRepeatedHeading(card.text, title, channelName)) : ''
   const duration = shownDuration(video?.durationS)
   return (
-    <div data-channel-card="youtube" data-pasted-card data-youtube-card className="min-w-0">
+    <div data-channel-card="youtube" data-layout="youtube" data-youtube-card {...(pasted ? { 'data-pasted-card': true } : {})} className={pasted ? 'min-w-0' : 'mx-auto w-full min-w-0 max-w-[720px] justify-self-center'}>
       <PreviewMark name="YouTube" attr="data-youtube-preview-label" />
       <article className="overflow-hidden rounded-2xl border border-line bg-s0">
         <div className="relative">
           <MediaFrame url={image} alt={exampleCopy(lang).imageAlt} ratio="16 / 9" badge={duration} />
-          <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span data-youtube-play aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-s0 text-t1">
               <Play className="ml-0.5 h-5 w-5 fill-current" />
             </span>
           </span>
         </div>
         <div className="grid gap-1 px-4 py-3">
-          {title ? <p className="font-display text-lg font-bold leading-snug text-t1">{title}</p> : null}
-          {channelName ? <p className="truncate text-sm text-t2">{channelName}</p> : null}
+          {title ? <p data-video-title className="font-display text-lg font-bold leading-snug text-t1">{title}</p> : null}
+          {channelName ? <p data-video-channel className="truncate text-sm text-t2">{channelName}</p> : null}
           <ChannelOffer card={card} showLabelledOffer={showLabelledOffer} placement="card" />
-          {text ? <p data-card-text className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-t1">{text}</p> : null}
+          {caption ? <p data-card-text className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-t1">{caption}</p> : null}
         </div>
       </article>
     </div>
   )
 }
 
-function PageCard({ card, showLabelledOffer, surface }: { card: PastedCard; showLabelledOffer: boolean; surface: 'blog' | 'newsletter' | 'podcast' }) {
+function PageCard({ card, showLabelledOffer, surface, pasted }: { card: PastedCard; showLabelledOffer: boolean; surface: 'blog' | 'newsletter' | 'podcast'; pasted: boolean }) {
   const { lang } = useLocale()
   const article = card.article
   const title = cardHeading(card, article?.title)
@@ -376,11 +412,11 @@ function PageCard({ card, showLabelledOffer, surface }: { card: PastedCard; show
   const Icon = icons[surface]
   const placement = surface === 'podcast' ? 'line' : 'card'
   return (
-    <div data-channel-card={surface} data-pasted-card {...{ [`data-${surface}-card`]: true }} className="min-w-0">
+    <div data-channel-card={surface} data-layout={surface} {...(pasted ? { 'data-pasted-card': true } : {})} {...{ [`data-${surface}-card`]: true }} className={pasted ? 'min-w-0' : 'mx-auto w-full min-w-0 max-w-[640px] justify-self-center'}>
       <PreviewMark name={names[surface]} attr={`data-${surface}-preview-label`} />
       <article className="overflow-hidden rounded-2xl border border-line bg-s0">
         {Icon ? (
-          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+          <div {...(surface === 'newsletter' ? { 'data-newsletter-head': true } : { 'data-podcast-head': true })} className="flex items-center gap-2 border-b border-line px-4 py-3">
             <Icon className="h-4 w-4 text-t2" aria-hidden="true" />
             <p className="text-sm font-semibold text-t1">{names[surface]}</p>
           </div>
@@ -406,43 +442,209 @@ function PageCard({ card, showLabelledOffer, surface }: { card: PastedCard; show
   )
 }
 
-export function BlogCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
-  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="blog" />
+export function BlogCard({ card, showLabelledOffer = true, pasted = true }: { card: PastedCard; showLabelledOffer?: boolean; pasted?: boolean }) {
+  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="blog" pasted={pasted} />
 }
 
-export function NewsletterCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
-  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="newsletter" />
+export function NewsletterCard({ card, showLabelledOffer = true, pasted = true }: { card: PastedCard; showLabelledOffer?: boolean; pasted?: boolean }) {
+  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="newsletter" pasted={pasted} />
 }
 
-export function PodcastCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
-  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="podcast" />
+export function PodcastCard({ card, showLabelledOffer = true, pasted = true }: { card: PastedCard; showLabelledOffer?: boolean; pasted?: boolean }) {
+  return <PageCard card={card} showLabelledOffer={showLabelledOffer} surface="podcast" pasted={pasted} />
 }
 
 const socialNames = { instagram: 'Instagram', facebook: 'Facebook', pinterest: 'Pinterest', tiktok: 'TikTok' } as const
+const socialWidth = { instagram: 'max-w-[400px]', facebook: 'max-w-[500px]', pinterest: 'max-w-[360px]', tiktok: 'max-w-[380px]' } as const
+
+function ExampleAvatar({ dark }: { dark?: boolean }) {
+  const letter = examplePost.author.slice(0, 1)
+  return (
+    <div aria-hidden="true" className={dark
+      ? 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/40 font-display text-sm font-bold text-white'
+      : 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-s2 font-display text-sm font-bold text-t1'}>{letter}</div>
+  )
+}
+
+function exampleTitle() {
+  const body = examplePost.body
+  const splitAt = body.indexOf('. ')
+  if (splitAt === -1) return { title: body, rest: '' }
+  return { title: body.slice(0, splitAt + 1), rest: body.slice(splitAt + 2) }
+}
+
+function quietCard(channel: string, extra: Partial<PastedCard>): PastedCard {
+  const { title, rest } = exampleTitle()
+  return {
+    channel,
+    author: examplePost.author,
+    text: rest,
+    title,
+    imageUrl: '',
+    url: '',
+    offer: null,
+    x: {
+      name: null,
+      handle: null,
+      avatarUrl: null,
+      verified: null,
+      createdAt: null,
+      metrics: { replies: null, reposts: null, likes: null, views: null },
+      media: [],
+      postUrl: null,
+      cardSource: null,
+    },
+    video: null,
+    article: null,
+    ...extra,
+  }
+}
+
+export function YouTubeExample() {
+  const { title } = exampleTitle()
+  return (
+    <YouTubeCard
+      pasted={false}
+      card={quietCard('youtube', {
+        video: {
+          title,
+          channelName: `${examplePost.author} · @${examplePost.handle}`,
+          thumbnailUrl: null,
+          kind: 'video',
+          durationS: null,
+        },
+      })}
+    />
+  )
+}
+
+export function NewsletterExample() {
+  const { title, rest } = exampleTitle()
+  return (
+    <NewsletterCard
+      pasted={false}
+      card={quietCard('blog', {
+        title,
+        text: rest,
+        author: `@${examplePost.handle}`,
+        article: { siteName: examplePost.author, title, imageUrl: null, publishedTime: null },
+      })}
+    />
+  )
+}
+
+export function PodcastExample() {
+  const { title, rest } = exampleTitle()
+  return (
+    <PodcastCard
+      pasted={false}
+      card={quietCard('blog', {
+        title,
+        text: rest,
+        author: `@${examplePost.handle}`,
+        article: { siteName: examplePost.author, title, imageUrl: null, publishedTime: null },
+      })}
+    />
+  )
+}
 
 export function SocialExample({ surface }: { surface: keyof typeof socialNames }) {
   const { lang, t } = useLocale()
   const chrome = exampleCopy(lang)
-  return (
-    <article data-channel-card={surface} data-social-card className="overflow-hidden rounded-2xl border border-line bg-s0">
-      <div className="px-4 pt-3">
-        <PreviewMark name={socialNames[surface]} attr="data-social-preview-label" />
-      </div>
-      <div className="flex items-center gap-3 px-4">
-        <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-s2 font-display text-sm font-bold text-t1">{examplePost.author.slice(0, 1)}</div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-t1">{examplePost.author}</p>
-          <p className="truncate text-sm text-t2">@{examplePost.handle}</p>
+  const { title } = exampleTitle()
+  const offer = <ExampleOffer label={t.preview.wire.noMatch} dark={surface === 'tiktok'} />
+  const frame = (ratio: string, extra = '') => (
+    <div data-media-frame role="img" aria-label={chrome.imageAlt} className={`w-full bg-s2 ${extra}`} style={{ aspectRatio: ratio }} />
+  )
+  let body: ReactNode
+  const mark = <PreviewMark name={socialNames[surface]} attr="data-social-preview-label" />
+  if (surface === 'instagram') {
+    body = (
+      <article data-channel-card="instagram" data-layout="instagram" data-social-card className="overflow-hidden rounded-2xl border border-line bg-s0">
+        <div className="px-3 pt-3">{mark}</div>
+        <div data-ig-header className="flex items-center gap-3 px-3 py-2.5">
+          <ExampleAvatar />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-t1">{examplePost.author}</p>
+            <p className="truncate text-sm text-t2">@{examplePost.handle}</p>
+          </div>
         </div>
-      </div>
-      <div className="px-4 pt-3">
-        <div data-media-frame role="img" aria-label={chrome.imageAlt} className={surface === 'tiktok' ? 'aspect-[9/16] max-h-80 w-full overflow-hidden rounded-xl bg-s2' : surface === 'pinterest' ? 'aspect-[3/4] max-h-80 w-full overflow-hidden rounded-xl bg-s2' : 'aspect-square max-h-80 w-full overflow-hidden rounded-xl bg-s2'} />
-      </div>
-      <div className="px-4 py-3">
-        <p className="text-[15px] leading-relaxed text-t1">{examplePost.body}</p>
-        <ExampleOffer label={t.preview.wire.noMatch} />
-      </div>
-    </article>
+        {frame('4 / 5')}
+        <div data-ig-actions className="flex items-center gap-4 px-3 py-2 text-t1" aria-hidden="true">
+          <Heart className="h-5 w-5" />
+          <MessageCircle className="h-5 w-5" />
+          <Share2 className="h-5 w-5" />
+          <Bookmark className="ml-auto h-5 w-5" />
+        </div>
+        <div data-ig-caption className="px-3 pb-3">
+          <p className="text-[15px] leading-relaxed text-t1"><span className="font-semibold">{examplePost.author}</span>{` ${examplePost.body}`}</p>
+          {offer}
+        </div>
+      </article>
+    )
+  } else if (surface === 'tiktok') {
+    body = (
+      <article data-channel-card="tiktok" data-layout="tiktok" data-social-card>
+        {mark}
+        <div className="relative mt-2 w-full overflow-hidden rounded-2xl bg-t1 text-white" style={{ aspectRatio: '9 / 16' }}>
+        <div data-media-frame role="img" aria-label={chrome.imageAlt} className="absolute inset-0 bg-t1" />
+        <div data-tiktok-rail className="absolute right-3 top-16 flex flex-col items-center gap-4 text-white" aria-hidden="true">
+          <Heart className="h-6 w-6" />
+          <MessageCircle className="h-6 w-6" />
+          <Bookmark className="h-6 w-6" />
+          <Share2 className="h-6 w-6" />
+        </div>
+        <div data-tiktok-caption className="absolute inset-x-3 bottom-3 pr-12">
+          <p className="font-semibold">{examplePost.author}</p>
+          <p className="text-sm text-white/80">@{examplePost.handle}</p>
+          <p className="mt-1 line-clamp-3 text-sm leading-snug">{examplePost.body}</p>
+          {offer}
+        </div>
+        </div>
+      </article>
+    )
+  } else if (surface === 'pinterest') {
+    body = (
+      <article data-channel-card="pinterest" data-layout="pinterest" data-social-card>
+        {mark}
+        <div data-pin-media className="mt-2">{frame('2 / 3', 'overflow-hidden rounded-2xl')}</div>
+        <p data-pin-title className="mt-3 font-display text-lg font-bold leading-snug text-t1">{title}</p>
+        <div data-pin-creator className="mt-2 flex items-center gap-2">
+          <ExampleAvatar />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-t1">{examplePost.author}</p>
+            <p className="truncate text-sm text-t2">@{examplePost.handle}</p>
+          </div>
+        </div>
+        <div data-pin-description>{offer}</div>
+      </article>
+    )
+  } else {
+    body = (
+      <article data-channel-card="facebook" data-layout="facebook" data-social-card className="overflow-hidden rounded-2xl border border-line bg-s0">
+        <div className="px-3 pt-3">{mark}</div>
+        <div data-fb-header className="flex items-center gap-3 px-3 py-2.5">
+          <ExampleAvatar />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-t1">{examplePost.author}</p>
+            <p className="truncate text-sm text-t2"><time dateTime="2026-12-01">1 Dec</time>{` · @${examplePost.handle}`}</p>
+          </div>
+        </div>
+        <p data-fb-text className="px-3 pb-3 text-[15px] leading-relaxed text-t1">{examplePost.body}</p>
+        {frame('16 / 9')}
+        <div data-fb-link className="border-t border-line px-3 py-1">{offer}</div>
+        <div data-fb-reactions className="flex items-center justify-around border-t border-line py-3 text-t2" aria-hidden="true">
+          <ThumbsUp className="h-5 w-5" />
+          <MessageCircle className="h-5 w-5" />
+          <Share2 className="h-5 w-5" />
+        </div>
+      </article>
+    )
+  }
+  return (
+    <div className={`mx-auto w-full justify-self-center ${socialWidth[surface]}`}>
+      {body}
+    </div>
   )
 }
 
@@ -571,7 +773,7 @@ export function XPostCard({ card, showLabelledOffer = true }: { card: PastedCard
   const stamp = formatXTime(x?.createdAt ?? null)
   const icon = 'h-[18px] w-[18px]'
   return (
-    <div data-channel-card="x" data-pasted-card data-x-card className="x-native min-w-0">
+    <div data-channel-card="x" data-layout="x" data-pasted-card data-x-card className="x-native min-w-0">
       <p data-x-preview-label className="mb-2 text-[13px] leading-5 text-t2">{chrome.previewCaption}</p>
       <article className="rounded-2xl border border-line bg-s0 px-4 py-3">
         <div className="flex items-start gap-3">

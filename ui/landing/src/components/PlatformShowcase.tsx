@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay } from 'lucide-react'
+import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay, ThumbsUp } from 'lucide-react'
 
 import { DefaultFeed } from '@/components/DefaultFeed'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,7 @@ const tabIcons: Record<ShowcaseId, typeof AtSign> = {
   x: AtSign,
   pinterest: Pin,
   instagram: Camera,
+  facebook: ThumbsUp,
   tiktok: Music2,
   youtube: SquarePlay,
   newsletter: Mail,

@@ -1,6 +1,6 @@
 import { exampleCopy, examplePost } from '@/home/priya-card.mjs'
 import { useLocale } from '@/i18n'
-import { SocialExample } from '@/components/platform-frames'
+import { NewsletterExample, PodcastExample, SocialExample, YouTubeExample } from '@/components/platform-frames'
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -15,11 +15,11 @@ export function ExamplePreview({ surface = 'x' }: { surface?: string }) {
   const { lang } = useLocale()
   const copy = exampleCopy(lang)
   const steps = [copy.offerStep, copy.counterStep, copy.agreed, copy.approved, copy.live]
-  if (surface === 'instagram' || surface === 'pinterest' || surface === 'tiktok' || surface === 'facebook') {
+  if (surface === 'instagram' || surface === 'pinterest' || surface === 'tiktok' || surface === 'facebook' || surface === 'youtube' || surface === 'newsletter' || surface === 'podcast') {
     return (
       <div data-priya-card className="grid gap-4">
         <p data-priya-label className="inline-flex w-fit items-center rounded-full border border-line bg-s2 px-2.5 py-1 text-[13px] font-semibold text-t1">{copy.label}</p>
-        <SocialExample surface={surface} />
+        {surface === 'youtube' ? <YouTubeExample /> : surface === 'newsletter' ? <NewsletterExample /> : surface === 'podcast' ? <PodcastExample /> : <SocialExample surface={surface as 'instagram' | 'facebook' | 'pinterest' | 'tiktok'} />}
       </div>
     )
   }
@@ -27,7 +27,7 @@ export function ExamplePreview({ surface = 'x' }: { surface?: string }) {
     <div data-priya-card className="grid gap-4">
       <p data-priya-label className="inline-flex w-fit items-center rounded-full border border-line bg-s2 px-2.5 py-1 text-[13px] font-semibold text-t1">{copy.label}</p>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
-        <article className="rounded-2xl border border-line bg-s0 p-4">
+        <article data-layout="x" className="rounded-2xl border border-line bg-s0 p-4">
           <div className="flex items-center gap-3">
             <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-s2 font-display text-sm font-bold text-t1">P</div>
             <div className="min-w-0">
@@ -38,7 +38,7 @@ export function ExamplePreview({ surface = 'x' }: { surface?: string }) {
           <p className="mt-4 text-[17px] leading-relaxed text-t1">{examplePost.body}</p>
           <p className="mt-3 text-[13px] leading-snug text-t2">{examplePost.offerLine}</p>
         </article>
-        <div className="rounded-2xl border border-line bg-s1 p-5">
+        <div data-x-negotiation className="rounded-2xl border border-line bg-s1 p-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={copy.partnership} value={copy.partnershipValue} />
             <Field label={copy.terms} value={copy.termsValue} />

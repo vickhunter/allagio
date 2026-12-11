@@ -38,6 +38,21 @@ function base(overrides) {
 }
 
 function payloadFor(url) {
+  if (url.includes('x.com') || url.includes('twitter.com')) {
+    return base({
+      channel: 'x',
+      url,
+      author: 'Priya',
+      title: '',
+      text: 'Shipped the new CI pipeline today. Build time went from 14 minutes to 4.',
+      offer: joined,
+      card_author: { name: 'Priya', handle: 'priya_ships', verified: false },
+      created_at: published,
+      metrics: { replies: 4, reposts: 2, likes: 18, views: 90 },
+      media: [],
+      post_url: url,
+    })
+  }
   if (url.includes('youtu')) {
     const empty = url.includes('empty')
     const none = url.includes('none')
@@ -48,7 +63,7 @@ function payloadFor(url) {
       url,
       author: empty ? null : 'Kitchen Notes',
       title: empty ? null : 'A week with the starter',
-      text: empty ? null : 'The crumb opens when the starter is ready.',
+      text: empty ? null : url.includes('repeat') ? 'A week with the starter\n\nKitchen Notes' : 'The crumb opens when the starter is ready.',
       offer: empty || none ? null : joined,
       video: {
         title: empty ? null : 'A week with the starter',
@@ -129,6 +144,21 @@ async function open(width) {
   return { context, page, section }
 }
 
+async function shot(locator, path) {
+  let last
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      await locator.screenshot({ path })
+      return
+    } catch (error) {
+      last = error
+      if (!String(error).includes('EAGAIN')) throw error
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)))
+    }
+  }
+  throw last
+}
+
 async function paste(page, tab, url) {
   await page.getByRole('tab', { name: tab }).click()
   await page.getByLabel('Paste a post URL').fill(url)
@@ -195,6 +225,52 @@ test('native cards follow the preview contract at 390 and 1440', { timeout: 300_
   for (const width of [390, 1440]) {
     const { context, page, section } = await open(width)
     try {
+      const layouts = [
+        ['X', 'x', '[data-x-negotiation]', 0, 0],
+        ['YouTube', 'youtube', '[data-youtube-play]', 0, 0],
+        ['Newsletter', 'newsletter', '[data-newsletter-head]', 0, 0],
+        ['Podcast', 'podcast', '[data-podcast-head]', 0, 0],
+        ['Instagram', 'instagram', '[data-ig-actions]', 1.25, 420],
+        ['Facebook', 'facebook', '[data-fb-reactions]', 9 / 16, 500],
+        ['Pinterest', 'pinterest', '[data-pin-creator]', 1.5, 420],
+        ['TikTok', 'tiktok', '[data-tiktok-rail]', 16 / 9, 420],
+      ]
+      const markers = layouts.map((row) => row[2])
+      for (const [name, id, marker, ratio, max] of layouts) {
+        await page.getByRole('tab', { name }).click()
+        const card = page.locator(`[data-layout="${id}"]`)
+        await card.waitFor()
+        const priya = page.locator('[data-priya-card]')
+        assert.equal(await priya.locator(marker).count(), 1, `${id} marker`)
+        for (const other of markers) {
+          if (other === marker) continue
+          assert.equal(await priya.locator(other).count(), 0, `${id} also has ${other}`)
+        }
+        assert.equal(await priya.locator('[data-priya-label]').innerText(), 'Example')
+        assert.match(await priya.innerText(), /Priya/)
+        assert.match(await priya.innerText(), /@priya_ships/)
+        if (id === 'x') assert.match(await priya.innerText(), /agent negotiation/i)
+        else {
+          assert.equal(/agent negotiation/i.test(await priya.innerText()), false, id)
+          assert.match(await priya.innerText(), /Preview on Allagio/)
+          assert.match(await priya.innerText(), /sponsored/i)
+        }
+        if (ratio) {
+          const box = await card.locator('[data-media-frame]').boundingBox()
+          assert.ok(box && box.width > 40, id)
+          const got = box.height / box.width
+          assert.ok(Math.abs(got - ratio) < 0.12, `${id} ratio ${got.toFixed(3)} at ${width}`)
+          if (width === 1440) assert.ok(box.width <= max + 1, `${id} media width ${box.width}`)
+        }
+        const file = ['instagram', 'facebook', 'pinterest', 'tiktok'].includes(id) ? `d173-${id}-${width}.png` : `d173-${id}-pre-${width}.png`
+        await shot(priya, `${artifacts}/${file}`)
+      }
+      await page.getByRole('tab', { name: 'Blog' }).click()
+      const blogExample = page.locator('[data-priya-card]')
+      await blogExample.waitFor()
+      assert.match(await blogExample.innerText(), /agent negotiation/i)
+      await shot(blogExample, `${artifacts}/d173-blog-pre-${width}.png`)
+
       await paste(page, 'YouTube', 'https://www.youtube.com/watch?v=full')
       const youtube = page.locator('[data-youtube-card]')
       await youtube.locator('[data-duration]').waitFor()
@@ -210,13 +286,13 @@ test('native cards follow the preview contract at 390 and 1440', { timeout: 300_
       assert.equal(/(?:\?|&)ref=/.test(await youtube.innerHTML()), false)
       await youtube.locator('img').evaluate((img) => img.decode())
       await axeClean(page)
-      await youtube.screenshot({ path: `${artifacts}/d173-youtube-${width}.png` })
+      await shot(youtube, `${artifacts}/d173-youtube-${width}.png`)
 
       await paste(page, 'YouTube', 'https://www.youtube.com/watch?v=empty')
       await assertAllNull(youtube)
       assert.equal(await youtube.locator('[data-platform-name]').innerText(), 'YouTube')
       await axeClean(page)
-      await youtube.screenshot({ path: `${artifacts}/d173-youtube-null-${width}.png` })
+      await shot(youtube, `${artifacts}/d173-youtube-null-${width}.png`)
 
       await paste(page, 'YouTube', 'https://www.youtube.com/watch?v=none')
       await assertNoMatch(youtube)
@@ -226,6 +302,14 @@ test('native cards follow the preview contract at 390 and 1440', { timeout: 300_
       await youtube.locator('[data-sponsored-placement] a').waitFor()
       assert.equal(await youtube.locator('[data-duration]').count(), 0)
       noZeroMetric(await youtube.locator('[data-media-frame]').innerText())
+
+      await paste(page, 'YouTube', 'https://www.youtube.com/watch?v=repeat')
+      await page.waitForFunction(() => {
+        const card = document.querySelector('[data-youtube-card]')
+        return card && card.querySelector('[data-video-title]') && !card.querySelector('[data-card-text]')
+      })
+      assert.equal((await youtube.innerText()).split('A week with the starter').length - 1, 1)
+      assert.equal(await youtube.locator('[data-video-channel]').count(), 1)
 
       await paste(page, 'YouTube', 'https://www.youtube.com/watch?v=broken')
       await youtube.locator('[data-duration]').waitFor()
@@ -247,7 +331,7 @@ test('native cards follow the preview contract at 390 and 1440', { timeout: 300_
       assert.equal(await blog.locator('[data-preview-label]').innerText(), 'Preview on Allagio')
       await blog.locator('img').evaluate((img) => img.decode())
       await axeClean(page)
-      await blog.screenshot({ path: `${artifacts}/d173-blog-${width}.png` })
+      await shot(blog, `${artifacts}/d173-blog-${width}.png`)
 
       await paste(page, 'Blog', 'https://notes.example/empty')
       await assertAllNull(blog)
@@ -264,7 +348,7 @@ test('native cards follow the preview contract at 390 and 1440', { timeout: 300_
       assert.match(await newsletter.innerText(), /sponsored/i)
       assert.match(await newsletter.locator('[data-card-text]').innerText(), /first paragraph/)
       await axeClean(page)
-      await newsletter.screenshot({ path: `${artifacts}/d173-newsletter-${width}.png` })
+      await shot(newsletter, `${artifacts}/d173-newsletter-${width}.png`)
 
       await paste(page, 'Newsletter', 'https://letters.example/empty')
       await assertAllNull(newsletter)
@@ -281,7 +365,7 @@ test('native cards follow the preview contract at 390 and 1440', { timeout: 300_
       assert.match(await podcast.locator('[data-episode-line]').innerText(), /Kitchen Notes/)
       assert.equal(await podcast.locator('[data-media-frame]').count(), 0)
       await axeClean(page)
-      await podcast.screenshot({ path: `${artifacts}/d173-podcast-${width}.png` })
+      await shot(podcast, `${artifacts}/d173-podcast-${width}.png`)
 
       await paste(page, 'Podcast', 'https://shows.example/empty')
       await assertAllNull(podcast)
@@ -301,17 +385,27 @@ test('native cards follow the preview contract at 390 and 1440', { timeout: 300_
       assert.equal(await instagram.locator('[data-duration], [data-x-metric]').count(), 0)
       await assertNoMatch(instagram)
       await axeClean(page)
-      await instagram.screenshot({ path: `${artifacts}/d173-instagram-${width}.png` })
 
-      for (const [name, id] of [['Pinterest', 'pinterest'], ['TikTok', 'tiktok']]) {
+      for (const [name, id] of [['Facebook', 'facebook'], ['Pinterest', 'pinterest'], ['TikTok', 'tiktok']]) {
         await page.getByRole('tab', { name }).click()
         const social = page.locator(`[data-social-card][data-channel-card="${id}"]`)
         await social.waitFor()
         assert.equal(await social.locator('a, button').count(), 0)
         assert.match(await social.innerText(), /sponsored/i)
         assert.match(await social.innerText(), /Preview on Allagio/)
+        assert.equal(await social.locator('[data-duration], [data-x-metric], [data-metric]').count(), 0)
         await assertNoMatch(social)
+        await axeClean(page)
       }
+
+      await paste(page, 'X', 'https://x.com/priya_ships/status/1')
+      const xCard = page.locator('[data-x-card]')
+      await xCard.locator('[data-sponsored-placement], [data-x-offer]').first().waitFor()
+      assert.equal(await xCard.getAttribute('data-layout'), 'x')
+      assert.match(await xCard.innerText(), /Priya/)
+      assert.equal(await xCard.locator('[data-x-metric="reposts"], [data-x-metric="views"]').count(), 0)
+      await axeClean(page)
+      await shot(xCard, `${artifacts}/d173-x-${width}.png`)
 
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
       assert.ok(scrollWidth <= width + 1, `scroll ${scrollWidth} at ${width}`)

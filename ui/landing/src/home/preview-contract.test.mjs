@@ -183,8 +183,8 @@ test('x and youtube urls in newsletter and podcast tabs give mismatch guidance f
   }
 })
 
-test('instagram, linkedin, pinterest, and tiktok stay unsupported with no card', () => {
-  for (const [tab, channel] of [['instagram', 'instagram'], ['pinterest', 'pinterest'], ['tiktok', 'tiktok'], ['blog', 'linkedin']]) {
+test('instagram, facebook, linkedin, pinterest, and tiktok stay unsupported with no card', () => {
+  for (const [tab, channel] of [['instagram', 'instagram'], ['facebook', 'facebook'], ['pinterest', 'pinterest'], ['tiktok', 'tiktok'], ['blog', 'linkedin']]) {
     const view = previewView(tab, 422, { code: 'channel_unsupported', error: 'that channel cannot be previewed', channel })
     assert.equal(view.kind, 'unsupported', tab)
     assert.match(view.lines[0], /can't be read yet/)

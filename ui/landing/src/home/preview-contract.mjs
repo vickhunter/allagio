@@ -4,7 +4,7 @@ import { localizedMismatchCopy, previewWireCopy } from './preview-section.mjs'
 
 export const previewCodes = ['invalid_url', 'blocked_url', 'unreadable', 'channel_unsupported', 'rate_limited', 'preview_failed']
 
-const unsupportedChannels = new Set(['instagram', 'linkedin', 'pinterest', 'tiktok'])
+const unsupportedChannels = new Set(['instagram', 'linkedin', 'pinterest', 'tiktok', 'facebook'])
 const knownChannels = new Set(['x', 'youtube', 'blog', 'generic', ...unsupportedChannels])
 
 export function absoluteHttp(value) {
