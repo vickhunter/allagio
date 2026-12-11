@@ -178,11 +178,19 @@ func walkOfferPages(t *testing.T, r *gin.Engine, query, trust string, want int) 
 			}
 			seen[id] = true
 			ids = append(ids, id)
+			category, _ := item["category"].(string)
+			text, _ := item["commission_text"].(string)
+			terms := 0
+			if strings.EqualFold(strings.TrimSpace(text), "terms on application") {
+				terms = 1
+			}
 			key := offerPageKey{
-				rank:  trustRank(item["listing_trust"].(string)),
-				date:  item["last_checked"].(string),
-				id:    id,
-				trust: item["listing_trust"].(string),
+				rank:     trustRank(item["listing_trust"].(string)),
+				category: category,
+				terms:    terms,
+				date:     item["last_checked"].(string),
+				id:       id,
+				trust:    item["listing_trust"].(string),
 			}
 			if trust != "" && key.trust != trust {
 				t.Fatalf("row trust %s", key.trust)
@@ -216,15 +224,23 @@ func walkOfferPages(t *testing.T, r *gin.Engine, query, trust string, want int) 
 }
 
 type offerPageKey struct {
-	rank  int
-	date  string
-	id    string
-	trust string
+	rank     int
+	category string
+	terms    int
+	date     string
+	id       string
+	trust    string
 }
 
 func (a offerPageKey) after(b offerPageKey) bool {
 	if a.rank != b.rank {
 		return a.rank > b.rank
+	}
+	if a.category != b.category {
+		return a.category > b.category
+	}
+	if a.terms != b.terms {
+		return a.terms > b.terms
 	}
 	if a.date != b.date {
 		if a.date == "" {

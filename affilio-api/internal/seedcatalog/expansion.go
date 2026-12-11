@@ -14,7 +14,7 @@ import (
 
 // ExpansionRow is one line of catalog/expansion.jsonl. category is a taxonomy
 // slug. commission_quote is the verbatim source sentence. why and why_url
-// are optional notes and are not stored on the offer.
+// are demand evidence kept on the program. They are not listing-card fields.
 type ExpansionRow struct {
 	ID              string  `json:"id"`
 	Programma       string  `json:"programma"`
@@ -118,6 +118,8 @@ func expansionProgram(row ExpansionRow) (Program, Action, bool) {
 		CookieQuote: cookie,
 		LastChecked: row.LastChecked,
 		ApplyURL:    row.ApplyURL,
+		Why:         strings.TrimSpace(row.Why),
+		WhyURL:      strings.TrimSpace(row.WhyURL),
 	}, Action{}, true
 }
 

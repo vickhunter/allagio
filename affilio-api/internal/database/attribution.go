@@ -70,6 +70,8 @@ WHERE o.status='listed'
        OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
        OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
 ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
+         COALESCE(o.category, ''),
+         CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END,
          o.last_checked DESC NULLS LAST,
          o.created_at DESC`, siteID, trust, likePattern(query), category)
 	if err != nil {
@@ -94,11 +96,16 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
 
 // PublicOfferCursor is the last row of a public offer page. Date is
 // YYYY-MM-DD, or empty when last_checked is null (those rows sort last).
-// Rank is 0 verified, 1 joined, 2 unverified. ID is the offer id, ascending.
+// Rank is 0 verified, 1 joined, 2 unverified. Category is the row's taxonomy
+// slug. Terms is 1 when commission_text is "terms on application" and 0
+// otherwise, so quoted terms sort first inside a trust tier and category.
+// ID is the offer id, ascending.
 type PublicOfferCursor struct {
-	Rank int
-	Date string
-	ID   string
+	Rank     int
+	Category string
+	Terms    int
+	Date     string
+	ID       string
 }
 
 // ListPublicOffers returns the listed offers for the public feed: the same
@@ -116,11 +123,15 @@ func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust, ca
 	}
 	var has bool
 	var rank int
+	var rowCategory string
+	var terms int
 	var date string
 	var id any
 	if after != nil {
 		has = true
 		rank = after.Rank
+		rowCategory = after.Category
+		terms = after.Terms
 		date = after.Date
 		id = after.ID
 	}
@@ -147,6 +158,17 @@ WHERE o.status='listed'
     OR (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) > $5
     OR (
       (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) = $5
+      AND COALESCE(o.category, '') > $9
+    )
+    OR (
+      (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) = $5
+      AND COALESCE(o.category, '') = $9
+      AND (CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END) > $10
+    )
+    OR (
+      (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) = $5
+      AND COALESCE(o.category, '') = $9
+      AND (CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END) = $10
       AND (
         COALESCE(o.last_checked, DATE '-infinity') < COALESCE(NULLIF($6::text, '')::date, DATE '-infinity')
         OR (
@@ -157,9 +179,11 @@ WHERE o.status='listed'
     )
   )
 ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
+         COALESCE(o.category, ''),
+         CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END,
          o.last_checked DESC NULLS LAST,
          o.id ASC
-LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category)
+LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowCategory, terms)
 	if err != nil {
 		return nil, err
 	}

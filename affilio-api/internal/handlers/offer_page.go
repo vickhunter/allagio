@@ -17,13 +17,15 @@ import (
 // position and every query filter that produced the page, so a cursor cannot
 // be resumed under a different q, trust, or category.
 type offerCursorPayload struct {
-	V        int    `json:"v"`
-	Trust    string `json:"trust"`
-	Q        string `json:"q"`
-	Category string `json:"category"`
-	Rank     int    `json:"rank"`
-	Date     string `json:"date"`
-	ID       string `json:"id"`
+	V           int    `json:"v"`
+	Trust       string `json:"trust"`
+	Q           string `json:"q"`
+	Category    string `json:"category"`
+	Rank        int    `json:"rank"`
+	RowCategory string `json:"row_category"`
+	Terms       int    `json:"terms"`
+	Date        string `json:"date"`
+	ID          string `json:"id"`
 }
 
 func offerPage(c *gin.Context, trust, category string) (int, string, *database.PublicOfferCursor, bool) {
@@ -62,13 +64,15 @@ func offerCursorError(code string) string {
 
 func encodeOfferCursor(trust, q, category string, offer database.MarketplaceOffer) string {
 	payload := offerCursorPayload{
-		V:        1,
-		Trust:    trust,
-		Q:        q,
-		Category: category,
-		Rank:     trustRank(offer.ListingTrust),
-		Date:     listingDate(offer.LastChecked),
-		ID:       offer.OfferID,
+		V:           1,
+		Trust:       trust,
+		Q:           q,
+		Category:    category,
+		Rank:        trustRank(offer.ListingTrust),
+		RowCategory: offer.Category,
+		Terms:       termsRank(offer.CommissionText),
+		Date:        listingDate(offer.LastChecked),
+		ID:          offer.OfferID,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -98,7 +102,16 @@ func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCur
 	if payload.Trust != trust || payload.Q != q || payload.Category != category {
 		return nil, "cursor_filter"
 	}
-	return &database.PublicOfferCursor{Rank: payload.Rank, Date: payload.Date, ID: payload.ID}, ""
+	if payload.Terms != 0 && payload.Terms != 1 {
+		return nil, "cursor_invalid"
+	}
+	return &database.PublicOfferCursor{
+		Rank:     payload.Rank,
+		Category: payload.RowCategory,
+		Terms:    payload.Terms,
+		Date:     payload.Date,
+		ID:       payload.ID,
+	}, ""
 }
 
 func validOfferID(id string) bool {

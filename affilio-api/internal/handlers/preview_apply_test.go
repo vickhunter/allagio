@@ -278,6 +278,8 @@ func TestOfferCursorAndLimitProperties(t *testing.T) {
 func TestListingTrustSortProperty(t *testing.T) {
 	rng := rand.New(rand.NewSource(1562))
 	labels := []string{"verified", "joined", "unverified", "weird"}
+	categories := []string{"", "ai-video", "web3", "design"}
+	quotes := []string{"", "Earn 20% of the first payment.", "terms on application", "Terms On Application"}
 	for trial := 0; trial < 30; trial++ {
 		n := 1 + rng.Intn(10)
 		offers := make([]database.MarketplaceOffer, n)
@@ -286,6 +288,8 @@ func TestListingTrustSortProperty(t *testing.T) {
 		for i := 0; i < n; i++ {
 			order[i] = i
 			offers[i].ListingTrust = labels[rng.Intn(len(labels))]
+			offers[i].Category = categories[rng.Intn(len(categories))]
+			offers[i].CommissionText = quotes[rng.Intn(len(quotes))]
 			scores[i] = rng.Intn(50)
 			if rng.Intn(3) > 0 {
 				tm := time.Date(2024, time.January, 1+rng.Intn(27), 0, 0, 0, 0, time.UTC)
@@ -295,24 +299,34 @@ func TestListingTrustSortProperty(t *testing.T) {
 		got := sortByListingTrust(offers, order, scores)
 		for i := 1; i < len(got); i++ {
 			prev, next := offers[got[i-1]], offers[got[i]]
-			if ra, rb := trustRank(prev.ListingTrust), trustRank(next.ListingTrust); ra > rb {
-				t.Fatal("rank moved backward")
-			} else if ra == rb {
-				prevHas, prevAt := checkedAt(prev.LastChecked)
-				nextHas, nextAt := checkedAt(next.LastChecked)
-				if !prevHas && nextHas {
-					t.Fatal("missing date sorted ahead of a date")
-				}
-				if prevHas && nextHas && prevAt.Before(nextAt) {
-					t.Fatal("date moved backward")
-				}
-				sameDate := prevHas == nextHas && (!prevHas || prevAt.Equal(nextAt))
-				if sameDate && scores[got[i-1]] < scores[got[i]] {
-					t.Fatal("score moved backward")
-				}
+			if catalogBefore(next, prev, scores[got[i]], scores[got[i-1]]) {
+				t.Fatal("order moved backward")
 			}
 		}
 	}
+}
+
+// catalogBefore is the sort spec: trust, then category, then quoted terms
+// before "terms on application", then last_checked descending, then relevance.
+func catalogBefore(a, b database.MarketplaceOffer, scoreA, scoreB int) bool {
+	if ra, rb := trustRank(a.ListingTrust), trustRank(b.ListingTrust); ra != rb {
+		return ra < rb
+	}
+	if a.Category != b.Category {
+		return a.Category < b.Category
+	}
+	if ta, tb := termsRank(a.CommissionText), termsRank(b.CommissionText); ta != tb {
+		return ta < tb
+	}
+	aHas, aAt := checkedAt(a.LastChecked)
+	bHas, bAt := checkedAt(b.LastChecked)
+	if aHas != bHas {
+		return aHas
+	}
+	if aHas && !aAt.Equal(bAt) {
+		return aAt.After(bAt)
+	}
+	return scoreA > scoreB
 }
 
 func randToken(rng *rand.Rand) string {
