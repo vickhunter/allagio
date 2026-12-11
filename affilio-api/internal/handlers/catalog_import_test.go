@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
+	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
 
 	"github.com/gin-gonic/gin"
@@ -84,6 +86,11 @@ func TestCatalogImportDryRunWritesNoOffers(t *testing.T) {
 	}
 	if body["created"] != float64(2) {
 		t.Fatalf("planned created %#v", body["created"])
+	}
+	coverage, _ := body["coverage"].(map[string]any)
+	none, _ := coverage["none"].(map[string]any)
+	if none["total"] != float64(2) {
+		t.Fatalf("dry run coverage is not the planned catalog: %#v", body["coverage"])
 	}
 	if offers := countSeedOffers(t, db); offers != 0 {
 		t.Fatalf("dry run stored %d offers", offers)
@@ -211,7 +218,7 @@ func TestCatalogImportCoverageShortfallReportsNotOK(t *testing.T) {
 	r := gin.New()
 	MountCatalogImport(r, CatalogImportHandler{DB: db, Token: catalogImportToken})
 
-	rec := postCatalog(r, catalogImportToken, "", catalogImportBody)
+	rec := postCatalog(r, catalogImportToken, "", catalogCoverageDocument(map[string]int{"design": 2}))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
@@ -219,26 +226,46 @@ func TestCatalogImportCoverageShortfallReportsNotOK(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body["coverage_ok"] != false {
-		t.Fatalf("coverage_ok %#v", body["coverage_ok"])
+	if body["dry_run"] != true || body["coverage_ok"] != false {
+		t.Fatalf("response %#v", body)
 	}
-	coverage, _ := body["coverage"].(map[string]any)
-	categories, _ := coverage["categories"].([]any)
-	short := false
-	for _, item := range categories {
-		row, _ := item.(map[string]any)
-		total, _ := row["total"].(float64)
-		quoted, _ := row["quoted"].(float64)
-		if total < 20 || quoted < 15 {
-			short = true
-			break
+	if categoryTotal(body, "design") != 2 {
+		t.Fatalf("planned design coverage %#v", body["coverage"])
+	}
+	if offers := countOffers(t, db); offers != 0 {
+		t.Fatalf("shortfall dry run stored %d offers", offers)
+	}
+}
+
+func TestCatalogImportDryRunFullFixtureCoverageOK(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	r := gin.New()
+	MountCatalogImport(r, CatalogImportHandler{DB: db, Token: catalogImportToken})
+
+	counts := map[string]int{}
+	for _, slug := range catalogtax.Slugs() {
+		counts[slug] = 20
+	}
+	rec := postCatalog(r, catalogImportToken, "", catalogCoverageDocument(counts))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["dry_run"] != true || body["coverage_ok"] != true {
+		t.Fatalf("response %#v", body)
+	}
+	for _, slug := range catalogtax.Slugs() {
+		if total := categoryTotal(body, slug); total != 20 {
+			t.Fatalf("category %s total %d, want 20", slug, total)
 		}
 	}
-	if !short || len(categories) == 0 {
-		t.Fatalf("coverage %#v", body["coverage"])
-	}
-	if offers := countSeedOffers(t, db); offers != 0 {
-		t.Fatalf("shortfall dry run stored %d offers", offers)
+	if offers := countOffers(t, db); offers != 0 {
+		t.Fatalf("full dry run stored %d offers", offers)
 	}
 }
 
@@ -307,6 +334,53 @@ func postCatalog(r http.Handler, token, dryRun, body string) *httptest.ResponseR
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	return rec
+}
+
+func catalogCoverageDocument(perSlug map[string]int) string {
+	var expansion []map[string]string
+	for slug, n := range perSlug {
+		for i := 0; i < n; i++ {
+			id := "d192-cov-" + slug + "-" + strconv.Itoa(i)
+			host := id + ".example"
+			expansion = append(expansion, map[string]string{
+				"id":               id,
+				"programma":        id,
+				"brand_domain":     host,
+				"category":         slug,
+				"source_url":       "https://" + host + "/affiliates",
+				"apply_url":        "https://" + host + "/affiliates",
+				"commission_quote": "Example only: 10%.",
+				"last_checked":     "2026-12-11",
+			})
+		}
+	}
+	raw, err := json.Marshal(map[string]any{"programs": []any{}, "expansion": expansion})
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
+}
+
+func categoryTotal(body map[string]any, slug string) int {
+	coverage, _ := body["coverage"].(map[string]any)
+	categories, _ := coverage["categories"].([]any)
+	for _, item := range categories {
+		row, _ := item.(map[string]any)
+		if row["slug"] == slug {
+			total, _ := row["total"].(float64)
+			return int(total)
+		}
+	}
+	return -1
+}
+
+func countOffers(t *testing.T, db *database.DB) int {
+	t.Helper()
+	var n int
+	if err := db.Pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM offers`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func countSeedOffers(t *testing.T, db *database.DB) int {

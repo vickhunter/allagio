@@ -74,15 +74,9 @@ func (h CatalogImportHandler) Import(c *gin.Context) {
 	}
 	req.Categories = h.Categories
 	req.Why = h.Why
-	report, err := seedcatalog.Import(c.Request.Context(), h.DB, req, !dryRun)
+	report, coverage, err := seedcatalog.Import(c.Request.Context(), h.DB, req, !dryRun)
 	if err != nil {
 		h.writeAudit(c, dryRun, seedcatalog.Report{})
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "import_failed"})
-		return
-	}
-	coverage, err := seedcatalog.Coverage(c.Request.Context(), h.DB)
-	if err != nil {
-		h.writeAudit(c, dryRun, report)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "import_failed"})
 		return
 	}

@@ -27,14 +27,35 @@ type ImportRequest struct {
 }
 
 // Import is the catalog write seed-catalog and POST /admin/v1/catalog/import
-// both use. write false only reads. Rejected expansion rows are listed on
-// the report and are not stored.
-func Import(ctx context.Context, db *database.DB, req ImportRequest, write bool) (Report, error) {
+// both use. The rows and the coverage query run in one transaction. write
+// false rolls that transaction back, so coverage is the catalog the import
+// would leave and no offer row is stored. Rejected expansion rows are listed
+// on the report and are not stored.
+func Import(ctx context.Context, db *database.DB, req ImportRequest, write bool) (Report, CoverageReport, error) {
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		return Report{}, CoverageReport{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	report, coverage, err := importOn(ctx, tx, req)
+	if err != nil {
+		return report, coverage, err
+	}
+	if !write {
+		return report, coverage, nil
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return report, coverage, err
+	}
+	return report, coverage, nil
+}
+
+func importOn(ctx context.Context, q catalogDB, req ImportRequest) (Report, CoverageReport, error) {
 	export := append([]Program(nil), req.Export...)
 	AttachExportWhy(export, req.Why)
-	report, err := ApplySources(ctx, db, export, req.Expansion, req.Categories, write)
+	report, err := applySources(ctx, q, export, req.Expansion, req.Categories, true)
 	if err != nil {
-		return report, err
+		return report, CoverageReport{}, err
 	}
 	if len(req.Rejected) > 0 {
 		actions := make([]Action, 0, len(req.Rejected)+len(report.Actions))
@@ -42,7 +63,11 @@ func Import(ctx context.Context, db *database.DB, req ImportRequest, write bool)
 		actions = append(actions, report.Actions...)
 		report.Actions = actions
 	}
-	return report, nil
+	coverage, err := coverageOn(ctx, q)
+	if err != nil {
+		return report, CoverageReport{}, err
+	}
+	return report, coverage, nil
 }
 
 // ParseCatalogDocument reads {"programs":[...], "expansion":[...]}.

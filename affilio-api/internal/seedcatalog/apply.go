@@ -11,8 +11,20 @@ import (
 
 	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
+
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// catalogDB is the pool or a transaction. A transaction's Begin is a
+// savepoint, so the per-row upsert can keep its own begin and commit
+// inside the import transaction.
+type catalogDB interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}
 
 const catalogMakerEmail = "catalog@agents.invalid"
 
@@ -79,16 +91,17 @@ func writeCounts(b *strings.Builder, label string, counts map[string]int) {
 	}
 }
 
-// Apply plans every program. write false only reads. A second write creates
-// no new offer rows: seed_program_id is the key. A claims mismatch stores the
-// row with the commission text withheld.
 // ApplySources imports the export and expansion rows. categories maps an
 // export program id to a taxonomy slug. A nil map leaves every category
 // empty and reports nothing as unmapped. Expansion rows whose brand domain
 // is already on an export row are skipped. write false only reads.
 func ApplySources(ctx context.Context, db *database.DB, export, expansion []Program, categories map[string]string, write bool) (Report, error) {
+	return applySources(ctx, db.Pool, export, expansion, categories, write)
+}
+
+func applySources(ctx context.Context, q catalogDB, export, expansion []Program, categories map[string]string, write bool) (Report, error) {
 	stored, extra := prepareImport(export, expansion, categories)
-	report, err := Apply(ctx, db, stored, write)
+	report, err := applyOn(ctx, q, stored, write)
 	if err != nil {
 		return report, err
 	}
@@ -142,18 +155,25 @@ func blocked(p Program) bool {
 	return blocked
 }
 
+// Apply plans every program. write false only reads. A second write creates
+// no new offer rows: seed_program_id is the key. A claims mismatch stores the
+// row with the commission text withheld.
 func Apply(ctx context.Context, db *database.DB, programs []Program, write bool) (Report, error) {
+	return applyOn(ctx, db.Pool, programs, write)
+}
+
+func applyOn(ctx context.Context, q catalogDB, programs []Program, write bool) (Report, error) {
 	report := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
 	var makerID string
 	if write {
-		id, err := ensureCatalogMaker(ctx, db)
+		id, err := ensureCatalogMaker(ctx, q)
 		if err != nil {
 			return report, err
 		}
 		makerID = id
 	}
 	for _, p := range programs {
-		action, err := planOne(ctx, db, makerID, p, write)
+		action, err := planOne(ctx, q, makerID, p, write)
 		if err != nil {
 			return report, err
 		}
@@ -181,7 +201,7 @@ func Apply(ctx context.Context, db *database.DB, programs []Program, write bool)
 	return report, nil
 }
 
-func planOne(ctx context.Context, db *database.DB, makerID string, p Program, write bool) (Action, error) {
+func planOne(ctx context.Context, q catalogDB, makerID string, p Program, write bool) (Action, error) {
 	if kind, detail, blocked := blockReason(p); blocked {
 		id := strings.TrimSpace(p.ID)
 		if id == "" {
@@ -190,7 +210,7 @@ func planOne(ctx context.Context, db *database.DB, makerID string, p Program, wr
 		return Action{ID: id, Kind: kind, Detail: detail}, nil
 	}
 	id := strings.TrimSpace(p.ID)
-	exists, err := seedExists(ctx, db, id)
+	exists, err := seedExists(ctx, q, id)
 	if err != nil {
 		return Action{}, err
 	}
@@ -201,7 +221,7 @@ func planOne(ctx context.Context, db *database.DB, makerID string, p Program, wr
 	trust := ListingTrust(p)
 	_, _, withheld := CommissionStored(p)
 	if write {
-		if err := upsert(ctx, db, makerID, p); err != nil {
+		if err := upsert(ctx, q, makerID, p); err != nil {
 			return Action{}, err
 		}
 	}
@@ -212,9 +232,9 @@ func planOne(ctx context.Context, db *database.DB, makerID string, p Program, wr
 	return Action{ID: id, Kind: kind, Detail: detail, Withheld: withheld}, nil
 }
 
-func seedExists(ctx context.Context, db *database.DB, programID string) (bool, error) {
+func seedExists(ctx context.Context, q catalogDB, programID string) (bool, error) {
 	var one int
-	err := db.Pool.QueryRow(ctx, `SELECT 1 FROM offers WHERE seed_program_id=$1`, programID).Scan(&one)
+	err := q.QueryRow(ctx, `SELECT 1 FROM offers WHERE seed_program_id=$1`, programID).Scan(&one)
 	if err == pgx.ErrNoRows {
 		return false, nil
 	}
@@ -224,9 +244,9 @@ func seedExists(ctx context.Context, db *database.DB, programID string) (bool, e
 	return true, nil
 }
 
-func ensureCatalogMaker(ctx context.Context, db *database.DB) (string, error) {
+func ensureCatalogMaker(ctx context.Context, q catalogDB) (string, error) {
 	var id string
-	err := db.Pool.QueryRow(ctx, `SELECT id FROM makers WHERE email=$1`, catalogMakerEmail).Scan(&id)
+	err := q.QueryRow(ctx, `SELECT id FROM makers WHERE email=$1`, catalogMakerEmail).Scan(&id)
 	if err == nil {
 		return id, nil
 	}
@@ -239,14 +259,14 @@ func ensureCatalogMaker(ctx context.Context, db *database.DB) (string, error) {
 	}
 	sum := sha256.Sum256(buf)
 	hash := hex.EncodeToString(sum[:])
-	err = db.Pool.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 INSERT INTO makers (api_key_hash, api_key_prefix, email, name)
 VALUES ($1,$2,$3,$4)
 RETURNING id`, hash, "seed", catalogMakerEmail, "Allagio catalog").Scan(&id)
 	return id, err
 }
 
-func upsert(ctx context.Context, db *database.DB, makerID string, p Program) error {
+func upsert(ctx context.Context, q catalogDB, makerID string, p Program) error {
 	quote, fonte, withheld := CommissionStored(p)
 	text := ""
 	if quote != "" && fonte != "" {
@@ -279,7 +299,7 @@ func upsert(ctx context.Context, db *database.DB, makerID string, p Program) err
 		cookie = 0
 	}
 
-	tx, err := db.Pool.Begin(ctx)
+	tx, err := q.Begin(ctx)
 	if err != nil {
 		return err
 	}
