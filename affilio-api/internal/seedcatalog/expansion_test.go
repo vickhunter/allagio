@@ -1,0 +1,118 @@
+package seedcatalog
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestExpansionFixtureIsExamples(t *testing.T) {
+	programs, rejected, err := ParseExpansionFile("testdata/expansion.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rejected) != 0 {
+		t.Fatalf("fixture rejected %#v", rejected)
+	}
+	if len(programs) < 3 || len(programs) > 5 {
+		t.Fatalf("fixture has %d rows, want 3 to 5 examples", len(programs))
+	}
+	for _, p := range programs {
+		if !strings.HasPrefix(p.ID, "example-") || !strings.Contains(p.PayoutQuote, "Example only") {
+			t.Fatalf("fixture row is not marked as an example: %#v", p)
+		}
+		if TrackingApplyURL(p.ApplyURL) {
+			t.Fatalf("fixture stores a referral link: %s", p.ApplyURL)
+		}
+	}
+}
+
+func TestExpansionRejectsMissingSourceOrQuote(t *testing.T) {
+	raw := strings.Join([]string{
+		`{"id":"example-no-source","programma":"Example","vendor":"Example","brand_domain":"nosource.example","category":"ai-video","source_url":"","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://nosource.example/affiliates"}`,
+		`{"id":"example-no-quote","programma":"Example","vendor":"Example","brand_domain":"noquote.example","category":"ai-video","source_url":"https://noquote.example/affiliates","commission_quote":"","last_checked":"2026-12-01","apply_url":"https://noquote.example/affiliates"}`,
+	}, "\n")
+	programs, rejected, err := ParseExpansion(strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(programs) != 0 {
+		t.Fatalf("stored %#v", programs)
+	}
+	got := map[string]string{}
+	for _, action := range rejected {
+		got[action.ID] = action.Detail
+	}
+	if got["example-no-source"] != "no_source_url" || got["example-no-quote"] != "no_commission_quote" {
+		t.Fatalf("rejected %#v", rejected)
+	}
+}
+
+func TestExpansionRejectsReferralApplyURL(t *testing.T) {
+	for _, raw := range []string{
+		`{"id":"example-ref","programma":"Example","vendor":"Example","brand_domain":"ref.example","category":"ai-video","source_url":"https://ref.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://ref.example/affiliates?ref=abc"}`,
+		`{"id":"example-utm","programma":"Example","vendor":"Example","brand_domain":"utm.example","category":"ai-video","source_url":"https://utm.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://utm.example/affiliates?utm_source=newsletter"}`,
+		`{"id":"example-aff","programma":"Example","vendor":"Example","brand_domain":"aff.example","category":"ai-video","source_url":"https://aff.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://aff.example/affiliates?aff=1"}`,
+		`{"id":"example-via","programma":"Example","vendor":"Example","brand_domain":"via.example","category":"ai-video","source_url":"https://via.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://via.example/affiliates?via=partner"}`,
+	} {
+		programs, rejected, err := ParseExpansion(strings.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(programs) != 0 || len(rejected) != 1 || rejected[0].Detail != "referral_link" {
+			t.Fatalf("raw %s programs %#v rejected %#v", raw, programs, rejected)
+		}
+	}
+	clean := `{"id":"example-clean","programma":"Example","vendor":"Example","brand_domain":"clean.example","category":"ai-video","source_url":"https://clean.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://clean.example/affiliates"}`
+	programs, rejected, err := ParseExpansion(strings.NewReader(clean))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rejected) != 0 || len(programs) != 1 || programs[0].ApplyURL != "https://clean.example/affiliates" {
+		t.Fatalf("clean programs %#v rejected %#v", programs, rejected)
+	}
+}
+
+func TestCategoryMapUsesTaxonomy(t *testing.T) {
+	path := findRepoFile(t, "catalog/category-map.json")
+	categories, err := LoadCategoryMap(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(categories) == 0 {
+		t.Fatal("category map is empty")
+	}
+	for id, slug := range categories {
+		if slug == "other" || slug == "" {
+			t.Fatalf("%s maps to %q", id, slug)
+		}
+	}
+	raw, err := os.ReadFile(findRepoFile(t, "catalog/unmapped.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range strings.Fields(string(raw)) {
+		if _, ok := categories[id]; ok {
+			t.Fatalf("unmapped id %s is in the category map", id)
+		}
+	}
+}
+
+func findRepoFile(t *testing.T, rel string) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		path := dir + "/" + rel
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+		parent := dir[:strings.LastIndex(dir, "/")]
+		if parent == dir || parent == "" {
+			t.Fatalf("missing %s", rel)
+		}
+		dir = parent
+	}
+}

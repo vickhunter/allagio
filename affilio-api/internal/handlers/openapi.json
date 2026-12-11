@@ -6973,7 +6973,18 @@
           "Marketplace & directory"
         ],
         "summary": "Listed public offers",
-        "description": "No key needed. Each row is a maker offer listed for publishers.",
+        "description": "No key needed. Each row is a maker offer listed for publishers. Optional category is one taxonomy slug.",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Taxonomy slug. An unknown slug is HTTP 400 category_unknown."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Listed offers, up to 50.",
@@ -7001,6 +7012,10 @@
                           },
                           "primary_category": {
                             "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "description": "Taxonomy slug, or null when the row has none."
                           },
                           "keywords": {
                             "type": "array",

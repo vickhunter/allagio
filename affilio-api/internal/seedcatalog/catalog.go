@@ -44,6 +44,12 @@ type Program struct {
 	LastChecked     string `json:"last_checked"`
 	ReferralLink    string `json:"referral_link"`
 	HasReferralLink bool   `json:"has_referral_link"`
+	// BrandDomain is the brand's own host, used to skip an expansion row
+	// that repeats a program already in the export.
+	BrandDomain string `json:"brand_domain"`
+	// Taxonomy is the D-190 slug stored on offers.category. It is not the
+	// free-text Category research label.
+	Taxonomy string `json:"-"`
 }
 
 type catalogFile struct {

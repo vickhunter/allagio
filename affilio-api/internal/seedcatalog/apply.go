@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
 	"github.com/jackc/pgx/v5"
 )
@@ -31,6 +32,8 @@ type Report struct {
 	Create, Update, Skip, Claims int
 	ByStatus                     map[string]int
 	ByTrust                      map[string]int
+	// Unmapped lists export program ids that have no taxonomy slug.
+	Unmapped []string
 }
 
 // Text is the command output. write false prefixes dry-run.
@@ -47,6 +50,9 @@ func (r Report) Text(write bool) string {
 	fmt.Fprintf(&b, "create=%d update=%d skip=%d claims=%d\n", r.Create, r.Update, r.Skip, r.Claims)
 	writeCounts(&b, "status", r.ByStatus)
 	writeCounts(&b, "trust", r.ByTrust)
+	for _, id := range r.Unmapped {
+		fmt.Fprintf(&b, "unmapped %s\n", id)
+	}
 	b.WriteString("claims counts rows stored with empty commission_text and commission_source set; those rows are included in create or update\n")
 	return b.String()
 }
@@ -65,6 +71,65 @@ func writeCounts(b *strings.Builder, label string, counts map[string]int) {
 // Apply plans every program. write false only reads. A second write creates
 // no new offer rows: seed_program_id is the key. A claims mismatch stores the
 // row with the commission text withheld.
+// ApplySources imports the export and expansion rows. categories maps an
+// export program id to a taxonomy slug. A nil map leaves every category
+// empty and reports nothing as unmapped. Expansion rows whose brand domain
+// is already on an export row are skipped. write false only reads.
+func ApplySources(ctx context.Context, db *database.DB, export, expansion []Program, categories map[string]string, write bool) (Report, error) {
+	stored, extra := prepareImport(export, expansion, categories)
+	report, err := Apply(ctx, db, stored, write)
+	if err != nil {
+		return report, err
+	}
+	report.Actions = append(extra.Actions, report.Actions...)
+	report.Skip += extra.Skip
+	report.Unmapped = extra.Unmapped
+	return report, nil
+}
+
+// prepareImport assigns taxonomy slugs and drops expansion rows that repeat
+// an export brand domain. Rejected expansion rows are not included; the
+// parser reports those before this runs.
+func prepareImport(export, expansion []Program, categories map[string]string) ([]Program, Report) {
+	extra := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
+	domains := map[string]struct{}{}
+	stored := make([]Program, 0, len(export)+len(expansion))
+	for _, p := range export {
+		if h := WebsiteHost(p.BrandDomain); h != "" {
+			domains[h] = struct{}{}
+		}
+		if categories != nil && !blocked(p) {
+			slug := categories[strings.TrimSpace(p.ID)]
+			if catalogtax.Known(slug) {
+				p.Taxonomy = slug
+			} else {
+				extra.Unmapped = append(extra.Unmapped, strings.TrimSpace(p.ID))
+			}
+		}
+		stored = append(stored, p)
+	}
+	for _, p := range expansion {
+		if h := WebsiteHost(p.BrandDomain); h != "" {
+			if _, taken := domains[h]; taken {
+				extra.Actions = append(extra.Actions, Action{ID: p.ID, Kind: "skip", Detail: "brand domain already in the export"})
+				extra.Skip++
+				continue
+			}
+		}
+		if !catalogtax.Known(p.Taxonomy) {
+			extra.Actions = append(extra.Actions, Action{ID: p.ID, Kind: "reject", Detail: "category"})
+			continue
+		}
+		stored = append(stored, p)
+	}
+	return stored, extra
+}
+
+func blocked(p Program) bool {
+	_, _, blocked := blockReason(p)
+	return blocked
+}
+
 func Apply(ctx context.Context, db *database.DB, programs []Program, write bool) (Report, error) {
 	report := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
 	var makerID string
@@ -223,9 +288,9 @@ INSERT INTO offers (
     product_id, status, commission_type, commission_value, commission_unit, commission_currency,
     cookie_duration_days, refund_window_days, landing_url, ref_param, terms,
     seed_program_id, listing_trust, source_url, commission_text, commission_source, last_checked,
-    apply_url, referral_link, placement_scope)
-VALUES ($1,'listed','quoted',0,'','USD',$2,0,$3,'via',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-			productID, cookie, landing, text, strings.TrimSpace(p.ID), trust, website, quote, fonte, checked, landing, referral, scope)
+    apply_url, referral_link, placement_scope, category)
+VALUES ($1,'listed','quoted',0,'','USD',$2,0,$3,'via',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''))`,
+			productID, cookie, landing, text, strings.TrimSpace(p.ID), trust, website, quote, fonte, checked, landing, referral, scope, p.Taxonomy)
 		if err != nil {
 			return err
 		}
@@ -250,8 +315,8 @@ WHERE id=$1`, productID, name, website, category, keywords)
 UPDATE offers
 SET status='listed', cookie_duration_days=$2, landing_url=$3, terms=$4,
     listing_trust=$5, source_url=$6, commission_text=$7, commission_source=$8, last_checked=$9,
-    apply_url=$10, referral_link=$11, placement_scope=$12, updated_at=NOW()
-WHERE id=$1`, offerID, cookie, landing, text, trust, website, quote, fonte, checked, landing, referral, scope)
+    apply_url=$10, referral_link=$11, placement_scope=$12, category=NULLIF($13,''), updated_at=NOW()
+WHERE id=$1`, offerID, cookie, landing, text, trust, website, quote, fonte, checked, landing, referral, scope, p.Taxonomy)
 	if err != nil {
 		return err
 	}
