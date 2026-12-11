@@ -20,6 +20,7 @@ const tabs = [
   ['X', 'x'],
   ['Pinterest', 'pinterest'],
   ['Instagram', 'instagram'],
+  ['Facebook', 'facebook'],
   ['TikTok', 'tiktok'],
   ['YouTube', 'youtube'],
   ['Newsletter', 'newsletter'],
@@ -140,7 +141,19 @@ test('the preview section pastes inside the current tab and drops the demo chrom
         const cardText = await card.innerText()
         assert.match(cardText, /Priya/)
         assert.match(cardText, /@priya_ships/)
-        assert.match(cardText, /agent negotiation/i)
+        if (id === 'instagram' || id === 'pinterest' || id === 'tiktok' || id === 'facebook') {
+          assert.match(cardText, /Preview on Allagio/)
+          assert.match(cardText, /Example offer, not a real listing/)
+          assert.equal(await card.locator('[data-social-card]').count(), 1)
+          assert.equal(await card.locator(`[data-layout="${id}"]`).count(), 1)
+        } else if (id === 'youtube' || id === 'newsletter' || id === 'podcast') {
+          assert.match(cardText, /Preview on Allagio/)
+          assert.match(cardText, /Example offer, not a real listing/)
+          assert.equal(await card.locator(`[data-layout="${id}"]`).count(), 1)
+          assert.equal(/agent negotiation/i.test(cardText), false, id)
+        } else {
+          assert.match(cardText, /agent negotiation/i)
+        }
         assert.equal(await card.locator('a, button').count(), 0)
         assert.equal(await card.locator('[data-sponsored-placement]').count(), 0)
         assert.equal(cardText.toLowerCase().includes('apply_url'), false)
@@ -266,6 +279,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
     assert.equal(calls, 0)
     for (const [name, id, url] of [
       ['Pinterest', 'pinterest', 'https://www.pinterest.com/pin/1'],
+      ['Facebook', 'facebook', 'https://www.facebook.com/user/posts/1'],
       ['TikTok', 'tiktok', 'https://www.tiktok.com/@name/video/1'],
     ]) {
       await page.getByRole('tab', { name }).click()
@@ -289,7 +303,7 @@ test('the preview section pastes inside the current tab and drops the demo chrom
       await page.getByRole('tab', { name }).click()
       await page.getByLabel('Paste a post URL').fill('https://journal.test/post')
       await page.getByRole('button', { name: 'Preview this post' }).click()
-      const card = page.locator('[data-pasted-card][data-channel-card="generic"]')
+      const card = page.locator(`[data-pasted-card][data-channel-card="${name.toLowerCase()}"]`)
       await card.waitFor()
       assert.match(await card.innerText(), /A public web page card\./)
     }
