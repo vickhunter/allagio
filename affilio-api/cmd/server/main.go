@@ -541,6 +541,12 @@ func main() {
 		payoutAdmin.POST("/:id/mark-paid", payouts.MarkPaid)
 	}
 
+	if strings.TrimSpace(cfg.CatalogAdminToken) != "" {
+		catalogAdmin := r.Group("/admin/v1/catalog")
+		catalogImport := handlers.CatalogImportHandler{DB: db, Token: cfg.CatalogAdminToken}
+		catalogAdmin.POST("/import", catalogImport.Import)
+	}
+
 	if hosted == nil {
 		handlers.InstallSlashRedirect(r)
 	}

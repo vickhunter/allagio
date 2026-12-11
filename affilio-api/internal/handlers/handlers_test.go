@@ -131,7 +131,7 @@ func splitKeywordDSN(raw string) []string {
 
 func applyMigrations(t *testing.T, db *database.DB) {
 	t.Helper()
-	applyMigrationsThrough(t, db, "070_launch_metrics.sql")
+	applyMigrationsThrough(t, db, "071_catalog_import_audit.sql")
 }
 
 // setupTestDBThrough connects in zone and applies migrations through last,
@@ -283,6 +283,7 @@ func migrationFiles() []string {
 		"068_product_listed.sql",
 		"069_listing_trust.sql",
 		"070_launch_metrics.sql",
+		"071_catalog_import_audit.sql",
 	}
 }
 
@@ -313,6 +314,7 @@ TRUNCATE TABLE
     conversions,
     webhook_events,
     campaigns,
+    catalog_import_audits,
     offers,
     readiness_assessments,
     products,
