@@ -73,6 +73,7 @@ func listingDate(checked *time.Time) string {
 }
 
 // sortByListingTrust orders verified, then joined, then unverified, then
+// category, then a quoted commission before "terms on application", then
 // last_checked descending. Relevance is the tie-break inside that order.
 func sortByListingTrust(offers []database.MarketplaceOffer, order []int, scores []int) []int {
 	idxs := append([]int(nil), order...)
@@ -81,6 +82,12 @@ func sortByListingTrust(offers []database.MarketplaceOffer, order []int, scores 
 		b := offers[idxs[j]]
 		if ra, rb := trustRank(a.ListingTrust), trustRank(b.ListingTrust); ra != rb {
 			return ra < rb
+		}
+		if a.Category != b.Category {
+			return a.Category < b.Category
+		}
+		if ta, tb := termsRank(a.CommissionText), termsRank(b.CommissionText); ta != tb {
+			return ta < tb
 		}
 		aHas, aAt := checkedAt(a.LastChecked)
 		bHas, bAt := checkedAt(b.LastChecked)
@@ -93,6 +100,16 @@ func sortByListingTrust(offers []database.MarketplaceOffer, order []int, scores 
 		return scores[idxs[i]] > scores[idxs[j]]
 	})
 	return idxs
+}
+
+// termsRank is 1 when the stored commission text is exactly "terms on
+// application". Quoted terms, and an empty withheld quote, stay at 0 so
+// they sort first inside the same trust tier and category.
+func termsRank(text string) int {
+	if strings.EqualFold(strings.TrimSpace(text), "terms on application") {
+		return 1
+	}
+	return 0
 }
 
 func trustRank(trust string) int {

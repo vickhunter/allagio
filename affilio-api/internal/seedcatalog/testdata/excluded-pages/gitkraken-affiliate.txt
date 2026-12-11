@@ -1,0 +1,5 @@
+source: https://www.gitkraken.com/referral-program
+fetched: 2026-12-11
+
+quote:
+Who is Eligible to Join the GitKraken Referral Program? The GitKraken Referral Program is available exclusively to current paid GitKraken subscribers.

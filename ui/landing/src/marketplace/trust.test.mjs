@@ -29,6 +29,15 @@ test('fixture shelf has every tier represented and verified is empty', () => {
   }
 })
 
+test('terms on application sorts after a quoted commission in the same trust tier and category', () => {
+  const offers = sortOffers(adaptOffers([
+    { offer_id: 'application-new', product_name: 'Application New', listing_trust: 'unverified', category: 'web3', commission_text: 'terms on application', last_checked: '2026-12-11', source_url: 'https://programs.test/new', apply_url: 'https://programs.test/new' },
+    { offer_id: 'quoted-old', product_name: 'Quoted Old', listing_trust: 'unverified', category: 'web3', commission_text: 'Earn 20% of the first payment.', last_checked: '2026-01-01', source_url: 'https://programs.test/old', apply_url: 'https://programs.test/old' },
+    { offer_id: 'quoted-other', product_name: 'Quoted Other', listing_trust: 'unverified', category: 'ai-video', commission_text: 'Earn 10% of the first payment.', last_checked: '2026-12-01', source_url: 'https://programs.test/other', apply_url: 'https://programs.test/other' },
+  ]))
+  assert.deepEqual(offers.map((offer) => offer.id), ['quoted-other', 'quoted-old', 'application-new'])
+})
+
 test('sorts verified, then joined, then unverified, and last_checked descending inside a tier', () => {
   const offers = sortOffers(adaptOffers([...catalogFixtureRows(), sampleVerified]))
   assert.deepEqual(offers.map((offer) => offer.id), [

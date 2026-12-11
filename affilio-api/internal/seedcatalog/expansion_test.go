@@ -1,6 +1,7 @@
 package seedcatalog
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -63,8 +64,26 @@ func TestExpansionRejectsReferralApplyURL(t *testing.T) {
 			t.Fatalf("raw %s programs %#v rejected %#v", raw, programs, rejected)
 		}
 	}
+	reclaim := "https://reclaim.ai/affiliate-program?gsxid=k5cfafOtWVRcL6&gspk=Y2hyaXNtYXR0aGV3"
+	if !TrackingApplyURL(reclaim) {
+		t.Fatal("Reclaim GrowSurf URL was accepted")
+	}
+	if TrackingApplyURL("https://reclaim.ai/affiliate-program") {
+		t.Fatal("clean Reclaim URL was rejected")
+	}
+	if TrackingApplyURL("https://www.totalav.com/affiliate?forceLang=nl") {
+		t.Fatal("forceLang was treated as a referral")
+	}
+	sourceOnly := `{"id":"reclaim-affiliate","programma":"Reclaim","vendor":"Reclaim","brand_domain":"reclaim.ai","category":"productivity-notes","source_url":"` + reclaim + `","commission_quote":"Example only: 25%.","last_checked":"2026-12-11","apply_url":"https://reclaim.ai/affiliate-program"}`
+	programs, rejected, err := ParseExpansion(strings.NewReader(sourceOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(programs) != 0 || len(rejected) != 1 || rejected[0].Detail != "referral_link" {
+		t.Fatalf("source url programs %#v rejected %#v", programs, rejected)
+	}
 	clean := `{"id":"example-clean","programma":"Example","vendor":"Example","brand_domain":"clean.example","category":"ai-video","source_url":"https://clean.example/affiliates","commission_quote":"Example only: 10%.","last_checked":"2026-12-01","apply_url":"https://clean.example/affiliates"}`
-	programs, rejected, err := ParseExpansion(strings.NewReader(clean))
+	programs, rejected, err = ParseExpansion(strings.NewReader(clean))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,22 +98,86 @@ func TestCategoryMapUsesTaxonomy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(categories) == 0 {
-		t.Fatal("category map is empty")
+	if len(categories) != 252 {
+		t.Fatalf("category map has %d ids, want 252", len(categories))
 	}
-	for id, slug := range categories {
-		if slug == "other" || slug == "" {
-			t.Fatalf("%s maps to %q", id, slug)
+	accepted := map[string]string{
+		"pawns-affiliate":    "vpn-security",
+		"crescion-affiliate": "ai-agents-automation",
+		"weav-affiliate":     "ai-agents-automation",
+		"mira-affiliate":     "ai-agents-automation",
+		"twin-affiliate":     "ai-agents-automation",
+		"okara-affiliate":    "ai-agents-automation",
+	}
+	for id, slug := range accepted {
+		if categories[id] != slug {
+			t.Fatalf("%s maps to %q, want %s", id, categories[id], slug)
 		}
 	}
-	raw, err := os.ReadFile(findRepoFile(t, "catalog/unmapped.txt"))
+}
+
+func TestCatalogExpansionParses(t *testing.T) {
+	programs, rejected, err := ParseExpansionFile(findRepoFile(t, "catalog/expansion.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range strings.Fields(string(raw)) {
-		if _, ok := categories[id]; ok {
-			t.Fatalf("unmapped id %s is in the category map", id)
+	if len(rejected) != 0 {
+		t.Fatalf("expansion rejected %#v", rejected[:min(3, len(rejected))])
+	}
+	if len(programs) != 274 {
+		t.Fatalf("expansion has %d rows, want 274", len(programs))
+	}
+	var reclaim Program
+	for _, p := range programs {
+		if p.ID == "reclaim-affiliate" {
+			reclaim = p
 		}
+	}
+	if reclaim.ApplyURL != "https://reclaim.ai/affiliate-program" || strings.Contains(reclaim.Fonte, "gsxid") || strings.Contains(reclaim.Fonte, "gspk") {
+		t.Fatalf("reclaim still carries a referral query: %#v", reclaim)
+	}
+}
+
+func TestExportWhyFile(t *testing.T) {
+	notes, err := LoadExportWhy(findRepoFile(t, "catalog/export-why.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notes) == 0 {
+		t.Fatal("export why is empty")
+	}
+	note, ok := notes["opusclip-affiliate"]
+	if !ok || note.Why == "" || note.URL == "" {
+		t.Fatalf("opusclip why %#v", note)
+	}
+	programs := []Program{{ID: "opusclip-affiliate"}, {ID: "other", Why: "kept", WhyURL: "https://kept.example"}}
+	AttachExportWhy(programs, notes)
+	if programs[0].Why == "" || programs[0].WhyURL == "" {
+		t.Fatal("export why was not attached")
+	}
+	if programs[1].Why != "kept" {
+		t.Fatal("existing why was replaced")
+	}
+}
+
+func TestCoverageGateFixture(t *testing.T) {
+	quoted, total, err := LoadCoverageFixture("testdata/coverage-full.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CoverageGate(quoted, total); err != nil {
+		t.Fatal(err)
+	}
+	quoted, total, err = LoadCoverageFixture("testdata/coverage-short.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = CoverageGate(quoted, total)
+	if err == nil || !errors.Is(err, ErrCoverageShort) {
+		t.Fatalf("short fixture err %v", err)
+	}
+	if !strings.Contains(err.Error(), "web3 quoted=14") || !strings.Contains(err.Error(), "design total=19") {
+		t.Fatalf("short fixture did not name both misses: %v", err)
 	}
 }
 

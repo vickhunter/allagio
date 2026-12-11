@@ -14,7 +14,7 @@ import (
 
 // ExpansionRow is one line of catalog/expansion.jsonl. category is a taxonomy
 // slug. commission_quote is the verbatim source sentence. why and why_url
-// are optional notes and are not stored on the offer.
+// are demand evidence kept on the program. They are not listing-card fields.
 type ExpansionRow struct {
 	ID              string  `json:"id"`
 	Programma       string  `json:"programma"`
@@ -96,7 +96,7 @@ func expansionProgram(row ExpansionRow) (Program, Action, bool) {
 	if !catalogtax.Known(strings.TrimSpace(row.Category)) {
 		return reject("category")
 	}
-	if TrackingApplyURL(row.ApplyURL) {
+	if TrackingApplyURL(row.SourceURL) || TrackingApplyURL(row.ApplyURL) {
 		return reject("referral_link")
 	}
 	fonte := strings.TrimSpace(row.Fonte)
@@ -118,25 +118,38 @@ func expansionProgram(row ExpansionRow) (Program, Action, bool) {
 		CookieQuote: cookie,
 		LastChecked: row.LastChecked,
 		ApplyURL:    row.ApplyURL,
+		Why:         strings.TrimSpace(row.Why),
+		WhyURL:      strings.TrimSpace(row.WhyURL),
 	}, Action{}, true
 }
 
-// TrackingApplyURL reports an apply URL that carries a referral or campaign
-// parameter. Those URLs are never stored.
+// TrackingApplyURL reports a URL that carries a referral or campaign
+// parameter. Those URLs are never stored. A language parameter such as
+// forceLang is not a referral.
 func TrackingApplyURL(raw string) bool {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || parsed.RawQuery == "" {
 		return false
 	}
 	for key := range parsed.Query() {
-		k := strings.ToLower(strings.TrimSpace(key))
-		switch k {
-		case "ref", "referrer", "referral", "aff", "affiliate", "affid", "via":
-			return true
-		}
-		if strings.HasPrefix(k, "utm_") {
+		if trackingParam(key) {
 			return true
 		}
 	}
 	return false
+}
+
+func trackingParam(key string) bool {
+	k := strings.ToLower(strings.TrimSpace(key))
+	switch k {
+	case "ref", "referrer", "referral", "aff", "affiliate", "affid", "via",
+		"gsxid", "gspk", "gclid", "fbclid", "fpr", "irclickid", "ref_id", "partner":
+		return true
+	}
+	if strings.HasPrefix(k, "utm_") {
+		return true
+	}
+	// A name that contains ref, aff, or click is a referral or click id
+	// even when the network is not in the list above. forceLang does not.
+	return strings.Contains(k, "ref") || strings.Contains(k, "aff") || strings.Contains(k, "click")
 }

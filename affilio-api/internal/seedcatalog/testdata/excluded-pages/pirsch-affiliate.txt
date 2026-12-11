@@ -1,0 +1,8 @@
+source: https://docs.pirsch.io/affiliate
+fetched: 2026-12-11
+
+quote:
+Every time someone signs up through your affiliate link and becomes a paying customer, you'll receive a reward. The reward will be added to your account balance and used to reduce the amount on your next invoice.
+
+quote_2:
+Anyone with an active Pirsch subscription can participate in the affiliate program.
