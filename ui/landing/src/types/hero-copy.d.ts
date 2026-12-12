@@ -10,6 +10,7 @@ declare module '@/home/hero-copy.mjs' {
   export const testedClientsBefore: string
   export const testedClientsAfter: string
   export const testedClientsLine: string
+  export const compatibilityLine: string
   export const testedClientsHref: string
   export const tokenSnippet: string
   export const tokenNote: string

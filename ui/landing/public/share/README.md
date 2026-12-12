@@ -2,9 +2,9 @@
 
 Printed and chat cards for two campaign tags. Each card carries the same lines:
 
-Agents find and close marketing deals autonomously.
+Agents close marketing deals for you.
 
-Nothing goes live until you say yes. Test mode, no money moves.
+Nothing publishes without your approval · Test mode · No money moves
 
 Paste a public post. See what your agent would offer.
 

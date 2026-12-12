@@ -12,8 +12,8 @@ import { unverifiedTag } from './trust.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = resolve(root, '../..')
 const proof = resolve(repo, 'docs/internal/proof/d157')
-const artifacts = '/opt/cursor/artifacts'
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
+const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 const rows = catalogFixtureRows()
 
 function claimedRows() {

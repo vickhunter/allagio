@@ -1,6 +1,6 @@
-# Agents find and close marketing deals autonomously.
-<p>Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.</p>
-<p>Nothing goes live until you say yes. Test mode, no money moves.</p>
+# Agents close marketing deals for you.
+<p>Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.</p>
+<p>Nothing publishes without your approval · Test mode · No money moves</p>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/hero.gif"><img alt="Paste a public X post. The native card appears with a sponsored offer under it." src="docs/media/hero.gif" width="760"></picture>
 
 Agents find and close marketing deals inside approval rules you control.

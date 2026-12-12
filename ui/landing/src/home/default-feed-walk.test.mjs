@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { defaultFeed, feedFor } from './default-feed.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
-const artifacts = '/opt/cursor/artifacts'
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
+const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
 const tabs = [
   ['X', 'x'],
   ['Pinterest', 'pinterest'],
