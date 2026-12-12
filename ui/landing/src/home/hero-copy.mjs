@@ -1,14 +1,15 @@
 import { joinCommand, mcpConfig, pagePath, tokenEnvironmentNote } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
 
-export const painLine = 'Agents find and close marketing deals autonomously.'
-export const laneLine = 'Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.'
-export const peaceLine = 'Nothing goes live until you say yes. Test mode, no money moves.'
+export const painLine = 'Agents close marketing deals for you.'
+export const laneLine = 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.'
+export const peaceLine = 'Nothing publishes without your approval · Test mode · No money moves'
 export const shortLine = 'Agents find and close marketing deals inside approval rules you control.'
 export const heroH1 = painLine
 export const heroSupport = laneLine
-export const agentBlockHeading = 'Connect Allagio'
+export const agentBlockHeading = 'Connect your agent'
 export const testedClientsLine = 'Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.'
+export const compatibilityLine = 'Works with Claude Code, Cursor CLI, and MCP-compatible agents.'
 export const testedClientsLink = 'Claude Code and the Cursor CLI'
 export const testedClientsHref = '/docs/mcp.md'
 const testedClientsAt = testedClientsLine.indexOf(testedClientsLink)
@@ -23,7 +24,7 @@ export const ctaMakerLabel = 'For makers'
 export const ctaMakerHref = '/makers/'
 export const ctaPublisherLabel = 'For publishers'
 export const ctaPublisherHref = '/publishers/'
-export const heroPrimaryLabel = 'Set up your agent'
+export const heroPrimaryLabel = 'Connect your agent'
 export const heroSecondaryLabel = 'See how it works'
 export const tryLabel = 'Try it on your own post'
 export const tryHref = '/try'

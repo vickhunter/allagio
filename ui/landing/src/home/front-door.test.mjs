@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { dirname, join, relative, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { laneLine, painLine, tokenNote, tokenSnippet, peaceLine, setupHref, shortLine, testedClientsLine, tryHref } from './hero-copy.mjs'
+import { laneLine, painLine, tokenNote, tokenSnippet, peaceLine, shortLine, testedClientsLine, tryHref } from './hero-copy.mjs'
 import { installs } from '../agents/facts.mjs'
 
 const landing = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -150,11 +150,12 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       const hero = page.locator('#hero')
       assert.equal(await hero.getByRole('heading', { level: 1 }).innerText(), painLine)
       assert.match(await hero.innerText(), new RegExp(laneLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-      assert.match(await hero.innerText(), /Nothing goes live until you say yes/)
+      assert.match(await hero.innerText(), /Nothing publishes without your approval/)
       assert.equal(await hero.getByRole('link', { name: 'Try it on your own post', exact: true }).getAttribute('href'), tryHref)
       assert.equal(await hero.getByRole('link', { name: 'See how it works', exact: true }).getAttribute('href'), '#how')
-      assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).getAttribute('href'), '/makers/')
-      assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).getAttribute('href'), '/publishers/')
+      assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).count(), 0)
+      assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).count(), 0)
+      assert.match(await hero.innerText(), /Works with Claude Code, Cursor CLI, and MCP-compatible agents\./)
       assert.equal(await page.locator('#clients').innerText(), expectClients(await page.locator('#clients').innerText()))
       assert.match(await page.locator('#clients').innerText(), new RegExp(testedClientsLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       const localOrigin = new URL(base).origin
@@ -164,9 +165,9 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       const localInstallSnippet = claude.snippet.replaceAll('https://allagio.dev', localOrigin)
       assert.equal(await hero.locator('pre').count(), 0)
       assert.doesNotMatch(await hero.innerText(), /curl -fsS|mcpServers/)
-      assert.equal(await hero.getByRole('link', { name: 'Inspect the commands', exact: true }).getAttribute('href'), setupHref)
+      assert.equal(await hero.getByRole('link', { name: 'Inspect the commands', exact: true }).count(), 0)
       await page.screenshot({ path: join(artifacts, `d184-hero-${width}.png`) })
-      const connect = hero.getByRole('button', { name: /Connect Allagio/ })
+      const connect = hero.getByRole('button', { name: /Connect your agent/ })
       await connect.focus()
       assert.equal(await connect.evaluate((node) => node === document.activeElement), true)
       await page.keyboard.press('Enter')

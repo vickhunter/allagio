@@ -8,8 +8,8 @@ import { chromium } from 'playwright-core'
 import AxeBuilder from '@axe-core/playwright'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const artifacts = '/opt/cursor/artifacts'
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
+const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 const fableUrl = 'https://x.com/VictorMotricala/status/2120200364754432397'
 const fableText = '1,000 Claude Fable 5.2 agents formalized Fermat\'s Last Theorem in Lean in 30 hours.'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')

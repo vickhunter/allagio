@@ -9,9 +9,10 @@ import { BorderBeam } from "@/components/ui/border-beam"
 import { JoinPrompt, joinPrompt } from "@/components/join-prompt.mjs"
 import { installs } from "@/agents/facts.mjs"
 import { DealHandoff } from "@/components/deal-handoff"
+import { AgentMarks, agentClients } from "@/components/agent-logos"
 import { example } from "@/content"
 import { SetupSequence } from "@/home/SetupSequence"
-import { laneLine, painLine, peaceLine, setupHref, tokenNote, tokenSnippet, tryHref } from "@/home/hero-copy.mjs"
+import { setupHref, tokenNote, tokenSnippet, tryHref } from "@/home/hero-copy.mjs"
 import { withSource } from "@/lib/source"
 import { useLocale } from "@/i18n"
 import { ChevronDown } from "lucide-react"
@@ -24,7 +25,7 @@ const fadeUpVariants = {
 const LazyDither = lazy(() => import("@/components/ui/dither").then((module) => ({ default: module.Dither })))
 
 const ease = [0.21, 0.47, 0.32, 0.98] as const
-
+const installMarks: Record<string, string> = Object.fromEntries(agentClients.map((client) => [client.id, client.mark]))
 
 function AnimatedWords({ active, text, reducedMotion }: { active: boolean; text: string; reducedMotion: boolean }) {
   const words = text.split(" ")
@@ -115,41 +116,42 @@ export function Hero({ source }: { source: string }) {
         </motion.p>
         <motion.h1
           id="hero-h"
-          className="h-display editorial-title mt-4 max-w-3xl text-[1.7rem] leading-[1.12] text-balance text-t1 sm:text-4xl md:text-5xl"
+          className="h-display editorial-title mt-4 max-w-4xl text-[2.15rem] leading-[1.04] text-balance text-t1 sm:text-5xl md:text-6xl"
           initial={false}
         >
-          <AnimatedWords active={fadeInInView} text={painLine} reducedMotion={reducedMotion} />
+          <AnimatedWords active={fadeInInView} text={t.hero.h1} reducedMotion={reducedMotion} />
         </motion.h1>
         <motion.p
-          className="mt-4 max-w-[36rem] text-base leading-relaxed text-pretty text-t2 sm:text-lg"
+          className="mt-4 max-w-[34rem] text-[17px] leading-relaxed text-pretty text-t2 sm:max-w-2xl sm:text-lg sm:leading-relaxed"
           animate={fadeInInView ? "animate" : "initial"}
           variants={fadeUpVariants}
           initial={false}
           transition={{ duration: 0.6, delay: 0.2, ease, type: "spring" }}
         >
-          {laneLine}
+          {t.hero.support}
         </motion.p>
-        <p className="mt-3 max-w-[36rem] text-sm leading-relaxed text-t2">{peaceLine}</p>
+        <p className="mt-3 max-w-[36rem] text-sm font-medium leading-relaxed text-t2">{t.hero.peace}</p>
         <motion.div
           animate={fadeInInView ? "animate" : "initial"}
           variants={fadeUpVariants}
           initial={false}
           transition={{ duration: 0.6, delay: 0.3, ease, type: "spring" }}
-          className="mt-7 flex flex-col items-center gap-3"
+          className="mt-7 flex w-full max-w-xl flex-col items-center gap-3 sm:w-auto"
         >
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
             <Dropdown>
               <Button
                 type="button"
                 variant="primary"
                 size="lg"
-                className="connect-trigger min-h-11 rounded-full px-6 text-sm font-semibold"
+                className="connect-trigger min-h-12 w-full whitespace-nowrap rounded-full py-2 pl-2 pr-5 text-base font-semibold sm:w-auto"
                 data-primary-action
                 data-track="hero_cta"
                 data-track-to="connect"
               >
-                Connect Allagio
-                <ChevronDown aria-hidden="true" className="ml-2 h-4 w-4" />
+                <span className="mr-3 inline-flex shrink-0"><AgentMarks /></span>
+                {t.hero.primary}
+                <ChevronDown aria-hidden="true" className="ml-3 h-4 w-4" />
               </Button>
               <Dropdown.Popover>
                 <Dropdown.Menu aria-label="Choose an MCP client" onAction={(key) => {
@@ -169,9 +171,12 @@ ${tokenNote}`
                 }}>
                   {installs.map((install) => (
                     <Dropdown.Item key={install.id} id={install.id} textValue={install.label}>
-                      <div className="flex min-w-56 flex-col py-0.5">
-                        <Label>{install.label}</Label>
-                        <Description>{install.id === 'claude' ? 'Copy terminal instructions' : 'Copy terminal and config instructions'}</Description>
+                      <div className="flex min-w-64 items-center gap-3 py-1">
+                        <img src={installMarks[install.id] ?? installMarks.mcp} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />
+                        <span className="flex min-w-0 flex-col">
+                          <Label>{install.label}</Label>
+                          <Description>{install.id === 'claude' ? 'Copy terminal instructions' : 'Copy terminal and config instructions'}</Description>
+                        </span>
                       </div>
                     </Dropdown.Item>
                   ))}
@@ -179,7 +184,7 @@ ${tokenNote}`
               </Dropdown.Popover>
             </Dropdown>
             <a
-              className="inline-flex min-h-11 items-center rounded-full border border-line bg-s0/85 px-6 text-sm font-semibold text-t1 backdrop-blur transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md"
+              className="inline-flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-full border border-line bg-s0/85 px-7 text-base font-semibold text-t1 backdrop-blur transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md sm:w-auto"
               href={withSource(tryHref, source)}
               data-track="hero_cta"
               data-track-to="try"
@@ -189,22 +194,10 @@ ${tokenNote}`
           </div>
           <p role="status" aria-live="polite" className="sr-only">{copiedLabel}</p>
           {copiedLabel ? <p aria-hidden="true" className="text-sm text-t2">{copiedLabel}</p> : null}
-          <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-t2">
-            <span className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-              <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href="#how" data-track="hero_cta" data-track-to="how">
-                {t.hero.secondary}
-              </a>
-              <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href={withSource(setupHref, source)} data-track="hero_cta" data-track-to="agents">
-                Inspect the commands
-              </a>
-              <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href={withSource(t.hero.ctaMakerHref, source)} data-track="hero_audience" data-track-to="makers">
-                {t.hero.ctaMaker}
-              </a>
-              <a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4 hover:no-underline" href={withSource(t.hero.ctaPublisherHref, source)} data-track="hero_audience" data-track-to="publishers">
-                {t.hero.ctaPublisher}
-              </a>
-            </span>
-          </p>
+          <p className="text-sm font-medium text-t2">{t.hero.compatibility}</p>
+          <a className="inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4 hover:no-underline" href="#how" data-track="hero_cta" data-track-to="how">
+            {t.hero.secondary}
+          </a>
         </motion.div>
       </div>
 

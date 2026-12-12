@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
 // Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Agents find and close marketing deals autonomously.';
+const approvedH1 = 'Agents close marketing deals for you.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
