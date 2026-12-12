@@ -32,10 +32,13 @@ type Config struct {
 	Render bool
 	// TrustedPlatform is a dedicated client-IP header, used as Gin's
 	// TrustedPlatform when the host sets one. Empty leaves that path off.
-	TrustedPlatform        string
-	GinMode                string
-	APIKeySecret           string
-	AdminAPIKey            string
+	TrustedPlatform string
+	GinMode         string
+	APIKeySecret    string
+	AdminAPIKey     string
+	// CatalogAdminToken is ALLAGIO_ADMIN_TOKEN. Empty means the catalog
+	// import route is not mounted. It is not the admin API key.
+	CatalogAdminToken      string
 	KeyRotationGracePeriod time.Duration
 	PluginOfflineAfter     time.Duration
 
@@ -126,6 +129,7 @@ func Load() Config {
 		GinMode:                os.Getenv("GIN_MODE"),
 		APIKeySecret:           os.Getenv("API_KEY_SECRET"),
 		AdminAPIKey:            getEnvValue("ADMIN_API_KEY", ""),
+		CatalogAdminToken:      os.Getenv("ALLAGIO_ADMIN_TOKEN"),
 		KeyRotationGracePeriod: time.Duration(graceHours) * time.Hour,
 		PluginOfflineAfter:     offlineAfter,
 
