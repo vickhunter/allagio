@@ -13,17 +13,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// offerCursorVersion is the sort the cursor encodes. Version 1 is the D-190
+// cursor, which has no category or terms position. A cursor from that sort
+// is rejected instead of being read as the start of the new order.
+const offerCursorVersion = 2
+
 // offerCursorPayload is the opaque GET /v1/offers cursor. It carries the sort
 // position and every query filter that produced the page, so a cursor cannot
 // be resumed under a different q, trust, or category.
 type offerCursorPayload struct {
-	V        int    `json:"v"`
-	Trust    string `json:"trust"`
-	Q        string `json:"q"`
-	Category string `json:"category"`
-	Rank     int    `json:"rank"`
-	Date     string `json:"date"`
-	ID       string `json:"id"`
+	V           int    `json:"v"`
+	Trust       string `json:"trust"`
+	Q           string `json:"q"`
+	Category    string `json:"category"`
+	Rank        int    `json:"rank"`
+	RowCategory string `json:"row_category"`
+	Terms       int    `json:"terms"`
+	Date        string `json:"date"`
+	ID          string `json:"id"`
 }
 
 func offerPage(c *gin.Context, trust, category string) (int, string, *database.PublicOfferCursor, bool) {
@@ -62,13 +69,15 @@ func offerCursorError(code string) string {
 
 func encodeOfferCursor(trust, q, category string, offer database.MarketplaceOffer) string {
 	payload := offerCursorPayload{
-		V:        1,
-		Trust:    trust,
-		Q:        q,
-		Category: category,
-		Rank:     trustRank(offer.ListingTrust),
-		Date:     listingDate(offer.LastChecked),
-		ID:       offer.OfferID,
+		V:           offerCursorVersion,
+		Trust:       trust,
+		Q:           q,
+		Category:    category,
+		Rank:        trustRank(offer.ListingTrust),
+		RowCategory: offer.Category,
+		Terms:       termsRank(offer.CommissionText),
+		Date:        listingDate(offer.LastChecked),
+		ID:          offer.OfferID,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -87,7 +96,7 @@ func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCur
 		return nil, "cursor_invalid"
 	}
 	var payload offerCursorPayload
-	if err := json.Unmarshal(encoded, &payload); err != nil || payload.V != 1 || payload.Rank < 0 || payload.Rank > 2 || !validOfferID(payload.ID) {
+	if err := json.Unmarshal(encoded, &payload); err != nil || payload.V != offerCursorVersion || payload.Rank < 0 || payload.Rank > 2 || !validOfferID(payload.ID) {
 		return nil, "cursor_invalid"
 	}
 	if payload.Date != "" {
@@ -98,7 +107,16 @@ func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCur
 	if payload.Trust != trust || payload.Q != q || payload.Category != category {
 		return nil, "cursor_filter"
 	}
-	return &database.PublicOfferCursor{Rank: payload.Rank, Date: payload.Date, ID: payload.ID}, ""
+	if payload.Terms != 0 && payload.Terms != 1 {
+		return nil, "cursor_invalid"
+	}
+	return &database.PublicOfferCursor{
+		Rank:     payload.Rank,
+		Category: payload.RowCategory,
+		Terms:    payload.Terms,
+		Date:     payload.Date,
+		ID:       payload.ID,
+	}, ""
 }
 
 func validOfferID(id string) bool {

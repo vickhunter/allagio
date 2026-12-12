@@ -1,0 +1,5 @@
+source: https://help.mouseflow.com/en/articles/4473368-what-is-the-mouseflow-referral-program
+fetched: 2026-12-11
+
+quote:
+Once they start recording, you’ll automatically receive extra sessions based on your plan:

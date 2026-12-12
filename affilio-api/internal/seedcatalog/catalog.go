@@ -50,6 +50,11 @@ type Program struct {
 	// Taxonomy is the D-190 slug stored on offers.category. It is not the
 	// free-text Category research label.
 	Taxonomy string `json:"-"`
+	// Why and WhyURL are demand evidence. Expansion rows carry them on the
+	// JSONL line. Export rows get them from catalog/export-why.json. They are
+	// not listing-card fields.
+	Why    string `json:"-"`
+	WhyURL string `json:"-"`
 }
 
 type catalogFile struct {

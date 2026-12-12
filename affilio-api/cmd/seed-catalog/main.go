@@ -1,7 +1,8 @@
 // Command seed-catalog imports tracked affiliate programs into listed offers.
 // The default is a dry-run. -write stores rows. The key is the program id, so
-// a second write creates nothing new. -coverage prints category and
-// listing_trust counts from the database, plus unmapped export rows.
+// a second write creates nothing new. -coverage prints quoted and total
+// counts per category and listing_trust counts, plus unmapped export rows.
+// It exits non-zero when a category has fewer than 15 quoted or 20 total.
 package main
 
 import (
@@ -20,8 +21,9 @@ func main() {
 	file := flag.String("file", "", "path to affiliate programs JSON")
 	write := flag.Bool("write", false, "store listings (default is a dry-run)")
 	coverage := flag.Bool("coverage", false, "print category and listing_trust counts")
-	catalogDir := flag.String("catalog", "", "directory of category-map.json and expansion.jsonl (default: catalog/ found by walking up from the working directory, then from the binary)")
+	catalogDir := flag.String("catalog", "", "directory of category-map.json, expansion.jsonl, and export-why.json (default: catalog/ found by walking up from the working directory, then from the binary)")
 	mapPath := flag.String("map", "", "program id to category slug JSON (default: <catalog>/category-map.json)")
+	whyPath := flag.String("why", "", "export id to why JSON (default: <catalog>/export-why.json)")
 	expansionPath := flag.String("expansion", "", "expansion JSONL (default: <catalog>/expansion.jsonl)")
 	flag.Parse()
 	if *file == "" && !*coverage {
@@ -59,6 +61,20 @@ func main() {
 			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
 			os.Exit(1)
 		}
+		resolvedWhy := *whyPath
+		if resolvedWhy == "" {
+			resolvedWhy = findCatalog("export-why.json", *catalogDir)
+		}
+		if resolvedWhy == "" {
+			fmt.Fprintln(os.Stderr, "seed-catalog: export why not found")
+			os.Exit(1)
+		}
+		why, err := seedcatalog.LoadExportWhy(resolvedWhy)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
+			os.Exit(1)
+		}
+		seedcatalog.AttachExportWhy(programs, why)
 		resolvedExpansion := *expansionPath
 		if resolvedExpansion == "" {
 			resolvedExpansion = findCatalog("expansion.jsonl", *catalogDir)
@@ -83,11 +99,13 @@ func main() {
 	}
 	if *coverage {
 		text, err := seedcatalog.CoverageText(ctx, db)
+		if text != "" {
+			fmt.Print(text)
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "seed-catalog: %v\n", err)
 			os.Exit(1)
 		}
-		fmt.Print(text)
 	}
 }
 
