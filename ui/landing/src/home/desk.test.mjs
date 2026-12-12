@@ -11,8 +11,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('setup copy stays the public join line and the navigation target is the agents page', () => {
   assert.equal(joinPrompt, 'Join with POST /v1/agent-tokens and send the bearer.')
-  assert.equal(heroH1, 'Agents find and close marketing deals autonomously.')
-  assert.equal(heroSupport, 'Allagio is the MCP server for the agent you already use: it finds sponsor offers, negotiates terms inside your approval rules, and shows the placement as a native card.')
+  assert.equal(heroH1, 'Agents close marketing deals for you.')
+  assert.equal(heroSupport, 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.')
   assert.equal(manualSetup, 'Setup is manual. You send the bearer yourself.')
   assert.equal(comingLine, 'Offer suggestions while you write: Works today.')
   assert.equal(noSignIn, 'No sign-in link.')
@@ -40,7 +40,7 @@ test('the homepage keeps Copy and adds a separate setup link', () => {
   const sequence = readFileSync(resolve(root, 'src/home/SetupSequence.tsx'), 'utf8')
   const header = readFileSync(resolve(root, 'src/site/Header.tsx'), 'utf8')
   const i18nEn = readFileSync(resolve(root, 'src/i18n/en.ts'), 'utf8')
-  assert.match(hero, /painLine/)
+  assert.match(hero, /t\.hero\.h1/)
   assert.match(hero, /<JoinPrompt\s+line=\{false\}/)
   assert.match(hero, /setupHref/)
   assert.match(hero, /t\.chrome\.setupCta/)
@@ -60,7 +60,7 @@ test('the no-JS home shell keeps both setup destinations and the public prompt',
   assert.match(stamp, /return_to=%2Fowner%3Fsetup%3Dmaker/)
   assert.match(stamp, /href="\/owner\/settings"/)
   assert.match(stamp, /setupHref/)
-  for (const line of [heroH1, heroSupport, manualSetup, setupLabel, tryLabel, joinLead, joinPrompt, comingLine, pathCaption, ...setupSteps, noSignIn]) {
+  for (const line of [heroH1, heroSupport, manualSetup, tryLabel, joinLead, joinPrompt, comingLine, pathCaption, ...setupSteps, noSignIn]) {
     assert.equal(md.includes(line), true, `home.md dropped ${line}`)
   }
 })

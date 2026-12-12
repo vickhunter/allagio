@@ -10,8 +10,8 @@ import AxeBuilder from '@axe-core/playwright'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(resolve(root, 'package.json'))
 const { chromium } = require('playwright-core')
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
-const artifacts = '/opt/cursor/artifacts'
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
+const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')
 const thumb = '/api/preview/img?u=' + encodeURIComponent('https://i.ytimg.com/vi/abc/hqdefault.jpg')
 const cover = '/api/preview/img?u=' + encodeURIComponent('https://notes.example/cover.jpg') + '&page=' + encodeURIComponent('https://notes.example/post')

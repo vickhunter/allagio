@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core'
 import QRCode from 'qrcode'
 
 const share = resolve(dirname(fileURLToPath(import.meta.url)), '../public/share')
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 if (!chrome) throw new Error('chrome is required')
 
 const codes = {

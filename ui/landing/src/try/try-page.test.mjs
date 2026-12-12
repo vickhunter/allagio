@@ -13,7 +13,7 @@ import { feedbackHref, feedbackLabel, tryPosts } from './copy.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
 const releasePng = join(root, 'public/brand/release-card/release-card.png')
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome', '/home/ubuntu/.local/bin/google-chrome'].find((path) => existsSync(path))
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), '../home/fixtures')
 const fableAvatar = readFileSync(join(fixtureDir, 'fable-avatar.jpg'))
@@ -255,8 +255,8 @@ test('a private or unreadable post names the next step and draws no card', { tim
 })
 
 const shareDir = join(root, 'public/share')
-const painLine = "Agents find and close marketing deals autonomously."
-const yesLine = 'Nothing goes live until you say yes. Test mode, no money moves.'
+const painLine = 'Agents close marketing deals for you.'
+const yesLine = 'Nothing publishes without your approval · Test mode · No money moves'
 const ctaLine = 'Paste a public post. See what your agent would offer.'
 
 function decodeQr(name) {

@@ -12,7 +12,7 @@ import { showCardTitle } from './preview-contract.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(resolve(root, 'package.json'))
 const { chromium } = require('playwright-core')
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 const xUrl = 'https://x.com/VictorMotricala/status/2122427873642332320'
 const blogUrl = 'https://journal.test/ai/connectors'
 const emptyBlurbUrl = 'https://x.com/VictorMotricala/status/empty-blurb'

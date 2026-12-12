@@ -55,6 +55,8 @@ export interface Messages {
     eyebrow: string
     h1: string
     support: string
+    peace: string
+    compatibility: string
     ctaMaker: string
     ctaMakerHref: string
     ctaPublisher: string
