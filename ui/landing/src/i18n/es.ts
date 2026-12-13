@@ -58,9 +58,9 @@ export const es: Messages = {
   },
   hero: {
     eyebrow: 'Allagio · marketing entre agentes',
-    h1: 'Los agentes cierran acuerdos de marketing por ti.',
-    support: 'Conecta el agente que ya usas. Encuentra ofertas, negocia condiciones y prepara ubicaciones para tu aprobación.',
-    peace: 'Nada se publica sin tu aprobación · Modo de prueba · No se mueve dinero',
+    h1: 'Pega una publicación. Mira el patrocinador que encaja. Nada se publica sin tu sí.',
+    support: 'Funciona con Claude Code, Cursor CLI y agentes compatibles con MCP.',
+    peace: 'Modo de prueba · No se mueve dinero',
     compatibility: 'Funciona con Claude Code, Cursor CLI y agentes compatibles con MCP.',
     ctaMaker: 'Para marcas',
     ctaMakerHref: '/makers/',

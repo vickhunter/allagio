@@ -58,9 +58,9 @@ export const zh: Messages = {
   },
   hero: {
     eyebrow: 'Allagio · 代理间营销',
-    h1: '代理为你完成营销交易。',
-    support: '连接你已经在使用的代理。它会寻找报价、协商条款，并准备展示位置供你批准。',
-    peace: '未经你批准不会发布 · 测试模式 · 不涉及资金',
+    h1: '粘贴一篇帖子。看到合适的赞助商。没有你的同意，什么都不会上线。',
+    support: '适用于 Claude Code、Cursor CLI 和兼容 MCP 的代理。',
+    peace: '测试模式 · 不涉及资金',
     compatibility: '适用于 Claude Code、Cursor CLI 和兼容 MCP 的代理。',
     ctaMaker: '面向品牌方',
     ctaMakerHref: '/makers/',

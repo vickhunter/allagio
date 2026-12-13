@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { howLead, makerBenefit, publisherBenefit, railsAutonomy, railsHeading, railsIntro, railsSteps } from '../src/home/desk-copy.mjs'
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
-import { agentBlockHeading, comingLine, compatibilityLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, tokenNote, tokenSnippet, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
+import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSampleLabel, heroSupport, mcpSnippet, manualSetup, tokenNote, tokenSnippet, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, trustAfter, trustBefore, trustHref, trustLinkLabel, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '../src/home/why-copy.mjs'
 import { agentDoesLead, publishStepParagraph, youKeep } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
@@ -38,30 +38,30 @@ const homeShell = `<div id="static-landing">
       <section id="hero">
         <h1>${heroH1}</h1>
         <p>${heroSupport}</p>
+        <p><a data-primary-action href="${tryHref}" style="display:inline-flex;min-height:44px;align-items:center">${tryLabel}</a></p>
         <p>${peaceLine}</p>
-        <h2>${agentBlockHeading}</h2>
-        <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
-        <p><a data-primary-action href="${setupHref}" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
-        <p><a href="${tryHref}" style="display:inline-flex;min-height:44px;align-items:center">${tryLabel}</a></p>
-        <p>${compatibilityLine}</p>
-        <p><a href="#how" style="display:inline-flex;min-height:44px;align-items:center">See how it works</a></p>
-        <details id="join">
-          <summary>Setup commands</summary>
-          <p>1. Create a 24-hour agent token.</p>
-          <pre>${tokenSnippet}</pre>
-          <p>2. Add the server to your MCP client.</p>
-          <pre>${mcpSnippet}</pre>
-          <p>${tokenNote}</p>
-          <p>${joinLead}</p>
-          <p>${joinPrompt}</p>
-          <p><a href="/llms.txt" style="display:inline-flex;min-height:44px;align-items:center">llms.txt</a></p>
-          ${staticSetupSteps()}
-          <p>${noSignIn}</p>
-        </details>
-        <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
-        <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
-        <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
+        <p>${trustBefore}<a href="${trustHref}">${trustLinkLabel}</a>${trustAfter}</p>
+        <p>${heroSampleLabel}</p>
       </section>
+      <h2>${agentBlockHeading}</h2>
+      <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
+      <p><a href="${setupHref}" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
+      <details id="join">
+        <summary>Setup commands</summary>
+        <p>1. Create a 24-hour agent token.</p>
+        <pre>${tokenSnippet}</pre>
+        <p>2. Add the server to your MCP client.</p>
+        <pre>${mcpSnippet}</pre>
+        <p>${tokenNote}</p>
+        <p>${joinLead}</p>
+        <p>${joinPrompt}</p>
+        <p><a href="/llms.txt" style="display:inline-flex;min-height:44px;align-items:center">llms.txt</a></p>
+        ${staticSetupSteps()}
+        <p>${noSignIn}</p>
+      </details>
+      <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
+      <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
+      <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       <section id="why">
         <h2>${whyHeading}</h2>
         ${whyCards.map((card) => `<h3>${card.title}</h3>\n        <p>${card.body}</p>`).join('\n        ')}
