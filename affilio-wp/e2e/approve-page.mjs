@@ -45,6 +45,7 @@ async function open(cookie, width, path) {
     reducedMotion: 'reduce',
     colorScheme: 'light',
     deviceScaleFactor: 1,
+    hasTouch: width <= 700,
   })
   if (cookie) {
     await context.addCookies([{
@@ -120,19 +121,35 @@ try {
   }
 
   const waiting = await open(fixture.owner, 390, fixture.approvePath)
-  await see(waiting.page, waiting.page.getByRole('heading', { name: 'Accept deal' }))
-  const focused = await waiting.page.evaluate(() => document.activeElement?.hasAttribute('data-approve') === true)
-  if (!focused) throw new Error('approve button is not focused')
+  await see(waiting.page, waiting.page.getByRole('heading', { name: /wants to accept/ }))
+  const phoneActions = await waiting.page.locator('[data-approve]').evaluate((el) => {
+    const deny = el.parentElement.querySelector('[data-deny]').getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    const hint = getComputedStyle(el.parentElement.parentElement.querySelector('.keys')).display
+    return { stacked: deny.top >= box.bottom - 1 && Math.abs(deny.width - box.width) < 2, hint }
+  })
+  if (!phoneActions.stacked || phoneActions.hint !== 'none') throw new Error('phone actions ' + JSON.stringify(phoneActions))
   await fits(waiting.page)
   await shot(waiting.page, 'd205-waiting-390.png')
-  await waiting.page.setViewportSize({ width: 1440, height: 900 })
-  await fits(waiting.page)
-  await shot(waiting.page, 'd205-waiting-1440.png')
+  const wide = await open(fixture.owner, 1440, fixture.approvePath)
+  await see(wide.page, wide.page.getByRole('heading', { name: /wants to accept/ }))
+  const focused = await wide.page.evaluate(() => document.activeElement?.hasAttribute('data-approve') === true)
+  if (!focused) throw new Error('approve button is not focused')
+  const deskActions = await wide.page.locator('[data-approve]').evaluate((el) => {
+    const deny = el.parentElement.querySelector('[data-deny]').getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    const hint = getComputedStyle(el.parentElement.parentElement.querySelector('.keys')).display
+    return { inline: Math.abs(deny.top - box.top) < 2 && deny.left > box.right - 1, hint }
+  })
+  if (!deskActions.inline || deskActions.hint === 'none') throw new Error('desktop actions ' + JSON.stringify(deskActions))
+  await fits(wide.page)
+  await shot(wide.page, 'd205-waiting-1440.png')
+  await wide.context.close()
   await waiting.page.getByRole('button', { name: 'Approve' }).click()
-  await waiting.page.getByRole('heading', { name: 'Approved' }).waitFor()
-  await shot(waiting.page, 'd205-approved-1440.png')
-  await waiting.page.setViewportSize({ width: 390, height: 844 })
+  await see(waiting.page, waiting.page.getByRole('heading', { name: 'You approved this.' }))
   await shot(waiting.page, 'd205-approved-390.png')
+  await waiting.page.setViewportSize({ width: 1440, height: 900 })
+  await shot(waiting.page, 'd205-approved-1440.png')
   if (waiting.failures.length) throw new Error(waiting.failures.join('\n'))
   const body = await poll(fixture.approveDeal)
   if (proof.polls.length !== 1 || body.body.state !== 'active' || body.body.waiting) {
@@ -141,9 +158,9 @@ try {
   await waiting.context.close()
 
   const denied = await open(fixture.owner, 390, fixture.denyPath)
-  await see(denied.page, denied.page.getByRole('heading', { name: 'Accept deal' }))
+  await see(denied.page, denied.page.getByRole('heading', { name: /wants to accept/ }))
   await denied.page.getByRole('button', { name: 'Deny' }).click()
-  await see(denied.page, denied.page.getByRole('heading', { name: 'Denied' }))
+  await see(denied.page, denied.page.getByRole('heading', { name: 'You denied this.' }))
   await fits(denied.page)
   await shot(denied.page, 'd205-denied-390.png')
   await denied.page.setViewportSize({ width: 1440, height: 900 })
@@ -155,10 +172,13 @@ try {
   const denyBody = await denyPoll.json()
   if (denyBody.body.state !== 'declined' || denyBody.body.waiting) throw new Error('deny poll ' + JSON.stringify(denyBody.body))
 
-  const listed = await open(fixture.listingOwner, 390, fixture.listingPath)
-  await see(listed.page, listed.page.getByRole('heading', { name: 'List offer' }))
-  await shot(listed.page, 'd205-listing-390.png')
-  await listed.context.close()
+  for (const width of [390, 1440]) {
+    const listed = await open(fixture.listingOwner, width, fixture.listingPath)
+    await see(listed.page, listed.page.getByRole('heading', { name: /wants to list this offer/ }))
+    await fits(listed.page)
+    await shot(listed.page, `d205-listing-${width}.png`)
+    await listed.context.close()
+  }
 
   for (const width of [390, 1440]) {
     const missing = await open(fixture.owner, width, '/owner/approve/esc_unknownid')

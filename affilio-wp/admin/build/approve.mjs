@@ -44,66 +44,122 @@ export function moneyLines(terms, parties) {
   return found
 }
 
-function people(parties) {
-  const rows = (parties || []).filter((party) => party && (party.name || party.role))
-  if (!rows.length) return '<p>The parties are not named on this approval.</p>'
-  return `<ul class="task-list">${rows.map((party) => {
-    const share = party.terms && party.terms.percent != null ? ` · ${escapeHTML(party.terms.percent)}%` : ''
-    const waiting = party.waiting ? ' · waiting for you' : ''
-    return `<li>${escapeHTML(party.name || party.role)} · ${escapeHTML(party.role || 'party')}${share}${waiting}</li>`
-  }).join('')}</ul>`
+function roleWord(role) {
+  if (role === 'offerer') return 'maker'
+  if (role === 'acceptor' || role === 'publisher') return 'publisher'
+  return role || 'party'
 }
 
-function whatLine(data) {
-  const action = data.action || {}
-  if (data.listing) {
-    const kind = data.listing.kind === 'space' ? 'Space listing' : 'Offer listing'
-    return `${kind} ${data.listing.id || ''} is waiting to be listed.`.trim()
+function namedParties(parties) {
+  return (parties || []).filter((party) => party && (party.name || party.role))
+}
+
+function partyPhrase(party) {
+  const name = party.name || roleWord(party.role)
+  const role = roleWord(party.role)
+  const who = party.waiting ? `${name} (you)` : `${name} (${role})`
+  const percent = party.terms && party.terms.percent
+  if (percent != null && percent !== '') {
+    const verb = party.role === 'offerer' ? 'keeps' : 'gets'
+    return `${who} ${verb} ${percent}%`
   }
-  if (data.deal) return `Deal ${data.deal.id || ''} is ${data.deal.state || 'waiting'}.`
-  return action.label || 'A pending action'
+  return `${who} is the ${role}`
+}
+
+function people(parties) {
+  const rows = namedParties(parties)
+  if (!rows.length) return '<p>The parties are not named on this approval.</p>'
+  return `<dl class="parties">${rows.map((party) => `<div><dt>${escapeHTML(partyPhrase(party))}</dt></div>`).join('')}</dl>`
+}
+
+function youAndOther(parties) {
+  const rows = namedParties(parties)
+  const you = rows.find((party) => party.waiting) || rows[0]
+  const other = rows.find((party) => party !== you)
+  return {
+    you: you ? (you.name || roleWord(you.role)) : 'You',
+    other: other ? (other.name || roleWord(other.role)) : '',
+  }
+}
+
+export function approvalSentence(data) {
+  const action = data.action || {}
+  const { you, other } = youAndOther(data.parties)
+  if (data.listing) {
+    const what = data.listing.kind === 'space' ? 'space' : 'offer'
+    return `${you} wants to list this ${what}`
+  }
+  if (action.kind === 'accept' && other) return `${you} wants to accept ${other}'s deal`
+  if (action.kind === 'share') return other ? `${you} wants to share an obligation with ${other}` : `${you} wants to share an obligation`
+  if (action.kind === 'settle') return other ? `${you} wants to settle a payment with ${other}` : `${you} wants to settle a payment`
+  if (action.kind === 'revoke' && action.scope === 'obligation') {
+    return other ? `${you} wants to revoke an obligation on the deal with ${other}` : `${you} wants to revoke an obligation`
+  }
+  if (action.kind === 'revoke') return other ? `${you} wants to revoke the deal with ${other}` : `${you} wants to revoke this deal`
+  return action.label || 'This needs your OK'
+}
+
+function recordID(data) {
+  if (data.listing && data.listing.id) return data.listing.id
+  if (data.deal && data.deal.id) return data.deal.id
+  return ''
+}
+
+function idLine(id) {
+  if (!id) return ''
+  return `<p class="id-line"><code>${escapeHTML(id)}</code><button type="button" class="copy-id" data-copy="${escapeHTML(id)}">Copy</button></p>`
 }
 
 function termsBlock(terms) {
   const doc = asObject(terms) || {}
   const parts = []
-  if (doc.title) parts.push(`<p>${escapeHTML(doc.title)}</p>`)
   const label = doc.disclosure && doc.disclosure.label
-  if (label) parts.push(`<p>Disclosure: ${escapeHTML(label)}</p>`)
-  const obligations = Array.isArray(doc.obligations) ? doc.obligations : []
-  if (obligations.length) {
-    parts.push(`<ul class="task-list">${obligations.map((item) => {
-      const action = item && item.action ? item.action : 'obligation'
-      return `<li>${escapeHTML(action)}</li>`
-    }).join('')}</ul>`)
+  if (label) parts.push(`The disclosure says “${label}.”`)
+  if (doc.starts) parts.push(`Starts ${doc.starts}.`)
+  if (doc.ends) parts.push(`Ends ${doc.ends}.`)
+  const categories = Array.isArray(doc.categories) ? doc.categories.filter(Boolean) : []
+  if (categories.length) parts.push(`Topics: ${categories.join(', ')}.`)
+  const actions = {
+    place: 'Includes a placement.',
+    post: 'Includes a post.',
+    click: 'Clicks are part of the terms.',
   }
-  if (!parts.length) parts.push('<p>No extra terms are stored.</p>')
-  return parts.join('')
+  for (const item of Array.isArray(doc.obligations) ? doc.obligations : []) {
+    const sentence = actions[item && item.action]
+    if (sentence && !parts.includes(sentence)) parts.push(sentence)
+  }
+  if (!parts.length) return '<p>Standard terms, nothing extra.</p>'
+  return parts.map((part) => `<p>${escapeHTML(part)}</p>`).join('')
+}
+
+function modeChip() {
+  return '<p class="mode"><span class="pill">Test mode</span></p>'
+}
+
+function actions(inner) {
+  return `<div class="actions">${inner}</div>`
 }
 
 export function approvalWaiting(data) {
   const action = data.action || {}
-  const label = action.label || 'Approve pending action'
+  const label = action.label || 'Approval'
   const money = moneyLines(data.terms, data.parties)
   const moneyText = money.length ? money.join(', ') : 'No payment is attached.'
   return `<section class="card" data-approval-card data-state="waiting">
-    <span class="eyebrow">TEST MODE</span>
-    <h1>${escapeHTML(label)}</h1>
-    <p><span class="pill test">Test mode. No money moves.</span></p>
+    <p class="eyebrow">${escapeHTML(label)}</p>
+    <h1>${escapeHTML(approvalSentence(data))}</h1>
+    ${modeChip()}
     <h2>Who</h2>
     ${people(data.parties)}
     <h2>What</h2>
-    <p>${escapeHTML(whatLine(data))}</p>
+    <p>Waiting for your OK</p>
+    ${idLine(recordID(data))}
     <h2>Terms</h2>
     ${termsBlock(data.terms)}
     <h2>Money</h2>
     <p data-money>${escapeHTML(moneyText)}</p>
-    <p class="caption">Test mode. No money moves.</p>
-    <div class="actions">
-      <button type="button" data-primary-action data-approve autofocus>Approve</button>
-      <button type="button" class="secondary" data-deny>Deny</button>
-    </div>
-    <p class="caption">Press Enter or A to approve. Press D to deny.</p>
+    ${actions('<button type="button" data-primary-action data-approve autofocus>Approve</button><button type="button" class="secondary" data-deny>Deny</button>')}
+    <p class="keys">Press Enter or A to approve. Press D to deny.</p>
   </section>`
 }
 
@@ -121,50 +177,67 @@ export function nextStep(data, decision) {
 }
 
 export function approvalDone(data, decision) {
-  const label = (data.action && data.action.label) || 'this action'
-  const title = decision === 'approved' ? 'Approved' : 'Denied'
-  const verb = decision === 'approved' ? 'approved' : 'denied'
+  const title = decision === 'approved' ? 'You approved this.' : 'You denied this.'
+  const eyebrow = decision === 'approved' ? 'Approved' : 'Denied'
   return `<section class="card" data-approval-card data-state="${decision}">
-    <span class="eyebrow">TEST MODE</span>
+    <p class="eyebrow">${eyebrow}</p>
     <h1>${title}</h1>
-    <p>You ${verb} “${escapeHTML(label)}”.</p>
     <p data-next>${escapeHTML(nextStep(data, decision))}</p>
-    <p><span class="pill test">Test mode. No money moves.</span></p>
-    <p><a class="button" data-primary-action href="/owner/deals">Open your deals</a></p>
+    ${modeChip()}
+    ${actions('<a class="button" data-primary-action href="/owner/deals">Open your deals</a>')}
   </section>`
 }
 
 export function approvalProblem(status, returnPath) {
-  const back = '<p><a class="button" data-primary-action href="/owner/deals">Open your deals</a></p>'
+  const back = actions('<a class="button" data-primary-action href="/owner/deals">Open your deals</a>')
   const fresh = '<p>Ask your agent for a fresh link.</p>'
+  const chip = modeChip()
   if (status === 401) {
     const path = returnPath && returnPath.startsWith('/owner/approve/esc_') ? returnPath : '/owner'
     const href = '/auth/login?return_to=' + encodeURIComponent(path)
     return `<section class="card" data-approval-card data-state="sign-in">
+      <p class="eyebrow">Approval</p>
       <h1>Sign in to decide this</h1>
       <p>This approval is waiting for the owner.</p>
-      <p><a class="button" data-primary-action data-sign-in href="${escapeHTML(href)}">Sign in</a></p>
+      ${chip}
+      ${actions(`<a class="button" data-primary-action data-sign-in href="${escapeHTML(href)}">Sign in</a>`)}
     </section>`
   }
   if (status === 403) {
     return `<section class="card" data-approval-card data-state="forbidden">
+      <p class="eyebrow">Approval</p>
       <h1>This approval is for a different owner</h1>
       <p>Sign in with the owner this link was sent to.</p>
+      ${chip}
       ${back}
     </section>`
   }
   if (status === 409) {
     return `<section class="card" data-approval-card data-state="expired">
+      <p class="eyebrow">Approval</p>
       <h1>This listing has expired</h1>
       ${fresh}
+      ${chip}
       ${back}
     </section>`
   }
   return `<section class="card" data-approval-card data-state="missing">
+    <p class="eyebrow">Approval</p>
     <h1>This approval is unknown or already decided</h1>
     ${fresh}
+    ${chip}
     ${back}
   </section>`
+}
+
+function bindCopy(root) {
+  root.querySelectorAll('[data-copy]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.getAttribute('data-copy') || ''
+      const write = globalThis.navigator?.clipboard?.writeText
+      if (write) write.call(globalThis.navigator.clipboard, id).catch(() => {})
+    })
+  })
 }
 
 export function mountApproval(root, { fetchImpl, path, returnPath } = {}) {
@@ -177,6 +250,7 @@ export function mountApproval(root, { fetchImpl, path, returnPath } = {}) {
   const paint = (html) => {
     root.innerHTML = html
     root.setAttribute('aria-busy', 'false')
+    bindCopy(root)
     const focus = root.querySelector('[data-approve], [data-sign-in], h1')
     if (focus && focus.focus) focus.focus()
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { approvalDone, approvalProblem, approvalWaiting, moneyLines, nextStep } from './approve.mjs'
+import { approvalDone, approvalProblem, approvalSentence, approvalWaiting, moneyLines, nextStep } from '../admin/build/approve.mjs'
 
 const deal = {
   escalation: { id: 'esc_abcdefghijkl', state: 'waiting', step: 'accept' },
@@ -11,9 +11,10 @@ const deal = {
     { id: 'orp:example.test/pub', role: 'acceptor', name: 'Harbor Notes', waiting: true, terms: { percent: 30 } },
   ],
   terms: {
-    title: 'Notes mention',
+    title: 'Ask mode notes',
+    kind: 'partnership',
     disclosure: { label: 'Affiliate link' },
-    obligations: [{ action: 'pay', amount: { amount_minor: 2500, currency: 'USD' } }],
+    obligations: [{ action: 'share' }, { action: 'pay', amount: { amount_minor: 2500, currency: 'USD' } }],
   },
   csrf: 'csrf-secret',
   approve_url: '/owner/approve/esc_abcdefghijkl/approve',
@@ -26,7 +27,7 @@ const listing = {
   deal: null,
   listing: { id: 'ofr_notes', kind: 'offer', state: 'waiting' },
   parties: [{ id: 'orp:example.test/maker', role: 'offerer', name: 'Northwind', waiting: true, terms: null }],
-  terms: { title: 'Notes mention' },
+  terms: { title: 'Ask mode notes', kind: 'partnership', obligations: [{ action: 'share' }] },
   csrf: 'csrf-secret',
   approve_url: '/owner/approve/esc_listingexample/approve',
   deny_url: '/owner/approve/esc_listingexample/deny',
@@ -34,38 +35,51 @@ const listing = {
 
 test('waiting deal names who, what, terms, and test-mode money', () => {
   const html = approvalWaiting(deal)
-  assert.match(html, /Accept deal/)
-  assert.match(html, /Northwind/)
-  assert.match(html, /Harbor Notes/)
-  assert.match(html, /waiting for you/)
-  assert.match(html, /Deal deal_example is awaiting/)
-  assert.match(html, /Notes mention/)
-  assert.match(html, /Affiliate link/)
+  assert.equal(approvalSentence(deal), "Harbor Notes wants to accept Northwind's deal")
+  assert.match(html, /class="eyebrow">Accept deal/)
+  assert.match(html, /Harbor Notes wants to accept Northwind&#39;s deal/)
+  assert.match(html, /Northwind \(maker\) keeps 70%/)
+  assert.match(html, /Harbor Notes \(you\) gets 30%/)
+  assert.match(html, /Waiting for your OK/)
+  assert.match(html, /<code>deal_example<\/code>/)
+  assert.match(html, /The disclosure says “Affiliate link.”/)
+  assert.equal(html.includes('Ask mode notes'), false)
+  assert.equal(html.includes('>share<'), false)
   assert.match(html, /data-money>25\.00 USD/)
-  assert.match(html, /Test mode\. No money moves\./)
+  assert.equal((html.match(/Test mode/g) || []).length, 1)
+  assert.equal(html.includes('pill test'), false)
   assert.match(html, /data-primary-action data-approve/)
   assert.match(html, /class="secondary" data-deny/)
+  assert.match(html, /class="keys"/)
   assert.equal(html.includes('--fail'), false)
   assert.equal(html.includes('csrf-secret'), false)
   assert.equal((html.match(/data-primary-action/g) || []).length, 1)
 })
 
 test('deny and approve describe what happens next', () => {
-  assert.match(approvalDone(deal, 'approved'), /data-state="approved"/)
-  assert.match(approvalDone(deal, 'approved'), /The deal continues/)
-  assert.match(approvalDone(deal, 'denied'), /data-state="denied"/)
-  assert.match(approvalDone(deal, 'denied'), /The deal is declined/)
+  const approved = approvalDone(deal, 'approved')
+  assert.match(approved, /data-state="approved"/)
+  assert.match(approved, /<h1>You approved this\./)
+  assert.match(approved, /The deal continues/)
+  assert.equal((approved.match(/Test mode/g) || []).length, 1)
+  const denied = approvalDone(deal, 'denied')
+  assert.match(denied, /data-state="denied"/)
+  assert.match(denied, /<h1>You denied this\./)
+  assert.match(denied, /The deal is declined/)
+  assert.equal(denied.includes('data-approve'), false)
   assert.match(nextStep({ action: { kind: 'revoke' }, deal: { id: 'd' } }, 'denied'), /does not happen/)
-  assert.equal(approvalDone(deal, 'denied').includes('data-approve'), false)
 })
 
 test('listing escalation names the listing and stays in test mode', () => {
   const html = approvalWaiting(listing)
-  assert.match(html, /List offer/)
-  assert.match(html, /Offer listing ofr_notes/)
-  assert.match(html, /Northwind/)
+  assert.match(html, /class="eyebrow">List offer/)
+  assert.match(html, /Northwind wants to list this offer/)
+  assert.match(html, /Northwind \(you\) is the maker/)
+  assert.match(html, /<code>ofr_notes<\/code>/)
+  assert.match(html, /Standard terms, nothing extra\./)
+  assert.equal(html.includes('Ask mode notes'), false)
   assert.match(html, /No payment is attached/)
-  assert.match(html, /Test mode/)
+  assert.equal((html.match(/Test mode/g) || []).length, 1)
   assert.match(nextStep(listing, 'denied'), /stays unlisted/)
 })
 
@@ -74,6 +88,8 @@ test('401 links back to this approval', () => {
   assert.match(html, /data-state="sign-in"/)
   assert.match(html, /href="\/auth\/login\?return_to=%2Fowner%2Fapprove%2Fesc_abcdefghijkl"/)
   assert.match(html, />Sign in</)
+  assert.equal((html.match(/Test mode/g) || []).length, 1)
+  assert.match(html, /class="actions"/)
 })
 
 test('403, 404, and 409 point at the next step', () => {
