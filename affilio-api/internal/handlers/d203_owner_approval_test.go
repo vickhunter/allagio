@@ -96,8 +96,9 @@ func TestD203OwnerApprovalJSONAndNextPoll(t *testing.T) {
 			t.Errorf("unknown: %d %s", unknown.Code, unknown.Body)
 		}
 		browser, _ := serveCookie(t, r, http.MethodGet, path, cookie, nil)
-		if browser.Code != 404 {
-			t.Errorf("browser: %d %s", browser.Code, browser.Body)
+		if browser.Code != 200 || !strings.Contains(browser.Body.String(), "data-approval") ||
+			strings.Contains(browser.Body.String(), csrf) || strings.Contains(browser.Body.String(), privateEmail) {
+			t.Errorf("browser page: %d %s", browser.Code, browser.Body)
 		}
 		ok, data := serveCookie(t, r, http.MethodGet, path, cookie, headers)
 		if ok.Code != 200 || data["csrf"] != csrf || data["approve_url"] != path+"/approve" || data["deny_url"] != path+"/deny" ||

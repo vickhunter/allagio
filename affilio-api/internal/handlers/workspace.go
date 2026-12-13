@@ -170,7 +170,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/try/", h.Try)
 		public.Use(h.renderLandingShells)
 		public.Static("/landing-v9", filepath.Join(h.AssetsPath, "landing-v9"))
-		for _, name := range []string{"workspace.css", "workspace.js", "setup-controls.js", "landing.css", "landing.js", "landing-scene.bundle.js", "landing-scene.bundle.js.LEGAL.txt", "THIRD_PARTY_NOTICES.md"} {
+		for _, name := range []string{"workspace.css", "workspace.js", "setup-controls.js", "approve.mjs", "landing.css", "landing.js", "landing-scene.bundle.js", "landing-scene.bundle.js.LEGAL.txt", "THIRD_PARTY_NOTICES.md"} {
 			file := name
 			public.GET("/assets/"+file, func(c *gin.Context) { c.File(filepath.Join(h.AssetsPath, file)) })
 		}
