@@ -1,4 +1,5 @@
 Allagio · Paste a post. See the sponsor that fits. Nothing goes live without your yes.
+Works with Claude Code, Cursor CLI and MCP-compatible agents. Test mode, no money moves.
 Works with Claude Code, Cursor CLI and MCP-compatible agents.
 Paste a post. See the sponsor that fits. Nothing goes live without your yes.
 Connect your agent
@@ -26,7 +27,6 @@ Try it on your own post
 Works with Claude Code, Cursor CLI and MCP-compatible agents.
 Offers come from public program pages. Every placement is labelled Sponsored. Nothing is published without your approval.
 Example sponsor card from public program info
-See how it works
 1. Create a 24-hour agent token.
 2. Add the server to your MCP client.
 Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.
