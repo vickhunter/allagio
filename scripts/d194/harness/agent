@@ -1,0 +1,32 @@
+#!/bin/bash
+# CI stand-in for the Cursor CLI. enable checks the documented mcp.json.
+# list-tools reads that file, expands ${env:ALLAGIO_TOKEN}, and prints the
+# tool names from the local server. It refuses any host that is not loopback.
+set -euo pipefail
+
+if [[ "${1:-}" != "mcp" ]]; then
+  echo "agent harness: expected mcp" >&2
+  exit 1
+fi
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+case "${2:-}" in
+  enable)
+    if [[ "${3:-}" != "allagio" || ! -f "$HOME/.cursor/mcp.json" ]]; then
+      echo "agent harness: allagio is not configured" >&2
+      exit 1
+    fi
+    ;;
+  list-tools)
+    if [[ "${3:-}" != "allagio" ]]; then
+      echo "agent harness: list-tools needs the allagio server" >&2
+      exit 1
+    fi
+    python3 "$here/list-tools.py"
+    ;;
+  *)
+    echo "agent harness: unsupported mcp ${2:-}" >&2
+    exit 1
+    ;;
+esac

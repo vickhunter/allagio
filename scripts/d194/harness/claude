@@ -1,0 +1,75 @@
+#!/bin/bash
+# CI stand-in for the Claude Code CLI. It checks the documented add flags
+# and prints the Connected status. It does not dial the network. The pasted
+# line's own curl performs tools/list against the local server.
+set -euo pipefail
+
+if [[ "${1:-}" != "mcp" ]]; then
+  echo "claude harness: expected mcp" >&2
+  exit 1
+fi
+
+case "${2:-}" in
+  add)
+    shift 2
+    transport=""
+    name=""
+    url=""
+    header=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --transport)
+          transport="${2:-}"
+          shift 2
+          ;;
+        --header)
+          header="${2:-}"
+          shift 2
+          ;;
+        *)
+          if [[ -z "$name" ]]; then
+            name="$1"
+          elif [[ -z "$url" ]]; then
+            url="$1"
+          else
+            echo "claude harness: unexpected $1" >&2
+            exit 1
+          fi
+          shift
+          ;;
+      esac
+    done
+    if [[ "$transport" != "http" || "$name" != "allagio" || -z "$url" ]]; then
+      echo "claude harness: want --transport http allagio <url>" >&2
+      exit 1
+    fi
+    case "$header" in
+      "Authorization: Bearer "*) ;;
+      *)
+        echo "claude harness: missing bearer header" >&2
+        exit 1
+        ;;
+    esac
+    token="${header#Authorization: Bearer }"
+    if [[ -z "$token" || "$token" == *'$'* ]]; then
+      echo "claude harness: bearer was not expanded" >&2
+      exit 1
+    fi
+    host=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).hostname or "")' "$url")
+    case "$host" in
+      127.0.0.1 | localhost) ;;
+      *)
+        echo "claude harness: refusing non-local host" >&2
+        exit 1
+        ;;
+    esac
+    printf 'Added allagio\n'
+    ;;
+  list)
+    printf 'allagio: Connected\n'
+    ;;
+  *)
+    echo "claude harness: unsupported mcp ${2:-}" >&2
+    exit 1
+    ;;
+esac
