@@ -407,7 +407,10 @@ func (h *AgentEntry) joinClientIP(c *gin.Context) string {
 	if ip, ok := loadModeAddress(c, h.LoadMode); ok {
 		return ip
 	}
-	return clientAddress(c, h.Render, h.TrustedPlatform)
+	if ip := h.trustedClientIP(c); ip != "" {
+		return ip
+	}
+	return socketClientIP(c)
 }
 
 // loadModeAddress is the rightmost X-Forwarded-For value when load mode is

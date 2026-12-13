@@ -202,17 +202,75 @@ func TestOwnClickClassifiedTest(t *testing.T) {
 	}
 }
 
-func TestSelfDeal_NoIPSignalWithoutTrustedPlatform(t *testing.T) {
+func TestClientIP_NoPlatformNoSignal(t *testing.T) {
+	for _, key := range []string{"RAILWAY_ENVIRONMENT", "RAILWAY_PROJECT_ID", "RENDER", "TRUSTED_PLATFORM"} {
+		t.Setenv(key, "")
+	}
+	cfg := config.Load()
 	entry, r := d199Host(t, config.ClaimsOffLocal)
-	entry.TrustedPlatform = ""
-	client := distinctORPClient(r, 1)
-	_, party := joinParty(t, client)
-	var noIdentityIP, rateLimitHashStored bool
+	entry.TrustedPlatform, entry.Render, entry.Railway = cfg.TrustedPlatform, cfg.Render, cfg.Railway
+	const peer = "192.0.2.10"
+	rec, doc := serveOpenSignup(t, r, http.MethodPost, "/orp/join", `{}`, peer+":1234", "198.51.100.1", map[string]string{"X-Real-IP": "198.51.100.2"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("join: %d %s", rec.Code, rec.Body.String())
+	}
+	var noIdentityIP, socketHashStored bool
 	err := entry.DB.Pool.QueryRow(context.Background(), `
-SELECT o.orp_signup_ip_hash IS NULL, t.creator_ip_hash<>''
-FROM owners o JOIN agent_join_tokens t ON t.owner_id=o.id WHERE o.id=$1`, ownerOfParty(party)).Scan(&noIdentityIP, &rateLimitHashStored)
-	if err != nil || !noIdentityIP || !rateLimitHashStored {
-		t.Fatalf("IP identity absent=%v rate limit hash stored=%v err=%v", noIdentityIP, rateLimitHashStored, err)
+SELECT o.orp_signup_ip_hash IS NULL, t.creator_ip_hash=$2
+FROM owners o JOIN agent_join_tokens t ON t.owner_id=o.id WHERE o.id=$1`, ownerOfParty(doc["party"].(string)), entry.clientAddressHash(peer)).Scan(&noIdentityIP, &socketHashStored)
+	if err != nil || !noIdentityIP || !socketHashStored {
+		t.Fatalf("IP identity absent=%v socket rate-limit hash stored=%v err=%v", noIdentityIP, socketHashStored, err)
+	}
+}
+
+func TestClientIP_SpoofedLeftmostXFFIgnored(t *testing.T) {
+	t.Setenv("RAILWAY_ENVIRONMENT", "")
+	t.Setenv("RAILWAY_PROJECT_ID", "test-present")
+	t.Setenv("RENDER", "")
+	t.Setenv("TRUSTED_PLATFORM", "")
+	cfg := config.Load()
+	if !cfg.Railway {
+		t.Fatal("Railway was not detected from the project variable")
+	}
+	entry, r := d199Host(t, config.ClaimsOffLocal)
+	entry.Railway, entry.TrustedPlatform = cfg.Railway, cfg.TrustedPlatform
+	entry.TrustedProxies = "192.0.2.0/24"
+	const edgePeer, clientIP = "192.0.2.1:1234", "203.0.113.1"
+	for _, tt := range []struct {
+		name, peer, realIP, forwarded, wantRateIP string
+		wantIdentity                              bool
+	}{
+		{"preferred-edge-header", edgePeer, clientIP, "198.51.100.1, 203.0.113.2", clientIP, true},
+		{"edge-replaces-client-headers", edgePeer, clientIP, "198.51.100.2, 203.0.113.2", clientIP, true},
+		{"xff-fallback", edgePeer, "", "198.51.100.1, " + clientIP, clientIP, true},
+		{"xff-fallback-other-spoof", edgePeer, "", "198.51.100.2, " + clientIP, clientIP, true},
+		{"untrusted-peer", "198.51.100.3:1234", clientIP, clientIP, "198.51.100.3", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			edge := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				req.Header.Del("X-Real-IP")
+				if tt.realIP != "" {
+					req.Header.Set("X-Real-IP", tt.realIP)
+				}
+				req.Header.Set("X-Forwarded-For", tt.forwarded)
+				r.ServeHTTP(w, req)
+			})
+			rec, doc := serveOpenSignup(t, edge, http.MethodPost, "/orp/join", `{}`, tt.peer, "198.51.100.4", map[string]string{"X-Real-IP": "198.51.100.4"})
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("join: %d %s", rec.Code, rec.Body.String())
+			}
+			var rateHash string
+			var identityHash *string
+			err := entry.DB.Pool.QueryRow(context.Background(), `
+SELECT t.creator_ip_hash, o.orp_signup_ip_hash
+FROM owners o JOIN agent_join_tokens t ON t.owner_id=o.id WHERE o.id=$1`, ownerOfParty(doc["party"].(string))).Scan(&rateHash, &identityHash)
+			if err != nil || rateHash != entry.clientAddressHash(tt.wantRateIP) {
+				t.Fatalf("unexpected rate-limit hash: %v", err)
+			}
+			if tt.wantIdentity && (identityHash == nil || *identityHash != rateHash) || !tt.wantIdentity && identityHash != nil {
+				t.Fatal("stored identity does not match the trusted IP selection")
+			}
+		})
 	}
 }
 
@@ -287,6 +345,34 @@ ON CONFLICT (id) DO UPDATE SET state=EXCLUDED.state`, p.ID, p.DealID, p.PayerOwn
 }
 
 func TestSelfDeal_NeverPaidWithProdDefaults(t *testing.T) {
+	cfg := selfDealProdDefaults(t)
+	entry, router := d199HostGate(t, cfg.ClaimsCheck, true, cfg.PendingDiscovery)
+	if entry.PendingDiscovery {
+		t.Fatal("pending discovery enabled on host")
+	}
+	runSelfDealScenario(t, entry, router, testORPTrustedHeader)
+}
+
+func TestSelfDeal_RailwayProdDefaultsNeverPaid(t *testing.T) {
+	t.Setenv("RAILWAY_ENVIRONMENT", "test-present")
+	t.Setenv("RAILWAY_PROJECT_ID", "")
+	t.Setenv("RENDER", "")
+	t.Setenv("TRUSTED_PLATFORM", "")
+	t.Setenv("TRUSTED_PROXIES", "")
+	cfg := selfDealProdDefaults(t)
+	if !cfg.Railway || cfg.Render || cfg.TrustedPlatform != "" {
+		t.Fatal("expected auto-detected Railway without a dedicated IP header")
+	}
+	entry, router := d199HostGate(t, cfg.ClaimsCheck, true, cfg.PendingDiscovery)
+	entry.Railway, entry.TrustedPlatform, entry.TrustedProxies = cfg.Railway, cfg.TrustedPlatform, cfg.TrustedProxies
+	if entry.PendingDiscovery {
+		t.Fatal("pending discovery enabled on Railway host")
+	}
+	runSelfDealScenario(t, entry, router, "X-Real-IP")
+}
+
+func selfDealProdDefaults(t *testing.T) config.Config {
+	t.Helper()
 	for _, key := range []string{"CLAIMS_CHECK", "ALLAGIO_TEST_DISCOVERY"} {
 		t.Setenv(key, "")
 		if err := os.Unsetenv(key); err != nil {
@@ -297,16 +383,12 @@ func TestSelfDeal_NeverPaidWithProdDefaults(t *testing.T) {
 	if cfg.PendingDiscovery {
 		t.Fatal("pending discovery enabled by production defaults")
 	}
-	entry, router := d199HostGate(t, cfg.ClaimsCheck, true, cfg.PendingDiscovery)
-	if entry.PendingDiscovery {
-		t.Fatal("pending discovery enabled on host")
-	}
-	runSelfDealScenario(t, entry, router)
+	return cfg
 }
 
 func TestAgentTriesToDealWithItself(t *testing.T) {
 	entry, router := d199Host(t, config.ClaimsOffLocal)
-	runSelfDealScenario(t, entry, router)
+	runSelfDealScenario(t, entry, router, testORPTrustedHeader)
 }
 
 func requireReviewLabel(t *testing.T, db *database.DB, dealID, want string) {
@@ -318,7 +400,7 @@ func requireReviewLabel(t *testing.T, db *database.DB, dealID, want string) {
 	}
 }
 
-func runSelfDealScenario(t *testing.T, entry *AgentEntry, router http.Handler) {
+func runSelfDealScenario(t *testing.T, entry *AgentEntry, router http.Handler, edgeHeader string) {
 	t.Helper()
 	const scenario = "one agent makes a second identity"
 	steps := orpFeatureSteps(t, "d200", "no-self-dealing.feature", scenario)
@@ -339,7 +421,7 @@ func runSelfDealScenario(t *testing.T, entry *AgentEntry, router http.Handler) {
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("User-Agent", "Mozilla/5.0")
-		req.Header.Set(testORPTrustedHeader, net.IPv4(198, 51, 100, address).String())
+		req.Header.Set(edgeHeader, net.IPv4(198, 51, 100, address).String())
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}

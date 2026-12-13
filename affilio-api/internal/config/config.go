@@ -30,6 +30,8 @@ type Config struct {
 	TrustedProxies   string
 	// Render is true when RENDER=true, which Render sets on its services.
 	Render bool
+	// Railway is detected by the presence of a Railway service variable.
+	Railway bool
 	// TrustedPlatform is a dedicated client-IP header, used as Gin's
 	// TrustedPlatform when the host sets one. Empty leaves that path off.
 	TrustedPlatform string
@@ -131,6 +133,7 @@ func Load() Config {
 		AllowedOrigins:         getEnvValue("ALLOWED_ORIGINS", "*"),
 		TrustedProxies:         os.Getenv("TRUSTED_PROXIES"),
 		Render:                 strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true"),
+		Railway:                os.Getenv("RAILWAY_ENVIRONMENT") != "" || os.Getenv("RAILWAY_PROJECT_ID") != "",
 		TrustedPlatform:        strings.TrimSpace(os.Getenv("TRUSTED_PLATFORM")),
 		GinMode:                os.Getenv("GIN_MODE"),
 		APIKeySecret:           os.Getenv("API_KEY_SECRET"),

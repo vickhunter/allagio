@@ -13,10 +13,8 @@ import (
 
 func (h *AgentEntry) orpClientIdentity(c *gin.Context) database.ORPClientIdentity {
 	var identity database.ORPClientIdentity
-	if header := strings.TrimSpace(h.TrustedPlatform); header != "" {
-		if ip := rightmostForwardedIP(c.GetHeader(header)); ip != "" {
-			identity.IPHash = h.clientAddressHash(ip)
-		}
+	if ip := h.trustedClientIP(c); ip != "" {
+		identity.IPHash = h.clientAddressHash(ip)
 	}
 	if ua := strings.ToLower(strings.TrimSpace(c.Request.UserAgent())); ua != "" && declaredAgent(ua, c.Request.Header) {
 		identity.AgentHash = h.clientAddressHash("orp-agent:" + ua)

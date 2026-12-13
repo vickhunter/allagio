@@ -53,6 +53,10 @@ type AgentEntry struct {
 	// Render is true when RENDER=true. Open-signup limits then use the client
 	// address Render appended, the same key as landing events.
 	Render bool
+	// Railway selects the public edge's client-IP headers. A configured
+	// TRUSTED_PROXIES list restricts which peers may supply those headers.
+	Railway        bool
+	TrustedProxies string
 	// TrustedPlatform is a dedicated client-IP header. When set, it is the
 	// open-signup address.
 	TrustedPlatform string

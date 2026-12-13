@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"strings"
 
@@ -103,43 +102,8 @@ func landingEventAllowed(name string) bool {
 }
 
 func (h *HostedHandler) eventClientIP(c *gin.Context) string {
-	return clientAddress(c, h.Render, h.TrustedPlatform)
-}
-
-// clientAddress is the rate-limit and address-hash key for landing events and
-// open signup.
-//
-// Locally, render is false and the key is the socket address. A spoofed
-// X-Forwarded-For does not open another bucket.
-//
-// On Render, render is true and every request arrives from Render's proxy.
-// The key is the rightmost X-Forwarded-For address, which is the one Render
-// appends. The caller-supplied entries to the left are ignored. When
-// trustedPlatform names a dedicated header, that header is the key instead,
-// the same value Gin reads as TrustedPlatform.
-func clientAddress(c *gin.Context, render bool, trustedPlatform string) string {
-	if header := strings.TrimSpace(trustedPlatform); header != "" {
-		if ip := rightmostForwardedIP(c.GetHeader(header)); ip != "" {
-			return ip
-		}
+	if ip := trustedClientIP(c, h.TrustedPlatform, h.Render, false, ""); ip != "" {
+		return ip
 	}
-	if render {
-		if ip := rightmostForwardedIP(c.GetHeader("X-Forwarded-For")); ip != "" {
-			return ip
-		}
-	}
-	ip := strings.TrimSpace(c.RemoteIP())
-	if ip == "" {
-		return "unknown"
-	}
-	return ip
-}
-
-func rightmostForwardedIP(header string) string {
-	parts := strings.Split(header, ",")
-	candidate := strings.TrimSpace(parts[len(parts)-1])
-	if net.ParseIP(candidate) == nil {
-		return ""
-	}
-	return candidate
+	return socketClientIP(c)
 }

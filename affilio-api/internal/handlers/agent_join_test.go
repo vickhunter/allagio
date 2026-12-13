@@ -695,6 +695,9 @@ func TestOpenSignupClientAddressFollowsRender(t *testing.T) {
 	if countRows(t, db, `SELECT COUNT(*) FROM agent_join_tokens WHERE owner_id=$1 AND creator_ip_hash=$2`, firstBody["owner_id"], clientHash) != 1 {
 		t.Fatal("stored hash is not the rightmost forwarded address")
 	}
+	if countRows(t, db, `SELECT COUNT(*) FROM owners WHERE id=$1 AND orp_signup_ip_hash=$2`, firstBody["owner_id"], clientHash) != 1 {
+		t.Fatal("Render's recorded identity does not match its rate-limit hash")
+	}
 	spoof, _ := serveOpenSignup(t, renderRouter, http.MethodPost, "/v1/agent-tokens", `{}`, "10.0.0.8:443", "203.0.113.50, 203.0.113.10", nil)
 	if spoof.Code != http.StatusTooManyRequests {
 		t.Fatalf("spoofed left address: %d %s", spoof.Code, spoof.Body.String())
