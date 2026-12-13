@@ -34,20 +34,23 @@ type Network struct {
 // Networks are keyed by CAIP-2 id. Token is the network's native USDC
 // contract, lowercase.
 var Networks = map[string]Network{
-	"eip155:8453":  {ID: "eip155:8453", Name: "Base", Token: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", Decimals: 6},
+	BaseMainnet:    {ID: BaseMainnet, Name: "Base", Token: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", Decimals: 6},
 	"eip155:84532": {ID: "eip155:84532", Name: "Base Sepolia", Token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e", Decimals: 6},
 }
 
 // NetworkIDs is the stable order networks are listed in.
-var NetworkIDs = []string{"eip155:8453", "eip155:84532"}
+var NetworkIDs = []string{BaseMainnet, "eip155:84532"}
 
 var railNetworks = map[string]string{
-	"usdc.base":         "eip155:8453",
+	RailBase:            BaseMainnet,
 	"usdc.base-sepolia": "eip155:84532",
 }
 
 // RailX402 is the x402 rail. Its ref carries the network: <caip2>:<tx hash>.
 const RailX402 = "x402"
+
+const BaseMainnet = "eip155:8453"
+const RailBase = "usdc.base"
 
 var (
 	txPattern      = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)

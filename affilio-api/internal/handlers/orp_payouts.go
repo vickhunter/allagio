@@ -104,6 +104,9 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 				payout.HoldUntil = &until
 				payout.State = "held"
 			}
+			if h.Entry.DB.PayoutPolicy.Check(payout.Rail, "") != nil {
+				continue
+			}
 			payout, created, err := h.Entry.DB.MintORPPayout(ctx, payout)
 			if err != nil {
 				log.Printf("orp payout mint: %v", err)
@@ -186,6 +189,10 @@ func (h *ORPHost) payout(c *gin.Context, dns string, msg orp.Message, hash, owne
 	}
 	if msg.From != p.PayeeParty {
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the payee answers a payout."}), database.ORPEffect{})
+		return
+	}
+	if problem := payoutPolicyProblem(h.Entry.DB, p, ""); problem.Code != "" {
+		h.writeProblem(c, dns, msg.From, msg.ID, problem, false)
 		return
 	}
 	if p.State != "sent" {
@@ -338,6 +345,10 @@ func (h *HostedHandler) SendORPPayout(c *gin.Context) {
 		return
 	}
 	ref := strings.TrimSpace(c.PostForm("ref"))
+	if problem := payoutPolicyProblem(h.DB, p, ref); problem.Code != "" {
+		c.JSON(problem.Status, gin.H{"code": problem.Code, "message": problem.Message})
+		return
+	}
 	if chain && ref == "" {
 		c.Status(http.StatusBadRequest)
 		return
