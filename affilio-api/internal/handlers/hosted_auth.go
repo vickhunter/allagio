@@ -502,7 +502,7 @@ func (h *HostedHandler) ownerSession(c *gin.Context) {
 	o, err := h.currentOwner(c)
 	if err != nil {
 		browserGET := c.Request.Method == http.MethodGet && !credentialPresented(c) &&
-			(c.GetHeader("Sec-Fetch-Mode") != "" || strings.Contains(c.GetHeader("Accept"), "text/html"))
+			strings.Contains(strings.Join(c.Request.Header.Values("Accept"), ","), "text/html")
 		if c.FullPath() == "/v1/setup/settings" && !browserGET {
 			middleware.SignupFailure(c, http.StatusUnauthorized, gin.H{"error": "sign in at /auth/login"})
 			c.Abort()

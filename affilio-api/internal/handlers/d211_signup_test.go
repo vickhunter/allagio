@@ -85,13 +85,27 @@ func TestD211SignupRecoveryErrors(t *testing.T) {
 			}
 		})
 	}
-	req := httptest.NewRequest(http.MethodGet, "/v1/setup/settings", nil)
-	req.Header.Set("Sec-Fetch-Mode", "cors")
-	req.Header.Set("Accept", "application/json")
-	rec := httptest.NewRecorder()
-	hosted.ServeHTTP(rec, req)
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/auth/login?return_to=%2Fv1%2Fsetup%2Fsettings" {
-		t.Fatal("signed-out dashboard redirect changed")
+	for _, accept := range []string{"application/json, text/html", "application/json", "*/*", ""} {
+		t.Run("Accept="+accept, func(t *testing.T) {
+			headers := map[string]string{"Accept": accept}
+			if accept == "application/json" {
+				headers["Sec-Fetch-Mode"] = "cors"
+			}
+			if accept == "" {
+				delete(headers, "Accept")
+			}
+			rec, body := postJSON(t, hosted, http.MethodGet, "/v1/setup/settings", nil, headers)
+			if accept == "application/json, text/html" {
+				if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/auth/login?return_to=%2Fv1%2Fsetup%2Fsettings" {
+					t.Fatal("signed-out browser redirect changed")
+				}
+				return
+			}
+			requireD211Error(t, rec, body, http.StatusUnauthorized, "dev.allagio.use-orp-join")
+			if body["error"] != "sign in at /auth/login" || rec.Header().Get("Location") != "" {
+				t.Fatal("non-browser setup must not redirect to login")
+			}
+		})
 	}
 	site := createTestSite(t, db, "d211-site-key", "d211.example", "D211")
 	if _, err := db.CreateAgentAccess(context.Background(), site, services.HashAPIKey(presented)); err != nil {
@@ -117,6 +131,21 @@ func TestD211ValidSignupAndSetupResponses(t *testing.T) {
 	rec, body = postJSON(t, r, http.MethodGet, "/v1/agent-tokens", nil, bearerHeader(legacy))
 	if rec.Code != http.StatusOK || body["tokens"] == nil || body["next"] != nil {
 		t.Fatal("legacy token listing changed")
+	}
+	for _, tc := range []struct {
+		method, oldError string
+		status           int
+	}{
+		{http.MethodGet, "sign in at /auth/login", http.StatusUnauthorized},
+		{http.MethodPut, "setup is saved from a signed-in dashboard session", http.StatusForbidden},
+	} {
+		headers := bearerHeader(legacy)
+		headers["Accept"] = "text/html"
+		rec, body = postJSON(t, r, tc.method, "/v1/setup/settings", nil, headers)
+		requireD211Error(t, rec, body, tc.status, "dev.allagio.use-orp-join")
+		if len(body) != 4 || body["error"] != tc.oldError || strings.Contains(rec.Body.String(), legacy) {
+			t.Fatal("join bearer setup failure changed or exposed credential data")
+		}
 	}
 	rec, body = postJSON(t, r, http.MethodPost, "/v1/sites/register", gin.H{"domain": "example.com"}, nil)
 	if rec.Code != http.StatusOK || body["api_key"] == nil || body["site_id"] == nil || body["verification_token"] == nil || body["next"] != nil {
@@ -190,6 +219,75 @@ func TestD211DomainGuidancePreservesSignupValidation(t *testing.T) {
 		}
 	}
 	joinParty(t, r)
+}
+
+func TestD211RegisterLocalServiceURLForms(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	_, r := d211Router(db, true)
+	for _, tc := range []struct {
+		name, field, value string
+		status             int
+	}{
+		{"site_url", "site_url", "http://127.0.0.1:18868", http.StatusOK},
+		{"domain_host_port", "domain", "127.0.0.1:18868", http.StatusOK},
+		{"domain_url", "domain", "http://127.0.0.1:18868", http.StatusOK},
+		{"rejected_site_url", "site_url", "http://127.0.0.1:65536", http.StatusBadRequest},
+		{"rejected_domain_host_port", "domain", "127.0.0.1:65536", http.StatusBadRequest},
+		{"rejected_domain_url", "domain", "http://[::1]:18868", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec, body := postJSON(t, r, http.MethodPost, "/v1/sites/register", gin.H{tc.field: tc.value}, nil)
+			if rec.Code != tc.status {
+				t.Fatalf("register %s: got %d, want %d", tc.name, rec.Code, tc.status)
+			}
+			if tc.status == http.StatusOK {
+				if body["site_id"] == nil || body["code"] != nil || body["hint"] != nil {
+					t.Fatal("expected unchanged registration success")
+				}
+				return
+			}
+			requireD211Error(t, rec, body, tc.status, "dev.allagio.public-domain-required")
+			requireD211DomainHint(t, body)
+			if body["error"] != "valid domain is required" || strings.Contains(rec.Body.String(), tc.value) {
+				t.Fatal("registration must retain its old error without echoing the input")
+			}
+		})
+	}
+}
+
+func TestD211JoinRejectsSiteFieldsWithGuidance(t *testing.T) {
+	_, r := d211Router(nil, true)
+	for _, tc := range []struct {
+		field, address, oldErrorCode string
+	}{
+		{"domain", "127.0.0.1:18868", "join_personal"},
+		{"domain", "http://127.0.0.1:18868", "join_personal"},
+		{"site_url", "http://127.0.0.1:18868", "join_unknown_field"},
+		{"site", "http://127.0.0.1:18868", "join_unknown_field"},
+		{"site_domain", "office.internal", "join_unknown_field"},
+		{"url", "http://192.168.1.5", "join_unknown_field"},
+		{"website", "http://localhost", "join_personal"},
+		{"website_url", "https://printer.local", "join_unknown_field"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			payload := gin.H{tc.field: tc.address}
+			if tc.field == "site" {
+				payload[tc.field] = gin.H{"url": tc.address}
+			}
+			rec, body := postJSON(t, r, http.MethodPost, "/orp/join", payload, nil)
+			requireD211Error(t, rec, body, http.StatusBadRequest, "dev.allagio.public-domain-required")
+			requireD211DomainHint(t, body)
+			if !strings.Contains(rec.Body.String(), `"code":"`+tc.oldErrorCode+`"`) ||
+				body["token"] != nil || body["party"] != nil || strings.Contains(rec.Body.String(), tc.address) {
+				t.Fatal("join must retain its protocol error without exposing the address or credentials")
+			}
+		})
+	}
+	rec, body := postJSON(t, r, http.MethodPost, "/orp/join", gin.H{"email": "example@example.com"}, nil)
+	if rec.Code != http.StatusBadRequest || body["code"] != nil || body["hint"] != nil {
+		t.Fatal("unrelated join errors must not get site guidance")
+	}
 }
 
 func requireD211DomainHint(t *testing.T, body map[string]any) {

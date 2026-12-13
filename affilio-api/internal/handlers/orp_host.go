@@ -664,9 +664,9 @@ func (h *ORPHost) writeJoinProblem(c *gin.Context, status int, failures []orp.Jo
 findDomainField:
 	for _, failure := range failures {
 		switch failure.Field {
-		case "/domain", "/site_url", "/website":
+		case "/domain", "/site", "/site_domain", "/site_url", "/url", "/website", "/website_url":
 			middleware.AddSignupGuidance(c, doc, middleware.PublicDomainRequired)
-			doc["hint"] = "POST /orp/join with {} to try Allagio in test mode; do not send a domain or site_url. For WordPress registration, pass your public domain such as example.com to POST /v1/sites/register."
+			doc["hint"] = "POST /orp/join with {} to try Allagio in test mode without a site; omit domain and site fields. For WordPress registration, pass a public domain such as example.com to POST /v1/sites/register."
 			break findDomainField
 		}
 	}
