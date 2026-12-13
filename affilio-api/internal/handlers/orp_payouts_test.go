@@ -159,6 +159,9 @@ func TestORPPayoutLifecycle(t *testing.T) {
 	if paid["state"] != "paid" {
 		t.Fatalf("maker paid record %v", paid)
 	}
+	(&HostedHandler{DB: entry.DB, BaseURL: entry.BaseURL}).Mount(r)
+	cookie, _ := sessionForOwner(t, entry.DB, ownerOfParty(publisher), entry.BaseURL)
+	assertOwnerPayout(t, r, cookie, dealID, "paid_test")
 
 	again := orpEnvelope("payout", "m_pay_again_1", publisher, map[string]any{"payout": payoutID, "answer": "confirm"})
 	again["deal"] = dealID

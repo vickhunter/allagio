@@ -26,6 +26,20 @@ func TestSimulatedORPConversions(t *testing.T) {
 	}
 	setPlacementPublish(t, db, ownerOfParty(maker), "auto")
 	setPlacementPublish(t, db, ownerOfParty(publisher), "auto")
+	(&HostedHandler{DB: db, BaseURL: entry.BaseURL}).Mount(r)
+	cookie, _ := sessionForOwner(t, db, ownerOfParty(publisher), entry.BaseURL)
+	t.Run("place", func(t *testing.T) {
+		rec, listed := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("offer", "m_d214_offer_place", maker, map[string]any{"terms": testTerms()}), bearerHeader(makerToken))
+		if rec.Code != http.StatusOK || listed["type"] != "offer" {
+			t.Fatalf("place offer: %d %s", rec.Code, rec.Body)
+		}
+		offer := listed["body"].(map[string]any)
+		rec, accepted := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("accept", "m_d214_accept_place", publisher, map[string]any{"offer": offer["id"], "terms_hash": offer["terms_hash"]}), bearerHeader(pubToken))
+		if rec.Code != http.StatusOK || accepted["type"] != "deal" {
+			t.Fatalf("place accept: %d %s", rec.Code, rec.Body)
+		}
+		assertOwnerPayout(t, r, cookie, accepted["deal"].(string), "none")
+	})
 	for _, tc := range []struct {
 		name  string
 		money map[string]any
@@ -57,6 +71,7 @@ func TestSimulatedORPConversions(t *testing.T) {
 				t.Fatalf("activate: %d %s", rec.Code, rec.Body)
 			}
 			clickForDeal(t, r, id, pubToken)
+			assertOwnerPayout(t, r, cookie, id, "none")
 			path := "/v1/deals/" + id + "/conversions/simulate"
 			basis := map[string]any{"client_id": "example-order-1", "amount_minor": 6000, "currency": "EUR"}
 			before := countRows(t, db, "SELECT count(*) FROM orp_payouts")
@@ -112,6 +127,10 @@ func TestSimulatedORPConversions(t *testing.T) {
 			if err != nil || !found || p.Rail != "test" || p.SentAt != nil || p.HoldUntil != nil {
 				t.Fatalf("stored payout %+v, %v", p, err)
 			}
+			if p.Mode != "test" || p.State != "held" {
+				t.Errorf("stored simulated payout mode=%q state=%q", p.Mode, p.State)
+			}
+			assertOwnerPayout(t, r, cookie, id, "pending")
 		})
 	}
 }

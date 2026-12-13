@@ -316,8 +316,8 @@ func TestPayoutNeverPaidOnSharedLineage(t *testing.T) {
 	seed := func(state string) {
 		t.Helper()
 		_, err := db.Pool.Exec(ctx, `
-INSERT INTO orp_payouts(id, deal_id, obligation, payer_owner, payer_party, payee_owner, payee_party, state, amount_minor, currency, rail, basis, hold_until, chain_tx)
-VALUES($1,$2,'pay',$3,$4,$5,$6,$7,2500,'EUR','manual','receipt',$8,'fixture-chain-tx')
+INSERT INTO orp_payouts(id, deal_id, obligation, payer_owner, payer_party, payee_owner, payee_party, state, amount_minor, currency, rail, basis, hold_until, chain_tx, mode)
+VALUES($1,$2,'pay',$3,$4,$5,$6,$7,2500,'EUR','manual','receipt',$8,'fixture-chain-tx','test')
 ON CONFLICT (id) DO UPDATE SET state=EXCLUDED.state`, p.ID, p.DealID, p.PayerOwner, p.PayerParty, p.PayeeOwner, p.PayeeParty, state, now)
 		if err != nil {
 			t.Fatal(err)

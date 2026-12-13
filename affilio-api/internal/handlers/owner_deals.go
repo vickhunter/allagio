@@ -13,21 +13,27 @@ import (
 // ownerDeal is the workspace view of one ORP deal. It carries no terms body:
 // the approval page shows terms before an owner decides.
 type ownerDeal struct {
-	ID               string           `json:"id"`
-	State            string           `json:"state"`
-	Role             string           `json:"role"`
-	Title            string           `json:"title"`
-	Kind             string           `json:"kind"`
-	Disclosure       string           `json:"disclosure,omitempty"`
-	Counterparty     string           `json:"counterparty,omitempty"`
-	Parties          []ownerDealParty `json:"parties,omitempty"`
-	Terms            map[string]any   `json:"terms,omitempty"`
-	WaitingOnYou     bool             `json:"waiting_on_you"`
-	WaitingStep      string           `json:"waiting_step,omitempty"`
-	ApproveURL       string           `json:"approve_url,omitempty"`
-	OwnerApprovalURL string           `json:"owner_approval_url,omitempty"`
-	UpdatedAt        time.Time        `json:"updated_at"`
-	CreatedAt        time.Time        `json:"created_at"`
+	ID               string                 `json:"id"`
+	State            string                 `json:"state"`
+	Role             string                 `json:"role"`
+	Title            string                 `json:"title"`
+	Kind             string                 `json:"kind"`
+	Disclosure       string                 `json:"disclosure,omitempty"`
+	Counterparty     string                 `json:"counterparty,omitempty"`
+	Parties          []ownerDealParty       `json:"parties,omitempty"`
+	Terms            map[string]any         `json:"terms,omitempty"`
+	Payout           ownerDealPayoutSummary `json:"payout"`
+	WaitingOnYou     bool                   `json:"waiting_on_you"`
+	WaitingStep      string                 `json:"waiting_step,omitempty"`
+	ApproveURL       string                 `json:"approve_url,omitempty"`
+	OwnerApprovalURL string                 `json:"owner_approval_url,omitempty"`
+	UpdatedAt        time.Time              `json:"updated_at"`
+	CreatedAt        time.Time              `json:"created_at"`
+}
+
+type ownerDealPayoutSummary struct {
+	Mode  string `json:"mode"`
+	State string `json:"state"`
 }
 
 type ownerDealParty struct {
@@ -41,15 +47,27 @@ type ownerDealParty struct {
 // the token stays out of JSON for every other deal.
 func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 	o := ownerFrom(c)
-	deals, err := h.DB.ListOwnerORPDeals(c.Request.Context(), o.ID, 50)
+	ctx := c.Request.Context()
+	deals, err := h.DB.ListOwnerORPDeals(ctx, o.ID, 50)
 	if err != nil {
 		c.Status(500)
 		return
 	}
 	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
 	out := make([]ownerDeal, 0, len(deals))
+	ids := make([]string, 0, len(deals))
 	for _, deal := range deals {
-		out = append(out, ownerDealView(deal, o.ID, dns, origin))
+		ids = append(ids, deal.ID)
+	}
+	payouts, err := h.DB.LatestORPPayoutsByDeal(ctx, ids)
+	if err != nil {
+		c.Status(500)
+		return
+	}
+	for _, deal := range deals {
+		view := ownerDealView(deal, o.ID, dns, origin)
+		view.Payout = ownerPayoutView(deal, payouts[deal.ID])
+		out = append(out, view)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].WaitingOnYou && !out[j].WaitingOnYou
@@ -62,7 +80,8 @@ func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 // A deal the owner does not sit on answers 404, same as an unknown id.
 func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 	o := ownerFrom(c)
-	deal, found, err := h.DB.GetORPDeal(c.Request.Context(), c.Param("id"))
+	ctx := c.Request.Context()
+	deal, found, err := h.DB.GetORPDeal(ctx, c.Param("id"))
 	if err != nil {
 		c.Status(500)
 		return
@@ -72,7 +91,12 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		return
 	}
 	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
-	messages, err := h.DB.ListORPDealEvents(c.Request.Context(), o.ID, deal.ID, 200)
+	payouts, err := h.DB.LatestORPPayoutsByDeal(ctx, []string{deal.ID})
+	if err != nil {
+		c.Status(500)
+		return
+	}
+	messages, err := h.DB.ListORPDealEvents(ctx, o.ID, deal.ID, 200)
 	if err != nil {
 		c.Status(500)
 		return
@@ -99,10 +123,37 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		events = append(events, event)
 	}
 	view := ownerDealView(deal, o.ID, dns, origin)
+	view.Payout = ownerPayoutView(deal, payouts[deal.ID])
 	if terms, err := decodeObject(deal.Terms); err == nil {
 		view.Terms = terms
 	}
 	c.JSON(200, gin.H{"deal": view, "events": events})
+}
+
+func ownerPayoutView(deal database.ORPDeal, payout database.ORPPayoutStatus) ownerDealPayoutSummary {
+	out := ownerDealPayoutSummary{Mode: "test", State: "none"}
+	if payout.Mode == "" {
+		return out
+	}
+	terms, err := decodeObject(deal.Terms)
+	if err != nil {
+		return out
+	}
+	obligations, _ := terms["obligations"].([]any)
+	for _, raw := range obligations {
+		obligation, _ := raw.(map[string]any)
+		if obligation["action"] != "pay" {
+			continue
+		}
+		out.Mode = payout.Mode
+		if payout.State != "paid" {
+			out.State = "pending"
+		} else if payout.Mode == "test" {
+			out.State = "paid_test"
+		}
+		break
+	}
+	return out
 }
 
 // dealHasOwner reports whether the owner sits on this deal —
