@@ -6,9 +6,11 @@ import (
 )
 
 func TestEnglishPlacementFitGolden(t *testing.T) {
-	// Captured the JSON score and missing terms by running this test against
-	// the unchanged scorer at 71c247f1, using the paid-click and providerless
-	// placement fixtures from the handler suite.
+	// In a detached worktree of 71c247f1, TestEnglishPlacementFitCapture ran
+	// these paid-click and providerless handler fixtures through
+	// PlacementFit(PlacementProfile(article), terms) and logged the JSON
+	// encoding of [score, missing] with go test ./internal/services -run
+	// '^TestEnglishPlacementFitCapture$' -count=1 -v.
 	for _, tc := range []struct {
 		name, article string
 		terms         OfferTerms
