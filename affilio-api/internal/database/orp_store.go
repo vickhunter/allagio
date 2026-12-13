@@ -857,7 +857,7 @@ func (d *DB) GetORPOffer(ctx context.Context, id string) (ORPOffer, bool, error)
 	var offer ORPOffer
 	err := d.Pool.QueryRow(ctx, `
 SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
-FROM orp_offers WHERE id=$1 AND listed`, id).Scan(&offer.ID, &offer.OwnerID, &offer.Party, &offer.Terms, &offer.TermsHash, &offer.Limit, &offer.CreatedAt, &offer.Listed)
+FROM orp_offers WHERE id=$1 AND listed AND ($2 OR COALESCE(terms->>'title','') !~ $3)`, id, d.TestOffers, testTitlePattern).Scan(&offer.ID, &offer.OwnerID, &offer.Party, &offer.Terms, &offer.TermsHash, &offer.Limit, &offer.CreatedAt, &offer.Listed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPOffer{}, false, nil
 	}
@@ -1304,20 +1304,12 @@ func (d *DB) ListORPOffersForDiscovery(ctx context.Context, limit int, includePe
 	if limit <= 0 {
 		limit = 50
 	}
-	query := `
+	rows, err := d.Pool.Query(ctx, `
 SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
 FROM orp_offers
-WHERE listed
-ORDER BY created_at DESC
-LIMIT $1`
-	if includePending {
-		query = `
-SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
-FROM orp_offers
+WHERE (listed OR $2) AND ($3 OR COALESCE(terms->>'title','') !~ $4)
 ORDER BY listed DESC, created_at DESC
-LIMIT $1`
-	}
-	rows, err := d.Pool.Query(ctx, query, limit)
+LIMIT $1`, limit, includePending, d.TestOffers, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}
@@ -1719,7 +1711,7 @@ FROM orp_offers WHERE owner_id=$1::uuid ORDER BY created_at DESC`, ownerID)
 // ListORPOfferOwner marks one standing offer listed after the owner's
 // ask-step approval.
 func (d *DB) ListORPOfferOwner(ctx context.Context, ownerID, id string) (bool, error) {
-	tag, err := d.Pool.Exec(ctx, `UPDATE orp_offers SET listed=true WHERE owner_id=$1::uuid AND id=$2`, ownerID, id)
+	tag, err := d.Pool.Exec(ctx, `UPDATE orp_offers SET listed=true WHERE owner_id=$1::uuid AND id=$2 AND ($3 OR COALESCE(terms->>'title','') !~ $4)`, ownerID, id, d.TestOffers, testTitlePattern)
 	return tag.RowsAffected() == 1, err
 }
 

@@ -234,6 +234,10 @@ func findCheck(t *testing.T, checks []ReadinessCheck, key string) ReadinessCheck
 func TestReadinessAssessPassesGatesForHealthySite(t *testing.T) {
 	site := readyProductSite(t)
 	engine := testEngine()
+	engine.Renderer = readinessRenderFunc(func(context.Context, string) (string, error) {
+		t.Fatal("a healthy static site should not require rendering")
+		return "", nil
+	})
 
 	result := engine.Assess(context.Background(), ReadinessProduct{
 		Name:            "PromptForge",
@@ -515,8 +519,12 @@ func TestReadinessCheckoutDoesNotRequireAKnownProvider(t *testing.T) {
 }
 
 func TestReadinessReportsKnownProviderWithoutLockIn(t *testing.T) {
-	site := agnosticSite(t)
-	result := testEngine().Assess(context.Background(), ReadinessProduct{
+	static := agnosticSite(t)
+	site := httptest.NewTLSServer(static.Config.Handler)
+	defer site.Close()
+	engine := testEngine()
+	engine.Client = site.Client()
+	result := engine.Assess(context.Background(), ReadinessProduct{
 		Name:        "Northstar",
 		WebsiteURL:  site.URL,
 		PricingURL:  site.URL + "/pricing",

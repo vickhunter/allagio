@@ -153,6 +153,7 @@ func (d *DB) EligibleRevenueOfferIDs(ctx context.Context, requireVerified ...boo
  JOIN products p ON p.id=o.product_id
  LEFT JOIN product_connections pc ON pc.product_id=o.product_id
  WHERE o.status='listed' AND o.commission_type IN ('percentage','flat')
+ AND p.name !~ $2
  AND (
    COALESCE(NULLIF(p.payment_provider, ''), 'none') = 'none'
    OR (
@@ -160,7 +161,7 @@ func (d *DB) EligibleRevenueOfferIDs(ctx context.Context, requireVerified ...boo
      AND pc.enabled AND pc.currency = o.commission_currency
      AND (NOT $1 OR pc.configuration_verified_at IS NOT NULL)
    )
- )`, verified)
+ )`, verified, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}

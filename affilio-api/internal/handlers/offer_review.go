@@ -81,6 +81,10 @@ func (h *OfferReviewHandler) Approve(c *gin.Context) {
 	if err != nil {
 		return
 	}
+	if database.IsTestOfferTitle(item.ProductName) {
+		listTestOffer(c, h.DB, offer.ID)
+		return
+	}
 	reason, message, blocked, err := h.claimsOnPublish(c, offer)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to promote offer"})
@@ -100,6 +104,10 @@ func (h *OfferReviewHandler) Approve(c *gin.Context) {
 	slug := offerSlug(item.ProductName, offer.ID)
 	programID, err := h.DB.PromoteOffer(c.Request.Context(), offer.ID, slug)
 	if err != nil {
+		if errors.Is(err, database.ErrTestOfferMode) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to promote offer"})
 		return
 	}

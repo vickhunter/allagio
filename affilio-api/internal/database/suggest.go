@@ -58,8 +58,8 @@ SELECT DISTINCT ON (p.id) p.id::text, p.name, COALESCE(p.tagline, ''),
        o.id::text
 FROM products p
 JOIN owners o ON o.maker_id = p.maker_id
-WHERE p.listed AND lower(btrim(p.name)) = lower(btrim($1))
-ORDER BY p.id, p.created_at ASC`, text)
+WHERE p.listed AND lower(btrim(p.name)) = lower(btrim($1)) AND ($2 OR p.name !~ $3)
+ORDER BY p.id, p.created_at ASC`, text, d.TestOffers, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}
@@ -87,8 +87,9 @@ SELECT o.id::text, p.name, '', COALESCE(p.tagline, ''),
 FROM offers o
 JOIN products p ON p.id = o.product_id
 WHERE o.status = 'listed'
+  AND ($2 OR p.name !~ $3)
 ORDER BY o.created_at DESC
-LIMIT $1`, limit)
+LIMIT $1`, limit, d.TestOffers, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}
@@ -105,9 +106,9 @@ SELECT id::text, name, COALESCE(company, ''), COALESCE(description, ''),
        COALESCE(commission_value, 0), COALESCE(NULLIF(commission_currency, ''), 'USD'),
        COALESCE(cookie_duration_days, 0)
 FROM affiliate_programs
-WHERE status = 'active'
+WHERE status = 'active' AND name !~ $2
 ORDER BY program_quality_score DESC, name
-LIMIT $1`, limit)
+LIMIT $1`, limit, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}

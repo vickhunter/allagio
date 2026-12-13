@@ -1,3 +1,16 @@
+## December 13 — SPA readiness and TEST offers (D-202)
+
+Round 2: The landing's `GET /v1/offers` fetch excludes TEST offers before pagination. The server identifies it by `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Dest: empty`. In test mode the list varies on both headers and still sends `no-store` when it includes TEST offers. Other API list requests and offer detail are unchanged. The landing's preview default feed also excludes TEST offers, even if a joined listing matches a curated name.
+
+An empty app mount still triggers rendering when the served HTML already contains static footer links.
+Browser redirects are validated before the browser receives them, and only a successful HTTP(S) navigation contributes a DOM. TEST API responses are not cached, and TEST listings do not count against a maker's live catalog cap.
+
+Readiness probes static HTML first. On Linux, set `ALLAGIO_READINESS_CHROME` to an absolute path to a local Chromium binary to render empty app shells; the default is off. Chromium keeps its sandbox, uses a disposable profile and isolated network/PID namespaces, denies downloads, and is killed after an eight-second render budget. At most two renders run at once. Up to 64 read-only HTTP(S) requests on standard web ports are forwarded by the public-only Go transport, with redirects and resolved IPs checked on each hop, 4 MiB per response, 8 MiB total, and 512 KiB of DOM output.
+
+If rendering is unavailable, pass `checkout_url` to `run_assessment` or serve prerendered HTML. The declared checkout must return 2xx over public HTTPS and match the resolved website hostname (`www.` is equivalent), including on each redirect. A validated checkout page may provide the missing legal links on an app shell; it cannot waive site reachability, attribution, pricing, docs or legal evidence.
+
+The server must explicitly opt in with `ALLAGIO_TEST_DISCOVERY=1` for titles with a standalone uppercase `TEST` marker. A default or stub claims checker alone does not turn it on. Maker offers use the product name as their title; ORP standing offers use `terms.title`. TEST maker offers can submit without readiness, do not enter the live affiliate/placement catalog, and carry `test: true` and `badge: "TEST"` in offer JSON. ORP discovery and suggest use the existing `pool: "test"` field; the makers directory labels the matching titles. ORP owner approval rules are unchanged. Outside server test mode TEST offers cannot be listed or discovered. No landing files or preview handlers changed.
+
 ## December 13 — signed-up publisher token and discovery opt-in
 
 A publisher who signs up with `POST /v1/agent-accounts` and then asks for a bearer with that site key, on `POST /v1/agent-tokens` or `POST /orp/join`, receives a token for the same party the space was stored under. A keyless call still mints a new party. `categories` is in the OpenAPI body and the agent-account doc. When it is omitted, the server reads the site title and meta tags, and the 201 body includes `categories_hint` when nothing was stored. The signup name is trimmed and markup and control characters are removed. Waiting offers and spaces stay hidden unless `ALLAGIO_TEST_DISCOVERY=1` or `CLAIMS_CHECK` is set to `stub` or `off-local`. An unset `CLAIMS_CHECK` stays hidden, including the hosted default that resolves to stub. No hosted env change. No deploy.

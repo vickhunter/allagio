@@ -1,9 +1,51 @@
 package handlers
 
 import (
+	"encoding/json"
+	"net/http"
 	"strings"
 	"unicode/utf8"
+
+	"affilio-api/internal/database"
+	"affilio-api/internal/orp"
+	"github.com/gin-gonic/gin"
 )
+
+func (h *ORPHost) rejectTestORPListing(c *gin.Context, dns string, msg orp.Message, hash string, terms map[string]any) bool {
+	if h.Entry.DB.TestOffers || !database.IsTestOfferTitle(orp.TermsTitle(terms)) {
+		return false
+	}
+	problem := orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: database.ErrTestOfferMode.Error()}
+	h.finish(c, msg, hash, problem.Status, h.errorDoc(dns, msg, problem), database.ORPEffect{})
+	return true
+}
+
+func testOfferReply(raw []byte) bool {
+	type offer struct {
+		Terms map[string]any `json:"terms"`
+	}
+	var doc struct {
+		Type string `json:"type"`
+		Body struct {
+			offer
+			Items []struct {
+				Offer offer `json:"offer"`
+			} `json:"items"`
+		} `json:"body"`
+	}
+	if json.Unmarshal(raw, &doc) != nil {
+		return false
+	}
+	if doc.Type == "offer" {
+		return database.IsTestOfferTitle(orp.TermsTitle(doc.Body.Terms))
+	}
+	for _, item := range doc.Body.Items {
+		if database.IsTestOfferTitle(orp.TermsTitle(item.Offer.Terms)) {
+			return true
+		}
+	}
+	return false
+}
 
 // pendingOwnerApproval is the label on a waiting offer or space while the
 // host is in test mode. The owner has not listed it. Accept stays closed.

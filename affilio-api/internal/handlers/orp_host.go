@@ -472,6 +472,7 @@ func (h *ORPHost) candidates(c *gin.Context) ([]orp.Candidate, error) {
 			CommissionValue: row.CommissionValue,
 			Currency:        row.Currency,
 			CookieDays:      row.CookieDays,
+			Test:            database.IsTestOfferTitle(row.Name),
 		}
 	}
 	return out, nil
@@ -490,7 +491,7 @@ func (h *ORPHost) productCandidates(c *gin.Context, text string) ([]orp.Candidat
 		out[i] = orp.Candidate{
 			ID: row.ID, Source: row.Source, Name: row.Name, Blurb: row.Blurb,
 			Website: row.Website, Keywords: row.Keywords, Category: row.Category,
-			OwnerID: row.OwnerID,
+			OwnerID: row.OwnerID, Test: database.IsTestOfferTitle(row.Name),
 		}
 	}
 	return out, nil

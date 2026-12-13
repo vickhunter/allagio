@@ -160,6 +160,7 @@ func main() {
 		}
 	}
 
+	db.TestOffers = config.PendingDiscoveryEnabled("", os.Getenv("ALLAGIO_TEST_DISCOVERY"))
 	audit := services.NewAuditLogger(db)
 	defer audit.Close()
 
@@ -257,6 +258,7 @@ func main() {
 			Model:      cfg.ClaudeModel,
 			APIURL:     cfg.ClaudeAPIURL,
 			APIVersion: cfg.ClaudeAPIVersion,
+			Renderer:   services.NewReadinessChrome(os.Getenv("ALLAGIO_READINESS_CHROME")),
 		},
 	}
 

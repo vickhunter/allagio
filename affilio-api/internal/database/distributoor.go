@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Maker struct {
@@ -158,13 +160,34 @@ func (d *DB) GetProduct(ctx context.Context, makerID, productID string) (*Produc
 }
 
 func (d *DB) UpdateProduct(ctx context.Context, p *Product) error {
-	_, err := d.Pool.Exec(ctx, `
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var oldName string
+	if err := tx.QueryRow(ctx, `SELECT name FROM products WHERE id=$1 AND maker_id=$2 FOR UPDATE`, p.ID, p.MakerID).Scan(&oldName); err != nil {
+		return err
+	}
+	if IsTestOfferTitle(oldName) != IsTestOfferTitle(p.Name) {
+		var published bool
+		if err := tx.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM offers WHERE product_id=$1 AND (program_id IS NOT NULL OR status IN ('listed','paused','retired')))`, p.ID).Scan(&published); err != nil {
+			return err
+		}
+		if published {
+			return ErrTestOfferRename
+		}
+	}
+	if _, err := tx.Exec(ctx, `
 UPDATE products
 SET name=$3, tagline=$4, website_url=$5, docs_url=$6, pricing_url=$7,
     product_type=$8, payment_provider=$9, primary_category=$10, tags=$11, keywords=$12,
     updated_at=NOW()
-WHERE id=$1 AND maker_id=$2`, p.ID, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingURL, p.ProductType, p.PaymentProvider, p.PrimaryCategory, p.Tags, p.Keywords)
-	return err
+WHERE id=$1 AND maker_id=$2`, p.ID, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingURL, p.ProductType, p.PaymentProvider, p.PrimaryCategory, p.Tags, p.Keywords); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (d *DB) CreateOffer(ctx context.Context, o *Offer) (string, error) {
@@ -229,6 +252,15 @@ WHERE o.id=$1`, offerID)
 }
 
 func (d *DB) UpdateOfferStatus(ctx context.Context, offerID, status string) error {
+	if status == "listed" {
+		tag, err := d.Pool.Exec(ctx, `
+UPDATE offers o SET status=$2, updated_at=NOW()
+FROM products p WHERE o.id=$1 AND o.product_id=p.id AND ($3 OR p.name !~ $4)`, offerID, status, d.TestOffers, testTitlePattern)
+		if err == nil && tag.RowsAffected() == 0 {
+			return ErrTestOfferMode
+		}
+		return err
+	}
 	if status == "draft" {
 		_, err := d.Pool.Exec(ctx, `UPDATE offers SET status=$2, review_reason='', review_message='', updated_at=NOW() WHERE id=$1`, offerID, status)
 		return err
@@ -251,7 +283,7 @@ func (d *DB) CountListedOffers(ctx context.Context, makerID string) (int, error)
 SELECT COUNT(*)
 FROM offers o
 JOIN products p ON p.id = o.product_id
-WHERE p.maker_id=$1 AND o.status='listed'`, makerID).Scan(&n)
+WHERE p.maker_id=$1 AND o.status='listed' AND p.name !~ $2`, makerID, testTitlePattern).Scan(&n)
 	return n, err
 }
 
@@ -360,6 +392,13 @@ func (d *DB) PromoteOffer(ctx context.Context, offerID, slug string) (string, er
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	name, err := lockOfferTitle(ctx, tx, offerID)
+	if err != nil {
+		return "", err
+	}
+	if IsTestOfferTitle(name) {
+		return "", ErrTestOfferMode
+	}
 	var programID string
 	err = tx.QueryRow(ctx, `
 INSERT INTO affiliate_programs (
@@ -401,4 +440,34 @@ RETURNING id`, offerID, slug).Scan(&programID)
 		return "", err
 	}
 	return programID, tx.Commit(ctx)
+}
+
+func lockOfferTitle(ctx context.Context, tx pgx.Tx, offerID string) (string, error) {
+	var name string
+	err := tx.QueryRow(ctx, `
+SELECT p.name FROM offers o JOIN products p ON p.id=o.product_id WHERE o.id=$1 FOR UPDATE OF p`, offerID).Scan(&name)
+	return name, err
+}
+
+func (d *DB) ListTestOffer(ctx context.Context, offerID string) error {
+	if !d.TestOffers {
+		return ErrTestOfferMode
+	}
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	name, err := lockOfferTitle(ctx, tx, offerID)
+	if err != nil {
+		return err
+	}
+	if !IsTestOfferTitle(name) {
+		return ErrTestOfferMode
+	}
+	_, err = tx.Exec(ctx, `UPDATE offers SET status='listed', updated_at=NOW() WHERE id=$1`, offerID)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

@@ -40,7 +40,12 @@ func TestPendingStaysHiddenWhenClaimsAreReal(t *testing.T) {
 	pubToken, publisher := joinParty(t, r)
 	makerToken, maker := joinParty(t, r)
 	putD199Space(t, r, pubToken, publisher, d199Niche)
-	postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("offer", "m_d199_real", maker, map[string]any{"terms": d199Terms()}), bearerHeader(makerToken))
+	terms := d199Terms()
+	terms["title"] = d199Offer
+	offerRec, _ := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("offer", "m_d199_real", maker, map[string]any{"terms": terms}), bearerHeader(makerToken))
+	if offerRec.Code != http.StatusOK {
+		t.Fatalf("regular standing offer did not reach pending owner approval: %s", offerRec.Body.String())
+	}
 
 	if items := discoverSpaces(t, r, makerToken, maker, "m_d199_realsp"); len(items) != 0 {
 		t.Fatalf("real mode listed the waiting space %v", items)
@@ -187,6 +192,7 @@ func runD199Scenario(t *testing.T, title string) {
 	t.Helper()
 	steps := d199Steps(t, title)
 	entry, r := d199Host(t, config.ClaimsOffLocal)
+	entry.DB.TestOffers = true
 	server := httptest.NewServer(r)
 	t.Cleanup(server.Close)
 	w := &d199World{t: t, db: entry.DB, r: r, server: server}

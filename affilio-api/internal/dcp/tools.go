@@ -159,7 +159,7 @@ var Tools = []Tool{
 		InputSchema: schema([]string{"product_id"}, map[string]interface{}{
 			"product_id":   str("Product id"),
 			"ref_param":    str("Query parameter the product preserves for attribution (default: via)"),
-			"checkout_url": str("Optional declared checkout URL. A known provider is not required."),
+			"checkout_url": str("Optional reachable public HTTPS checkout URL on the product website hostname (www. is equivalent). A known provider is not required."),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			id, err := pathArg(args, "product_id")
@@ -256,7 +256,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "submit_offer",
-		Description: "Submit a draft offer. Requires the product's readiness to be 'ready'. A connected payment provider is not required. Every submission is approved automatically and lists — there is no human review wait; automated checks still run and report their outcome as an advisory review_reason/message on the response (claims, head, relevance, or caps). On a hosted server the claims check defaults to stub and stays there: hosted refuses real. Local real compares the listing card with the merchant page. Local off-local runs the claims check, the cached HEAD check, minimum relevance, and the cap. A readiness failure returns reason and message.",
+		Description: "Submit a draft offer. Requires the product's readiness to be 'ready', except a product name with a standalone uppercase TEST marker can list only in server test mode. A connected payment provider is not required. Approved submissions list without a human review wait; automated checks report advisory review_reason/message (claims, head, relevance, or caps). A readiness failure returns reason and message.",
 		InputSchema: schema([]string{"offer_id"}, map[string]interface{}{
 			"offer_id": str("Offer id"),
 		}),

@@ -122,6 +122,10 @@ func (h *ProductsHandler) Patch(c *gin.Context) {
 		return
 	}
 	if err := h.DB.UpdateProduct(c.Request.Context(), product); err != nil {
+		if errors.Is(err, database.ErrTestOfferRename) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update product"})
 		return
 	}

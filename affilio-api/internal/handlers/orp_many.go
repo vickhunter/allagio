@@ -29,6 +29,9 @@ func (h *ORPHost) offer04(c *gin.Context, dns string, msg orp.Message, hash, own
 }
 
 func (h *ORPHost) offerFresh(c *gin.Context, dns string, msg orp.Message, hash, ownerID string, terms map[string]any) {
+	if h.rejectTestORPListing(c, dns, msg, hash, terms) {
+		return
+	}
 	given, _ := msg.Body["terms_hash"].(string)
 	if given != "" && given != orp.TermsHash(terms) {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
@@ -98,6 +101,9 @@ func (h *ORPHost) confirmOffer(c *gin.Context, dns string, msg orp.Message, hash
 	terms, err := decodeObject(offer.Terms)
 	if err != nil || !orp.HasCheckedAt(terms) {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}), database.ORPEffect{})
+		return
+	}
+	if h.rejectTestORPListing(c, dns, msg, hash, terms) {
 		return
 	}
 	now := h.now()

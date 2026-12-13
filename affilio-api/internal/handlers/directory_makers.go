@@ -35,6 +35,7 @@ func (h *HostedHandler) DirectoryMakers(c *gin.Context) {
 	type row struct {
 		count  int
 		titles []any
+		tests  []gin.H
 	}
 	byParty := map[string]*row{}
 	order := []string{}
@@ -53,17 +54,24 @@ func (h *HostedHandler) DirectoryMakers(c *gin.Context) {
 		if len(entry.titles) < 5 {
 			if title := orp.TermsTitle(terms); title != "" {
 				entry.titles = append(entry.titles, title)
+				if database.IsTestOfferTitle(title) {
+					entry.tests = append(entry.tests, gin.H{"title": title, "test": true, "badge": "TEST"})
+				}
 			}
 		}
 	}
 	items := make([]any, 0, len(order))
 	for _, party := range order {
 		entry := byParty[party]
-		items = append(items, map[string]any{
+		item := map[string]any{
 			"party":       party,
 			"offer_count": entry.count,
 			"titles":      entry.titles,
-		})
+		}
+		if len(entry.tests) > 0 {
+			item["test_offers"] = entry.tests
+		}
+		items = append(items, item)
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"items":       items,

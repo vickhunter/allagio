@@ -34,6 +34,7 @@ type ReadinessEngine struct {
 	// PublicBaseURL is the only extra origin readiness may probe when it is not a public host.
 	// Behavior is covered by TestReadinessAllowsOnlyTheConfiguredPublicOrigin.
 	PublicBaseURL string
+	Renderer      ReadinessRenderer
 }
 
 type ReadinessProduct struct {
@@ -93,21 +94,59 @@ func (e *ReadinessEngine) Assess(ctx context.Context, product ReadinessProduct) 
 	}
 
 	site := e.fetchPage(ctx, product.WebsiteURL)
+	renderCtx, cancel := context.WithTimeout(ctx, readinessRenderTimeout)
+	defer cancel()
+	pages := map[string]fetchedPage{strings.TrimSpace(product.WebsiteURL): site}
+	page := func(rawURL string) fetchedPage {
+		rawURL = strings.TrimSpace(rawURL)
+		if cached, ok := pages[rawURL]; ok {
+			return cached
+		}
+		fetched := e.fetchPage(ctx, rawURL)
+		pages[rawURL] = fetched
+		return fetched
+	}
+	render := func(fetched fetchedPage) fetchedPage {
+		if !looksLikeAppShell(fetched) || fetched.FinalURL == nil || e.Renderer == nil || renderCtx.Err() != nil {
+			return fetched
+		}
+		if body, err := e.Renderer.Render(renderCtx, fetched.FinalURL.String()); err == nil &&
+			len(body) <= readinessBodyLimit && strings.TrimSpace(body) != "" {
+			rendered := fetched
+			rendered.Body = body
+			rendered.Rendered = true
+			return rendered
+		}
+		return fetched
+	}
+	site = render(site)
+	pages[strings.TrimSpace(product.WebsiteURL)] = site
+	pricing := page(product.PricingURL)
+	if product.PricingURL != product.WebsiteURL {
+		pricing = render(pricing)
+		pages[strings.TrimSpace(product.PricingURL)] = pricing
+	}
+	docs := render(page(product.DocsURL))
 	shell := looksLikeAppShell(site)
-	checkout, providerWarning := e.checkCheckoutPresent(ctx, product, site)
+	declared, checkoutErr := e.declaredCheckout(ctx, product.CheckoutURL, site)
+	checkout, providerWarning := checkCheckoutPresent(product, site, pricing, declared, checkoutErr)
+	markers := site
+	if shell && declared.OK {
+		markers.Body += "\n" + declared.Body
+	}
 	checks := []ReadinessCheck{
 		e.checkSiteReachable(site),
 		checkout,
 		e.checkRefParamSurvives(ctx, product.WebsiteURL, product.PricingURL, refParam),
-		e.checkPricingPage(ctx, product),
-		e.checkDocsPresent(ctx, product.DocsURL),
-		checkBodyMarker(site, "privacy_policy", privacyMarkerPattern, true,
+		checkPricingPage(product, pricing),
+		checkDocsPresent(product.DocsURL, docs),
+		checkBodyMarker(markers, "privacy_policy", privacyMarkerPattern, true,
 			"Privacy Policy link found on the landing page.",
 			"Add a discoverable Privacy Policy link to the landing page."),
-		checkBodyMarker(site, "terms", termsMarkerPattern, true,
+		checkBodyMarker(markers, "terms", termsMarkerPattern, true,
 			"Terms link found on the landing page.",
 			"Add a discoverable Terms link to the landing page."),
-		checkBodyMarker(site, "onboarding_flow", onboardingMarkerPattern, false,
+		checkBodyMarker(markers, "onboarding_flow", onboardingMarkerPattern, false,
 			"Signup call-to-action found on the landing page.",
 			"Add a clear signup / get-started call-to-action to the landing page."),
 	}
@@ -119,13 +158,13 @@ func (e *ReadinessEngine) Assess(ctx context.Context, product ReadinessProduct) 
 		// wrong reason: links exist in the browser DOM, not in the served HTML.
 		// Say so directly — the fix is prerendering, not "add a privacy link".
 		checks = append(checks, ReadinessCheck{
-			Key:    "client_rendered_shell",
-			Kind:   "probe",
-			Gate:   false,
-			Status: "warn",
-			Score:  40,
+			Key:         "client_rendered_shell",
+			Kind:        "probe",
+			Gate:        false,
+			Status:      "warn",
+			Score:       40,
 			Evidence:    "the landing page is a client-rendered app shell: script bundles load but the served HTML has almost no visible text",
-			Remediation: "Serve prerendered or static HTML for the landing page (SSR, SSG, or a prerender service) so crawlers and agents see the content without executing JavaScript.",
+			Remediation: "Pass a public HTTPS checkout_url on the product's host, or serve prerendered HTML. Other readiness gates still require their own evidence.",
 		})
 		for i := range checks {
 			if checks[i].Status != "fail" {
@@ -166,6 +205,7 @@ type fetchedPage struct {
 	FinalURL *url.URL
 	Body     string
 	Err      string
+	Rendered bool
 }
 
 func (e *ReadinessEngine) httpClient() *http.Client {
@@ -329,19 +369,24 @@ func (e *ReadinessEngine) fetchPage(ctx context.Context, rawURL string) fetchedP
 	if err := e.hostAllowed(ctx, rawURL); err != nil {
 		return fetchedPage{Err: err.Error()}
 	}
+	return fetchReadinessPage(ctx, e.httpClient(), rawURL)
+}
+
+const readinessBodyLimit = 512 * 1024
+
+func fetchReadinessPage(ctx context.Context, client *http.Client, rawURL string) fetchedPage {
+	defer client.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return fetchedPage{Err: "invalid url"}
 	}
 	req.Header.Set("User-Agent", "Allagio-Readiness/1.0")
-	client := e.httpClient()
-	defer client.CloseIdleConnections()
 	resp, err := client.Do(req)
 	if err != nil {
 		return fetchedPage{Err: "request failed: " + err.Error()}
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, readinessBodyLimit))
 	return fetchedPage{
 		OK:       resp.StatusCode >= 200 && resp.StatusCode < 300,
 		Status:   resp.StatusCode,
@@ -431,7 +476,48 @@ func detectCheckoutProvider(haystack string) (string, string) {
 	return "", ""
 }
 
-func (e *ReadinessEngine) checkCheckoutPresent(ctx context.Context, product ReadinessProduct, site fetchedPage) (ReadinessCheck, *ReadinessCheck) {
+func (e *ReadinessEngine) declaredCheckout(ctx context.Context, rawURL string, site fetchedPage) (fetchedPage, error) {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return fetchedPage{}, nil
+	}
+	hostname := func(u *url.URL) string {
+		return strings.TrimPrefix(strings.TrimSuffix(strings.ToLower(u.Hostname()), "."), "www.")
+	}
+	safe := *e
+	safe.PublicBaseURL = ""
+	validate := func(ctx context.Context, u *url.URL) error {
+		if u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+			(u.Port() != "" && u.Port() != "443" && !safe.AllowPrivateHosts) {
+			return errors.New("checkout_url must be a public HTTPS URL")
+		}
+		if site.FinalURL == nil || hostname(u) != hostname(site.FinalURL) {
+			return errors.New("checkout_url must use the resolved product site's hostname (www. is equivalent)")
+		}
+		return safe.hostAllowed(ctx, u.String())
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return fetchedPage{}, errors.New("checkout_url is invalid")
+	}
+	if err := validate(ctx, parsed); err != nil {
+		return fetchedPage{}, err
+	}
+	client := safe.httpClient()
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("too many redirects")
+		}
+		return validate(req.Context(), req.URL)
+	}
+	checkout := fetchReadinessPage(ctx, client, rawURL)
+	if !checkout.OK {
+		return fetchedPage{}, errors.New("checkout_url did not return a reachable HTTPS page on the product's host")
+	}
+	return checkout, nil
+}
+
+func checkCheckoutPresent(product ReadinessProduct, site, pricing, declared fetchedPage, checkoutErr error) (ReadinessCheck, *ReadinessCheck) {
 	check := ReadinessCheck{Key: "checkout_present", Kind: "probe", Gate: true}
 	if declaresFreeProduct(product) {
 		check.Status = "pass"
@@ -439,17 +525,19 @@ func (e *ReadinessEngine) checkCheckoutPresent(ctx context.Context, product Read
 		check.Evidence = "product declares payment_provider=none — no checkout required for a free product"
 		return check, nil
 	}
-	bodies := site.Body
-	if product.PricingURL != "" && product.PricingURL != product.WebsiteURL {
-		pricing := e.fetchPage(ctx, product.PricingURL)
-		bodies += "\n" + pricing.Body
+	bodies := site.Body + "\n" + pricing.Body
+	haystack := bodies
+	if declared.OK {
+		haystack += "\n" + declared.FinalURL.String() + "\n" + declared.Body
 	}
-	haystack := strings.ToLower(bodies + "\n" + product.CheckoutURL)
-	provider, marker := detectCheckoutProvider(haystack)
-	if strings.TrimSpace(product.CheckoutURL) == "" && !pageHasCheckoutAction(bodies) {
+	provider, marker := detectCheckoutProvider(strings.ToLower(haystack))
+	if !declared.OK && !pageHasCheckoutAction(bodies) {
 		check.Status = "fail"
 		check.Evidence = "no checkout, buy, or sign-up link found on the landing or pricing page"
-		check.Remediation = "Add a buy, subscribe, checkout, or sign-up link on the landing or pricing page, or set a checkout URL. Allagio does not require a particular payment provider. If the product is free, set payment_provider=none to skip this check."
+		if checkoutErr != nil {
+			check.Evidence += "; " + checkoutErr.Error()
+		}
+		check.Remediation = "Pass a public HTTPS checkout_url on the product's host, or serve prerendered HTML with a buy, subscribe, checkout, or sign-up action. If the product is free, set payment_provider=none."
 		return check, nil
 	}
 	check.Status = "pass"
@@ -463,8 +551,8 @@ func (e *ReadinessEngine) checkCheckoutPresent(ctx context.Context, product Read
 		}
 		return check, nil
 	}
-	if strings.TrimSpace(product.CheckoutURL) != "" {
-		check.Evidence = "declared checkout URL"
+	if declared.OK {
+		check.Evidence = "validated checkout_url on the product's host"
 	} else {
 		check.Evidence = "checkout or sign-up link found"
 	}
@@ -562,7 +650,7 @@ func (e *ReadinessEngine) pricingLinkDrops(ctx context.Context, pricingURL, webs
 	return attributionLinkDrops(page.Body, page.FinalURL.String(), refParam, probeValue)
 }
 
-func (e *ReadinessEngine) checkPricingPage(ctx context.Context, product ReadinessProduct) ReadinessCheck {
+func checkPricingPage(product ReadinessProduct, page fetchedPage) ReadinessCheck {
 	check := ReadinessCheck{Key: "pricing_page", Kind: "probe", Gate: true}
 	pricingURL := product.PricingURL
 	freeProduct := declaresFreeProduct(product)
@@ -583,7 +671,6 @@ func (e *ReadinessEngine) checkPricingPage(ctx context.Context, product Readines
 		check.Remediation = "Publish a pricing page and set pricing_url; publishers convert better when the price is visible. If the product is free, set payment_provider=none instead."
 		return check
 	}
-	page := e.fetchPage(ctx, pricingURL)
 	if page.OK && pricingMarkerPattern.MatchString(page.Body) {
 		check.Status = "pass"
 		check.Score = 100
@@ -612,7 +699,7 @@ func declaresFreeProduct(product ReadinessProduct) bool {
 	return strings.EqualFold(strings.TrimSpace(product.PaymentProvider), "none")
 }
 
-func (e *ReadinessEngine) checkDocsPresent(ctx context.Context, docsURL string) ReadinessCheck {
+func checkDocsPresent(docsURL string, page fetchedPage) ReadinessCheck {
 	check := ReadinessCheck{Key: "docs_present", Kind: "probe", Gate: true}
 	if strings.TrimSpace(docsURL) == "" {
 		check.Status = "fail"
@@ -620,7 +707,6 @@ func (e *ReadinessEngine) checkDocsPresent(ctx context.Context, docsURL string) 
 		check.Remediation = "Publish documentation and set docs_url; publishers link to docs to support their recommendation."
 		return check
 	}
-	page := e.fetchPage(ctx, docsURL)
 	if page.OK && len(strings.TrimSpace(stripHTML(page.Body))) > 500 {
 		check.Status = "pass"
 		check.Score = 100
@@ -638,16 +724,17 @@ func (e *ReadinessEngine) checkDocsPresent(ctx context.Context, docsURL string) 
 }
 
 var shellLinkPattern = regexp.MustCompile(`(?i)<a\b[^>]*\bhref\s*=`)
+var emptyAppMountPattern = regexp.MustCompile(`(?is)<(?:div|main)\b[^>]*\sid\s*=\s*["'](?:app|root|__next)["'][^>]*>\s*</(?:div|main)>`)
 
 // looksLikeAppShell reports whether the fetch returned a JavaScript app shell:
-// a bundle <script src> loads, the stripped text is thin, and there are almost
-// no anchor links — a real landing page always links somewhere. Crawlers that
-// do not execute JavaScript then see a blank page.
+// a bundle <script src> loads, the stripped text is thin, and either the app
+// mount is still empty or there are almost no anchor links.
 func looksLikeAppShell(page fetchedPage) bool {
-	if !page.OK || !appShellScriptPattern.MatchString(page.Body) {
+	if !page.OK || page.Rendered || !appShellScriptPattern.MatchString(page.Body) {
 		return false
 	}
-	return len(stripHTML(page.Body)) < 250 && len(shellLinkPattern.FindAllString(page.Body, -1)) < 3
+	return len(stripHTML(page.Body)) < 250 &&
+		(emptyAppMountPattern.MatchString(page.Body) || len(shellLinkPattern.FindAllString(page.Body, -1)) < 3)
 }
 
 func checkBodyMarker(site fetchedPage, key string, pattern *regexp.Regexp, gate bool, passEvidence, remediation string) ReadinessCheck {

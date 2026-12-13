@@ -230,6 +230,7 @@ func TestJoinBearerReusesParty(t *testing.T) {
 func TestFindPartnersExactProductHidesPrivate(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
+	db.TestOffers = true
 	entry := &AgentEntry{
 		DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey,
 		ClaimsCheck: "stub", TokenLimiter: NewIPRateLimiter(8, time.Minute),

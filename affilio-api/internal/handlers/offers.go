@@ -155,6 +155,10 @@ func (h *OffersHandler) Patch(c *gin.Context) {
 			return
 		}
 		if err := h.DB.UpdateOfferStatus(c.Request.Context(), offer.ID, next); err != nil {
+			if errors.Is(err, database.ErrTestOfferMode) {
+				c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+				return
+			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update offer"})
 			return
 		}
@@ -202,6 +206,10 @@ func (h *OffersHandler) Submit(c *gin.Context) {
 	product, err := h.DB.GetProduct(c.Request.Context(), makerID(c), offer.ProductID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load product"})
+		return
+	}
+	if database.IsTestOfferTitle(product.Name) {
+		listTestOffer(c, h.DB, offer.ID)
 		return
 	}
 	if product.ReadinessStatus != "ready" {
@@ -260,6 +268,10 @@ func (h *OffersHandler) listOffer(c *gin.Context, offer *database.Offer, product
 	}
 	programID, err := h.DB.PromoteOffer(c.Request.Context(), offer.ID, offerSlug(product.Name, offer.ID))
 	if err != nil {
+		if errors.Is(err, database.ErrTestOfferMode) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
 		return
 	}

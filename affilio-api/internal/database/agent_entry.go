@@ -1306,8 +1306,8 @@ func (d *DB) LatestModeChange(ctx context.Context, siteID, offerID string) (acto
 func (d *DB) PublicStats(ctx context.Context) (deals, offers, products int64, err error) {
 	err = d.Pool.QueryRow(ctx, `SELECT
 		(SELECT COUNT(*) FROM orp_deals),
-		(SELECT COUNT(*) FROM offers WHERE status='listed'),
-		(SELECT COUNT(*) FROM products)`).Scan(&deals, &offers, &products)
+		(SELECT COUNT(*) FROM offers o JOIN products p ON p.id=o.product_id WHERE o.status='listed' AND p.name !~ $1),
+		(SELECT COUNT(*) FROM products)`, testTitlePattern).Scan(&deals, &offers, &products)
 	return
 }
 
@@ -1361,10 +1361,10 @@ func (d *DB) PublicPartyFaces(ctx context.Context, ownerIDs []string) (map[strin
 	rows, err := d.Pool.Query(ctx, `
 SELECT o.id::text,
        o.site_id IS NOT NULL,
-       EXISTS(SELECT 1 FROM orp_offers f WHERE f.owner_id = o.id),
-       (SELECT f.terms FROM orp_offers f WHERE f.owner_id = o.id AND f.listed
+       EXISTS(SELECT 1 FROM orp_offers f WHERE f.owner_id = o.id AND COALESCE(f.terms->>'title','') !~ $2),
+       (SELECT f.terms FROM orp_offers f WHERE f.owner_id = o.id AND f.listed AND COALESCE(f.terms->>'title','') !~ $2
         ORDER BY f.created_at DESC LIMIT 1)
-FROM owners o WHERE o.id = ANY($1::uuid[])`, ownerIDs)
+FROM owners o WHERE o.id = ANY($1::uuid[])`, ownerIDs, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}
