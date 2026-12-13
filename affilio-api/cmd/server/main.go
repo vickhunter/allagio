@@ -101,6 +101,7 @@ func runOutcomes(cfg config.Config) {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	defer db.Close()
+	db.ORPTestMode = cfg.PendingDiscovery
 	stats, err := handlers.SweepORPOutcomes(ctx, db, cfg.PublicBaseURL, time.Now())
 	if err != nil {
 		log.Fatalf("outcome sweep: %v", err)
@@ -150,6 +151,7 @@ func main() {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	defer db.Close()
+	db.ORPTestMode = cfg.PendingDiscovery
 	if cfg.AutoMigrate {
 		// 038 reads stored faces as UTC. Do not SET the session to UTC here.
 		if err := migrations.RequireUTCSession(ctx, db.Pool); err != nil {

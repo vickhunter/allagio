@@ -89,7 +89,7 @@ func TestSignedUpPublisherTokenClosesTheDeal(t *testing.T) {
 	if joinRec.Code != http.StatusCreated || joinBody["party"] != party || joinBody["token"] == "" || joinBody["token"] == access {
 		t.Fatalf("join %d %v", joinRec.Code, joinBody["party"])
 	}
-	makerToken, maker := joinParty(t, r)
+	makerToken, maker := joinParty(t, distinctORPClient(r, 1))
 	if maker == "" || maker == party {
 		t.Fatalf("maker party %s", maker)
 	}
@@ -208,12 +208,12 @@ func (w *d199World) run(step string) {
 	case "And a site signup with categories is in the directory":
 		w.signupSite(d199Site)
 	case "And a maker signs up with a separate keyless join":
-		w.makerToken, w.maker = joinParty(t, w.r)
+		w.makerToken, w.maker = joinParty(t, distinctORPClient(w.r, 1))
 		if w.maker == "" || w.maker == w.publisher {
 			t.Fatal("the two signups share a party")
 		}
 	case "And a publisher signs up with a separate keyless join":
-		w.publisherToken, w.publisher = joinParty(t, w.r)
+		w.publisherToken, w.publisher = joinParty(t, distinctORPClient(w.r, 2))
 		if w.publisher == "" || w.publisher == w.maker {
 			t.Fatal("the two signups share a party")
 		}
@@ -449,6 +449,7 @@ func d199HostGate(t *testing.T, claims string, discoverySet, discoveryOn bool) (
 	t.Helper()
 	db, cleanup := setupTestDB(t)
 	t.Cleanup(cleanup)
+	db.ORPTestMode = discoveryTestMode(claims, discoverySet, discoveryOn)
 	entry := &AgentEntry{
 		DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey,
 		ClaimsCheck: claims, PendingDiscoverySet: discoverySet, PendingDiscovery: discoveryOn,
@@ -516,7 +517,12 @@ func d199JSON(v any) string {
 
 func d199Steps(t *testing.T, title string) []string {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join(repoRoot(t), "scripts", "d199", "find-each-other.feature"))
+	return orpFeatureSteps(t, "d199", "find-each-other.feature", title)
+}
+
+func orpFeatureSteps(t *testing.T, directory, feature, title string) []string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join(repoRoot(t), "scripts", directory, feature))
 	if err != nil {
 		t.Fatal(err)
 	}

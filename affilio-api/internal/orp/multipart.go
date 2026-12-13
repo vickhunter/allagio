@@ -100,6 +100,7 @@ type Click struct {
 	ID         string `json:"id"`
 	Obligation string `json:"obligation"`
 	Class      string `json:"class"`
+	Own        bool   `json:"own,omitempty"`
 	Shares     []any  `json:"shares"`
 	At         string `json:"at,omitempty"`
 }

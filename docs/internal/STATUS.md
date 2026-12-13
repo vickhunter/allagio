@@ -1,3 +1,20 @@
+## D-200 — no ORP self-dealing in test mode
+
+The D-199 test-mode gate also enables the self-deal rule: a directed offer, accept, or activation between parties with the same owner, bearer lineage, or signup IP hash is refused with HTTP 409 `dev.allagio.self-deal`. The namespaced code is valid in the frozen ORP 0.3 schema. A keyless join starts a fresh lineage. Tokens issued to an existing owner keep that party, and a new party minted using an authenticated bearer inherits that bearer's lineage. The test host stores the first signup address as a keyed HMAC, not the raw IP. This stays with the test party when the temporary rate-limit hashes expire. For pre-existing parties, the guard can reuse the first token's creator hash if it has not already been pruned. An already-pruned hash cannot be recovered. Keep `API_KEY_SECRET` stable on a persistent test instance so a later request hashes to the same value.
+
+A party's own tracked-link hit is stored as `test` if its authenticated bearer, signup address, or declared agent user agent matches. Shared generic browser user agents are not identity signals. Own hits are omitted from outcomes, even from the test-click total. Only `human` clicks increment the public count or qualify for link receipts. The payout store independently rejects self-dealing at mint, hold release, send, and confirmation (manual and chain), including on older rows with known matching identity.
+
+Run the [D-200 scenario](../../scripts/d200/no-self-dealing.feature) against a local HTTP test host (the Go harness starts it in test mode; no hosted services):
+
+```sh
+cd affilio-api
+make test-db-up
+AFFILIO_TEST_DATABASE_URL=postgresql://affilio:password@localhost:5433/affilio_test \
+  go test ./internal/handlers -run '^TestAgentTriesToDealWithItself$' -count=1 -v
+```
+
+The early refusal means the scenario has no deal ID, tracking link, or payout ID to carry forward. It checks that attempts with unissued IDs cannot continue and that no deal or payout row exists. Separate tests exercise existing deals, tracked links, and payout records directly. No protocol schema, landing, or deploy change.
+
 ## December 13 — signed-up publisher token and discovery opt-in
 
 A publisher who signs up with `POST /v1/agent-accounts` and then asks for a bearer with that site key, on `POST /v1/agent-tokens` or `POST /orp/join`, receives a token for the same party the space was stored under. A keyless call still mints a new party. `categories` is in the OpenAPI body and the agent-account doc. When it is omitted, the server reads the site title and meta tags, and the 201 body includes `categories_hint` when nothing was stored. The signup name is trimmed and markup and control characters are removed. Waiting offers and spaces stay hidden unless `ALLAGIO_TEST_DISCOVERY=1` or `CLAIMS_CHECK` is set to `stub` or `off-local`. An unset `CLAIMS_CHECK` stays hidden, including the hosted default that resolves to stub. No hosted env change. No deploy.

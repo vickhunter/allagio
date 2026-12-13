@@ -356,6 +356,11 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 	if err != nil {
 		return AgentAccount{}, err
 	}
+	if d.ORPTestMode && ipHash != "" {
+		if err = saveORPIdentity(ctx, tx, out.OwnerID, ORPClientIdentity{IPHash: ipHash}); err != nil {
+			return AgentAccount{}, err
+		}
+	}
 	switch role {
 	case "publisher":
 		if pluginHash == "" || pluginPrefix == "" {

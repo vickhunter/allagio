@@ -157,7 +157,7 @@ func (h *ORPHost) offerMany(c *gin.Context, dns string, msg orp.Message, hash, o
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("negotiate", "The owner has turned off placement publish, so this agent cannot offer a placement.")), database.ORPEffect{})
 		return
 	}
-	if h.refuseRoom(c, dns, msg, hash, owners...) {
+	if h.refuseSelfDeal(c, dns, msg, hash, owners...) || h.refuseRoom(c, dns, msg, hash, owners...) {
 		return
 	}
 	now := h.now()
@@ -214,6 +214,9 @@ func (h *ORPHost) acceptFresh(c *gin.Context, dns string, msg orp.Message, hash,
 	given, _ := msg.Body["terms_hash"].(string)
 	if given != offer.TermsHash {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
+		return
+	}
+	if h.refuseSelfDeal(c, dns, msg, hash, offer.OwnerID, ownerID) {
 		return
 	}
 	if offer.Party == msg.From {
@@ -544,7 +547,11 @@ func (h *ORPHost) Go(c *gin.Context) {
 	clickID := orp.LocalID("clk_")
 	// HEAD is class preview. It redirects with the same headers and does not record.
 	record := !strings.EqualFold(c.Request.Method, http.MethodHead)
-	dest, param, alias, found, err := h.Entry.DB.RecordORPClick(c.Request.Context(), token, class, clickID, h.now(), record)
+	var identity database.ORPClientIdentity
+	if record {
+		identity = h.Entry.orpClientIdentity(c)
+	}
+	dest, param, alias, found, err := h.Entry.DB.RecordORPClick(c.Request.Context(), token, class, clickID, h.now(), record, identity)
 	if err != nil || !found {
 		c.Redirect(http.StatusFound, strings.TrimRight(origin, "/")+"/")
 		return
@@ -805,6 +812,15 @@ func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash s
 }
 
 func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, doc orp.Many, expectHash string, expectAt ...time.Time) {
+	if h.Entry.DB.ORPTestMode && (msg.Type == "accept" || msg.Type == "seat") {
+		owners := make([]string, 0, len(doc.Seats))
+		for _, seat := range doc.Seats {
+			owners = append(owners, seat.Owner)
+		}
+		if h.refuseSelfDeal(c, dns, msg, hash, owners...) {
+			return
+		}
+	}
 	at := deal.UpdatedAt
 	if len(expectAt) > 0 {
 		at = expectAt[0]
@@ -822,7 +838,6 @@ func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash 
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	_ = doc
 	h.finishRaw(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
 		ManyUpdate:     &deal,
 		ManyExpectHash: expectHash,

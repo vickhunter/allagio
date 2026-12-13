@@ -895,7 +895,7 @@ FROM orp_offers WHERE id=$1 AND owner_id=$2::uuid`, id, ownerID).Scan(
 // the previous counted click on the same entry is stored as repeat and is not
 // counted. It does not store an address, a user agent, or a referrer. No new
 // column is required: the obligation list and the inbox already hold the receipt.
-func (d *DB) RecordORPClick(ctx context.Context, token, class, clickID string, at time.Time, record bool) (destination, param, alias string, found bool, err error) {
+func (d *DB) RecordORPClick(ctx context.Context, token, class, clickID string, at time.Time, record bool, identity ORPClientIdentity) (destination, param, alias string, found bool, err error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return "", "", "", false, err
@@ -1001,6 +1001,29 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 		at = time.Now().UTC()
 	}
 	at = at.UTC()
+	var own bool
+	if d.ORPTestMode {
+		owners := make([]string, 0, len(doc.Seats)+2)
+		for _, owner := range []*string{offererOwner, acceptorOwner} {
+			if owner != nil {
+				owners = append(owners, *owner)
+			}
+		}
+		for _, seat := range doc.Seats {
+			owners = append(owners, seat.Owner)
+		}
+		err = tx.QueryRow(ctx, `
+SELECT EXISTS (
+    SELECT 1 FROM unnest($1::text[]) AS party(owner)
+    WHERE orp_same_actor(NULLIF(owner,'')::uuid, NULLIF($2,'')::uuid, NULLIF($3,''), NULLIF($4,''))
+)`, owners, identity.OwnerID, identity.IPHash, identity.AgentHash).Scan(&own)
+		if err != nil {
+			return "", "", "", false, err
+		}
+		if own {
+			class = "test"
+		}
+	}
 	class = repeatClass(doc.Clicks, entry.Obligation, class, at)
 	shares := make([]any, 0)
 	for _, seat := range doc.Seats {
@@ -1028,10 +1051,14 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 			shares = append(shares, share)
 		}
 	}
-	click, err := json.Marshal(map[string]any{
+	clickData := map[string]any{
 		"id": clickID, "obligation": entry.Obligation, "class": class, "shares": shares,
 		"at": at.Format(time.RFC3339Nano),
-	})
+	}
+	if own {
+		clickData["own"] = true
+	}
+	click, err := json.Marshal(clickData)
 	if err != nil {
 		return "", "", "", false, err
 	}

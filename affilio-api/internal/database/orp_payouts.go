@@ -77,7 +77,7 @@ ref, chain_tx, chain_status, chain_reason, chain_checked_at, chain_pay_to`
 func (d *DB) AdvanceORPHolds(ctx context.Context, now time.Time) ([]ORPPayout, error) {
 	rows, err := d.Pool.Query(ctx, `
 UPDATE orp_payouts SET state='payable'
-WHERE state='held' AND hold_until <= $1
+WHERE state='held' AND hold_until <= $1`+d.orpIndependentPayout()+`
 RETURNING `+orpPayoutCols, now)
 	if err != nil {
 		return nil, err
@@ -159,11 +159,15 @@ func (d *DB) MintORPPayout(ctx context.Context, p ORPPayout) (created bool, err 
 	if p.BasisObligation != "" {
 		basisObligation = &p.BasisObligation
 	}
+	eligible := ""
+	if d.ORPTestMode {
+		eligible = " WHERE NOT orp_same_actor($5::uuid, $7::uuid)"
+	}
 	tag, err := d.Pool.Exec(ctx, `
 INSERT INTO orp_payouts(id, deal_id, obligation, basis_obligation, payer_owner,
   payer_party, payee_owner, payee_party, state, amount_minor, currency, rail,
   basis, hold_until)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+SELECT $1,$2,$3::text,$4::text,$5::uuid,$6::text,$7::uuid,$8::text,$9::text,$10::bigint,$11::text,$12::text,$13::text,$14::timestamptz`+eligible+`
 ON CONFLICT DO NOTHING`, p.ID, p.DealID, p.Obligation, basisObligation,
 		p.PayerOwner, p.PayerParty, p.PayeeOwner, p.PayeeParty, p.State,
 		p.AmountMinor, p.Currency, p.Rail, p.Basis, p.HoldUntil)
@@ -186,7 +190,7 @@ func (d *DB) GetORPPayout(ctx context.Context, id string) (ORPPayout, bool, erro
 func (d *DB) SettleORPPayout(ctx context.Context, id string, now time.Time) (ORPPayout, bool, error) {
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET state='sent', sent_at=$2
-WHERE id=$1 AND state='payable'
+WHERE id=$1 AND state='payable'`+d.orpIndependentPayout()+`
 RETURNING `+orpPayoutCols, id, now))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPPayout{}, false, nil
@@ -203,7 +207,7 @@ func (d *DB) AnswerORPPayout(ctx context.Context, id, answer string, now time.Ti
 	}
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET state=$2, answered_at=$3, answer=$4
-WHERE id=$1 AND state='sent'
+WHERE id=$1 AND state='sent'`+d.orpIndependentPayout()+`
 RETURNING `+orpPayoutCols, id, next, now, answer))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPPayout{}, false, nil
@@ -215,7 +219,7 @@ RETURNING `+orpPayoutCols, id, next, now, answer))
 func (d *DB) ORPPayoutsForOwner(ctx context.Context, ownerID string) ([]ORPPayout, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT `+orpPayoutCols+` FROM orp_payouts
-WHERE payer_owner=$1::uuid OR payee_owner=$1::uuid
+WHERE (payer_owner=$1::uuid OR payee_owner=$1::uuid)`+d.orpIndependentPayout()+`
 ORDER BY created_at DESC
 LIMIT 100`, ownerID)
 	if err != nil {

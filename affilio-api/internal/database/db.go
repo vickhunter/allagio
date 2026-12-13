@@ -9,7 +9,8 @@ import (
 )
 
 type DB struct {
-	Pool *pgxpool.Pool
+	Pool        *pgxpool.Pool
+	ORPTestMode bool
 	// Now, when set, replaces the process wall clock for instants this
 	// process writes. Production leaves it nil.
 	Now func() time.Time

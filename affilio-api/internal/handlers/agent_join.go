@@ -173,7 +173,8 @@ func (h *AgentEntry) mintJoinToken(c *gin.Context, name string, partyKey map[str
 	if _, err = rand.Read(emailNonce); err != nil {
 		return "", database.AgentJoinIssued{}, http.StatusInternalServerError, "token failed"
 	}
-	issued, err := h.DB.CreateAgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), services.KeyPrefix(raw), h.clientAddressHash(h.joinClientIP(c)), h.mcpResource(c), name, "join:"+subject, "join-"+hex.EncodeToString(emailNonce)+"@agents.invalid", partyKey)
+	identity := h.orpClientIdentity(c)
+	issued, err := h.DB.CreateAgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), services.KeyPrefix(raw), h.clientAddressHash(h.joinClientIP(c)), h.mcpResource(c), name, "join:"+subject, "join-"+hex.EncodeToString(emailNonce)+"@agents.invalid", partyKey, identity)
 	if errors.Is(err, database.ErrJoinLimited) {
 		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, TokenMintDailyLimit
 	}
@@ -191,7 +192,7 @@ func (h *AgentEntry) mintJoinForOwner(c *gin.Context, ownerID string, partyKey m
 	if err != nil {
 		return "", database.AgentJoinIssued{}, http.StatusInternalServerError, "token failed"
 	}
-	issued, err := h.DB.IssueAgentJoinTokenForOwner(c.Request.Context(), ownerID, services.HashAPIKey(raw), services.KeyPrefix(raw), h.clientAddressHash(h.joinClientIP(c)), h.mcpResource(c), partyKey)
+	issued, err := h.DB.IssueAgentJoinTokenForOwner(c.Request.Context(), ownerID, services.HashAPIKey(raw), services.KeyPrefix(raw), h.clientAddressHash(h.joinClientIP(c)), h.mcpResource(c), partyKey, h.orpClientIdentity(c))
 	if errors.Is(err, database.ErrJoinLimited) {
 		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, TokenMintDailyLimit
 	}

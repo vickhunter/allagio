@@ -17,7 +17,7 @@ type OutcomeEarned struct {
 
 // PlanOutcomeRows builds the rows of an outcome body. One row per obligation
 // that has a tracking entry, in tracking order, counting clicks whose at
-// lands inside [from, to). A repeat click counts nowhere. Earned joins the
+// lands inside [from, to). Repeat and own clicks count nowhere. Earned joins the
 // row for its obligation, or appends a zero-click row for a pay obligation
 // with no tracking entry.
 func PlanOutcomeRows(doc Many, from, to time.Time, earned []OutcomeEarned) []any {
@@ -35,6 +35,9 @@ func PlanOutcomeRows(doc Many, from, to time.Time, earned []OutcomeEarned) []any
 		rowOf[entry.Obligation] = row
 	}
 	for _, click := range doc.Clicks {
+		if click.Own {
+			continue
+		}
 		row, ok := rowOf[click.Obligation]
 		if !ok {
 			continue
