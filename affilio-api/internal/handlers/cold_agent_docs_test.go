@@ -92,8 +92,11 @@ func TestColdAgentEntrance(t *testing.T) {
 	skill := httptest.NewRecorder()
 	r.ServeHTTP(skill, httptest.NewRequest(http.MethodGet, "/skill.md", nil))
 	skillBody := skill.Body.String()
-	lines := strings.Split(strings.TrimRight(skillBody, "\n"), "\n")
-	if skill.Code != http.StatusOK || !strings.Contains(skill.Header().Get("Content-Type"), "text/markdown") || len(lines) > 25 || skillBody != config.ExpandPublicBase(skillMD, "") {
+	// The D-201 opening (free value and the do-this-now block) is shared with
+	// /llms.txt; the pointer after it stays short.
+	opening := config.ExpandPublicBase("# Allagio\n\n"+freeValueParagraph+"\n\n"+doThisNowBlock+"\n", "")
+	lines := strings.Split(strings.TrimRight(strings.TrimPrefix(skillBody, opening), "\n"), "\n")
+	if skill.Code != http.StatusOK || !strings.Contains(skill.Header().Get("Content-Type"), "text/markdown") || !strings.HasPrefix(skillBody, opening) || len(lines) > 25 || skillBody != config.ExpandPublicBase(skillMD, "") {
 		t.Fatalf("skill %d %q lines %d", skill.Code, skill.Header().Get("Content-Type"), len(lines))
 	}
 	if strings.Contains(skillBody, "](https://offer-rails.onrender.com/llms.txt)") || !strings.Contains(skillBody, "](https://offer-rails.onrender.com/llms-full.txt)") || !strings.Contains(skillBody, "## Connect a hosted assistant") {

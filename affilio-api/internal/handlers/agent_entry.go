@@ -17,7 +17,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -84,9 +83,13 @@ type AgentEntry struct {
 	PendingDiscovery    bool
 	PendingDiscoverySet bool
 	// PageFetch reads a publisher homepage when signup omits categories.
-	// Nil uses the readiness fetcher outside tests, and skips the network
-	// during tests.
+	// Nil uses SiteReader, then readPublisherHome.
 	PageFetch func(ctx context.Context, rawURL string) (body string, ok bool)
+	// SiteReader is the SSRF-safe reader for that homepage. Nil uses the
+	// default readiness engine (public addresses only).
+	SiteReader *services.ReadinessEngine
+	// siteCategories remembers recent homepage reads per domain.
+	siteCategories *siteCategoryCache
 	// AssetsPath is the hosted UI directory. When it contains
 	// landing-v9/llms.txt, GET /llms.txt serves that file.
 	AssetsPath string
@@ -393,60 +396,6 @@ func publicAccountName(raw string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
-func (h *AgentEntry) categoriesFromSite(c *gin.Context, domain string) []string {
-	if domain == "" || strings.ContainsAny(domain, "/:?#") {
-		return nil
-	}
-	body, ok := h.readPublisherPage(c.Request.Context(), "https://"+domain+"/")
-	if !ok || body == "" {
-		return nil
-	}
-	return categoriesFromPage(body)
-}
-
-func (h *AgentEntry) readPublisherPage(ctx context.Context, rawURL string) (string, bool) {
-	if h != nil && h.PageFetch != nil {
-		return h.PageFetch(ctx, rawURL)
-	}
-	if testing.Testing() {
-		return "", false
-	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	body, _, ok := (&services.ReadinessEngine{}).FetchPublicPage(ctx, rawURL)
-	return body, ok
-}
-
-func categoriesFromPage(body string) []string {
-	var seeds []string
-	if match := pageTitlePattern.FindStringSubmatch(body); len(match) == 2 {
-		seeds = append(seeds, html.UnescapeString(pageTagPattern.ReplaceAllString(match[1], "")))
-	}
-	for _, tag := range pageMetaPattern.FindAllString(body, 40) {
-		name, content := metaNameContent(tag)
-		switch strings.ToLower(name) {
-		case "keywords":
-			seeds = append(seeds, strings.Split(content, ",")...)
-		case "og:title", "title":
-			seeds = append(seeds, content)
-		}
-	}
-	out := make([]string, 0, len(seeds))
-	seen := map[string]bool{}
-	for _, seed := range seeds {
-		slug := topicSlug(seed)
-		if slug == "" || len(slug) > 64 || seen[slug] || !publisherCategoryPattern.MatchString(slug) {
-			continue
-		}
-		seen[slug] = true
-		out = append(out, slug)
-		if len(out) == 10 {
-			break
-		}
-	}
-	return out
-}
-
 func metaNameContent(tag string) (name, content string) {
 	for _, match := range pageAttrPattern.FindAllStringSubmatch(tag, -1) {
 		value := match[3]
@@ -530,7 +479,7 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	}
 	derivedCategories := false
 	if req.Role == "publisher" && len(categories) == 0 {
-		categories = h.categoriesFromSite(c, strings.ToLower(req.Domain))
+		categories = h.categoriesFromSite(c.Request.Context(), strings.ToLower(req.Domain))
 		derivedCategories = len(categories) > 0
 	}
 	owners, lookupErr := h.DB.OwnersByEmail(c.Request.Context(), req.Email)
@@ -603,6 +552,7 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 			resp["categories_hint"] = categoriesHint
 		} else if derivedCategories {
 			resp["categories"] = categories
+			resp["categories_source"] = categoriesSourcePage
 		}
 	} else {
 		resp["maker_id"] = account.MakerID

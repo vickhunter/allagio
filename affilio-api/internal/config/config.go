@@ -5,7 +5,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 )
 
@@ -228,12 +227,9 @@ func SecretRefused(secret string) error {
 	return nil
 }
 
-// ValidateSecrets refuses to boot outside tests when the API key secret is
-// missing or still the development value.
+// ValidateSecrets refuses to boot when the API key secret is missing or still
+// the development value. Tests set a real test secret; there is no test bypass.
 func (c Config) ValidateSecrets() error {
-	if testing.Testing() {
-		return nil
-	}
 	return SecretRefused(c.APIKeySecret)
 }
 

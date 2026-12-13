@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"testing"
 	"time"
 
 	"affilio-api/internal/database"
@@ -166,12 +165,6 @@ var (
 		return http.ErrUseLastResponse
 	}}
 )
-
-func init() {
-	if testing.Testing() {
-		landingReachable = func(string) bool { return true }
-	}
-}
 
 func probeLanding(raw string) bool {
 	if cached, ok := landingCache.Load(raw); ok {

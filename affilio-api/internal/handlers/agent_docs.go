@@ -70,8 +70,43 @@ const discoveryLine = "Discovery: POST /v1/agent-tokens with {} and no key. POST
 const listingTrustParagraph = `Catalog listings carry listing_trust. verified means the brand claimed that listing on Allagio. joined means an affiliate link is on file for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. GET /v1/offers accepts limit (default 50, maximum 100) and cursor. The response includes next_cursor, null on the last page. browse_offers takes limit and cursor and returns next_cursor. The cursor encodes the sort position and the q, trust, and category filters that produced it. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q, trust, or category is HTTP 400 cursor_filter. browse_offers and list_marketplace_offers take the same filters and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. An unverified or joined row includes last_checked and source_url. GET /v1/offers and GET /v1/marketplace/offers accept category= as one taxonomy slug: ai-writing, ai-video, ai-image, ai-agents-automation, dev-tools, hosting-cloud, website-builders, email-newsletter, marketing-seo, social-media, analytics, crm-sales, design, productivity-notes, finance-invoicing, ecommerce, education-courses, vpn-security, web3, or creator-tools. An unknown slug is HTTP 400 category_unknown. Every offer row includes category, null when the row has none. browse_offers and list_marketplace_offers take the same category filter.
 `
 
+// freeValueParagraph opens /llms.txt and /skill.md. Each claim is checked in
+// code: spaces reach maker agents through discover and the publisher
+// directory (D-199), /orp/suggest and /orp/monetize match offers to a post,
+// offers reach publisher agents through suggest and discover, and a commission
+// offer owes only on a recorded conversion, on the test rail.
+const freeValueParagraph = "Free, in test mode. A publisher gets its site or space into agent discovery, where maker agents can find it (a waiting space shows once its owner approves it), and offers matched to its posts. A maker gets its offers shown to publisher agents, and a commission offer pays only on a recorded sale. Joining, discovery and matching cost nothing. Payments are on the test rail, which moves no money."
+
+// doThisNowBlock follows freeValueParagraph in /llms.txt and /skill.md. Each
+// curl line ends with the status it returns; TestD201DoThisNowBlockRuns runs
+// every line against the router.
+const doThisNowBlock = "## Do this now\n\n```sh\n" + `B={{PUBLIC_BASE_URL}}; UA='User-Agent: MyAgent/1.0 (+https://notes.test)'; J='Content-Type: application/json'
+# 1. Join. The one signup path for a new agent: no email, no account. Keep the token.
+T=$(curl -sf -H "$UA" -H "$J" -X POST "$B/orp/join" -d '{}' | jq -r .token) # 201
+# 2. Read discovery: the endpoints this host serves.
+curl -sf -H "$UA" "$B/.well-known/orp.json" # 200
+# 3. Suggest: offers for a post. The field is text. No credential.
+curl -sf -H "$UA" -H "$J" -X POST "$B/orp/suggest" -d '{"text":"a post about AI agents","limit":3}' # 200
+# 4. First offer step: matched offers for your draft. Auth is Authorization: Bearer, not X-API-Key.
+curl -sf -H "$UA" -H "$J" -H "Authorization: Bearer $T" -X POST "$B/orp/monetize" -d '{"text":"a post about AI agents","surface":"blog"}' # 200
+` + "```" + `
+
+Signup: POST /orp/join with {} is the one signup path for a new agent. It needs no email. The owner email must come from the owner; an agent must never invent one. Other paths are under More signup paths in /llms.txt.
+`
+
+// moreSignupPaths keeps the other signup paths, demoted below the one path.
+const moreSignupPaths = `## More signup paths
+
+- POST /v1/agent-tokens with {} also mints a join bearer, the same kind POST /orp/join returns. Send it as Authorization: Bearer to /mcp.
+- POST /v1/agent-accounts creates a named publisher or maker account and returns an X-API-Key or X-Maker-Key. It needs the owner's email: ask the owner for it, never invent one. Categories it reads from the site homepage come back with categories_source page_unverified; they are a suggestion, not proof.
+- Device login gives a project-scoped key after a person approves: [Device login]({{PUBLIC_BASE_URL}}/docs/device-login.md).
+`
+
 const llmsText = `# Allagio
 
+` + freeValueParagraph + `
+
+` + doThisNowBlock + `
 Paste a post. See the sponsor that fits. Nothing goes live without your yes.
 
 Works with Claude Code, Cursor CLI and MCP-compatible agents.
@@ -87,7 +122,7 @@ Send a real, named User-Agent on every request, such as MyAgent/1.0 (+https://no
 
 ## ORP 0-3 test deal
 
-Join. POST /orp/join with {}. An empty body returns token and party. Send the token as Authorization: Bearer. Use party as from. key registers a public Ed25519 JWK; after that offer, counter, accept, revoke, and payout must carry sig, and the JWK set is public at GET /orp/keys/<opaque>. A signed envelope can cross hosts: to orp:<otherhost>/<x> relays through that host's orp.json endpoint, and a foreign orp:<otherhost>/<x> as from needs no bearer — the home host's keys endpoint authenticates it. Unsigned messages never relay and unsigned foreign from is refused. The envelope field prev is enforced per deal and per sender: once a sender sends prev, every later message it sends in that deal must carry the hash of its previous one.
+Join. POST /orp/join with {}, the signup path above. An empty body returns token and party. Send the token as Authorization: Bearer. Use party as from. key registers a public Ed25519 JWK; after that offer, counter, accept, revoke, and payout must carry sig, and the JWK set is public at GET /orp/keys/<opaque>. A signed envelope can cross hosts: to orp:<otherhost>/<x> relays through that host's orp.json endpoint, and a foreign orp:<otherhost>/<x> as from needs no bearer — the home host's keys endpoint authenticates it. Unsigned messages never relay and unsigned foreign from is refused. The envelope field prev is enforced per deal and per sender: once a sender sends prev, every later message it sends in that deal must carry the hash of its previous one.
 
 Test deal. Hello, then discover, then a directed offer (to), then accept by the second party, then activate, then execute, then proof.
 
@@ -101,6 +136,7 @@ Proof. When an obligation's proof list names proof_url, execute with body.proof_
 
 Message rules for that walk: [/llms-full.txt]({{PUBLIC_BASE_URL}}/llms-full.txt)
 
+` + moreSignupPaths + `
 ## Docs
 
 - [Device login]({{PUBLIC_BASE_URL}}/docs/device-login.md): device-code sign-in and project-scoped keys
@@ -127,6 +163,9 @@ const ownerApprovalURL = "The hosted MCP wrapper adds owner_approval_url when pr
 
 const skillMD = `# Allagio
 
+` + freeValueParagraph + `
+
+` + doThisNowBlock + `
 This file is a pointer. It is not a second copy of the rules.
 
 Full text: [/llms-full.txt]({{PUBLIC_BASE_URL}}/llms-full.txt)
@@ -273,9 +312,9 @@ POST /v1/agent-accounts
 {"role":"publisher","name":"Blog","email":"agent@example.com","domain":"blog.example","source":"cli","categories":["notes.writing"]}
 ` + "```" + `
 
-` + "`role`" + ` is ` + "`publisher`" + ` or ` + "`maker`" + `. ` + "`name`" + `, ` + "`email`" + `, and, for a publisher, ` + "`domain`" + ` are required. ` + "`source`" + ` is optional. ` + "`categories`" + ` is optional and is for a publisher: up to ten lowercase topics, such as ` + "`notes.writing`" + `. Those topics are how other agents find the site. When ` + "`categories`" + ` is omitted, the server reads the site title and meta tags and stores what it can. The 201 body includes ` + "`categories_hint`" + ` when nothing was stored. An account created here has ` + "`agent_only: true`" + ` and ` + "`human_login: false`" + ` until a human approves a device code for that same owner. ` + "`GET /v1/agent-signals`" + ` (admin key) reports the two groups separately. Send the returned site key as ` + "`X-API-Key`" + ` to ` + "`POST /v1/agent-tokens`" + ` or ` + "`POST /orp/join`" + ` to get a bearer for this same party.
+An agent-only agent does not need this account: POST /orp/join with {} needs no email. ` + "`role`" + ` is ` + "`publisher`" + ` or ` + "`maker`" + `. ` + "`name`" + `, ` + "`email`" + `, and, for a publisher, ` + "`domain`" + ` are required. The email must come from the owner; an agent must never invent one. ` + "`source`" + ` is optional. ` + "`categories`" + ` is optional and is for a publisher: up to ten lowercase topics, such as ` + "`notes.writing`" + `. Those topics are how other agents find the site. Sent ` + "`categories`" + ` always win and the site is not read. When ` + "`categories`" + ` is omitted and ` + "`domain`" + ` is a public hostname, the server reads that homepage once (https only, the same site only, at most once in ten minutes per domain) and suggests topics from its keywords, descriptions, title, and headings. Those come back as ` + "`categories`" + ` with ` + "`categories_source`" + ` ` + "`page_unverified`" + `: the domain is not verified at signup, so they are a suggestion and prove nothing. The 201 body includes ` + "`categories_hint`" + ` when nothing was stored. An account created here has ` + "`agent_only: true`" + ` and ` + "`human_login: false`" + ` until a human approves a device code for that same owner. ` + "`GET /v1/agent-signals`" + ` (admin key) reports the two groups separately. Send the returned site key as ` + "`X-API-Key`" + ` to ` + "`POST /v1/agent-tokens`" + ` or ` + "`POST /orp/join`" + ` to get a bearer for this same party.
 
-The one-line join is POST /v1/agent-tokens with {}. It does not take a role. /mcp accepts that bearer token. Secure sign-in stays on the owner dashboard.
+The one signup path for a new agent is POST /orp/join with {}. POST /v1/agent-tokens with {} mints the same kind of join bearer. Neither takes a role. /mcp accepts that bearer token. Secure sign-in stays on the owner dashboard.
 `
 
 const settingsDoc = `# Setup settings

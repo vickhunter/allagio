@@ -297,6 +297,67 @@ func (e *ReadinessEngine) FetchPublicPage(ctx context.Context, rawURL string) (b
 	return page.Body, page.Status, page.OK
 }
 
+// SiteHomeUserAgent is the fixed User-Agent of FetchSiteHome.
+const SiteHomeUserAgent = "Allagio-Readiness/1.0"
+
+// FetchSiteHome reads one public HTTPS page under the same SSRF rules as
+// FetchPublicPage, with tighter limits for reading an unverified site:
+// https only, no port, no userinfo, no cookie jar, a fixed User-Agent, at most
+// maxBytes of body, and redirects only to the same site (the same host, or
+// www. and the apex of it). A redirect elsewhere fails the read.
+func (e *ReadinessEngine) FetchSiteHome(ctx context.Context, rawURL string, maxBytes int64) (string, bool) {
+	start, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || start.Scheme != "https" || start.User != nil || start.Port() != "" || start.Hostname() == "" || maxBytes <= 0 {
+		return "", false
+	}
+	if err := e.hostAllowed(ctx, start.String()); err != nil {
+		return "", false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, start.String(), nil)
+	if err != nil {
+		return "", false
+	}
+	req.Header.Set("User-Agent", SiteHomeUserAgent)
+	req.Header.Set("Accept", "text/html")
+	client := e.httpClient()
+	client.Jar = nil
+	recheck := client.CheckRedirect
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if next.URL.Scheme != "https" || next.URL.User != nil || next.URL.Port() != "" || !SameSiteHost(start.Hostname(), next.URL.Hostname()) {
+			return errors.New("redirect leaves the site")
+		}
+		if len(via) >= 5 {
+			return errors.New("too many redirects")
+		}
+		if recheck != nil {
+			return recheck(next, via)
+		}
+		return nil
+	}
+	defer client.CloseIdleConnections()
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", false
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxBytes))
+	return string(raw), true
+}
+
+// SameSiteHost reports whether next is the same site as start: the same host,
+// or one of them is the other with a leading "www.".
+func SameSiteHost(start, next string) bool {
+	start = strings.TrimSuffix(strings.ToLower(start), ".")
+	next = strings.TrimSuffix(strings.ToLower(next), ".")
+	if start == "" || next == "" {
+		return false
+	}
+	return start == next || "www."+start == next || start == "www."+next
+}
+
 // PostPublicJSON POSTs a JSON body to a public URL under the same SSRF rules
 // as FetchPublicPage: public addresses only, redirects re-checked, the body
 // cap applies to the reply. ok is true for a 2xx status.

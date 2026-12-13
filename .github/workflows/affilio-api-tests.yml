@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "affilio-api/**"
+      - "scripts/d201/**"
       - "affilio-wp/admin/build/workspace*"
       - "affilio-wp/admin/build/home.html"
       - "affilio-wp/admin/build/landing*"
@@ -18,6 +19,7 @@ on:
   pull_request:
     paths:
       - "affilio-api/**"
+      - "scripts/d201/**"
       - "affilio-wp/admin/build/workspace*"
       - "affilio-wp/admin/build/home.html"
       - "affilio-wp/admin/build/landing*"

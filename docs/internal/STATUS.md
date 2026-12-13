@@ -1,3 +1,15 @@
+## D-201 — agent docs say what is free and what to do now
+
+`/llms.txt` and `/skill.md` open with a free-value paragraph (publisher: listed in agent discovery and offers matched to its posts; maker: shown to publisher agents, a commission offer pays only on a recorded sale; test mode, no money moved) and a "Do this now" block of at most 15 lines: `POST /orp/join {}`, `GET /.well-known/orp.json`, `POST /orp/suggest` with `text`, and `POST /orp/monetize` with `Authorization: Bearer`. `POST /orp/join {}` is the one documented signup path for a new agent and needs no email; `/v1/agent-tokens` and `/v1/agent-accounts` are under "More signup paths". The docs say the owner email must come from the owner and an agent must never invent one. The OpenAPI entries for suggest, monetize, join and agent-accounts match the handlers.
+
+Publisher signup without `categories` reads the homepage only when the domain is a public DNS hostname (no IP forms, ports, userinfo, paths or reserved names), over https, same site only (host or www./apex), 2 s, 256 KiB, no cookies, fixed User-Agent `Allagio-Readiness/1.0`, at most once per domain per ten minutes, behind the existing per-IP limiter. Topics come from keywords, descriptions, title and og:title split on separators, h1, then h2/h3 (1–3 word phrases, Italian and English stopwords dropped, ≤10, ≤64 chars, brand dropped). They are returned with `categories_source: "page_unverified"`: the domain is unverified, so they are a suggestion, not proof. Sent categories still win and skip the read. No production Go file imports `testing`; tests set the fetch seams in `_test.go` files and `ValidateSecrets` has no test bypass.
+
+Run the [D-201 scenario](../../scripts/d201/agent-free-value.feature) (local test host, no internet):
+
+```sh
+cd affilio-api && make test-db-up && AFFILIO_TEST_DATABASE_URL=postgresql://affilio:password@localhost:5433/affilio_test go test ./internal/handlers -run '^TestD201AgentGivenOnlyTheURL$' -count=1 -v
+```
+
 ## D-200 — unconditional ORP self-deal protection
 
 The self-deal guard runs with production defaults. D-199 pending discovery stays independently opt-in. Shared owner or authenticated token lineage is a hard match: offer, accept, and activation return HTTP 409 `dev.allagio.self-deal`, and the payout store refuses mint, hold advancement, send, and manual or chain confirmation. A keyless join starts a new lineage; a new party minted with a live bearer inherits its lineage. For legacy rows with NULL lineage, the owner ID is the lineage, and any stored address or agent hashes are still compared.

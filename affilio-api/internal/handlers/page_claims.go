@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
-	"testing"
 	"time"
 
 	"affilio-api/internal/database"
@@ -24,14 +23,6 @@ type merchantPage struct {
 type merchantFetcher func(context.Context, string) merchantPage
 
 var fetchMerchantPage merchantFetcher = liveMerchantPage
-
-func init() {
-	if testing.Testing() {
-		fetchMerchantPage = func(context.Context, string) merchantPage {
-			return merchantPage{Err: "fixture required"}
-		}
-	}
-}
 
 type merchantCacheEntry struct {
 	page merchantPage
