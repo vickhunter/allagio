@@ -35,9 +35,9 @@ func TestSelfHostedDocumentOrigins(t *testing.T) {
 		return rec.Body.String()
 	}
 	golden := map[string]string{
-		"/llms.txt":             "7e6cca669822b5df534890b5150bac6710e4719d376bb51271ba5cc7c4fc5249",
-		"/llms-full.txt":        "6f29f7558d28b1e98c8bc9b13d668b2aa559032c5724afbbca78ef928ad91402",
-		"/skill.md":             "409fed173fe3e27b86b23b2041a6d8bd28db7c8d0538a405982d88e7dd690806",
+		"/llms.txt":             "775b01e84b6a2d50741a3184d75d4ca7f0c99f644260fb719c71ff5f1541e621",
+		"/llms-full.txt":        "f8b82882333afaa58eff5b835b49ab69cbf3029ff03033821c4cb52cd965a116",
+		"/skill.md":             "dbab6159ead57bdd63fbcc56b634fcb4d108e9010febedb51a9899a1f0211720",
 		"/reference.md":         "a886a1d103ff05f27eb520efaaee36f822a50894e04c69aefe57b783633ac3e0",
 		"/reference/":           "68aa73bb11a6771f5da785f287f54636f378e0684d3953b7d1c97ce9b1ae19ef",
 		"/sitemap.xml":          "bae4ad1e80cc3dacf9c21c75cee4efda0be56f086d5a9402443222e55f44b1b0",
