@@ -51,11 +51,14 @@ function strayClients(text) {
 }
 
 function githubHtml(markdown) {
-  const gif = readFileSync(resolve(repo, 'docs/media/hero.gif')).toString('base64')
+  const light = readFileSync(resolve(repo, 'docs/media/hero-light.png')).toString('base64')
+  const dark = readFileSync(resolve(repo, 'docs/media/hero-dark.png')).toString('base64')
   const parts = []
   for (const line of markdown.split('\n')) {
     if (line.startsWith('# ')) parts.push(`<h1>${line.slice(2)}</h1>`)
-    else if (line.startsWith('<')) parts.push(line.replaceAll('docs/media/hero.gif', `data:image/gif;base64,${gif}`))
+    else if (line.startsWith('<')) parts.push(line
+      .replaceAll('docs/media/hero-dark.png', `data:image/png;base64,${dark}`)
+      .replaceAll('docs/media/hero-light.png', `data:image/png;base64,${light}`))
     else if (line.trim()) parts.push(`<p>${visibleCopy(line)}</p>`)
     if (line.includes('Any MCP client should work.')) break
   }
@@ -83,9 +86,11 @@ test('README line 1 is the pain line, GIF within 5 lines, readable at 390 and de
   assert.equal(lines[1], `<p>${laneLine}</p>`)
   assert.equal(lines[2], `<p>${peaceLine}</p>`)
   const head = lines.slice(0, 5).join('\n')
-  assert.match(head, /docs\/media\/hero\.gif/)
+  assert.match(head, /docs\/media\/hero-light\.png/)
+  assert.match(head, /docs\/media\/hero-dark\.png/)
   assert.match(head, /prefers-color-scheme:\s*dark/)
-  assert.ok(markdown.indexOf(shortLine) > markdown.indexOf('hero.gif'))
+  assert.equal(head.split('Test mode').length - 1, 1)
+  assert.ok(markdown.indexOf(shortLine) > markdown.indexOf('hero-light.png'))
   assert.equal(strayClients(head), false)
   assert.ok(visibleCopy(markdown).includes(testedClientsLine))
   assert.match(markdown, /\]\(docs\/mcp\.md\)/)
@@ -155,7 +160,8 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       assert.equal(await hero.locator('[data-primary-action]').getAttribute('href'), '/try')
       assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).count(), 0)
       assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).count(), 0)
-      assert.match(await hero.innerText(), /Works with Claude Code, Cursor CLI and MCP-compatible agents\. Test mode, no money moves\./)
+      assert.match(await hero.innerText(), /Works with Claude Code, Cursor CLI and MCP-compatible agents\./)
+      assert.equal((await hero.innerText()).split('Test mode').length - 1, 1)
       assert.equal(await page.locator('#clients').innerText(), expectClients(await page.locator('#clients').innerText()))
       assert.match(await page.locator('#clients').innerText(), new RegExp(testedClientsLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       const localOrigin = new URL(base).origin

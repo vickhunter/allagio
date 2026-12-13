@@ -3,6 +3,7 @@ declare module '@/home/hero-copy.mjs' {
   export const painLine: string
   export const laneLine: string
   export const outcomeSubline: string
+  export const outcomeDescription: string
   export const testModeMark: string
   export const peaceLine: string
   export const shortLine: string

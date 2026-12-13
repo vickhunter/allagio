@@ -53,6 +53,7 @@ function HeroSample() {
   const copy = exampleCopy(lang)
   return (
     <div data-outcome-card className="mx-auto w-full max-w-[380px] justify-self-center">
+      <p data-outcome-label className="mb-2 text-[13px] font-semibold leading-5 text-t1">{heroSampleLabel}</p>
       <XPostCard decorative card={{
         channel: 'x',
         author: examplePost.author,
@@ -66,8 +67,6 @@ function HeroSample() {
           blurb: copy.offerBlurb,
           listingTrust: 'joined',
           applyUrl: '',
-          publicInfo: true,
-          exampleLabel: heroSampleLabel,
         },
         x: {
           name: examplePost.author,
@@ -144,7 +143,7 @@ export function Hero(_props: { source: string }) {
         <HeroSample />
       </div>
       <p data-hero-trust className="relative z-10 container mx-auto px-4 pb-8 text-left text-sm leading-relaxed text-t2 md:px-10 md:pb-12">
-        {trustBefore}<a className="inline-flex min-h-11 items-center font-semibold text-t1 underline underline-offset-4" href={trustHref}>{trustLinkLabel}</a>{trustAfter}
+        {trustBefore}<a className="font-semibold text-t1 underline" href={trustHref}>{trustLinkLabel}</a>{trustAfter}
       </p>
     </section>
   )

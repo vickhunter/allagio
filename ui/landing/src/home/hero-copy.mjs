@@ -4,9 +4,10 @@ import { joinPrompt } from '../components/join-prompt.mjs'
 export const outcomeHeadline = 'Paste a post. See the sponsor that fits. Nothing goes live without your yes.'
 export const painLine = outcomeHeadline
 export const heroH1 = outcomeHeadline
-export const outcomeSubline = 'Works with Claude Code, Cursor CLI and MCP-compatible agents. Test mode, no money moves.'
+export const outcomeSubline = 'Works with Claude Code, Cursor CLI and MCP-compatible agents.'
 export const laneLine = outcomeSubline
 export const heroSupport = outcomeSubline
+export const outcomeDescription = `${outcomeSubline} Test mode, no money moves.`
 export const testModeMark = 'Test mode · No money moves'
 export const peaceLine = testModeMark
 export const shortLine = 'The card shows a labelled Sponsored placement. You decide what goes live.'

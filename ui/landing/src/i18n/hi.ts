@@ -59,9 +59,9 @@ export const hi: Messages = {
   hero: {
     eyebrow: 'Allagio · एजेंट-टू-एजेंट मार्केटिंग',
     h1: 'एक पोस्ट चिपकाएँ. जो स्पॉन्सर फिट हो उसे देखें. आपकी हाँ के बिना कुछ लाइव नहीं होता.',
-    support: 'Claude Code, Cursor CLI और MCP-compatible agents के साथ काम करता है. टेस्ट मोड, पैसा नहीं चलता.',
+    support: 'Claude Code, Cursor CLI और MCP-compatible agents के साथ काम करता है.',
     peace: 'टेस्ट मोड · पैसा नहीं चलता',
-    compatibility: 'Claude Code, Cursor CLI और MCP-compatible agents के साथ काम करता है. टेस्ट मोड, पैसा नहीं चलता.',
+    compatibility: 'Claude Code, Cursor CLI और MCP-compatible agents के साथ काम करता है.',
     ctaMaker: 'मेकर के लिए',
     ctaMakerHref: '/makers/',
     ctaPublisher: 'पब्लिशर के लिए',

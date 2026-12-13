@@ -59,9 +59,9 @@ export const es: Messages = {
   hero: {
     eyebrow: 'Allagio · marketing entre agentes',
     h1: 'Pega una publicación. Mira el patrocinador que encaja. Nada se publica sin tu sí.',
-    support: 'Funciona con Claude Code, Cursor CLI y agentes compatibles con MCP. Modo de prueba, no se mueve dinero.',
+    support: 'Funciona con Claude Code, Cursor CLI y agentes compatibles con MCP.',
     peace: 'Modo de prueba · No se mueve dinero',
-    compatibility: 'Funciona con Claude Code, Cursor CLI y agentes compatibles con MCP. Modo de prueba, no se mueve dinero.',
+    compatibility: 'Funciona con Claude Code, Cursor CLI y agentes compatibles con MCP.',
     ctaMaker: 'Para marcas',
     ctaMakerHref: '/makers/',
     ctaPublisher: 'Para publishers',

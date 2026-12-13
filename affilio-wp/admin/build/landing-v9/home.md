@@ -1,5 +1,5 @@
 Allagio · Paste a post. See the sponsor that fits. Nothing goes live without your yes.
-Works with Claude Code, Cursor CLI and MCP-compatible agents. Test mode, no money moves.
+Works with Claude Code, Cursor CLI and MCP-compatible agents.
 Paste a post. See the sponsor that fits. Nothing goes live without your yes.
 Connect your agent
 Marketing partnerships are still manual
@@ -23,7 +23,7 @@ Who can change approval rules
 Test mode · No money moves
 Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.
 Try it on your own post
-Works with Claude Code, Cursor CLI and MCP-compatible agents. Test mode, no money moves.
+Works with Claude Code, Cursor CLI and MCP-compatible agents.
 Offers come from public program pages. Every placement is labelled Sponsored. Nothing is published without your approval.
 Example sponsor card from public program info
 See how it works

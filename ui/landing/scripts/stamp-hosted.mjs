@@ -40,7 +40,7 @@ const homeShell = `<div id="static-landing">
         <p>${heroSupport}</p>
         <p><a data-primary-action href="${tryHref}" style="display:inline-flex;min-height:44px;align-items:center">${tryLabel}</a></p>
         <p>${peaceLine}</p>
-        <p>${trustBefore}<a href="${trustHref}" style="display:inline-flex;min-height:44px;align-items:center">${trustLinkLabel}</a>${trustAfter}</p>
+        <p>${trustBefore}<a href="${trustHref}">${trustLinkLabel}</a>${trustAfter}</p>
       </section>
       <h2>${agentBlockHeading}</h2>
       <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>

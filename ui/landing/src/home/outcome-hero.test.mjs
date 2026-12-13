@@ -15,7 +15,7 @@ const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bi
 test('outcome hero', { timeout: 90_000 }, async () => {
   assert.ok(chrome, 'chrome is required')
   assert.equal(outcomeHeadline, 'Paste a post. See the sponsor that fits. Nothing goes live without your yes.')
-  assert.equal(outcomeSubline, 'Works with Claude Code, Cursor CLI and MCP-compatible agents. Test mode, no money moves.')
+  assert.equal(outcomeSubline, 'Works with Claude Code, Cursor CLI and MCP-compatible agents.')
   assert.equal(testModeMark, 'Test mode · No money moves')
   assert.equal(tryHref, '/try')
   const server = await createServer({
@@ -47,10 +47,23 @@ test('outcome hero', { timeout: 90_000 }, async () => {
       assert.equal(new URL(await cta.getAttribute('href'), base).search, '')
       const mode = hero.locator('[data-test-mode]')
       assert.equal(await mode.innerText(), peaceLine)
-      const sample = hero.locator('[data-labelled-offer-label]')
+      const sample = hero.locator('[data-outcome-label]')
       assert.equal(await sample.innerText(), heroSampleLabel)
-      assert.match(await hero.innerText(), /Sponsored/)
+      const offer = hero.locator('[data-outcome-card] [data-x-offer]')
+      assert.match(await offer.innerText(), /Sponsored/)
+      assert.equal(await offer.locator('[data-labelled-offer-label]').count(), 0)
+      const labelBox = await sample.boundingBox()
+      const postBox = await hero.locator('[data-outcome-card] article').boundingBox()
+      assert.ok(labelBox && postBox && labelBox.y + labelBox.height <= postBox.y + 1, `${viewport.width} label sits above the post`)
       const trust = hero.locator('[data-hero-trust]')
+      const linkStyle = await trust.locator('a').evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { display: style.display, paddingTop: style.paddingTop, paddingBottom: style.paddingBottom }
+      })
+      assert.equal(linkStyle.display, 'inline')
+      assert.equal(linkStyle.paddingTop, '0px')
+      assert.equal(linkStyle.paddingBottom, '0px')
+      assert.equal((await hero.innerText()).split('Test mode').length - 1, 1)
       assert.match(await trust.innerText(), /Offers come from public program pages/)
       assert.match(await trust.innerText(), /Every placement is labelled Sponsored/)
       assert.match(await trust.innerText(), /Nothing is published without your approval/)
@@ -83,7 +96,8 @@ test('outcome hero', { timeout: 90_000 }, async () => {
 test('outcome hero readme', { timeout: 60_000 }, async () => {
   assert.ok(chrome, 'chrome is required')
   const markdown = readFileSync(resolve(repo, 'README.md'), 'utf8')
-  const gif = readFileSync(resolve(repo, 'docs/media/hero.gif')).toString('base64')
+  const light = readFileSync(resolve(repo, 'docs/media/hero-light.png')).toString('base64')
+  const dark = readFileSync(resolve(repo, 'docs/media/hero-dark.png')).toString('base64')
   const html = `<!doctype html><html><head><style>
     body{margin:0 auto;max-width:760px;padding:32px 24px;font:16px/1.5 Georgia,serif}
     h1{margin:0 0 12px;font-size:32px;line-height:1.2}
@@ -95,9 +109,10 @@ test('outcome hero readme', { timeout: 60_000 }, async () => {
     <h1>${outcomeHeadline}</h1>
     <p>${outcomeSubline}</p>
     <p>${peaceLine}</p>
-    <img alt="" src="data:image/gif;base64,${gif}">
+    <picture><source media="(prefers-color-scheme: dark)" srcset="data:image/png;base64,${dark}"><img alt="" src="data:image/png;base64,${light}"></picture>
   </body></html>`
-  assert.ok(markdown.startsWith(`# ${outcomeHeadline}\n`))
+  assert.ok(markdown.startsWith(`# ${outcomeHeadline}\n<p>${outcomeSubline}</p>\n<p>${peaceLine}</p>\n`))
+  assert.equal(markdown.split('\n').slice(0, 4).join('\n').split('Test mode').length - 1, 1)
   const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
   mkdirSync(artifacts, { recursive: true })
   try {
