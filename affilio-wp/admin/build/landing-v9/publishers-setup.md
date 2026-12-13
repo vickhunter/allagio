@@ -8,6 +8,8 @@ Install the plugin
 
 Connect your site
 
+Sign in securely. Then open the plugin’s Distribution screen in WordPress; it creates the one-time secure link that connects the site.
+
 Choose the approval mode
 
 Optional: preview what an offer would look like
