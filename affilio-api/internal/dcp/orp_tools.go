@@ -24,9 +24,9 @@ var ORPTools = []Tool{
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			result, err := c.Do(http.MethodPost, "/orp/join", joinAgentBody(args))
-			if err == nil {
+			if err == nil && c.Bearer == "" {
 				if token, ok := result["access_token"].(string); ok && token != "" {
-					c.Bearer = token
+					c.ORPBearer = token
 				}
 			}
 			return result, err

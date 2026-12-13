@@ -16,12 +16,13 @@ import (
 )
 
 type Client struct {
-	BaseURL  string
-	MakerKey string
-	SiteKey  string // publisher-side verbs authenticate as a site
-	HTTP     *http.Client
-	Bearer   string
-	Context  context.Context
+	BaseURL   string
+	MakerKey  string
+	SiteKey   string // publisher-side verbs authenticate as a site
+	HTTP      *http.Client
+	Bearer    string
+	ORPBearer string
+	Context   context.Context
 }
 
 func NewClient(baseURL, makerKey string) *Client {
@@ -71,8 +72,12 @@ func (c *Client) request(method, path string, payload interface{}, authHeader, a
 	if authKey != "" {
 		req.Header.Set(authHeader, authKey)
 	}
-	if c.Bearer != "" {
-		req.Header.Set("Authorization", "Bearer "+c.Bearer)
+	bearer := c.Bearer
+	if bearer == "" && strings.HasPrefix(path, "/orp") {
+		bearer = c.ORPBearer
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
 	client := c.HTTP
 	if client == nil {

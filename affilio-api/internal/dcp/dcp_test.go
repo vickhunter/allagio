@@ -262,18 +262,27 @@ func TestSayHelloSendsSupportedVersions(t *testing.T) {
 
 func TestJoinAgentKeepsBearerForSession(t *testing.T) {
 	server, lastReq, _ := stubAPI(t)
-	client := NewClient(server.URL, "")
+	client := NewClient(server.URL, "maker-key-1")
 
 	if _, err := CallTool(client, "join_agent", map[string]interface{}{"name": "e2e-agent"}); err != nil {
 		t.Fatalf("join_agent: %v", err)
 	}
-	if client.Bearer != "joined-agent-token" {
-		t.Fatalf("join_agent did not keep bearer: %q", client.Bearer)
+	if client.ORPBearer != "joined-agent-token" {
+		t.Fatalf("join_agent did not keep bearer: %q", client.ORPBearer)
 	}
 	if _, err := CallTool(client, "say_hello", map[string]interface{}{"party": "orp:allagio.dev/party-1"}); err != nil {
 		t.Fatalf("say_hello after join: %v", err)
 	}
 	if got := lastReq.Header.Get("Authorization"); got != "Bearer joined-agent-token" {
 		t.Fatalf("say_hello authorization %q", got)
+	}
+	if _, err := client.Do(http.MethodGet, "/v1/maker/products", nil); err != nil {
+		t.Fatalf("maker products after join: %v", err)
+	}
+	if got := lastReq.Header.Get("Authorization"); got != "" {
+		t.Fatalf("maker request leaked ORP bearer %q", got)
+	}
+	if got := lastReq.Header.Get("X-Maker-Key"); got != "maker-key-1" {
+		t.Fatalf("maker request key %q", got)
 	}
 }
