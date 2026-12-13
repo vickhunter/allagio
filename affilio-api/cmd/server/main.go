@@ -24,6 +24,7 @@ import (
 	"affilio-api/internal/migrations"
 	"affilio-api/internal/orp"
 	"affilio-api/internal/preview"
+	"affilio-api/internal/seedcatalog"
 	"affilio-api/internal/services"
 	"affilio-api/internal/version"
 
@@ -541,6 +542,18 @@ func main() {
 		payoutAdmin.POST("/:id/mark-paid", payouts.MarkPaid)
 	}
 
+	if strings.TrimSpace(cfg.CatalogAdminToken) != "" {
+		catalogAdmin := r.Group("/admin/v1/catalog")
+		categories, why := catalogSideData()
+		catalogImport := handlers.CatalogImportHandler{
+			DB:         db,
+			Token:      cfg.CatalogAdminToken,
+			Categories: categories,
+			Why:        why,
+		}
+		catalogAdmin.POST("/import", catalogImport.Import)
+	}
+
 	if hosted == nil {
 		handlers.InstallSlashRedirect(r)
 	}
@@ -569,4 +582,31 @@ func main() {
 		log.Printf("forced shutdown: %v", err)
 	}
 	cancelWorker()
+}
+
+// catalogSideData loads the same category map and export why files seed-catalog
+// reads. CATALOG_DIR is that directory. Empty means walk up from the working
+// directory. A missing file leaves export rows without a taxonomy slug.
+// Expansion rows carry their own slug. The admin token is not read here.
+func catalogSideData() (map[string]string, map[string]seedcatalog.WhyNote) {
+	dir := os.Getenv("CATALOG_DIR")
+	var categories map[string]string
+	if path := seedcatalog.FindCatalogFile("category-map.json", dir); path != "" {
+		loaded, err := seedcatalog.LoadCategoryMap(path)
+		if err != nil {
+			log.Printf("catalog import: category map was not loaded")
+		} else {
+			categories = loaded
+		}
+	}
+	var why map[string]seedcatalog.WhyNote
+	if path := seedcatalog.FindCatalogFile("export-why.json", dir); path != "" {
+		loaded, err := seedcatalog.LoadExportWhy(path)
+		if err != nil {
+			log.Printf("catalog import: export why was not loaded")
+		} else {
+			why = loaded
+		}
+	}
+	return categories, why
 }

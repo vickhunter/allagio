@@ -21,6 +21,7 @@ var openapiReceiverPrefix = map[string]map[string]string{
 		"r": "", "v1": "/v1", "signals": "/v1/agent-signals", "secured": "/v1",
 		"maker": "/v1/maker", "listings": "/v1/listings", "admin": "/v1/program-discovery",
 		"offerAdmin": "/v1/offer-review", "payoutAdmin": "/v1/payout-batches",
+		"catalogAdmin": "/admin/v1/catalog",
 	},
 	"internal/handlers/hosted_auth.go": {"public": "", "owner": "/owner", "r": ""},
 	"internal/handlers/workspace.go": {
