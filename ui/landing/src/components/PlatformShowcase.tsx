@@ -98,6 +98,7 @@ export function PlatformShowcase() {
 
   return (
     <div>
+      <style>{`@media (max-width:639px){#post-preview [role="tablist"]{flex-wrap:wrap;overflow-x:visible}}`}</style>
       <div
         role="tablist"
         aria-label={t.showcase.tabsLabel}
