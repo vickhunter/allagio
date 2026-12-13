@@ -36,6 +36,8 @@ func TestAgentConnectsInOneLine(t *testing.T) {
 			writeOtherCursorServer(t, home)
 		case "When I paste the Claude Code connect line", "When I paste the Claude Code connect line again":
 			lastOut = pasteConnectLine(t, root, home, lines["claudeConnectLine"], server.URL, "claude")
+		case "When I list Claude tools in a later session from another directory":
+			lastOut = claudeLaterSession(t, root, home, server.URL)
 		case "When I paste the Cursor CLI connect line", "When I paste the Cursor CLI connect line again":
 			lastOut = pasteConnectLine(t, root, home, lines["cursorConnectLine"], server.URL, "cursor")
 			assertCursorMerged(t, home, server.URL+"/mcp")
@@ -167,7 +169,7 @@ process.stdout.write(JSON.stringify({ claudeConnectLine, cursorConnectLine }))
 		assertCleanURLs(t, name, line)
 	}
 	claude := lines["claudeConnectLine"]
-	if !strings.Contains(claude, "claude mcp remove allagio") || !strings.Contains(claude, "claude mcp add --transport http allagio ") || !strings.Contains(claude, `--header "Authorization: Bearer $token"`) {
+	if strings.Count(claude, "--scope user") != 2 || !strings.Contains(claude, "claude mcp remove allagio --scope user") || !strings.Contains(claude, "claude mcp add --transport http allagio ") || !strings.Contains(claude, `--header "Authorization: Bearer $token"`) {
 		t.Fatalf("claude line %s", claude)
 	}
 	cursor := lines["cursorConnectLine"]
@@ -242,10 +244,63 @@ func pasteConnectLine(t *testing.T, root, home, line, serverURL, kind string) st
 	return string(out)
 }
 
+func claudeLaterSession(t *testing.T, root, home, serverURL string) string {
+	t.Helper()
+	other := t.TempDir()
+	if other == home {
+		t.Fatal("later session stayed in the directory where the line was pasted")
+	}
+	listed := runHarnessIn(t, root, home, other, "claude", "mcp", "list")
+	if strings.Contains(listed, "No MCP servers configured") || !strings.Contains(listed, "allagio: Connected") {
+		t.Fatalf("claude list from %s:\n%s", other, listed)
+	}
+	raw, err := os.ReadFile(filepath.Join(home, ".claude.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		MCPServers map[string]struct {
+			Headers map[string]string `json:"headers"`
+		} `json:"mcpServers"`
+		Projects map[string]json.RawMessage `json:"projects"`
+	}
+	if err = json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, local := cfg.Projects[other]; local {
+		t.Fatal("user scope was stored under the later directory")
+	}
+	auth := cfg.MCPServers["allagio"].Headers["Authorization"]
+	if !strings.HasPrefix(auth, "Bearer orat_") || strings.Contains(auth, "${") || strings.Contains(auth, "ALLAGIO_TOKEN") {
+		t.Fatal("user scope did not store the bearer")
+	}
+	cmd := exec.Command("curl", "-fsS", "-X", "POST", serverURL+"/mcp",
+		"-H", "Authorization: "+auth,
+		"-H", "Content-Type: application/json",
+		"-H", "Accept: application/json, text/event-stream",
+		"-d", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+	cmd.Dir = other
+	cmd.Env = connectEnv(t, root, home)
+	out, err := cmd.CombinedOutput()
+	t.Logf("claude later session:\n%s", out)
+	if err != nil {
+		t.Fatalf("claude later session: %v\n%s", err, out)
+	}
+	if strings.Contains(string(out), "orat_") {
+		t.Fatal("later session echoed a bearer")
+	}
+	return string(out)
+}
+
 func runHarness(t *testing.T, root, home string, args ...string) string {
 	t.Helper()
+	return runHarnessIn(t, root, home, home, args...)
+}
+
+func runHarnessIn(t *testing.T, root, home, dir string, args ...string) string {
+	t.Helper()
 	cmd := exec.Command(filepath.Join(root, "scripts", "d194", "harness", args[0]), args[1:]...)
-	cmd.Dir = home
+	cmd.Dir = dir
 	cmd.Env = connectEnv(t, root, home)
 	out, err := cmd.CombinedOutput()
 	t.Logf("%s:\n%s", strings.Join(args, " "), out)

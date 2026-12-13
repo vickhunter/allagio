@@ -12,6 +12,8 @@ Feature: One-line agent setup (D-194)
     Then I see the MCP tool list
     When I paste the Claude Code connect line again
     Then I see the MCP tool list
+    When I list Claude tools in a later session from another directory
+    Then I see the MCP tool list
     When I paste the Cursor CLI connect line
     Then I see the MCP tool list
     And the other MCP server is still configured
