@@ -240,3 +240,11 @@ button[data-primary-action]:hover,a.button[data-primary-action]:hover{box-shadow
   #human-approval input[type=checkbox],
   #human-approval input[type=checkbox]::before{transition:none}
 }
+.home-card{max-width:560px;margin:16px 0;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.home-card h2,.home-card h3{margin:8px 0}
+.home-card .button{min-height:44px}
+.mode .pill{text-transform:none;letter-spacing:0;font-family:var(--font-sans);font-size:12px;color:var(--muted);background:var(--tint);border-color:var(--line)}
+@media(max-width:700px){
+  .home-card{max-width:none}
+  .home-card .button{width:100%}
+}

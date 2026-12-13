@@ -1,3 +1,17 @@
+## D-207 — a publisher sees their site and their deals
+
+The first signed-in view (`/owner`) names the owner's own site and, for a maker, their products. A publisher's next step is "See your deals". A maker's next step is "Open products". The offer rail stays on the products page. The product listing control stays on Setup & agents.
+
+`/owner/deals` lists that owner's deals in plain words. Each deal links to `/owner/deals/<id>`, a human page in the same card language as the approval page: party names and roles, terms in plain words, state in plain words, a copyable tracked link, the receipt, and the payout when one is stored. Empty and error states say deals come from a connected agent and link to Setup & agents.
+
+`GET /owner/onboarding` redirects (302) to `/owner` for a signed-in owner. A signed-out visit redirects to sign-in with that path as the return.
+
+The page reads the existing owner deals API. Names, seat percents, tracked links, receipts, and payout rows are composed from data already stored. No new write contract.
+
+**Missing field.** `orp_payouts` has no test/live mode column. The page uses the same Test mode chip as the approval page rather than a per-payout mode. A place deal records a receipt after a human click and does not mint a payout row; the page says no payout is recorded.
+
+No landing change.
+
 ## D-205 — one-tap owner approval page
 
 A browser GET of `/owner/approve/<id>` serves the approval page. The page says the decision in one sentence, names each party and what their percent means, and marks test mode once. The JSON contract from D-203 is unchanged: `Accept: application/json` still returns the escalation, the action, the deal or listing, the parties, the terms, and the approve and deny paths. The page says who, what, the terms, and the money, and marks test mode. Approve is the owner area's one primary button. Deny is the secondary button. There is no confirm step. Enter or A approves, and D denies. A signed-out visit shows a sign-in link whose return path is the same approval. After sign-in, that path is allowed and the owner comes back to it. A wrong owner, an unknown or already decided link, and an expired listing each say what to do next. After a tap, the page shows approved or denied and what happens next. The decision is committed with the inbox event, so the agent's next deal read sees it. The access log still redacts the id. No landing change. No deploy.
