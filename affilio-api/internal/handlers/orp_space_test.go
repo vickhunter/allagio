@@ -45,7 +45,7 @@ func discoverSpaces(t *testing.T, r http.Handler, token, from, id string) []any 
 // shows it on the next discover, labelled pending owner approval, without
 // the locator. Accept is not this path. The owner list step still lists it.
 func TestORPSpacePutAskWaiting(t *testing.T) {
-	_, r := trustHost(t)
+	entry, r := trustHost(t)
 	pubToken, publisher := joinParty(t, r)
 	makerToken, maker := joinParty(t, r)
 
@@ -55,6 +55,7 @@ func TestORPSpacePutAskWaiting(t *testing.T) {
 	if code != http.StatusOK || inner["status"] != "waiting" || waiting["step"] != "list" {
 		t.Fatalf("space put %d %v", code, body)
 	}
+	d203Waiting(t, body, entry.BaseURL)
 	items := discoverSpaces(t, r, makerToken, maker, "m_spdcd1")
 	if len(items) != 1 {
 		t.Fatalf("waiting space %v", items)

@@ -337,7 +337,16 @@ func (h *ORPHost) partyDeal(c *gin.Context, dns string, msg orp.Message, hash, o
 	}
 	party := orp.MemberParty(dns, ownerID)
 	if !found || !h.onDealParty(party, deal) {
+		if msg.Type == "dispute" && msg.Body["action"] == "withdraw" {
+			h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the opener may withdraw."}), database.ORPEffect{})
+			return database.ORPDeal{}, "", false
+		}
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such deal for this sender."}), database.ORPEffect{})
+		return database.ORPDeal{}, "", false
+	}
+	deal, err = h.expireDispute(c, dns, deal)
+	if err != nil {
+		h.writeProblem(c, dns, party, msg.ID, internalProblem(), false)
 		return database.ORPDeal{}, "", false
 	}
 	return deal, party, true

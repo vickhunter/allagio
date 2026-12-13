@@ -100,6 +100,7 @@ func TestORPShareAskHold(t *testing.T) {
 	if rec.Code != http.StatusOK || inner["state"] != "awaiting" || waiting["step"] != "share" {
 		t.Fatalf("share claim should hold %d %s", rec.Code, rec.Body.String())
 	}
+	d203Waiting(t, body, entry.BaseURL)
 	if obligationState(t, entry.DB, dealID, "share") == "claimed" {
 		t.Fatal("share claim landed before approval")
 	}

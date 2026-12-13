@@ -38,7 +38,7 @@ func (d *DB) RecordORPPayoutRef(ctx context.Context, id, ref, chainTx, payTo str
 UPDATE orp_payouts SET state='sent', sent_at=COALESCE(sent_at,$2), ref=$3,
   chain_tx=$4, chain_status=$5, chain_reason=NULL, chain_checked_at=NULL,
   chain_pay_to=NULLIF($6,'')
-WHERE id=$1 AND (state='payable' OR (state='sent' AND COALESCE(chain_status,'')<>'verified'))`+orpClearedPayout+`
+WHERE id=$1 AND (state='payable' OR (state='sent' AND COALESCE(chain_status,'')<>'verified'))`+orpClearedPayout+orpUndisputedPayout+`
 RETURNING `+orpPayoutCols, id, now, ref, tx, status, payTo))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPPayout{}, false, nil
@@ -84,7 +84,7 @@ func (d *DB) setORPPayoutChain(ctx context.Context, id, chainTx, status, reason 
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET chain_status=$3, chain_reason=NULLIF($4,''), chain_checked_at=$5,
   state=CASE WHEN $3='verified' THEN 'paid' ELSE state END
-WHERE id=$1 AND chain_tx=$2 AND state='sent'`+orpClearedPayout+`
+WHERE id=$1 AND chain_tx=$2 AND state='sent'`+orpClearedPayout+orpUndisputedPayout+`
 RETURNING `+orpPayoutCols, id, chainTx, status, reason, now))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPPayout{}, false, nil

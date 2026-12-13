@@ -63,6 +63,7 @@ type ORPOffer struct {
 	Limit     int
 	CreatedAt time.Time
 	Listed    bool
+	Waiting   json.RawMessage
 }
 
 // ORPDeal is a test-pool deal. It is not a placement and it is not a payout.
@@ -112,6 +113,7 @@ type ORPSpace struct {
 	Party   string
 	Space   json.RawMessage
 	Listed  bool
+	Waiting json.RawMessage
 }
 
 // ORPSpaceRef names one space for a withdraw effect.
@@ -150,7 +152,10 @@ type ORPEffect struct {
 	ManyExpectHash string
 	ManyExpectAt   time.Time
 	// OfferUpdate refreshes a standing offer's terms and window.
-	OfferUpdate *ORPOffer
+	OfferUpdate      *ORPOffer
+	ListingDecision  *ORPListingDecision
+	ExpectEscalation string
+	DisputeCutoff    time.Time
 	// RevokeObligationID revokes one obligation on UpdateDealID.
 	// The locked row must still be active, ExpectUpdatedAt must still match,
 	// the obligation must still be pending or claimed, and Sender must be
@@ -302,8 +307,8 @@ func applyORPEffect(ctx context.Context, tx pgx.Tx, effect ORPEffect) error {
 	if effect.Offer != nil {
 		offer := effect.Offer
 		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, offer.ID, offer.OwnerID, offer.Party, offer.Terms, offer.TermsHash, offer.Limit, offer.CreatedAt, offer.Listed); err != nil {
+INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed, waiting)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, offer.ID, offer.OwnerID, offer.Party, offer.Terms, offer.TermsHash, offer.Limit, offer.CreatedAt, offer.Listed, nullJSON(offer.Waiting)); err != nil {
 			return err
 		}
 	}
@@ -349,10 +354,11 @@ UPDATE orp_deals SET
     bound = $11,
     parties = $12,
     updated_at = $13
-WHERE id = $1 AND terms_hash = $14 AND updated_at = $15`,
+WHERE id = $1 AND terms_hash = $14 AND updated_at = $15
+  AND ($16 = '' OR (state = 'awaiting' AND waiting->>'escalation' = $16))`,
 			deal.ID, deal.OffererOwner, deal.AcceptorOwner, deal.OffererParty, deal.AcceptorParty,
 			deal.Terms, deal.TermsHash, deal.State, nullJSON(deal.Waiting), JSONList(deal.Obligations), JSONList(deal.Bound),
-			nullJSON(deal.Parties), deal.UpdatedAt, effect.ManyExpectHash, effect.ManyExpectAt)
+			nullJSON(deal.Parties), deal.UpdatedAt, effect.ManyExpectHash, effect.ManyExpectAt, effect.ExpectEscalation)
 		if err != nil {
 			return err
 		}
@@ -380,6 +386,11 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 			return err
 		}
 	}
+	if effect.ListingDecision != nil {
+		if err := applyORPListingDecision(ctx, tx, *effect.ListingDecision); err != nil {
+			return err
+		}
+	}
 	if effect.UpdateState != "" {
 		if effect.UpdateDealID == "" || len(effect.UpdateFrom) == 0 {
 			return errors.New("orp state effect")
@@ -388,7 +399,9 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 UPDATE orp_deals SET state=$2, updated_at=$3,
   waiting = CASE WHEN $5 THEN NULL ELSE COALESCE($6, waiting) END,
   terms = COALESCE($7, terms), terms_hash = COALESCE($8, terms_hash)
-WHERE id=$1 AND state=ANY($4)`, effect.UpdateDealID, effect.UpdateState, effect.UpdatedAt, effect.UpdateFrom, effect.ClearWaiting, nullJSON(effect.UpdateWaiting), nullJSON(effect.UpdateTerms), nilOrString(effect.UpdateTermsHash))
+WHERE id=$1 AND state=ANY($4)
+  AND ($9 = '' OR waiting->>'escalation' = $9)
+  AND ($10::timestamptz IS NULL OR updated_at <= $10)`, effect.UpdateDealID, effect.UpdateState, effect.UpdatedAt, effect.UpdateFrom, effect.ClearWaiting, nullJSON(effect.UpdateWaiting), nullJSON(effect.UpdateTerms), nilOrString(effect.UpdateTermsHash), effect.ExpectEscalation, nilTime(effect.DisputeCutoff))
 		if err != nil {
 			return err
 		}
@@ -399,16 +412,16 @@ WHERE id=$1 AND state=ANY($4)`, effect.UpdateDealID, effect.UpdateState, effect.
 	if effect.Space != nil {
 		sp := effect.Space
 		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
-VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
+INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at, waiting)
+VALUES($1,$2::uuid,$3,$4,$5,NULL,$6,$7)
 ON CONFLICT (owner_id, id) DO UPDATE
-SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, sp.ID, sp.OwnerID, sp.Party, sp.Space, sp.Listed, effect.UpdatedAt); err != nil {
+SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6, waiting=$7, approval_denied=false`, sp.ID, sp.OwnerID, sp.Party, sp.Space, sp.Listed, effect.UpdatedAt, nullJSON(sp.Waiting)); err != nil {
 			return err
 		}
 	}
 	if effect.SpaceWithdraw != nil {
 		if _, err := tx.Exec(ctx, `
-UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
+UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3, waiting=NULL
 WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`, effect.SpaceWithdraw.OwnerID, effect.SpaceWithdraw.ID, effect.UpdatedAt); err != nil {
 			return err
 		}
@@ -701,7 +714,18 @@ func replayDisputeOpener(deal ORPDeal, messages []json.RawMessage) (opener strin
 	sawOpen := false
 	for _, raw := range messages {
 		id, action, from, ok := disputeFact(raw)
-		if !ok || !partyOnORPDeal(deal, from) {
+		if !ok {
+			return "", false, true
+		}
+		host, opaque, hostOK := orp.SplitParty(from)
+		if action == "resolve" && hostOK && opaque == "host" &&
+			(orp.HostParty(host) == from) {
+			// The host writes this fact only in the transaction that ends a
+			// dispute. No bearer can store an incoming resolve in the inbox.
+			seen, order, sawOpen = map[string]fact{}, nil, false
+			continue
+		}
+		if !partyOnORPDeal(deal, from) {
 			return "", false, true
 		}
 		if action == "respond" {
@@ -1341,6 +1365,7 @@ LIMIT $1`
 		query = `
 SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
 FROM orp_offers
+WHERE NOT approval_denied
 ORDER BY listed DESC, created_at DESC
 LIMIT $1`
 	}
@@ -1409,7 +1434,11 @@ SELECT EXISTS(
 // obligations, when set, replaces the obligation rows in the same transaction —
 // a held share claim or obligation revoke lands on approval.
 // changed is false when the row is no longer awaiting.
-func (d *DB) ActivateORPDeal(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage) (bool, error) {
+func (d *DB) ActivateORPDeal(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage, expected ...json.RawMessage) (bool, error) {
+	var expectedWaiting json.RawMessage
+	if len(expected) > 0 {
+		expectedWaiting = expected[0]
+	}
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
@@ -1418,7 +1447,7 @@ func (d *DB) ActivateORPDeal(ctx context.Context, id, state string, bound, oblig
 	tag, err := tx.Exec(ctx, `
 UPDATE orp_deals
 SET state=$2, waiting=NULL, bound=$3, updated_at=$4, obligations=COALESCE($5, obligations), tracking=COALESCE($6, tracking)
-WHERE id=$1 AND state='awaiting'`, id, state, JSONList(bound), updated, nullJSON(obligations), nullJSON(tracking))
+WHERE id=$1 AND state='awaiting' AND (NOT $8 OR waiting IS NOT DISTINCT FROM $7::jsonb)`, id, state, JSONList(bound), updated, nullJSON(obligations), nullJSON(tracking), nullJSON(expectedWaiting), len(expected) > 0)
 	if err != nil {
 		return false, err
 	}
@@ -1460,42 +1489,33 @@ VALUES('placement_publish', $1::uuid, 'approved', $2::jsonb, '{"kind":"deal_appr
 
 // GetORPDeal reads one deal.
 func (d *DB) GetORPDeal(ctx context.Context, id string) (ORPDeal, bool, error) {
-	var deal ORPDeal
-	var offerID, offererOwner *string
-	err := d.Pool.QueryRow(ctx, `
-SELECT id, offer_id, offerer_owner::text, acceptor_owner::text, offerer_party, acceptor_party,
-       terms, terms_hash, state, waiting, obligations, bound, parties, tracking, updated_at, created_at
-FROM orp_deals WHERE id=$1`, id).Scan(
-		&deal.ID, &offerID, &offererOwner, &deal.AcceptorOwner, &deal.OffererParty, &deal.AcceptorParty,
-		&deal.Terms, &deal.TermsHash, &deal.State, &deal.Waiting, &deal.Obligations, &deal.Bound, &deal.Parties, &deal.Tracking, &deal.UpdatedAt, &deal.CreatedAt,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ORPDeal{}, false, nil
-	}
-	if err != nil {
-		return ORPDeal{}, false, err
-	}
-	if offerID != nil {
-		deal.OfferID = *offerID
-	}
-	if offererOwner != nil {
-		deal.OffererOwner = *offererOwner
-	}
-	return deal, true, nil
+	return findORPDeal(d.Pool.QueryRow(ctx, "SELECT "+orpDealSelect+" FROM orp_deals WHERE id=$1", id))
 }
 
 // GetORPDealByEscalation reads the deal waiting on this escalation id.
 func (d *DB) GetORPDealByEscalation(ctx context.Context, escalation string) (ORPDeal, bool, error) {
-	var id string
-	err := d.Pool.QueryRow(ctx, `
-SELECT id FROM orp_deals WHERE waiting->>'escalation'=$1`, escalation).Scan(&id)
+	return findORPDeal(d.Pool.QueryRow(ctx, "SELECT "+orpDealSelect+" FROM orp_deals WHERE waiting->>'escalation'=$1", escalation))
+}
+
+func findORPDeal(row pgx.Row) (ORPDeal, bool, error) {
+	deal, err := scanORPDealRow(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPDeal{}, false, nil
 	}
+	return deal, err == nil, err
+}
+
+func (d *DB) ExpiredORPDisputes(ctx context.Context, ownerID string, cutoff time.Time) ([]string, error) {
+	rows, err := d.Pool.Query(ctx, `
+SELECT id FROM orp_deals
+WHERE state='disputed' AND updated_at <= $2
+  AND (offerer_owner=$1::uuid OR acceptor_owner=$1::uuid OR
+       (parties->'seats') @> jsonb_build_array(jsonb_build_object('owner', $1::text)))
+ORDER BY updated_at, id LIMIT 100`, ownerID, cutoff)
 	if err != nil {
-		return ORPDeal{}, false, err
+		return nil, err
 	}
-	return d.GetORPDeal(ctx, id)
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // OwnerExists reports whether an agent account id is on this host.
@@ -1656,7 +1676,7 @@ WHERE listed AND withdrawn_at IS NULL ORDER BY updated_at DESC LIMIT $1`
 	if includePending {
 		query = `
 SELECT id, owner_id::text, party, space, listed FROM orp_spaces
-WHERE withdrawn_at IS NULL ORDER BY listed DESC, updated_at DESC LIMIT $1`
+WHERE withdrawn_at IS NULL AND NOT approval_denied ORDER BY listed DESC, updated_at DESC LIMIT $1`
 	}
 	rows, err := d.Pool.Query(ctx, query, limit)
 	if err != nil {
@@ -1710,7 +1730,7 @@ WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY updated_at DESC`, owne
 // ListORPSpaceOwner marks one space listed after the owner's ask-step approval.
 func (d *DB) ListORPSpaceOwner(ctx context.Context, ownerID, id string) (bool, error) {
 	tag, err := d.Pool.Exec(ctx, `
-UPDATE orp_spaces SET listed=true, updated_at=NOW()
+UPDATE orp_spaces SET listed=true, updated_at=NOW(), waiting=NULL, approval_denied=false
 WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`, ownerID, id)
 	return tag.RowsAffected() == 1, err
 }
@@ -1746,7 +1766,7 @@ FROM orp_offers WHERE owner_id=$1::uuid ORDER BY created_at DESC`, ownerID)
 // ListORPOfferOwner marks one standing offer listed after the owner's
 // ask-step approval.
 func (d *DB) ListORPOfferOwner(ctx context.Context, ownerID, id string) (bool, error) {
-	tag, err := d.Pool.Exec(ctx, `UPDATE orp_offers SET listed=true WHERE owner_id=$1::uuid AND id=$2`, ownerID, id)
+	tag, err := d.Pool.Exec(ctx, `UPDATE orp_offers SET listed=true, waiting=NULL, approval_denied=false WHERE owner_id=$1::uuid AND id=$2`, ownerID, id)
 	return tag.RowsAffected() == 1, err
 }
 

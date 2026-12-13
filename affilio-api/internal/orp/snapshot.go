@@ -31,6 +31,10 @@ func ApproveURL(origin, escalation string) string {
 	return strings.TrimRight(origin, "/") + "/orp/approve/" + escalation
 }
 
+func OwnerApproveURL(origin, escalation string) string {
+	return strings.TrimRight(origin, "/") + "/owner/approve/" + escalation
+}
+
 // OwnerFromParty returns the agent-account id carried in a member party id.
 func OwnerFromParty(dns, party string) (string, bool) {
 	host, id, ok := SplitParty(party)
@@ -107,7 +111,9 @@ func WaitingView(waiting map[string]any, viewer string) map[string]any {
 	if viewer == party {
 		out := map[string]any{}
 		for key, value := range waiting {
-			out[key] = value
+			if key != "prior_state" {
+				out[key] = value
+			}
 		}
 		return out
 	}

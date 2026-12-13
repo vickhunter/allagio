@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"net/url"
 	"sort"
 	"time"
 
@@ -14,20 +13,21 @@ import (
 // ownerDeal is the workspace view of one ORP deal. It carries no terms body:
 // the approval page shows terms before an owner decides.
 type ownerDeal struct {
-	ID           string           `json:"id"`
-	State        string           `json:"state"`
-	Role         string           `json:"role"`
-	Title        string           `json:"title"`
-	Kind         string           `json:"kind"`
-	Disclosure   string           `json:"disclosure,omitempty"`
-	Counterparty string           `json:"counterparty,omitempty"`
-	Parties      []ownerDealParty `json:"parties,omitempty"`
-	Terms        map[string]any   `json:"terms,omitempty"`
-	WaitingOnYou bool             `json:"waiting_on_you"`
-	WaitingStep  string           `json:"waiting_step,omitempty"`
-	ApproveURL   string           `json:"approve_url,omitempty"`
-	UpdatedAt    time.Time        `json:"updated_at"`
-	CreatedAt    time.Time        `json:"created_at"`
+	ID               string           `json:"id"`
+	State            string           `json:"state"`
+	Role             string           `json:"role"`
+	Title            string           `json:"title"`
+	Kind             string           `json:"kind"`
+	Disclosure       string           `json:"disclosure,omitempty"`
+	Counterparty     string           `json:"counterparty,omitempty"`
+	Parties          []ownerDealParty `json:"parties,omitempty"`
+	Terms            map[string]any   `json:"terms,omitempty"`
+	WaitingOnYou     bool             `json:"waiting_on_you"`
+	WaitingStep      string           `json:"waiting_step,omitempty"`
+	ApproveURL       string           `json:"approve_url,omitempty"`
+	OwnerApprovalURL string           `json:"owner_approval_url,omitempty"`
+	UpdatedAt        time.Time        `json:"updated_at"`
+	CreatedAt        time.Time        `json:"created_at"`
 }
 
 type ownerDealParty struct {
@@ -46,13 +46,10 @@ func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 		c.Status(500)
 		return
 	}
-	dns := ""
-	if base, err := url.Parse(h.BaseURL); err == nil {
-		dns = base.Host
-	}
+	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
 	out := make([]ownerDeal, 0, len(deals))
 	for _, deal := range deals {
-		out = append(out, ownerDealView(deal, o.ID, dns))
+		out = append(out, ownerDealView(deal, o.ID, dns, origin))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].WaitingOnYou && !out[j].WaitingOnYou
@@ -74,10 +71,7 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		c.JSON(404, gin.H{"reason": "not_found"})
 		return
 	}
-	dns := ""
-	if base, err := url.Parse(h.BaseURL); err == nil {
-		dns = base.Host
-	}
+	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
 	messages, err := h.DB.ListORPDealEvents(c.Request.Context(), o.ID, deal.ID, 200)
 	if err != nil {
 		c.Status(500)
@@ -95,13 +89,16 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 			"ts":   doc["ts"],
 		}
 		if body, ok := doc["body"].(map[string]any); ok {
+			if link := addOwnerApprovalURL(doc, origin); link != "" {
+				event["owner_approval_url"] = link
+			}
 			if state, _ := body["state"].(string); state != "" {
 				event["state"] = state
 			}
 		}
 		events = append(events, event)
 	}
-	view := ownerDealView(deal, o.ID, dns)
+	view := ownerDealView(deal, o.ID, dns, origin)
 	if terms, err := decodeObject(deal.Terms); err == nil {
 		view.Terms = terms
 	}
@@ -127,7 +124,7 @@ func dealHasOwner(deal database.ORPDeal, ownerID string) bool {
 	return deal.OffererOwner == ownerID || deal.AcceptorOwner == ownerID
 }
 
-func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
+func ownerDealView(deal database.ORPDeal, ownerID, dns string, origin ...string) ownerDeal {
 	view := ownerDeal{ID: deal.ID, State: deal.State, UpdatedAt: deal.UpdatedAt, CreatedAt: deal.CreatedAt}
 	if terms, err := decodeObject(deal.Terms); err == nil && terms != nil {
 		view.Title = orp.TermsTitle(terms)
@@ -171,7 +168,10 @@ func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
 			view.WaitingOnYou = true
 			view.WaitingStep = step
 			if escalation, _ := waiting["escalation"].(string); escalation != "" {
-				view.ApproveURL = "/orp/approve/" + escalation
+				view.ApproveURL = orp.ApproveURL("", escalation)
+				if len(origin) > 0 {
+					view.OwnerApprovalURL = orp.OwnerApproveURL(origin[0], escalation)
+				}
 			}
 		}
 	}

@@ -74,12 +74,16 @@ ref, chain_tx, chain_status, chain_reason, chain_checked_at, chain_pay_to`
 
 const orpClearedPayout = ` AND orp_payout_identity_cleared(payer_owner, payee_owner, identity_review, identity_reviewed_at)`
 
+const orpUndisputedPayout = ` AND EXISTS (
+    SELECT 1 FROM orp_deals WHERE id=orp_payouts.deal_id AND state<>'disputed' FOR SHARE
+)`
+
 // AdvanceORPHolds moves held payouts whose hold has passed to payable and
 // returns them so the caller can apply the payer's settle step and notify.
 func (d *DB) AdvanceORPHolds(ctx context.Context, now time.Time) ([]ORPPayout, error) {
 	rows, err := d.Pool.Query(ctx, `
 UPDATE orp_payouts SET state='payable'
-WHERE state='held' AND hold_until <= $1`+orpClearedPayout+`
+WHERE state='held' AND hold_until <= $1`+orpClearedPayout+orpUndisputedPayout+`
 RETURNING `+orpPayoutCols, now)
 	if err != nil {
 		return nil, err
@@ -193,7 +197,7 @@ func (d *DB) GetORPPayout(ctx context.Context, id string) (ORPPayout, bool, erro
 func (d *DB) SettleORPPayout(ctx context.Context, id string, now time.Time) (ORPPayout, bool, error) {
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET state='sent', sent_at=$2
-WHERE id=$1 AND state='payable'`+orpClearedPayout+`
+WHERE id=$1 AND state='payable'`+orpClearedPayout+orpUndisputedPayout+`
 RETURNING `+orpPayoutCols, id, now))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPPayout{}, false, nil
@@ -210,7 +214,7 @@ func (d *DB) AnswerORPPayout(ctx context.Context, id, answer string, now time.Ti
 	}
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET state=$2, answered_at=$3, answer=$4
-WHERE id=$1 AND state='sent'`+orpClearedPayout+`
+WHERE id=$1 AND state='sent'`+orpClearedPayout+orpUndisputedPayout+`
 RETURNING `+orpPayoutCols, id, next, now, answer))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPPayout{}, false, nil

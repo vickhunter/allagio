@@ -31,8 +31,7 @@ func AccessLogFormatter(p gin.LogFormatterParams) string {
 	logged := path
 	scrub := isGoLinkPath(path)
 	if redacted, ok := approvalLogPath(path); ok {
-		logged = redacted
-		scrub = true
+		return ScrubLoggedIPs(fmt.Sprintf("%s %d %s %s %s\n", p.TimeStamp.Format(time.RFC3339), p.StatusCode, method, redacted, p.Latency))
 	}
 	line := fmt.Sprintf("%s %d %s %s %s\n", p.TimeStamp.Format(time.RFC3339), p.StatusCode, method, logged, p.Latency)
 	if !scrub {
@@ -48,18 +47,15 @@ func isGoLinkPath(path string) bool {
 	return strings.Contains(path, "/v1/go/") || strings.HasSuffix(path, "/v1/go")
 }
 
-// approvalLogPath redacts the escalation id on /orp/approve/<id>. The id is a
+// approvalLogPath redacts the escalation id on approval routes. The id is a
 // capability. Those lines are scrubbed the same way as go-link lines.
 func approvalLogPath(path string) (string, bool) {
-	const marker = "/orp/approve/"
-	i := strings.Index(path, marker)
-	if i < 0 {
-		return path, false
+	for _, prefix := range []string{"/orp/approve/", "/owner/approve/"} {
+		if i := strings.Index(path, prefix); i >= 0 && len(path) > i+len(prefix) {
+			return path[:i+len(prefix)] + "[redacted]", true
+		}
 	}
-	if path[i+len(marker):] == "" {
-		return path, false
-	}
-	return path[:i+len(marker)] + "[redacted]", true
+	return path, false
 }
 
 // ScrubLoggedIPs replaces raw IP addresses in a log line.
