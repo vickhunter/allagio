@@ -12,7 +12,7 @@ function CopyBlock({ children }: { children: string }) {
     })
   }
   return (
-    <div className="group/code relative mt-3">
+    <div className="group/code relative mt-3 ref-code">
       <pre className={codeBlock}><code>{children}</code></pre>
       <button
         type="button"
@@ -141,7 +141,7 @@ const statusRows = [
 export function App() {
   const source = useSource()
   const table = (heads: string[], rows: string[][]) => (
-    <div className="mt-4 overflow-x-auto">
+    <div className="ref-table mt-4 overflow-x-auto">
       <table className={tableClass}>
         <thead><tr>{heads.map((h) => <th key={h} className={thClass}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>{r.map((cell, j) => <td key={j} className={j === 0 ? monoTd : tdClass}>{cell}</td>)}</tr>)}</tbody>
@@ -150,6 +150,14 @@ export function App() {
   )
   return (
     <Page page="reference">
+      <style>{`
+        .ref-grid, .ref-grid > *, .ref-code { min-width: 0; max-width: 100%; }
+        .ref-code pre, .ref-grid pre { max-width: 100%; overflow-x: auto; }
+        .ref-table { min-width: 0; max-width: 100%; overflow-x: auto; }
+        .ref-table table { width: max-content; min-width: 100%; }
+        .ref-table th, .ref-table td { overflow-wrap: normal; word-break: normal; }
+        .ref-table th { white-space: nowrap; }
+      `}</style>
       <section aria-labelledby="ref-h" className="mx-auto max-w-6xl px-5 pb-4 pt-10 md:pt-16">
         <p className="eyebrow">Reference</p>
         <h1 id="ref-h" className="h-display mt-4 max-w-3xl text-[42px] sm:text-6xl">Every endpoint, every tool — copy-paste ready.</h1>
@@ -169,7 +177,7 @@ export function App() {
 
         <section aria-labelledby="ex-h" className="scroll-mt-32 border-t border-line py-10">
           <h2 id="ex-h" className="h-display text-2xl sm:text-3xl">Request / response</h2>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="ref-grid mt-6 grid gap-6 lg:grid-cols-2">
             {examples.map((e) => (
               <div key={e.title}>
                 <h3 className="font-semibold text-t1">{e.title}</h3>

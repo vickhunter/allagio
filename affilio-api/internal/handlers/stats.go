@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"affilio-api/internal/database"
@@ -141,26 +143,51 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	}
 	out := make([]gin.H, 0, len(offers))
 	for _, offer := range offers {
-		item := gin.H{
-			"offer_id":             offer.OfferID,
-			"product_name":         offer.ProductName,
-			"product_tagline":      offer.ProductTagline,
-			"website_url":          offer.WebsiteURL,
-			"primary_category":     offer.PrimaryCategory,
-			"keywords":             offer.Keywords,
-			"tags":                 offer.Tags,
-			"commission_type":      offer.CommissionType,
-			"commission_value":     offer.CommissionValue,
-			"commission_currency":  offer.CommissionCurrency,
-			"cookie_duration_days": offer.CookieDurationDays,
-			"refund_window_days":   offer.RefundWindowDays,
-			"terms":                offer.Terms,
-		}
-		for k, v := range listingFields(offer) {
-			item[k] = v
-		}
-		out = append(out, item)
+		out = append(out, publicOfferJSON(offer))
 	}
 	c.Header("Cache-Control", "public, max-age=60")
 	c.JSON(200, gin.H{"offers": out, "next_cursor": next})
+}
+
+func publicOfferJSON(offer database.MarketplaceOffer) gin.H {
+	item := gin.H{
+		"offer_id":             offer.OfferID,
+		"product_name":         offer.ProductName,
+		"product_tagline":      offer.ProductTagline,
+		"website_url":          offer.WebsiteURL,
+		"primary_category":     offer.PrimaryCategory,
+		"keywords":             offer.Keywords,
+		"tags":                 offer.Tags,
+		"commission_type":      offer.CommissionType,
+		"commission_value":     offer.CommissionValue,
+		"commission_currency":  offer.CommissionCurrency,
+		"cookie_duration_days": offer.CookieDurationDays,
+		"refund_window_days":   offer.RefundWindowDays,
+		"terms":                offer.Terms,
+		"maker_name":           offer.MakerName,
+	}
+	for k, v := range listingFields(offer) {
+		item[k] = v
+	}
+	return item
+}
+
+// PublicOffer is GET /v1/offers/:id — one listed offer for the offer page.
+func (h *AgentEntry) PublicOffer(c *gin.Context) {
+	id := strings.TrimSpace(c.Param("id"))
+	if !validOfferID(id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "That offer is not listed."})
+		return
+	}
+	offer, err := h.DB.GetPublicOffer(c.Request.Context(), id)
+	if errors.Is(err, database.ErrOfferNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "That offer is not listed."})
+		return
+	}
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=60")
+	c.JSON(http.StatusOK, gin.H{"offer": publicOfferJSON(offer)})
 }

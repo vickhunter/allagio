@@ -109,6 +109,7 @@ func (h *AgentEntry) Mount(r gin.IRouter) {
 	r.GET("/v1/stats", h.PublicStats)
 	r.GET("/v1/deals/recent", h.PublicDeals)
 	r.GET("/v1/offers", h.PublicOffers)
+	r.GET("/v1/offers/:id", h.PublicOffer)
 	r.GET("/v1/step-modes", h.GetStepModes)
 	r.PUT("/v1/step-modes", h.PutStepModes)
 	r.GET("/v1/step-approvals/:id", h.GetStepApproval)
