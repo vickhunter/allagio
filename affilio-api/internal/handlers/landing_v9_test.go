@@ -430,6 +430,11 @@ func TestLandingEventTrustedPlatformHeaderIsTheClient(t *testing.T) {
 	if first.Code != http.StatusNoContent || sameClient.Code != http.StatusTooManyRequests || other.Code != http.StatusNoContent {
 		t.Fatalf("platform header: %d, %d, %d", first.Code, sameClient.Code, other.Code)
 	}
+	missing := postLandingEventFrom(t, r, body, "", nil, "", proxy, "198.51.100.20", "")
+	invalid := postLandingEventPlatform(t, r, body, proxy, "198.51.100.21", "not-an-ip")
+	if missing.Code != http.StatusNoContent || invalid.Code != http.StatusTooManyRequests {
+		t.Fatalf("socket fallback with missing/invalid platform header: %d, %d", missing.Code, invalid.Code)
+	}
 }
 
 func postLandingEventPlatform(t *testing.T, r http.Handler, raw, remote, forwardedFor, platformIP string) *httptest.ResponseRecorder {

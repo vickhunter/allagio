@@ -7,7 +7,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"affilio-api/internal/chainpay"
 )
+
+func (c Config) PayoutPolicy() chainpay.PayoutPolicy {
+	return chainpay.NewPayoutPolicy(c.LivePayouts, c.TrustedProxies)
+}
 
 type Config struct {
 	Port             string
@@ -28,6 +34,7 @@ type Config struct {
 	ClaudeAPIVersion string
 	AllowedOrigins   string
 	TrustedProxies   string
+	LivePayouts      bool
 	// Render is true when RENDER=true, which Render sets on its services.
 	Render bool
 	// Railway is detected by the presence of a Railway service variable.
@@ -132,6 +139,7 @@ func Load() Config {
 		ClaudeAPIVersion:       getEnvValue("CLAUDE_API_VERSION", ""),
 		AllowedOrigins:         getEnvValue("ALLOWED_ORIGINS", "*"),
 		TrustedProxies:         os.Getenv("TRUSTED_PROXIES"),
+		LivePayouts:            os.Getenv("ALLAGIO_LIVE_PAYOUTS") == "1",
 		Render:                 strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true"),
 		Railway:                os.Getenv("RAILWAY_ENVIRONMENT") != "" || os.Getenv("RAILWAY_PROJECT_ID") != "",
 		TrustedPlatform:        strings.TrimSpace(os.Getenv("TRUSTED_PLATFORM")),

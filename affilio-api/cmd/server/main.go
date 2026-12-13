@@ -101,6 +101,7 @@ func runOutcomes(cfg config.Config) {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	defer db.Close()
+	db.PayoutPolicy = cfg.PayoutPolicy()
 	stats, err := handlers.SweepORPOutcomes(ctx, db, cfg.PublicBaseURL, time.Now())
 	if err != nil {
 		log.Fatalf("outcome sweep: %v", err)
@@ -117,8 +118,9 @@ func runOutcomes(cfg config.Config) {
 // A network set to off is not read.
 func chainVerifier(cfg config.Config) *chainpay.Verifier {
 	rpc := map[string]string{}
-	for network, url := range map[string]string{"eip155:8453": cfg.ChainRPCBase, "eip155:84532": cfg.ChainRPCBaseSepolia} {
-		if url != "" && url != "off" {
+	policy := cfg.PayoutPolicy()
+	for network, url := range map[string]string{chainpay.BaseMainnet: cfg.ChainRPCBase, "eip155:84532": cfg.ChainRPCBaseSepolia} {
+		if policy.Check("", network) == nil && url != "" && url != "off" {
 			rpc[network] = url
 		}
 	}
@@ -127,6 +129,10 @@ func chainVerifier(cfg config.Config) *chainpay.Verifier {
 
 func main() {
 	cfg := config.Load()
+	payoutPolicy := cfg.PayoutPolicy()
+	if err := payoutPolicy.Validate(); err != nil {
+		log.Fatalf("refusing to start: %v", err)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "outcomes" {
 		runOutcomes(cfg)
 		return
@@ -150,6 +156,7 @@ func main() {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	defer db.Close()
+	db.PayoutPolicy = payoutPolicy
 	if cfg.AutoMigrate {
 		// 038 reads stored faces as UTC. Do not SET the session to UTC here.
 		if err := migrations.RequireUTCSession(ctx, db.Pool); err != nil {
@@ -290,7 +297,7 @@ func main() {
 		cfg.PublicBaseURL = strings.TrimRight(cfg.PublicBaseURL, "/")
 		redirects.HomeURL = cfg.PublicBaseURL + "/"
 		assessments.Engine.PublicBaseURL = cfg.PublicBaseURL
-		hosted = &handlers.HostedHandler{DB: db, BaseURL: cfg.PublicBaseURL, LoopbackURL: "http://127.0.0.1:" + cfg.Port, Limiter: handlers.NewIPRateLimiter(240, time.Minute), Payments: &handlers.MerchantConnectionsHandler{DB: db, Cipher: connectionCipher, Verifier: &services.StripeAPI{}, BaseURL: cfg.PublicBaseURL}, AssetsPath: cfg.UIAssetsPath, DownloadsPath: cfg.DownloadsPath, OperatorID: cfg.OperatorOwnerID, Assessments: assessments, ClaimsCheck: cfg.ClaimsCheck, PendingDiscovery: cfg.PendingDiscovery, PendingDiscoverySet: true, TrustedProxies: cfg.TrustedProxies, Render: cfg.Render, TrustedPlatform: cfg.TrustedPlatform, Chain: chainVerifier(cfg)}
+		hosted = &handlers.HostedHandler{DB: db, BaseURL: cfg.PublicBaseURL, LoopbackURL: "http://127.0.0.1:" + cfg.Port, Limiter: handlers.NewIPRateLimiter(240, time.Minute), Payments: &handlers.MerchantConnectionsHandler{DB: db, Cipher: connectionCipher, Verifier: &services.StripeAPI{}, BaseURL: cfg.PublicBaseURL}, AssetsPath: cfg.UIAssetsPath, DownloadsPath: cfg.DownloadsPath, OperatorID: cfg.OperatorOwnerID, Assessments: assessments, ClaimsCheck: cfg.ClaimsCheck, PendingDiscovery: cfg.PendingDiscovery, PendingDiscoverySet: true, TrustedProxies: cfg.TrustedProxies, Render: cfg.Render, Railway: cfg.Railway, TrustedPlatform: cfg.TrustedPlatform, Chain: chainVerifier(cfg)}
 		if err = hosted.LoadWorkspace(); err != nil {
 			log.Fatalf("workspace assets failed: %v", err)
 		}

@@ -33,12 +33,18 @@ func payToFor(ctx context.Context, db *database.DB, p database.ORPPayout) ([]any
 	if !chainpay.IsChainRail(p.Rail) || (p.State != "payable" && p.State != "sent") || p.ChainStatus == "verified" {
 		return []any{}, nil
 	}
+	if db.PayoutPolicy.Check(p.Rail, chainpay.RefNetwork(p.ChainTx)) != nil {
+		return []any{}, nil
+	}
 	wallets, err := db.ORPPayoutWallets(ctx, p.PayeeOwner)
 	if err != nil {
 		return nil, err
 	}
 	out := []any{}
 	for _, network := range chainpay.RailNetworks(p.Rail) {
+		if db.PayoutPolicy.Check(p.Rail, network) != nil {
+			continue
+		}
 		address := wallets[network]
 		units, ok := chainpay.Units(network, p.AmountMinor, p.Currency)
 		if address == "" || !ok {
@@ -110,6 +116,9 @@ func checkChainPayout(ctx context.Context, db *database.DB, verifier *chainpay.V
 		return p
 	}
 	network, tx := p.ChainTx[:cut], p.ChainTx[cut+1:]
+	if db.PayoutPolicy.Check(p.Rail, network) != nil {
+		return p
+	}
 	payTo := p.ChainPayTo
 	if payTo == "" {
 		wallets, err := db.ORPPayoutWallets(ctx, p.PayeeOwner)
@@ -141,6 +150,26 @@ func checkChainPayout(ctx context.Context, db *database.DB, verifier *chainpay.V
 		insertPayoutRecords(ctx, db, dns, updated, now)
 	}
 	return updated
+}
+
+func payoutPolicyProblem(db *database.DB, p database.ORPPayout, ref string) orp.Problem {
+	err := db.PayoutPolicy.Check(p.Rail, chainpay.RefNetwork(p.ChainTx))
+	if err == nil && ref != "" {
+		network, _, _ := chainpay.ParseRef(p.Rail, ref)
+		err = db.PayoutPolicy.Check(p.Rail, network)
+	}
+	return payoutPolicyError(err)
+}
+
+func payoutPolicyError(err error) orp.Problem {
+	switch {
+	case errors.Is(err, chainpay.ErrPayoutsNeedTrustedProxies):
+		return orp.Problem{Status: http.StatusServiceUnavailable, Code: "dev.allagio.payouts-need-trusted-proxies", Message: err.Error()}
+	case errors.Is(err, chainpay.ErrLivePayoutsDisabled):
+		return orp.Problem{Status: http.StatusServiceUnavailable, Code: "dev.allagio.live-payouts-disabled", Message: err.Error()}
+	default:
+		return orp.Problem{}
+	}
 }
 
 // SweepORPChainPayouts re-reads every sent chain payout still waiting on the
@@ -232,6 +261,10 @@ func (h *ORPHost) Payout(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such payout for this sender."}, false)
 		return
 	}
+	if problem := payoutPolicyProblem(h.Entry.DB, p, ""); problem.Code != "" {
+		h.writeProblem(c, dns, "", "", problem, false)
+		return
+	}
 	now := h.now()
 	p = checkChainPayout(ctx, h.Entry.DB, h.Chain, dns, p, now)
 	doc, err := payoutDoc(ctx, h.Entry.DB, dns, grant.OwnerID, p, now)
@@ -298,6 +331,10 @@ func (h *ORPHost) PayoutSent(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the payer reports a payout sent."}, false)
 		return
 	}
+	if problem := payoutPolicyProblem(h.Entry.DB, p, ref); problem.Code != "" {
+		h.writeProblem(c, dns, "", "", problem, false)
+		return
+	}
 	mode, err := h.modeFor(c, p.PayerOwner, database.StepPayout)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), false)
@@ -322,6 +359,10 @@ func (h *ORPHost) PayoutSent(c *gin.Context) {
 	}
 	now := h.now()
 	sent, ok, err := h.Entry.DB.RecordORPPayoutRef(ctx, p.ID, ref, chainTx, payTo, now)
+	if problem := payoutPolicyError(err); problem.Code != "" {
+		h.writeProblem(c, dns, "", "", problem, false)
+		return
+	}
 	if errors.Is(err, database.ErrORPRefUsed) {
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This transaction already settles another payout."}, false)
 		return

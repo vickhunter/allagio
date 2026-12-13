@@ -49,7 +49,8 @@ type HostedHandler struct {
 	TrustedProxies string
 	// Render is RENDER=true. The landing event limit then uses the client
 	// address Render appended, not the socket address of Render's proxy.
-	Render bool
+	Render  bool
+	Railway bool
 	// TrustedPlatform is a dedicated client-IP header name. When set, that
 	// header is the event-limit key and Gin's TrustedPlatform.
 	TrustedPlatform string

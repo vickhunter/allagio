@@ -5,11 +5,14 @@ import (
 	"net"
 	"time"
 
+	"affilio-api/internal/chainpay"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type DB struct {
-	Pool *pgxpool.Pool
+	Pool         *pgxpool.Pool
+	PayoutPolicy chainpay.PayoutPolicy
 	// Now, when set, replaces the process wall clock for instants this
 	// process writes. Production leaves it nil.
 	Now func() time.Time
