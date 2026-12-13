@@ -3,6 +3,8 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -13,6 +15,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+func listTestOffer(c *gin.Context, db *database.DB, id string) {
+	if err := db.ListTestOffer(c.Request.Context(), id); err != nil {
+		if errors.Is(err, database.ErrTestOfferMode) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"id": id, "offer_id": id, "status": "listed", "program_id": nil, "test": true, "badge": "TEST"})
+}
 
 const (
 	listingMinRelevance = 25

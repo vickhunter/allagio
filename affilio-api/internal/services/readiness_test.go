@@ -515,8 +515,12 @@ func TestReadinessCheckoutDoesNotRequireAKnownProvider(t *testing.T) {
 }
 
 func TestReadinessReportsKnownProviderWithoutLockIn(t *testing.T) {
-	site := agnosticSite(t)
-	result := testEngine().Assess(context.Background(), ReadinessProduct{
+	static := agnosticSite(t)
+	site := httptest.NewTLSServer(static.Config.Handler)
+	defer site.Close()
+	engine := testEngine()
+	engine.Client = site.Client()
+	result := engine.Assess(context.Background(), ReadinessProduct{
 		Name:        "Northstar",
 		WebsiteURL:  site.URL,
 		PricingURL:  site.URL + "/pricing",

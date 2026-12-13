@@ -72,6 +72,7 @@ const placementTermsSQL = `jsonb_build_object('product_id',o.product_id,'commiss
 const placementEligibleSQL = `FROM offers o JOIN products p ON p.id=o.product_id
  LEFT JOIN product_connections pc ON pc.product_id=o.product_id AND pc.enabled AND pc.currency=o.commission_currency
  WHERE o.status='listed' AND o.commission_type IN ('percentage','flat')
+ AND p.name !~ '` + testTitlePattern + `'
  AND (COALESCE(NULLIF(p.payment_provider, ''), 'none') = 'none' OR (p.payment_provider='stripe' AND pc.product_id IS NOT NULL))`
 
 func scanPlacement(row interface{ Scan(...interface{}) error }) (*Placement, error) {

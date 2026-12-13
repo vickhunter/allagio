@@ -59,7 +59,7 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 	if code != "" {
 		after = nil
 	}
-	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), 51, q, trust, category, after)
+	offers, err := h.DB.WithoutTestOffers().SearchPublicOffers(c.Request.Context(), 51, q, trust, category, after)
 	if err != nil {
 		return "", http.StatusOK
 	}
@@ -89,7 +89,7 @@ func (h *HostedHandler) marketOfferBlock(c *gin.Context, id string) (string, int
 	if !validOfferID(id) {
 		return marketMissingHTML(), http.StatusNotFound
 	}
-	offer, err := h.DB.GetPublicOffer(c.Request.Context(), id)
+	offer, err := h.DB.WithoutTestOffers().GetPublicOffer(c.Request.Context(), id)
 	if errors.Is(err, database.ErrOfferNotFound) {
 		return marketMissingHTML(), http.StatusNotFound
 	}

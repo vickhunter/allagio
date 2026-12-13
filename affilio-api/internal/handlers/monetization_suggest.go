@@ -303,14 +303,18 @@ func (h *ORPHost) monetizationOffers(c *gin.Context, picked []monetizationPick, 
 			continue
 		}
 		link := base + "/v1/m/" + code
-		offers = append(offers, gin.H{
+		item := gin.H{
 			"offer_id":            one.Candidate.ID,
 			"title":               one.Candidate.Name,
 			"why_match":           one.Why,
 			"tracked_link":        link,
 			"disclosure_line":     monetizationDisclosure,
 			"needs_human_confirm": confirm,
-		})
+		}
+		if one.Candidate.Test {
+			item["test"], item["badge"] = true, "TEST"
+		}
+		offers = append(offers, item)
 		links = append(links, database.MonetizationLink{
 			Code:        code,
 			OfferID:     one.Candidate.ID,

@@ -66,6 +66,7 @@ JOIN products p ON p.id = o.product_id
 LEFT JOIN makers m ON m.id = p.maker_id
 LEFT JOIN campaigns c ON c.offer_id = o.id AND c.site_id = $1
 WHERE o.status='listed'
+  AND ($5 OR p.name !~ $6)
   AND ($2 = '' OR o.listing_trust = $2)
   AND ($4 = '' OR o.category = $4)
   AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
@@ -79,7 +80,7 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
          COALESCE(o.category, ''),
          CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END,
          o.last_checked DESC NULLS LAST,
-         o.created_at DESC`, siteID, trust, likePattern(query), category)
+         o.created_at DESC`, siteID, trust, likePattern(query), category, d.TestOffers, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +155,7 @@ FROM offers o
 JOIN products p ON p.id = o.product_id
 LEFT JOIN makers m ON m.id = p.maker_id
 WHERE o.status='listed'
+  AND ($11 OR p.name !~ $12)
   AND ($2 = '' OR o.listing_trust = $2)
   AND ($8 = '' OR o.category = $8)
   AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
@@ -193,7 +195,7 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
          CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END,
          o.last_checked DESC NULLS LAST,
          o.id ASC
-LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowCategory, terms)
+LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowCategory, terms, d.TestOffers, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +231,7 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
 FROM offers o
 JOIN products p ON p.id = o.product_id
 LEFT JOIN makers m ON m.id = p.maker_id
-WHERE o.id = $1 AND o.status = 'listed'`, id).Scan(
+WHERE o.id = $1 AND o.status = 'listed' AND ($2 OR p.name !~ $3)`, id, d.TestOffers, testTitlePattern).Scan(
 		&m.OfferID, &m.ProductName, &m.ProductTagline, &m.WebsiteURL, &m.PrimaryCategory,
 		&m.Keywords, &m.Tags,
 		&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,

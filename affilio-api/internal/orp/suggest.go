@@ -72,6 +72,7 @@ type Candidate struct {
 	Currency        string
 	CookieDays      int
 	OwnerID         string
+	Test            bool
 }
 
 // SuggestRequest is a credential-free suggest body.
@@ -403,6 +404,9 @@ func pitch(dns string, candidate Candidate, draft string, words []string) (map[s
 		"checks": map[string]any{"claims": "not_checked"},
 		"pitch":  text,
 	}
+	if candidate.Test {
+		item["pool"] = "test"
+	}
 	return item, score, true
 }
 
@@ -473,6 +477,9 @@ func pitchProduct(dns string, candidate Candidate, draft string, words []string)
 		},
 		"pool":  "product",
 		"pitch": text,
+	}
+	if candidate.Test {
+		item["pool"] = "test"
 	}
 	return item, score, true
 }

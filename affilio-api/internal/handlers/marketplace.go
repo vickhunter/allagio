@@ -105,6 +105,13 @@ func (h *MarketplaceHandler) JoinOffer(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "offer is not listed", "status": offer.Status})
 		return
 	}
+	if _, err := h.DB.GetPublicOffer(c.Request.Context(), offer.ID); errors.Is(err, database.ErrOfferNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "offer not found"})
+		return
+	} else if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load offer"})
+		return
+	}
 	siteID := siteIDFrom(c)
 	site, err := h.DB.GetSiteByID(c.Request.Context(), siteID)
 	if err != nil {

@@ -616,6 +616,9 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 		return
 	}
 	terms := msg.Body["terms"].(map[string]any)
+	if msg.To == "" && h.rejectTestORPListing(c, dns, msg, hash, terms) {
+		return
+	}
 	hashOfTerms := orp.TermsHash(terms)
 	if given, _ := msg.Body["terms_hash"].(string); given != "" && given != hashOfTerms {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
@@ -1290,6 +1293,11 @@ func (h *ORPHost) seen(c *gin.Context, dns string, msg orp.Message, hash string)
 		return true
 	}
 	if found {
+		if !h.Entry.DB.TestOffers && (msg.Type == "offer" || msg.Type == "discover") && testOfferReply(saved.Reply) {
+			problem := orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: database.ErrTestOfferMode.Error()}
+			writeORP(c, problem.Status, h.errorDoc(dns, msg, problem), false)
+			return true
+		}
 		writeORPBytes(c, saved.Status, saved.Reply)
 		return true
 	}

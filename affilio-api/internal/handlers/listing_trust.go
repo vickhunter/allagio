@@ -46,6 +46,9 @@ const (
 func listingFields(offer database.MarketplaceOffer) gin.H {
 	card := listingCard(offer.ListingTrust, offer.SourceURL, offer.CommissionText, offer.CommissionSource, offer.ApplyURL, offer.LastChecked)
 	card["apply_url"] = publicApplyURL(offer.ApplyURL)
+	if database.IsTestOfferTitle(offer.ProductName) {
+		card["test"], card["badge"] = true, "TEST"
+	}
 	if offer.Category == "" {
 		card["category"] = nil
 	} else {

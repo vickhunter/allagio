@@ -630,9 +630,9 @@ func (d *DB) ListCuratedProgramsForMatching(ctx context.Context, limit int) ([]C
 	rows, err := d.Pool.Query(ctx, `
 SELECT id, name, company, slug, COALESCE(keywords,'{}')::text[], COALESCE(primary_category,'')
 FROM affiliate_programs
-WHERE status='active'
+WHERE status='active' AND name !~ $2
 ORDER BY program_quality_score DESC
-LIMIT $1`, limit)
+LIMIT $1`, limit, testTitlePattern)
 	if err != nil {
 		return nil, err
 	}
