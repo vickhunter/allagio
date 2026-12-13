@@ -1,5 +1,7 @@
 ## December 13 — SPA readiness and TEST offers (D-202)
 
+Round 2: The landing's `GET /v1/offers` fetch excludes TEST offers before pagination. The server identifies it by `Sec-Fetch-Site: same-origin` and `Sec-Fetch-Dest: empty`. In test mode the list varies on both headers and still sends `no-store` when it includes TEST offers. Other API list requests and offer detail are unchanged. The landing's preview default feed also excludes TEST offers, even if a joined listing matches a curated name.
+
 An empty app mount still triggers rendering when the served HTML already contains static footer links.
 Browser redirects are validated before the browser receives them, and only a successful HTTP(S) navigation contributes a DOM. TEST API responses are not cached, and TEST listings do not count against a maker's live catalog cap.
 

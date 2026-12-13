@@ -115,10 +115,23 @@ func partyFace(party, ownerID string, faces map[string]database.PublicPartyFace,
 	}
 }
 
+// isLandingOfferFetch identifies the landing's same-origin browser subresource
+// request without treating browser navigations or API clients as landing traffic.
+func isLandingOfferFetch(r *http.Request) bool {
+	return r.Header.Get("Sec-Fetch-Site") == "same-origin" && r.Header.Get("Sec-Fetch-Dest") == "empty"
+}
+
 // PublicOffers serves the listed-offer feed so an agent can browse supply
 // before joining — the same terms list_marketplace_offers shows a site, minus
 // per-site ranking and tracking fields.
 func (h *AgentEntry) PublicOffers(c *gin.Context) {
+	db := h.DB
+	if db.TestOffers {
+		c.Writer.Header().Add("Vary", "Sec-Fetch-Site, Sec-Fetch-Dest")
+		if isLandingOfferFetch(c.Request) {
+			db = db.WithoutTestOffers()
+		}
+	}
 	trust, ok := listingTrustFilter(c)
 	if !ok {
 		return
@@ -131,7 +144,7 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	if !ok {
 		return
 	}
-	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), limit+1, q, trust, category, after)
+	offers, err := db.SearchPublicOffers(c.Request.Context(), limit+1, q, trust, category, after)
 	if err != nil {
 		c.Status(500)
 		return
