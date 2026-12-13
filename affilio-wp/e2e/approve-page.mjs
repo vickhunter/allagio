@@ -120,17 +120,6 @@ try {
     await expired.context.close()
   }
 
-  const waiting = await open(fixture.owner, 390, fixture.approvePath)
-  await see(waiting.page, waiting.page.getByRole('heading', { name: /wants to accept/ }))
-  const phoneActions = await waiting.page.locator('[data-approve]').evaluate((el) => {
-    const deny = el.parentElement.querySelector('[data-deny]').getBoundingClientRect()
-    const box = el.getBoundingClientRect()
-    const hint = getComputedStyle(el.parentElement.parentElement.querySelector('.keys')).display
-    return { stacked: deny.top >= box.bottom - 1 && Math.abs(deny.width - box.width) < 2, hint }
-  })
-  if (!phoneActions.stacked || phoneActions.hint !== 'none') throw new Error('phone actions ' + JSON.stringify(phoneActions))
-  await fits(waiting.page)
-  await shot(waiting.page, 'd205-waiting-390.png')
   const wide = await open(fixture.owner, 1440, fixture.approvePath)
   await see(wide.page, wide.page.getByRole('heading', { name: /wants to accept/ }))
   const focused = await wide.page.evaluate(() => document.activeElement?.hasAttribute('data-approve') === true)
@@ -145,6 +134,18 @@ try {
   await fits(wide.page)
   await shot(wide.page, 'd205-waiting-1440.png')
   await wide.context.close()
+
+  const waiting = await open(fixture.owner, 390, fixture.approvePath)
+  await see(waiting.page, waiting.page.getByRole('heading', { name: /wants to accept/ }))
+  const phoneActions = await waiting.page.locator('[data-approve]').evaluate((el) => {
+    const deny = el.parentElement.querySelector('[data-deny]').getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    const hint = getComputedStyle(el.parentElement.parentElement.querySelector('.keys')).display
+    return { stacked: deny.top >= box.bottom - 1 && Math.abs(deny.width - box.width) < 2, hint }
+  })
+  if (!phoneActions.stacked || phoneActions.hint !== 'none') throw new Error('phone actions ' + JSON.stringify(phoneActions))
+  await fits(waiting.page)
+  await shot(waiting.page, 'd205-waiting-390.png')
   await waiting.page.getByRole('button', { name: 'Approve' }).click()
   await see(waiting.page, waiting.page.getByRole('heading', { name: 'You approved this.' }))
   await shot(waiting.page, 'd205-approved-390.png')
