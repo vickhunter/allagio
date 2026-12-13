@@ -14,6 +14,7 @@ type Config struct {
 	Host             string
 	POCReportPath    string
 	PublicBaseURL    string
+	DocsUseBaseURL   bool
 	UIAssetsPath     string
 	DownloadsPath    string
 	OperatorOwnerID  string
@@ -115,6 +116,7 @@ func Load() Config {
 		Host:                   os.Getenv("HOST"),
 		POCReportPath:          os.Getenv("POC_REPORT_PATH"),
 		PublicBaseURL:          os.Getenv("PUBLIC_BASE_URL"),
+		DocsUseBaseURL:         strings.TrimSpace(os.Getenv(DocsUseBaseURLEnv)) == "1",
 		ChainRPCBase:           envDefault("ORP_CHAIN_RPC_BASE", "https://mainnet.base.org"),
 		ChainRPCBaseSepolia:    envDefault("ORP_CHAIN_RPC_BASE_SEPOLIA", "https://sepolia.base.org"),
 		ChainConfirmations:     chainConfirmations(os.Getenv("ORP_CHAIN_CONFIRMATIONS")),

@@ -66,10 +66,12 @@ func (h *ORPHost) publicFile(c *gin.Context, name, contentType string) {
 	}
 	if strings.HasSuffix(name, ".md") {
 		base := ""
+		local := false
 		if h.Entry != nil {
 			base = h.Entry.BaseURL
+			local = h.Entry.DocsUseBaseURL
 		}
-		body = []byte(config.ExpandPublicBase(string(body), base))
+		body = []byte(config.ExpandPublicBase(string(body), base, local))
 	}
 	writePublic(c, body, contentType)
 }

@@ -1,3 +1,25 @@
+## D-204 — local agent walk
+
+- `POST /v1/deals/{id}/conversions/simulate` requires the offer maker's
+  `X-API-Key` and server test mode. Send `client_id`, `amount_minor` and
+  `currency`. The host computes the fixed or percentage commission, records
+  the test conversion and held test payout, and notifies both deal parties.
+  Retrying the same conversion returns the original payout. The host never
+  sends or settles these payouts. Either party's ORP bearer can read current
+  clicks, conversions and totals at `GET /orp/deals/{id}/outcomes`.
+- Placement refusals include the requested offer's `score`, `threshold`,
+  `missing_terms` and `message`. Italian deployment terminology is matched
+  against the English catalog. In server test mode only, unverified seeded
+  quoted offers can reach a test receipt without a campaign, redirect or
+  payment; owner approval, claims and disclosure checks still apply.
+- `ALLAGIO_DOCS_USE_BASE_URL=1` serves instructions using a loopback
+  `PUBLIC_BASE_URL`. The default hosted origin is unchanged: the CLI and
+  frozen landing source declare the same default and a Go test enforces their
+  equality. The landing page and ORP schema identifiers are unchanged.
+- Browsers without an OIDC provider get a local sign-in help page; API clients
+  still get JSON. Downloads serve existing artifacts from `DOWNLOADS_PATH`
+  or respond with a 404 explaining how to build them.
+
 ## D-203 — owner approval handoff and dispute exit
 
 ORP waiting responses and inbox messages include `ext["dev.allagio.owner-approval"].owner_approval_url`, an absolute URL built with the same public-origin policy as other ORP links. This uses the protocol's envelope extension point because its core waiting object is closed. The owner deals API exposes `owner_approval_url` for the waiting owner and on relevant events. The old `/orp/approve/<id>` links still work, including standing offer and space listings. The waiting party's agent can approve a listing there unless its owner opted into human approval for asks. ORP payout settlement uses the payout routes and does not produce a waiting escalation in this version.

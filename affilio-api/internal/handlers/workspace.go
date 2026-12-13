@@ -252,7 +252,7 @@ var sitemapPaths = []string{
 }
 
 func (h *HostedHandler) Sitemap(c *gin.Context) {
-	base := config.DocumentOrigin(h.BaseURL)
+	base := config.DocumentOrigin(h.BaseURL, h.DocsUseBaseURL)
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
 	b.WriteString("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
@@ -324,7 +324,11 @@ func (h *HostedHandler) serveMarkdownTwin(c *gin.Context, name string) {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	writeMethodBody(c, http.StatusOK, "text/markdown; charset=utf-8", []byte(config.ExpandPublicBase(string(body), h.BaseURL)))
+	text := config.ExpandPublicBase(string(body), h.BaseURL, h.DocsUseBaseURL)
+	if base := config.LocalDocumentOrigin(h.BaseURL, h.DocsUseBaseURL); base != "" && name == "reference.md" {
+		text = "API reference for this server: " + base + "/openapi.json\n\n" + text
+	}
+	writeMethodBody(c, http.StatusOK, "text/markdown; charset=utf-8", []byte(text))
 }
 
 // landingNotFoundFallback is the page served for an unknown address, and when
@@ -431,6 +435,9 @@ func (h *HostedHandler) builtPage(c *gin.Context, name string) {
 	}
 	if !LEGAL_PAGES_APPROVED && (name == "privacy" || name == "terms") {
 		c.Header("X-Robots-Tag", "noindex")
+	}
+	if config.LocalDocumentOrigin(h.BaseURL, h.DocsUseBaseURL) != "" {
+		body = []byte(config.ExpandPublicBase(string(body), h.BaseURL, true))
 	}
 	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
 }

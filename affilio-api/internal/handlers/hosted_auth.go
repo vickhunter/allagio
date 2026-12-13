@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"affilio-api/internal/chainpay"
+	"affilio-api/internal/config"
 	"affilio-api/internal/database"
 	"affilio-api/internal/middleware"
 	"affilio-api/internal/services"
@@ -32,6 +33,7 @@ type HostedHandler struct {
 	LoopbackURL          string
 	Login                services.OwnerLogin
 	OwnerLoginConfigured bool
+	DocsUseBaseURL       bool
 	Limiter              *IPRateLimiter
 	Payments             *MerchantConnectionsHandler
 	Page                 *template.Template
@@ -67,9 +69,10 @@ type HostedHandler struct {
 	Telegram *services.TelegramClient
 }
 
-func ValidatePublicURL(raw string) error {
+func ValidatePublicURL(raw string, docsUseBase ...bool) error {
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" && u.Path != "/" || u.Scheme != "https" && !(u.Scheme == "http" && loopbackHost(u.Hostname())) {
+	localDocs := len(docsUseBase) > 0 && config.LocalDocumentOrigin(raw, docsUseBase[0]) != ""
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" && u.Path != "/" || u.Scheme != "https" && !(u.Scheme == "http" && (loopbackHost(u.Hostname()) || localDocs)) {
 		return errors.New("PUBLIC_BASE_URL must be an HTTPS origin or an HTTP loopback origin")
 	}
 	return nil

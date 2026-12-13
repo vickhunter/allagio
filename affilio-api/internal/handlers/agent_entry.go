@@ -89,7 +89,8 @@ type AgentEntry struct {
 	PageFetch func(ctx context.Context, rawURL string) (body string, ok bool)
 	// AssetsPath is the hosted UI directory. When it contains
 	// landing-v9/llms.txt, GET /llms.txt serves that file.
-	AssetsPath string
+	AssetsPath     string
+	DocsUseBaseURL bool
 }
 
 type entryActor struct {
@@ -2127,7 +2128,7 @@ func (h *AgentEntry) serveLandingFile(c *gin.Context, name, contentType, fallbac
 			return
 		}
 	}
-	writeMethodBody(c, http.StatusOK, contentType, []byte(config.ExpandPublicBase(string(body), h.BaseURL)))
+	writeMethodBody(c, http.StatusOK, contentType, []byte(config.ExpandPublicBase(string(body), h.BaseURL, h.DocsUseBaseURL)))
 }
 
 func (h *AgentEntry) Doc(c *gin.Context) {
@@ -2138,7 +2139,7 @@ func (h *AgentEntry) Doc(c *gin.Context) {
 		writeMethodBody(c, http.StatusNotFound, "application/json; charset=utf-8", raw)
 		return
 	}
-	writeMethodBody(c, http.StatusOK, "text/markdown; charset=utf-8", []byte(config.ExpandPublicBase(body, h.BaseURL)))
+	writeMethodBody(c, http.StatusOK, "text/markdown; charset=utf-8", []byte(config.ExpandPublicBase(body, h.BaseURL, h.DocsUseBaseURL)))
 }
 
 func (h *AgentEntry) sessionOwner(c *gin.Context) (*database.Owner, bool) {
