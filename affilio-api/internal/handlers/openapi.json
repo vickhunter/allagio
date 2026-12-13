@@ -810,13 +810,16 @@
           "Agent entry & tokens"
         ],
         "summary": "Create a named agent account",
-        "description": "No credential. role is publisher or maker. name, email, and for a publisher domain, are required. source is optional. categories is optional and only for a publisher: up to ten lowercase topics, such as notes.writing. When categories is omitted, the server reads the site title and meta tags. The 201 body includes categories_hint when nothing was stored. One address can create 8 a minute.",
+        "description": "No credential is required for a new owner. Send the bearer from POST /orp/join or POST /v1/agent-tokens to attach the account to that same ORP party. role is publisher or maker. name, email, and for a publisher domain, are required. source is optional. categories is optional and only for a publisher: up to ten lowercase topics, such as notes.writing. When categories is omitted, the server reads the site title and meta tags. The 201 body includes categories_hint when nothing was stored. One address can create 8 a minute.",
         "responses": {
           "201": {
-            "description": "Account created. A publisher response includes api_key for X-API-Key. categories_hint is present when no topics were stored."
+            "description": "Account created. api_key goes in X-Maker-Key for a maker or X-API-Key for a publisher. categories_hint is present when no topics were stored."
           },
           "400": {
             "description": "role, name, and email are required. A publisher also needs a domain. categories must be lowercase topics."
+          },
+          "409": {
+            "description": "account_exists: the ORP party already has an account for that role"
           },
           "429": {
             "description": "Rate limit exceeded. Eight signups a minute from one address, shared with POST /v1/agent-tokens."
@@ -1643,11 +1646,11 @@
       "post": {
         "tags": ["ORP host"],
         "summary": "Record a test conversion and a non-settling test payout",
-        "description": "Test mode only. Use the maker key that owns the offer in X-API-Key, not a publisher key or ORP bearer. The amount and currency are the sale basis. The same client_id and basis are idempotent within one deal. See /docs/test-conversions.md.",
+        "description": "Test mode only. Use the offer owner's X-Maker-Key (X-API-Key is an alias), not a publisher key or ORP bearer. The amount and currency are the sale basis. The same client_id and basis are idempotent within one deal. See /docs/test-conversions.md.",
         "parameters": [
           {"name":"id","in":"path","required":true,"schema":{"type":"string"}}
         ],
-        "security": [{"simulationMakerKey":[]}],
+        "security": [{"makerKey":[]},{"simulationMakerKey":[]}],
         "requestBody": {
           "required":true,
           "content":{"application/json":{
@@ -1666,8 +1669,8 @@
             "content": {"application/json":{"example":{"deal_id":"deal_example","client_id":"example-order-1","obligation":"commission","payout_id":"po_example","amount_minor":1200,"currency":"EUR","test":true}}}
           },
           "400": {"description":"Invalid conversion basis"},
-          "403": {"description":"Test mode disabled or no valid maker key"},
-          "404": {"description":"Deal not found for this maker"},
+          "403": {"description":"Test mode disabled, no valid maker key, or the maker does not own the offer (offerer_party identifies the offering ORP party)"},
+          "404": {"description":"Deal not found"},
           "409": {"description":"Deal is not eligible, or the same client_id has a different basis"}
         }
       }
@@ -2047,17 +2050,28 @@
       }
     },
     "/v1/sites/{id}/verify": {
+      "get": {
+        "tags": ["Publishers"],
+        "summary": "Read the site verification token and status (test mode only)",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],
+        "security": [{"siteKey":[]}],
+        "responses": {
+          "200": {"description":"Site verification token and status"},
+          "404": {"description":"Site not found or server test mode disabled"}
+        }
+      },
       "post": {
         "tags": [
           "Publishers"
         ],
         "summary": "Verify site ownership",
+        "description": "Serve the token at /.well-known/offer-rails.txt or in the home page verification meta tag. On a server in test mode (ALLAGIO_TEST_DISCOVERY=1), a domain such as 127.0.0.1:18960 or localhost:18960 can serve the same proof over loopback HTTP. No request can enable this.",
         "responses": {
           "200": {
             "description": "Verified"
           },
-          "400": {
-            "description": "Verification failed"
+          "422": {
+            "description": "Verification proof missing or unreachable"
           }
         },
         "parameters": [
@@ -2070,16 +2084,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
         "security": [
           {
             "siteKey": []
@@ -7639,7 +7643,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-API-Key",
-        "description": "Offer owner's maker key for test conversion simulation; site keys do not work here"
+        "description": "Legacy alias for X-Maker-Key for test conversion simulation; site keys do not work here"
       },
       "adminKey": {
         "type": "apiKey",

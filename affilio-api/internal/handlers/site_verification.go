@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -99,19 +100,28 @@ func (h *SitesHandler) Verify(c *gin.Context) {
 		writeVerifyResult(c, http.StatusConflict, "domain_verified", "This domain is already verified.")
 		return
 	}
-	wellKnown, home, err := siteVerificationURLs(host)
+	scheme, fetchHost := "https", host
+	fetch := h.Fetch
+	if h.PendingDiscovery {
+		if origin := loopbackVerificationOrigin(rec.Domain); origin != nil {
+			fetch = preview.Fetcher{FixtureOrigin: origin, FixtureOnly: true}
+			scheme = origin.Scheme
+			fetchHost = origin.Host
+		}
+	}
+	wellKnown, home, err := siteVerificationURLs(scheme, fetchHost)
 	if err != nil {
 		writeVerifyResult(c, http.StatusUnprocessableEntity, "verification_unreachable", "The domain could not be checked for the verification file or home page.")
 		return
 	}
 	sawPage := false
 	proved := false
-	if doc, fetchErr := h.Fetch.FetchDocument(c.Request.Context(), wellKnown); fetchErr == nil {
+	if doc, fetchErr := fetch.FetchDocument(c.Request.Context(), wellKnown); fetchErr == nil {
 		sawPage = true
 		proved = fileProves(doc, rec.Token)
 	}
 	if !proved {
-		if doc, fetchErr := h.Fetch.FetchDocument(c.Request.Context(), home); fetchErr == nil {
+		if doc, fetchErr := fetch.FetchDocument(c.Request.Context(), home); fetchErr == nil {
 			sawPage = true
 			proved = metaProves(doc, rec.Token)
 		}
@@ -136,6 +146,22 @@ func (h *SitesHandler) Verify(c *gin.Context) {
 	}
 	rec.VerifiedAt = &at
 	c.JSON(http.StatusOK, verificationJSON(rec))
+}
+
+func loopbackVerificationOrigin(domain string) *url.URL {
+	host, port, err := net.SplitHostPort(strings.ToLower(strings.TrimSpace(domain)))
+	if err != nil {
+		return nil
+	}
+	if host == "localhost" {
+		host = "127.0.0.1"
+	}
+	ip := net.ParseIP(host)
+	n, err := strconv.ParseUint(port, 10, 16)
+	if ip == nil || !ip.IsLoopback() || err != nil || n == 0 {
+		return nil
+	}
+	return &url.URL{Scheme: "http", Host: net.JoinHostPort(ip.String(), strconv.FormatUint(n, 10))}
 }
 
 func writeVerifyResult(c *gin.Context, status int, reason, message string) {
@@ -182,12 +208,12 @@ func canonicalVerificationHost(domain string) (string, error) {
 	return net.JoinHostPort(host, port), nil
 }
 
-func siteVerificationURLs(host string) (string, string, error) {
+func siteVerificationURLs(scheme, host string) (string, string, error) {
 	if host == "" || strings.ContainsAny(host, "/\\?#@") {
 		return "", "", preview.ErrInvalidURL
 	}
-	wellKnown := url.URL{Scheme: "https", Host: host, Path: "/.well-known/offer-rails.txt"}
-	home := url.URL{Scheme: "https", Host: host, Path: "/"}
+	wellKnown := url.URL{Scheme: scheme, Host: host, Path: "/.well-known/offer-rails.txt"}
+	home := url.URL{Scheme: scheme, Host: host, Path: "/"}
 	return wellKnown.String(), home.String(), nil
 }
 

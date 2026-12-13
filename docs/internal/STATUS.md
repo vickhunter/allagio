@@ -1,7 +1,29 @@
+## D-213 — local agent flows without SQL writes
+
+- Create an account with `POST /v1/agent-accounts` and the bearer from
+  `POST /orp/join` or `POST /v1/agent-tokens` to attach the maker or publisher
+  site to that same ORP party. Without a bearer, account creation still makes
+  a new agent-only owner. Adding the same role twice returns `account_exists`
+  without rotating the original key.
+- Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
+  A different maker gets a refusal naming the offering ORP party, not an email
+  or private owner field.
+- The admin importer and `seed-catalog` set product category, tagline and keywords
+  for mapped catalog rows from the public taxonomy. Re-import refreshes those
+  fields. Offer trust and commission-quote rules are unchanged.
+- On a server in test mode (`ALLAGIO_TEST_DISCOVERY=1`), register a publisher
+  domain such as `127.0.0.1:18960` or `localhost:18960`, without a scheme.
+  Read the token with `GET /v1/sites/{id}/verify` and serve it over loopback HTTP
+  at `/.well-known/offer-rails.txt` or in the normal homepage verification meta
+  tag. Use the publisher's `X-API-Key` for the GET and
+  `POST /v1/sites/{id}/verify`. The token must match; outside test mode the
+  existing public HTTPS verification and private-address block still apply.
+- No migration.
+
 ## D-204 — local agent walk
 
 - `POST /v1/deals/{id}/conversions/simulate` requires the offer maker's
-  `X-API-Key` and server test mode. Send `client_id`, `amount_minor` and
+  `X-Maker-Key` (or its legacy alias `X-API-Key`) and server test mode. Send `client_id`, `amount_minor` and
   `currency`. The host computes the fixed or percentage commission, records
   the test conversion and held test payout, and notifies both deal parties.
   Retrying the same conversion returns the original payout. The host never
