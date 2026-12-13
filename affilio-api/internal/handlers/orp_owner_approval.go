@@ -206,7 +206,7 @@ func (h *ORPHost) ownerApprovalJSON(c *gin.Context) {
 	c.Header("Vary", "Accept")
 	get := c.Request.Method == http.MethodGet
 	if get && !acceptsApprovalJSON(c.GetHeader("Accept")) {
-		c.Status(http.StatusNotFound)
+		writeHTML(c, http.StatusOK, ownerApprovalPage())
 		return
 	}
 	owner, signedIn := h.signedInOwner(c)
