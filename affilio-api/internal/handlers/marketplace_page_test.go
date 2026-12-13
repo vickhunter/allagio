@@ -80,8 +80,8 @@ VALUES($1,'Northwind Desk','A quiet desk','https://northwind.test','saas','devto
 		t.Fatal(err)
 	}
 	var offerID string
-	if err := db.Pool.QueryRow(ctx, `INSERT INTO offers(product_id,status,commission_type,commission_value,commission_currency,cookie_duration_days,landing_url,listing_trust,source_url,commission_text,terms,category)
-VALUES($1,'listed','percentage',20,'USD',30,'https://northwind.test','unverified','https://northwind.test/program','20% of the first payment.','Paid when the invoice clears','dev-tools') RETURNING id`, productID).Scan(&offerID); err != nil {
+	if err := db.Pool.QueryRow(ctx, `INSERT INTO offers(product_id,status,commission_type,commission_value,commission_currency,cookie_duration_days,landing_url,listing_trust,last_checked,source_url,commission_text,terms,category)
+VALUES($1,'listed','percentage',20,'USD',30,'https://northwind.test','unverified','2026-12-11','https://northwind.test/program','20% of the first payment.','Paid when the invoice clears','dev-tools') RETURNING id`, productID).Scan(&offerID); err != nil {
 		t.Fatal(err)
 	}
 	r := publicOfferRouter(db)
