@@ -286,13 +286,22 @@ func upsert(ctx context.Context, q catalogDB, makerID string, p Program) error {
 		scope = "victor"
 	}
 	name := DisplayName(p)
-	category := PublicCopy(p.Category)
+	category, keywords := catalogtax.PlacementTerms(p.Taxonomy)
+	tagline := ""
+	if category == "" {
+		category, keywords = PublicCopy(p.Category), Keywords(p.Category)
+	} else {
+		vendor := []rune(firstNonEmpty(PublicCopy(p.Vendor), name))
+		if len(vendor) > 80 {
+			vendor = vendor[:80]
+		}
+		tagline = string(vendor) + " — " + category
+	}
 	website := SourceURL(p)
 	landing := cleanURL(strings.TrimSpace(p.ApplyURL))
 	if landing == "" {
 		landing = website
 	}
-	keywords := Keywords(p.Category)
 	checked := Checked(p)
 	cookie := CookieDays(p)
 	if withheld {
@@ -310,8 +319,8 @@ func upsert(ctx context.Context, q catalogDB, makerID string, p Program) error {
 	if err == pgx.ErrNoRows {
 		err = tx.QueryRow(ctx, `
 INSERT INTO products (maker_id, name, tagline, website_url, product_type, primary_category, tags, keywords)
-VALUES ($1,$2,'',$3,'software',$4,'{}'::text[],$5)
-RETURNING id`, makerID, name, website, category, keywords).Scan(&productID)
+VALUES ($1,$2,$3,$4,'software',$5,'{}'::text[],$6)
+RETURNING id`, makerID, name, tagline, website, category, keywords).Scan(&productID)
 		if err != nil {
 			return err
 		}
@@ -338,8 +347,8 @@ VALUES ($1,'listed','quoted',0,'','USD',$2,0,$3,'via',$4,$5,$6,$7,$8,$9,$10,$11,
 	}
 	_, err = tx.Exec(ctx, `
 UPDATE products
-SET name=$2, website_url=$3, primary_category=$4, keywords=$5, updated_at=NOW()
-WHERE id=$1`, productID, name, website, category, keywords)
+SET name=$2, tagline=$3, website_url=$4, primary_category=$5, keywords=$6, updated_at=NOW()
+WHERE id=$1`, productID, name, tagline, website, category, keywords)
 	if err != nil {
 		return err
 	}

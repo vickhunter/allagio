@@ -46,6 +46,38 @@ func Known(slug string) bool {
 	return false
 }
 
+var placementKeywords = map[string][]string{
+	"ai-writing":           {"ai writing", "draft", "editor", "copywriting"},
+	"ai-video":             {"ai video", "animation", "editing", "subtitles"},
+	"ai-image":             {"ai image", "illustration", "photo", "graphics"},
+	"ai-agents-automation": {"ai agents", "automation", "workflow", "integrations"},
+	"dev-tools":            {"developer tools", "api", "sdk", "cli", "deploy"},
+	"hosting-cloud":        {"hosting", "cloud", "deploy", "servers", "containers", "infrastructure"},
+	"website-builders":     {"website builders", "templates", "pages", "cms"},
+	"email-newsletter":     {"email", "newsletter", "subscribers", "deliverability"},
+	"marketing-seo":        {"marketing", "seo", "search", "keywords"},
+	"social-media":         {"social media", "scheduling", "posts", "publishing"},
+	"analytics":            {"analytics", "metrics", "dashboard", "tracking"},
+	"crm-sales":            {"crm", "sales", "leads", "pipeline"},
+	"design":               {"design", "prototype", "layout", "assets"},
+	"productivity-notes":   {"productivity", "notes", "documents", "tasks"},
+	"finance-invoicing":    {"finance", "invoicing", "accounting", "payments"},
+	"ecommerce":            {"ecommerce", "store", "checkout", "inventory"},
+	"education-courses":    {"education", "courses", "learning", "lessons"},
+	"vpn-security":         {"vpn", "security", "privacy", "encryption"},
+	"web3":                 {"web3", "blockchain", "wallet", "crypto"},
+	"creator-tools":        {"creator tools", "content", "audience", "monetization"},
+}
+
+func PlacementTerms(slug string) (label string, keywords []string) {
+	for _, c := range All() {
+		if c.Slug == slug {
+			return c.Label, append([]string(nil), placementKeywords[slug]...)
+		}
+	}
+	return "", nil
+}
+
 // Slugs returns the slug of every category, in display order.
 func Slugs() []string {
 	all := All()

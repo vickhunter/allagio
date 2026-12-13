@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,11 +14,56 @@ import (
 
 	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
+	"affilio-api/internal/seedcatalog"
+	"affilio-api/internal/services"
 
 	"github.com/gin-gonic/gin"
 )
 
 const catalogImportToken = "catalog-test-token"
+
+func TestCatalogImportProvidesPlacementMetadata(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	t.Cleanup(cleanup)
+	gin.SetMode(gin.TestMode)
+	categories, err := seedcatalog.LoadCategoryMap(filepath.Join(orpRepoRoot(t), "catalog", "category-map.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := gin.New()
+	MountCatalogImport(r, CatalogImportHandler{DB: db, Token: catalogImportToken, Categories: categories})
+	const payload = `{"programs":[{"id":"digitalocean-affiliate","name":"Example Compute","vendor":"%s","fonte":"https://compute.example.test/affiliates","last_checked":"2026-12-11","status":"verified"}],"expansion":[]}`
+	var productID string
+	for _, vendor := range []string{"Example Compute", "Example Cloud", "Example Cloud"} {
+		if rec := postCatalog(r, catalogImportToken, "false", fmt.Sprintf(payload, vendor)); rec.Code != http.StatusOK {
+			t.Fatalf("import: %d %s", rec.Code, rec.Body)
+		}
+		var id string
+		var terms services.OfferTerms
+		if err := db.Pool.QueryRow(context.Background(), `
+SELECT p.id, p.name, p.primary_category, p.tagline, p.keywords
+FROM products p JOIN offers o ON p.id=o.product_id WHERE o.seed_program_id='digitalocean-affiliate'`).
+			Scan(&id, &terms.Name, &terms.Category, &terms.Tagline, &terms.Keywords); err != nil {
+			t.Fatal(err)
+		}
+		if productID != "" && id != productID {
+			t.Fatal("re-import created a different product")
+		}
+		productID = id
+		if terms.Category != "Hosting and cloud" || !strings.HasPrefix(terms.Tagline, vendor) || len(terms.Keywords) == 0 {
+			t.Fatalf("missing product metadata: %+v", terms)
+		}
+		for _, article := range []string{
+			"Deploy an MCP server with cloud hosting. Run containers on cloud infrastructure.",
+			"Come distribuire un server MCP: questi strumenti per sviluppatori permettono di ospitare contenitori. Configura il servizio e distribuisci il server.",
+		} {
+			score, missing := services.PlacementFit(services.PlacementProfile(article), terms)
+			if score <= services.RelevanceFloor {
+				t.Errorf("score %d for %q, missing %v", score, article, missing)
+			}
+		}
+	}
+}
 
 const catalogImportBody = `{"programs":[
   {"id":"d192-a","programma":"Example A","fonte":"https://a.example/affiliates","apply_url":"https://a.example/affiliates","last_checked":"2026-12-11","status":"verified","payout_quote":"Example only: 10%."},
