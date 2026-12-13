@@ -2750,7 +2750,7 @@
             "description": "Prepared placement"
           },
           "409": {
-            "description": "Awaiting human approval"
+            "description": "Conflict. For offer_ineligible, the response includes reason, message, the requested offer's score and threshold, missing_terms classification codes, and unmatched_offer_terms when topical overlap is too low."
           }
         },
         "requestBody": {

@@ -265,7 +265,7 @@ func main() {
 	if cfg.ClaimsCheck == config.ClaimsReal {
 		claims = entry.PageClaimChecker{}
 	}
-	placements := &handlers.PlacementsHandler{DB: db, RequireVerifiedConnection: cfg.PublicBaseURL != "", Claims: claims}
+	placements := &handlers.PlacementsHandler{DB: db, RequireVerifiedConnection: cfg.PublicBaseURL != "", Claims: claims, TestCatalogPlacements: cfg.PendingDiscovery}
 	payouts := &handlers.PayoutsHandler{DB: db}
 	redirects := &handlers.RedirectsHandler{
 		DB:           db,

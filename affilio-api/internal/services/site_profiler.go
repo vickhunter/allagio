@@ -58,14 +58,35 @@ type OfferTerms struct {
 // category the site already recommends adds a bonus. An empty profile scores 0
 // — no signal, not a bad fit.
 func ScoreOfferForProfile(profile SiteProfile, offer OfferTerms) int {
+	score, _ := offerProfileFit(profile, offer, false)
+	return score
+}
+
+// PlacementProfile maps Italian deployment vocabulary to the catalog's English terms.
+func PlacementProfile(content string) SiteProfile {
+	content = strings.NewReplacer(
+		"strumenti per sviluppatori", "developer tools",
+		"distribuire", "deploy", "distribuisci", "deploy",
+		"ospitare", "hosting", "contenitori", "containers",
+		"infrastruttura cloud", "cloud infrastructure",
+	).Replace(strings.ToLower(content))
+	return BuildSiteProfile([]string{content}, nil)
+}
+
+func PlacementFit(profile SiteProfile, offer OfferTerms) (int, []string) {
+	return offerProfileFit(profile, offer, true)
+}
+
+func offerProfileFit(profile SiteProfile, offer OfferTerms, explain bool) (int, []string) {
 	if profile.Empty() {
-		return 0
+		return 0, nil
 	}
 	terms := append([]string{offer.Name, offer.Tagline, offer.Category}, offer.Keywords...)
 	terms = append(terms, offer.Tags...)
 	seen := map[string]struct{}{}
 	total := 0
 	matched := 0.0
+	var missing []string
 	for _, term := range terms {
 		for _, token := range tokenize(term) {
 			if _, dup := seen[token]; dup {
@@ -75,11 +96,13 @@ func ScoreOfferForProfile(profile SiteProfile, offer OfferTerms) int {
 			total++
 			if weight, ok := profile.TokenWeights[token]; ok {
 				matched += 0.5 + 0.5*weight // presence matters more than frequency
+			} else if explain {
+				missing = append(missing, token)
 			}
 		}
 	}
 	if total == 0 {
-		return 0
+		return 0, missing
 	}
 	score := 90 * matched / float64(total)
 	if offer.Category != "" && profile.Categories[offer.Category] > 0 {
@@ -88,7 +111,7 @@ func ScoreOfferForProfile(profile SiteProfile, offer OfferTerms) int {
 	if score > 100 {
 		score = 100
 	}
-	return int(score + 0.5)
+	return int(score + 0.5), missing
 }
 
 // RankOffersForProfile orders offer indexes by descending profile fit,

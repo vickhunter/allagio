@@ -29,6 +29,7 @@ import (
 type PlacementsHandler struct {
 	DB                        *database.DB
 	RequireVerifiedConnection bool
+	TestCatalogPlacements     bool
 	Now                       func() time.Time
 	PluginOfflineAfter        time.Duration
 	StatusLimiter             *IPRateLimiter
@@ -71,9 +72,18 @@ type opportunitySearch struct {
 	items     []opportunity
 	reason    string
 	bestScore int
+	refusal   gin.H
 }
 
 func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (opportunitySearch, error) {
+	return h.searchOpportunities(c, contextText, "")
+}
+
+func (h *PlacementsHandler) testCatalogOffer(o database.MarketplaceOffer) bool {
+	return h.TestCatalogPlacements && o.ListingTrust == seedcatalog.TrustUnverified && o.CommissionType == "quoted" && o.PlacementScope == ""
+}
+
+func (h *PlacementsHandler) searchOpportunities(c *gin.Context, contextText, requested string) (opportunitySearch, error) {
 	siteID := siteIDFrom(c)
 	if siteID == "" {
 		siteID = "00000000-0000-0000-0000-000000000000"
@@ -86,15 +96,42 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (o
 	if err != nil {
 		return opportunitySearch{}, err
 	}
-	profile := services.BuildSiteProfile([]string{contextText}, nil)
+	profile := services.PlacementProfile(contextText)
 	found := opportunitySearch{items: []opportunity{}, bestScore: -1}
+	if requested != "" {
+		found.refusal = placementRefusal(0, []string{"listed_offer"}, nil, "This offer is not listed or does not exist.")
+	}
 	sawEligible := false
 	for _, o := range offers {
-		if !eligible[o.OfferID] {
+		terms := services.OfferTerms{Name: o.ProductName, Tagline: o.ProductTagline, Category: o.PrimaryCategory, Keywords: o.Keywords, Tags: o.Tags}
+		score := 0
+		if o.OfferID == requested {
+			var missing []string
+			score, missing = services.PlacementFit(profile, terms)
+			switch {
+			case h.testCatalogOffer(o), eligible[o.OfferID]:
+				if score < relevanceThreshold {
+					found.refusal = placementRefusal(score, []string{"category", "topic_overlap"}, missing, "The offer does not share enough topics with this content.")
+				} else {
+					found.refusal = placementRefusal(score, []string{"top_five_rank"}, nil, "Five other offers rank ahead of this offer for the supplied content.")
+				}
+			case o.CommissionType != "percentage" && o.CommissionType != "flat":
+				reasons := []string{"commission_terms"}
+				if o.ListingTrust != seedcatalog.TrustVerified {
+					reasons = append(reasons, "listing_trust")
+				}
+				found.refusal = placementRefusal(score, reasons, nil, "This listing does not have executable percentage or flat commission terms.")
+			default:
+				found.refusal = placementRefusal(score, []string{"payment_connection"}, nil, "This offer does not have an eligible payment connection in its commission currency.")
+			}
+		}
+		if !eligible[o.OfferID] && !h.testCatalogOffer(o) {
 			continue
 		}
 		sawEligible = true
-		score := services.ScoreOfferForProfile(profile, services.OfferTerms{Name: o.ProductName, Tagline: o.ProductTagline, Category: o.PrimaryCategory, Keywords: o.Keywords, Tags: o.Tags})
+		if o.OfferID != requested {
+			score = services.ScoreOfferForProfile(profile, terms)
+		}
 		if score > found.bestScore {
 			found.bestScore = score
 		}
@@ -120,6 +157,14 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (o
 		}
 	}
 	return found, nil
+}
+
+func placementRefusal(score int, missing, unmatched []string, message string) gin.H {
+	body := gin.H{"reason": "offer_ineligible", "message": message, "score": score, "threshold": relevanceThreshold, "missing_terms": missing}
+	if len(unmatched) > 0 {
+		body["unmatched_offer_terms"] = unmatched
+	}
+	return body
 }
 
 func (h *PlacementsHandler) Find(c *gin.Context) {
@@ -211,7 +256,7 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": problem})
 		return
 	}
-	matched, err := h.opportunities(c, req.Context)
+	matched, err := h.searchOpportunities(c, req.Context, req.OfferID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "opportunity search failed"})
 		return
@@ -226,7 +271,7 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 		}
 	}
 	if reason == "" {
-		writeNamedConflict(c, "offer_ineligible")
+		c.JSON(http.StatusConflict, matched.refusal)
 		return
 	}
 	listed, err := h.DB.GetOfferByID(c.Request.Context(), req.OfferID)
@@ -263,7 +308,11 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 		writeNamedConflict(c, "one_per_post")
 		return
 	}
-	p, err := h.DB.CreatePlacement(c.Request.Context(), database.Placement{SiteID: site.ID, OfferID: req.OfferID, SurfaceURL: req.SurfaceURL,
+	create := h.DB.CreatePlacement
+	if h.TestCatalogPlacements && listed.ListingTrust == seedcatalog.TrustUnverified && listed.CommissionType == "quoted" && listed.PlacementScope == "" {
+		create = h.DB.CreateTestPlacement
+	}
+	p, err := create(c.Request.Context(), database.Placement{SiteID: site.ID, OfferID: req.OfferID, SurfaceURL: req.SurfaceURL,
 		Context: req.Context, Copy: strings.TrimSpace(req.Copy), Disclosure: "Affiliate disclosure: I may earn a commission if you buy through this link.", Reason: reason, ExpiresAt: time.Now().UTC().Add(7 * 24 * time.Hour),
 		WPPostID: postID, PostTitle: strings.TrimSpace(req.PostTitle)})
 	if errors.Is(err, database.ErrOnePerPost) {
@@ -309,7 +358,7 @@ func (h *PlacementsHandler) finishPublish(c *gin.Context, ownerID, siteID string
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "link generation failed"})
 		return
 	}
-	committed, err := h.DB.CommitPlacement(c.Request.Context(), siteID, p.ID, code, h.claims())
+	committed, err := h.DB.CommitPlacement(c.Request.Context(), siteID, p.ID, code, h.claims(), h.TestCatalogPlacements)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "commit failed"})
 		return
@@ -452,7 +501,7 @@ func (h *PlacementsHandler) Commit(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "link generation failed"})
 		return
 	}
-	p, err := h.DB.CommitPlacement(c.Request.Context(), siteIDFrom(c), c.Param("id"), code, h.claims())
+	p, err := h.DB.CommitPlacement(c.Request.Context(), siteIDFrom(c), c.Param("id"), code, h.claims(), h.TestCatalogPlacements)
 	if errors.Is(err, database.ErrPlacementAuthority) {
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 		return
@@ -555,6 +604,10 @@ func (h *PlacementsHandler) RecordReceipt(c *gin.Context) {
 	p, err := h.DB.GetPlacement(c.Request.Context(), siteIDFrom(c), c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "placement not found"})
+		return
+	}
+	if p.IsTest() && !h.TestCatalogPlacements {
+		c.JSON(http.StatusForbidden, gin.H{"error": "test catalog placements are disabled"})
 		return
 	}
 	var receipt struct {

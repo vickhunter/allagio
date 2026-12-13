@@ -74,6 +74,12 @@ const placementEligibleSQL = `FROM offers o JOIN products p ON p.id=o.product_id
  WHERE o.status='listed' AND o.commission_type IN ('percentage','flat')
  AND (COALESCE(NULLIF(p.payment_provider, ''), 'none') = 'none' OR (p.payment_provider='stripe' AND pc.product_id IS NOT NULL))`
 
+const testPlacementEligibleSQL = `FROM offers o JOIN products p ON p.id=o.product_id
+ WHERE o.status='listed' AND o.listing_trust='unverified' AND o.seed_program_id IS NOT NULL
+ AND o.placement_scope='' AND o.commission_type='quoted'
+ AND COALESCE(NULLIF(p.payment_provider,''),'none')='none'`
+const testPlacementTermsSQL = `jsonb_build_object('test',true,'payment_mode','none','landing_url',o.landing_url,'terms',COALESCE(o.terms,''))`
+
 func scanPlacement(row interface{ Scan(...interface{}) error }) (*Placement, error) {
 	var p Placement
 	err := row.Scan(&p.ID, &p.SiteID, &p.OfferID, &p.SurfaceURL, &p.Context, &p.Copy, &p.Disclosure, &p.Reason, &p.Terms, &p.Status, &p.ExpiresAt, &p.Receipt, &p.RemovedAt, &p.ApprovedBy, &p.PolicyVersion, &p.MatchedRule, &p.AutoPaused)
@@ -170,6 +176,14 @@ func (d *DB) PlacementRestoreUnconfirmed(ctx context.Context, placementID, campa
 }
 
 func (d *DB) CreatePlacement(ctx context.Context, p Placement) (*Placement, error) {
+	return d.createPlacement(ctx, p, placementTermsSQL, placementEligibleSQL)
+}
+
+func (d *DB) CreateTestPlacement(ctx context.Context, p Placement) (*Placement, error) {
+	return d.createPlacement(ctx, p, testPlacementTermsSQL, testPlacementEligibleSQL)
+}
+
+func (d *DB) createPlacement(ctx context.Context, p Placement, termsSQL, eligibleSQL string) (*Placement, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -188,13 +202,13 @@ func (d *DB) CreatePlacement(ctx context.Context, p Placement) (*Placement, erro
 		return nil, ErrOnePerPost
 	}
 	created, err := scanPlacement(tx.QueryRow(ctx, `INSERT INTO placement_proposals(site_id,offer_id,surface_url,context,copy,disclosure,reason,terms_snapshot,expires_at,post_url,wp_post_id,post_title)
- SELECT $1,o.id,$3,$4,$5,$6,$7,`+placementTermsSQL+`,$8,$3,$9,COALESCE(NULLIF($10,''), (
+ SELECT $1,o.id,$3,$4,$5,$6,$7,`+termsSQL+`,$8,$3,$9,COALESCE(NULLIF($10,''), (
   SELECT a.title FROM articles a
   WHERE a.site_id=$1::uuid AND COALESCE(a.title,'') <> ''
     AND regexp_replace(lower(split_part(split_part(COALESCE(a.url,''), '#', 1), '?', 1)), '/+$', '')
       = regexp_replace(lower(split_part(split_part($3, '#', 1), '?', 1)), '/+$', '')
   ORDER BY a.updated_at DESC LIMIT 1
-), '') `+placementEligibleSQL+` AND o.id=$2
+), '') `+eligibleSQL+` AND o.id=$2
  RETURNING `+placementColumns, p.SiteID, p.OfferID, p.SurfaceURL, p.Context, p.Copy, p.Disclosure, p.Reason, p.ExpiresAt, p.WPPostID, p.PostTitle))
 	if err != nil {
 		return nil, err
@@ -401,7 +415,14 @@ RETURNING status, COALESCE(approved_by_kind,'')`, id, userID, now).Scan(&status,
 	return status, approvedBy, "", true, tx.Commit(ctx)
 }
 
-func (d *DB) CommitPlacement(ctx context.Context, siteID, id, code string, claims entry.ClaimChecker) (*Placement, error) {
+func (p Placement) IsTest() bool {
+	var terms struct {
+		Test bool `json:"test"`
+	}
+	return json.Unmarshal(p.Terms, &terms) == nil && terms.Test
+}
+
+func (d *DB) CommitPlacement(ctx context.Context, siteID, id, code string, claims entry.ClaimChecker, allowTest ...bool) (*Placement, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -410,6 +431,14 @@ func (d *DB) CommitPlacement(ctx context.Context, siteID, id, code string, claim
 	p, err := scanPlacement(tx.QueryRow(ctx, `SELECT `+placementColumns+` FROM placement_proposals WHERE id=$1 AND site_id=$2 FOR UPDATE`, id, siteID))
 	if err != nil {
 		return nil, err
+	}
+	test := p.IsTest()
+	eligibleSQL, termsSQL := placementEligibleSQL, placementTermsSQL
+	if test {
+		if len(allowTest) == 0 || !allowTest[0] {
+			return nil, ErrPlacementAuthority
+		}
+		eligibleSQL, termsSQL = testPlacementEligibleSQL, testPlacementTermsSQL
 	}
 	if p.Status == "committed" {
 		return p, nil
@@ -421,7 +450,7 @@ func (d *DB) CommitPlacement(ctx context.Context, siteID, id, code string, claim
 		return nil, ErrPlacementAuthority
 	}
 	var eligible bool
-	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 `+placementEligibleSQL+` AND o.id=$1 AND `+placementTermsSQL+`=$2::jsonb)`, p.OfferID, p.Terms).Scan(&eligible)
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 `+eligibleSQL+` AND o.id=$1 AND `+termsSQL+`=$2::jsonb)`, p.OfferID, p.Terms).Scan(&eligible)
 	if err != nil {
 		return nil, err
 	}
@@ -460,27 +489,35 @@ FROM offers o JOIN products pr ON pr.id=o.product_id WHERE o.id=$1`, p.OfferID).
 		return nil, ErrOnePerPost
 	}
 	var campaignID, trackingCode, status string
-	err = tx.QueryRow(ctx, `INSERT INTO campaigns(offer_id,site_id,tracking_code,requires_placement) VALUES($1,$2,$3,true)
+	if !test {
+		err = tx.QueryRow(ctx, `INSERT INTO campaigns(offer_id,site_id,tracking_code,requires_placement) VALUES($1,$2,$3,true)
  ON CONFLICT(offer_id,site_id) DO UPDATE SET requires_placement=true
  RETURNING id,tracking_code,status`, p.OfferID, siteID, code).Scan(&campaignID, &trackingCode, &status)
-	if err != nil {
-		return nil, err
-	}
-	if status != "active" {
-		return nil, ErrPlacementAuthority
+		if err != nil {
+			return nil, err
+		}
+		if status != "active" {
+			return nil, ErrPlacementAuthority
+		}
 	}
 	var postTitle string
 	if err = tx.QueryRow(ctx, `SELECT COALESCE(post_title,''), wp_post_id FROM placement_proposals WHERE id=$1`, p.ID).Scan(&postTitle, &postID); err != nil {
 		return nil, err
 	}
-	receipt, err := json.Marshal(map[string]interface{}{"placement_id": p.ID, "campaign_id": campaignID,
+	receiptFields := map[string]any{"placement_id": p.ID,
 		"tracked_link": "/v1/go/" + p.ID, "publication_status": "awaiting_evidence",
 		"approved_text": p.Copy + "\n\n" + p.Disclosure, "terms": p.Terms,
-		"post_title": postTitle, "post_id": postID, "surface_url": p.SurfaceURL})
+		"post_title": postTitle, "post_id": postID, "surface_url": p.SurfaceURL}
+	if test {
+		receiptFields["test"] = true
+	} else {
+		receiptFields["campaign_id"] = campaignID
+	}
+	receipt, err := json.Marshal(receiptFields)
 	if err != nil {
 		return nil, err
 	}
-	p, err = scanPlacement(tx.QueryRow(ctx, `UPDATE placement_proposals SET status='committed',campaign_id=$2,receipt=$3,plugin_wait_at=COALESCE(plugin_wait_at, NOW()) WHERE id=$1 RETURNING `+placementColumns, p.ID, campaignID, receipt))
+	p, err = scanPlacement(tx.QueryRow(ctx, `UPDATE placement_proposals SET status='committed',campaign_id=NULLIF($2,'')::uuid,receipt=$3,plugin_wait_at=COALESCE(plugin_wait_at, NOW()) WHERE id=$1 RETURNING `+placementColumns, p.ID, campaignID, receipt))
 	if err != nil {
 		return nil, err
 	}
