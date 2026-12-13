@@ -25,6 +25,54 @@ func TestD210_ListedProxiesOnlyTrusted(t *testing.T) {
 	runD210UnlistedPeer(t, true)
 }
 
+func TestD210_TrustedPlatformHeaderMissingFallsBackToSocket(t *testing.T) {
+	const peer = "192.0.2.30"
+	for _, tc := range []struct {
+		name, platformIP string
+	}{
+		{name: "missing"},
+		{name: "invalid", platformIP: "not-an-ip"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("RAILWAY_ENVIRONMENT", "test-present")
+			t.Setenv("ALLAGIO_LIVE_PAYOUTS", "")
+			t.Setenv("TRUSTED_PROXIES", "")
+			t.Setenv("TRUSTED_PLATFORM", testORPTrustedHeader)
+			t.Setenv("RENDER", "")
+			cfg := selfDealProdDefaults(t)
+			entry, router := d199HostGate(t, cfg.ClaimsCheck, true, cfg.PendingDiscovery)
+			entry.Railway, entry.Render = cfg.Railway, cfg.Render
+			entry.TrustedPlatform, entry.TrustedProxies = cfg.TrustedPlatform, cfg.TrustedProxies
+			entry.DB.PayoutPolicy = cfg.PayoutPolicy()
+			join := func(port, forwarded, realIP string) (string, string) {
+				t.Helper()
+				headers := map[string]string{"X-Real-IP": realIP}
+				if tc.platformIP != "" {
+					headers[cfg.TrustedPlatform] = tc.platformIP
+				}
+				rec, doc := serveOpenSignup(t, router, http.MethodPost, "/orp/join", `{}`, peer+":"+port, forwarded, headers)
+				if rec.Code != http.StatusCreated {
+					t.Fatalf("join: %d %s", rec.Code, rec.Body)
+				}
+				party := doc["party"].(string)
+				requireD210JoinIP(t, entry, party, peer)
+				return doc["token"].(string), party
+			}
+			makerToken, maker := join("1234", "198.51.100.1", "203.0.113.1")
+			pubToken, publisher := join("5678", "198.51.100.2", "203.0.113.2")
+			if err := entry.DB.SaveStepModes(context.Background(), ownerOfParty(maker), "", database.StepModes{Payout: "auto"}); err != nil {
+				t.Fatal(err)
+			}
+			deal := offerTerms(t, router, makerToken, maker, publisher, pubToken, "d210_platform", paidTerms(""))
+			clickForDeal(t, distinctORPClient(router, 3), deal, makerToken)
+			requireReviewLabel(t, entry.DB, deal, "shared-address")
+			if p := lastPayoutRecord(t, inboxMessages(t, router, pubToken)); p["state"] != "held" {
+				t.Fatalf("payout state=%v, want held", p["state"])
+			}
+		})
+	}
+}
+
 func runD210UnlistedPeer(t *testing.T, checkListed bool) {
 	t.Helper()
 	t.Setenv("RAILWAY_ENVIRONMENT", "test-present")

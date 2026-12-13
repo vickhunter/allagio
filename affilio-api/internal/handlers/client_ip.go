@@ -50,6 +50,7 @@ func trustedClientIP(c *gin.Context, trustedPlatform string, render, railway boo
 		if ip := rightmostForwardedIP(c.GetHeader(header)); ip != "" {
 			return address(ip, "trusted-platform")
 		}
+		return c.RemoteIP()
 	} else if railway {
 		// Railway's public HTTP edge overwrites both headers. Its documented
 		// client address is X-Real-IP; fall back to the rightmost XFF hop

@@ -4,6 +4,8 @@ On Railway with `TRUSTED_PROXIES` empty and live payouts off, ORP identity and O
 
 On Railway with an explicit `TRUSTED_PROXIES` list, only listed immediate peers can supply headers regardless of payout mode. Unlisted peers use the socket address, with no implicit range or loopback allowlist.
 
+In all modes, when `TRUSTED_PLATFORM` is configured but its header is missing or invalid, the shared resolver uses the socket address for identity and rate limiting, not another forwarding header.
+
 Live payouts mean `usdc.base` and any settlement on Base mainnet (`eip155:8453`), including x402 with a mainnet ref. Base Sepolia (`usdc.base-sepolia`, or x402 on `eip155:84532`) and manual test payouts are not live. Allagio observes chain transfers; it does not send them. Live payouts are unavailable unless `ALLAGIO_LIVE_PAYOUTS=1`. Enabling that without an explicit, valid `TRUSTED_PROXIES` list refuses startup on every platform, including the outcomes worker. The payout store also blocks live state transitions, hold advancement and chain verification; authorized live payout requests without the list receive `503 dev.allagio.payouts-need-trusted-proxies`. In live mode, the shared resolver requires a listed peer before accepting any forwarded address on any platform. Render still selects the rightmost XFF hop (and its default test-mode behavior is unchanged). No hosted config or deployment change.
 
 Run the [D-210 scenarios](../../scripts/d210/proxy-trust.feature) against local PostgreSQL: from `affilio-api`, with `AFFILIO_TEST_DATABASE_URL` set to the test database, run `go test ./internal/handlers -run '^TestD210_' -count=1 -v`.
