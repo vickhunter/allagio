@@ -319,16 +319,19 @@ type AgentAccount struct {
 }
 
 func (d *DB) CreateAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string) (AgentAccount, error) {
-	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "")
+	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", nil, "")
 }
 
 // CreateOpenAgentAccount is POST /v1/agent-accounts. ipHash is the HMAC of
 // the client address and counts toward the shared 24-hour open-signup cap.
-func (d *DB) CreateOpenAgentAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string) (AgentAccount, error) {
-	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash)
+// categories are the publisher site's topics. A non-empty list stores an
+// unlisted ORP space in the same transaction, so the next match can see the
+// site. partyDNS is the host in that space's party id.
+func (d *DB) CreateOpenAgentAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string) (AgentAccount, error) {
+	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash, categories, partyDNS)
 }
 
-func (d *DB) createAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string) (AgentAccount, error) {
+func (d *DB) createAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string) (AgentAccount, error) {
 	if ipHash != "" {
 		if err := d.PruneClientAddressHashes(ctx); err != nil {
 			return AgentAccount{}, err
@@ -372,6 +375,9 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 		if err == nil {
 			err = seedNewSitePublishAsk(ctx, tx, out.OwnerID, out.SiteID)
 		}
+		if err == nil && len(categories) > 0 && partyDNS != "" {
+			err = insertPublisherSpace(ctx, tx, out.OwnerID, partyDNS, name, domain, categories)
+		}
 	case "maker":
 		err = tx.QueryRow(ctx, `INSERT INTO makers(api_key_hash,api_key_prefix,email,name) VALUES($1,$2,$3,$4) RETURNING id`, makerHash, makerPrefix, email, name).Scan(&out.MakerID)
 		if err == nil {
@@ -384,6 +390,32 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 		return AgentAccount{}, err
 	}
 	return out, tx.Commit(ctx)
+}
+
+// insertPublisherSpace stores the site as an unlisted ORP space. Topics are
+// the categories the agent sent. The party id matches orp.MemberParty.
+// listed stays false so a live claims check still hides it; test mode
+// matching reads unlisted spaces and labels them pending owner approval.
+func insertPublisherSpace(ctx context.Context, tx pgx.Tx, ownerID, partyDNS, name, domain string, categories []string) error {
+	topics := make([]any, len(categories))
+	for i, category := range categories {
+		topics[i] = category
+	}
+	raw, err := json.Marshal(map[string]any{
+		"id":       "site_1",
+		"kind":     "web.page",
+		"platform": "web",
+		"title":    name,
+		"topics":   topics,
+		"locator":  "https://" + domain + "/",
+	})
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+INSERT INTO orp_spaces(id, owner_id, party, space, listed)
+VALUES('site_1',$1::uuid,$2,$3,false)`, ownerID, "orp:"+partyDNS+"/"+ownerID, raw)
+	return err
 }
 
 type AccountSignals struct {

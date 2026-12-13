@@ -209,15 +209,37 @@ func (h *ORPHost) request(c *gin.Context, dns string, msg orp.Message, hash, own
 	writeORPBytes(c, saved.Status, nil)
 }
 
-// discoverSpaces serves discover want:"spaces": listed spaces with locator
-// stripped, scored on topic/text overlap like standing offers.
+// discoverSpaces serves discover want:"spaces". Locators are stripped.
+// Test mode includes a space still waiting on the owner and labels it
+// pending owner approval. Claims check real returns listed spaces only.
 func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, hash string) {
-	spaces, err := h.Entry.DB.ListORPSpaces(c.Request.Context(), 50)
+	text, limit := orp.DiscoverHaystack(msg.Body)
+	items, err := h.spaceMatches(c, text, limit, false)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	text, limit := orp.DiscoverHaystack(msg.Body)
+	empty := ""
+	if len(items) == 0 {
+		empty = "no_match"
+	}
+	doc := orp.ResultsReply(dns, msg.From, msg.ID, items, empty, h.now())
+	if msg.ORP == orp.Version04 {
+		doc["orp"] = orp.Version04
+	}
+	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{})
+}
+
+// spaceMatches scores not-withdrawn spaces. withPitch fills the suggest
+// pitch. A waiting space is included only in test mode.
+func (h *ORPHost) spaceMatches(c *gin.Context, text string, limit int, withPitch bool) ([]any, error) {
+	if h.Entry == nil || h.Entry.DB == nil {
+		return nil, nil
+	}
+	spaces, err := h.Entry.DB.ListORPSpacesForDiscovery(c.Request.Context(), 50, h.discoveryTestMode())
+	if err != nil {
+		return nil, err
+	}
 	items := []any{}
 	for _, stored := range spaces {
 		var space map[string]any
@@ -232,24 +254,30 @@ func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, ha
 		if text != "" && score == 0 {
 			continue
 		}
-		items = append(items, map[string]any{
+		if reason == "" {
+			reason = "Listed space."
+		}
+		item := map[string]any{
 			"space": space,
 			"party": stored.Party,
 			"fit":   map[string]any{"score": score, "reasons": []any{reason}},
-		})
-		if len(items) >= limit {
+		}
+		if withPitch {
+			pitch := "Publisher space: " + title + "."
+			if title == "" {
+				pitch = "Publisher space."
+			}
+			item["pitch"] = pitch
+		}
+		if !stored.Listed {
+			markPending(item)
+		}
+		items = append(items, item)
+		if limit > 0 && len(items) >= limit {
 			break
 		}
 	}
-	empty := ""
-	if len(items) == 0 {
-		empty = "no_match"
-	}
-	doc := orp.ResultsReply(dns, msg.From, msg.ID, items, empty, h.now())
-	if msg.ORP == orp.Version04 {
-		doc["orp"] = orp.Version04
-	}
-	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{})
+	return items, nil
 }
 
 func joinAny(list []any) string {

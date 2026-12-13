@@ -39,7 +39,12 @@ type HostedHandler struct {
 	loginMu         sync.RWMutex
 	DemoCheckoutURL string
 	ClaimsCheck     string
-	EventLimiter    *IPRateLimiter
+	// PendingDiscovery and PendingDiscoverySet match AgentEntry. Production
+	// sets both from the environment so an unset CLAIMS_CHECK does not list
+	// waiting publisher spaces.
+	PendingDiscovery    bool
+	PendingDiscoverySet bool
+	EventLimiter        *IPRateLimiter
 	// TrustedProxies is the TRUSTED_PROXIES list. Empty trusts no proxy.
 	TrustedProxies string
 	// Render is RENDER=true. The landing event limit then uses the client

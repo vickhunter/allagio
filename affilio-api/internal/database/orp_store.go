@@ -1292,17 +1292,32 @@ func jsonWhole(value any) (int, bool) {
 	}
 }
 
-// ListORPOffers returns the newest standing offers.
+// ListORPOffers returns the newest listed standing offers.
 func (d *DB) ListORPOffers(ctx context.Context, limit int) ([]ORPOffer, error) {
+	return d.ListORPOffersForDiscovery(ctx, limit, false)
+}
+
+// ListORPOffersForDiscovery returns standing offers for matching.
+// includePending adds offers still waiting on the owner. Those stay
+// unacceptable until listed. Withdrawn rows do not exist on this table.
+func (d *DB) ListORPOffersForDiscovery(ctx context.Context, limit int, includePending bool) ([]ORPOffer, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := d.Pool.Query(ctx, `
+	query := `
 SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
 FROM orp_offers
 WHERE listed
 ORDER BY created_at DESC
-LIMIT $1`, limit)
+LIMIT $1`
+	if includePending {
+		query = `
+SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
+FROM orp_offers
+ORDER BY listed DESC, created_at DESC
+LIMIT $1`
+	}
+	rows, err := d.Pool.Query(ctx, query, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1598,9 +1613,25 @@ LIMIT $3`, ownerID, after, limit)
 
 // ListORPSpaces returns listed, not-withdrawn spaces, newest first.
 func (d *DB) ListORPSpaces(ctx context.Context, limit int) ([]ORPSpace, error) {
-	rows, err := d.Pool.Query(ctx, `
+	return d.ListORPSpacesForDiscovery(ctx, limit, false)
+}
+
+// ListORPSpacesForDiscovery returns not-withdrawn spaces for matching.
+// includePending adds spaces still waiting on the owner. Locators stay in
+// the stored JSON; callers strip them before showing another party.
+func (d *DB) ListORPSpacesForDiscovery(ctx context.Context, limit int, includePending bool) ([]ORPSpace, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	query := `
 SELECT id, owner_id::text, party, space, listed FROM orp_spaces
-WHERE listed AND withdrawn_at IS NULL ORDER BY updated_at DESC LIMIT $1`, limit)
+WHERE listed AND withdrawn_at IS NULL ORDER BY updated_at DESC LIMIT $1`
+	if includePending {
+		query = `
+SELECT id, owner_id::text, party, space, listed FROM orp_spaces
+WHERE withdrawn_at IS NULL ORDER BY listed DESC, updated_at DESC LIMIT $1`
+	}
+	rows, err := d.Pool.Query(ctx, query, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -133,7 +133,7 @@ func TestD104ListAskWaitsUntilApproved(t *testing.T) {
 	foundRec, foundBody := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("discover", "m_d104_find", publisher, map[string]any{
 		"want": "offers", "query": "zqtestmention", "limit": 5,
 	}), bearerHeader(pubToken))
-	if foundRec.Code != http.StatusOK || foundBody["body"].(map[string]any)["empty_reason"] != "no_match" || strings.Contains(foundRec.Body.String(), offerID) {
+	if foundRec.Code != http.StatusOK || foundBody["body"].(map[string]any)["empty_reason"] != nil || !strings.Contains(foundRec.Body.String(), offerID) || !strings.Contains(foundRec.Body.String(), pendingOwnerApproval) {
 		t.Fatalf("discover %d %s", foundRec.Code, foundRec.Body.String())
 	}
 	acceptRec, acceptBody := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("accept", "m_d104_askacc", publisher, map[string]any{
