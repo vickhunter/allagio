@@ -555,8 +555,11 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 		return u, false
 	}
 	switch u.Path {
-	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
+	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/deals", "/owner/onboarding", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
 		"/you", "/you/", "/publishers/setup", "/publishers/setup/":
+		return u, true
+	}
+	if ownerDealReturn.MatchString(u.Path) {
 		return u, true
 	}
 	if deviceSignInReturn(u) {
@@ -574,6 +577,7 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 }
 
 var ownerApproveReturn = regexp.MustCompile(`^/owner/approve/esc_[A-Za-z0-9_-]{8,64}$`)
+var ownerDealReturn = regexp.MustCompile(`^/owner/deals/deal_[A-Za-z0-9_-]{8,64}$`)
 
 func (h *HostedHandler) LoginStart(c *gin.Context) {
 	if h.limited(c) {
@@ -1191,7 +1195,7 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 	}
 	if h.Page != nil {
 		pageBody := `<div id="workspace-app" aria-live="polite"></div>`
-		if c.Request.URL.Path == "/owner" || c.Request.URL.Path == "/owner/settings" {
+		if c.Request.URL.Path == "/owner/settings" {
 			listing, err := h.productsListedSection(c, o)
 			if err != nil {
 				c.Status(500)

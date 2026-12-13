@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"encoding/json"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -10,30 +12,60 @@ import (
 	"affilio-api/internal/orp"
 )
 
-// ownerDeal is the workspace view of one ORP deal. It carries no terms body:
-// the approval page shows terms before an owner decides.
+// ownerDeal is the workspace view of one ORP deal.
+// The list omits terms. The detail and the human deal page include them.
+// Names, tracked links, receipts, and payouts are filled from rows that
+// already exist. orp_payouts has no test/live column.
 type ownerDeal struct {
-	ID               string           `json:"id"`
-	State            string           `json:"state"`
-	Role             string           `json:"role"`
-	Title            string           `json:"title"`
-	Kind             string           `json:"kind"`
-	Disclosure       string           `json:"disclosure,omitempty"`
-	Counterparty     string           `json:"counterparty,omitempty"`
-	Parties          []ownerDealParty `json:"parties,omitempty"`
-	Terms            map[string]any   `json:"terms,omitempty"`
-	WaitingOnYou     bool             `json:"waiting_on_you"`
-	WaitingStep      string           `json:"waiting_step,omitempty"`
-	ApproveURL       string           `json:"approve_url,omitempty"`
-	OwnerApprovalURL string           `json:"owner_approval_url,omitempty"`
-	UpdatedAt        time.Time        `json:"updated_at"`
-	CreatedAt        time.Time        `json:"created_at"`
+	ID               string            `json:"id"`
+	State            string            `json:"state"`
+	Role             string            `json:"role"`
+	Title            string            `json:"title"`
+	Kind             string            `json:"kind"`
+	Disclosure       string            `json:"disclosure,omitempty"`
+	Counterparty     string            `json:"counterparty,omitempty"`
+	Parties          []ownerDealParty  `json:"parties,omitempty"`
+	Terms            map[string]any    `json:"terms,omitempty"`
+	WaitingOnYou     bool              `json:"waiting_on_you"`
+	WaitingStep      string            `json:"waiting_step,omitempty"`
+	ApproveURL       string            `json:"approve_url,omitempty"`
+	OwnerApprovalURL string            `json:"owner_approval_url,omitempty"`
+	Tracking         []ownerDealTrack  `json:"tracking,omitempty"`
+	Payouts          []ownerDealPayout `json:"payouts,omitempty"`
+	UpdatedAt        time.Time         `json:"updated_at"`
+	CreatedAt        time.Time         `json:"created_at"`
 }
 
 type ownerDealParty struct {
-	ID   string `json:"id"`
-	Role string `json:"role,omitempty"`
-	You  bool   `json:"you"`
+	ID    string         `json:"id"`
+	Role  string         `json:"role,omitempty"`
+	You   bool           `json:"you"`
+	Name  string         `json:"name,omitempty"`
+	Terms map[string]any `json:"terms,omitempty"`
+}
+
+// ownerDealTrack is the tracked link already stored on the deal.
+// The link is the public /go URL. The token itself stays in storage.
+type ownerDealTrack struct {
+	Link    string            `json:"link"`
+	Status  string            `json:"status,omitempty"`
+	Clicks  int               `json:"clicks"`
+	Receipt *ownerDealReceipt `json:"receipt,omitempty"`
+}
+
+type ownerDealReceipt struct {
+	ID         string `json:"id"`
+	Method     string `json:"method,omitempty"`
+	VerifiedAt string `json:"verified_at,omitempty"`
+}
+
+// ownerDealPayout is one orp_payouts row for this deal.
+// There is no test/live column on that row.
+type ownerDealPayout struct {
+	ID          string `json:"id"`
+	State       string `json:"state"`
+	AmountMinor int64  `json:"amount_minor"`
+	Currency    string `json:"currency"`
 }
 
 // OwnerDeals lists the signed-in owner's ORP deals for the workspace inbox.
@@ -49,7 +81,12 @@ func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
 	out := make([]ownerDeal, 0, len(deals))
 	for _, deal := range deals {
-		out = append(out, ownerDealView(deal, o.ID, dns, origin))
+		view := ownerDealView(deal, o.ID, dns, origin)
+		if err := h.composeOwnerDeal(c, &view, deal, origin); err != nil {
+			c.Status(500)
+			return
+		}
+		out = append(out, view)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].WaitingOnYou && !out[j].WaitingOnYou
@@ -102,7 +139,150 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 	if terms, err := decodeObject(deal.Terms); err == nil {
 		view.Terms = terms
 	}
+	if err := h.composeOwnerDeal(c, &view, deal, origin); err != nil {
+		c.Status(500)
+		return
+	}
 	c.JSON(200, gin.H{"deal": view, "events": events})
+}
+
+// OwnerDealPage is the signed-in human page for one deal.
+// A deal this owner does not sit on is 404, same as the JSON read.
+func (h *HostedHandler) OwnerDealPage(c *gin.Context) {
+	o := ownerFrom(c)
+	deal, found, err := h.DB.GetORPDeal(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		c.Status(500)
+		return
+	}
+	if !found || !dealHasOwner(deal, o.ID) {
+		c.Data(404, "text/html; charset=utf-8", []byte(humanDealMissing()))
+		return
+	}
+	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
+	view := ownerDealView(deal, o.ID, dns, origin)
+	if terms, err := decodeObject(deal.Terms); err == nil {
+		view.Terms = terms
+	}
+	if err := h.composeOwnerDeal(c, &view, deal, origin); err != nil {
+		c.Status(500)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Header("X-Robots-Tag", "noindex")
+	c.Data(200, "text/html; charset=utf-8", []byte(humanDealPage(view, deal.Obligations)))
+}
+
+// OwnerOnboarding sends a signed-in owner to the first owner view.
+func (h *HostedHandler) OwnerOnboarding(c *gin.Context) {
+	c.Redirect(302, "/owner")
+}
+
+// composeOwnerDeal fills names, the tracked link, and payouts from rows
+// that already exist. It does not invent a field the stores do not have.
+func (h *HostedHandler) composeOwnerDeal(c *gin.Context, view *ownerDeal, deal database.ORPDeal, origin string) error {
+	names := map[string]string{}
+	for _, id := range dealOwnerIDs(deal) {
+		name, err := h.DB.OwnerApprovalName(c.Request.Context(), id)
+		if err != nil {
+			return err
+		}
+		names[id] = name
+	}
+	applyPartyDetail(view, deal, names)
+	view.Tracking = ownerTracks(deal, origin)
+	payouts, err := h.DB.ORPPayoutsForOwner(c.Request.Context(), ownerFrom(c).ID)
+	if err != nil {
+		return err
+	}
+	for _, payout := range payouts {
+		if payout.DealID != deal.ID {
+			continue
+		}
+		view.Payouts = append(view.Payouts, ownerDealPayout{
+			ID: payout.ID, State: payout.State, AmountMinor: payout.AmountMinor, Currency: payout.Currency,
+		})
+	}
+	return nil
+}
+
+func dealOwnerIDs(deal database.ORPDeal) []string {
+	seen := map[string]bool{}
+	var ids []string
+	add := func(id string) {
+		if id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	add(deal.OffererOwner)
+	add(deal.AcceptorOwner)
+	if doc, err := orp.DecodeMany(deal.Parties); err == nil {
+		for _, seat := range doc.Seats {
+			add(seat.Owner)
+		}
+	}
+	return ids
+}
+
+func applyPartyDetail(view *ownerDeal, deal database.ORPDeal, names map[string]string) {
+	doc, err := orp.DecodeMany(deal.Parties)
+	if err == nil && len(doc.Seats) > 0 && len(doc.Seats) == len(view.Parties) {
+		for i, seat := range doc.Seats {
+			view.Parties[i].Name = names[seat.Owner]
+			if len(seat.Terms) > 0 {
+				view.Parties[i].Terms = seat.Terms
+			}
+		}
+		return
+	}
+	you := ownerDealParty{Role: "acceptor", You: true, Name: names[deal.AcceptorOwner]}
+	other := ownerDealParty{ID: deal.OffererParty, Role: "offerer", Name: names[deal.OffererOwner]}
+	if view.Role == "offerer" {
+		you = ownerDealParty{Role: "offerer", You: true, Name: names[deal.OffererOwner]}
+		other = ownerDealParty{ID: deal.AcceptorParty, Role: "acceptor", Name: names[deal.AcceptorOwner]}
+	}
+	if len(view.Parties) == 0 && (you.Name != "" || other.Name != "" || other.ID != "") {
+		view.Parties = []ownerDealParty{you, other}
+	}
+}
+
+func ownerTracks(deal database.ORPDeal, origin string) []ownerDealTrack {
+	doc, err := orp.DecodeMany(deal.Parties)
+	if err != nil || len(doc.Tracking) == 0 {
+		if len(deal.Tracking) == 0 || string(deal.Tracking) == "null" {
+			return nil
+		}
+		if json.Unmarshal(deal.Tracking, &doc) != nil || len(doc.Tracking) == 0 {
+			return nil
+		}
+	}
+	out := make([]ownerDealTrack, 0, len(doc.Tracking))
+	for _, entry := range doc.Tracking {
+		if entry.Token == "" {
+			continue
+		}
+		clicks, _ := orp.ClickReadout(doc, entry.Obligation)
+		row := ownerDealTrack{
+			Link:   strings.TrimRight(origin, "/") + "/go/" + entry.Token,
+			Status: entry.Status,
+			Clicks: clicks,
+		}
+		for _, receipt := range doc.LinkReceipts {
+			if receipt.Obligation != entry.Obligation || receipt.ID == "" {
+				continue
+			}
+			method := receipt.Method
+			if method == "" {
+				method = "link"
+			}
+			row.Receipt = &ownerDealReceipt{ID: receipt.ID, Method: method, VerifiedAt: receipt.VerifiedAt}
+			break
+		}
+		out = append(out, row)
+	}
+	return out
 }
 
 // dealHasOwner reports whether the owner sits on this deal —
