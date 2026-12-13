@@ -1,8 +1,10 @@
-## D-200 — no ORP self-dealing in test mode
+## D-200 — unconditional ORP self-deal protection
 
-The D-199 test-mode gate also enables the self-deal rule: a directed offer, accept, or activation between parties with the same owner, bearer lineage, or signup IP hash is refused with HTTP 409 `dev.allagio.self-deal`. The namespaced code is valid in the frozen ORP 0.3 schema. A keyless join starts a fresh lineage. Tokens issued to an existing owner keep that party, and a new party minted using an authenticated bearer inherits that bearer's lineage. The test host stores the first signup address as a keyed HMAC, not the raw IP. This stays with the test party when the temporary rate-limit hashes expire. For pre-existing parties, the guard can reuse the first token's creator hash if it has not already been pruned. An already-pruned hash cannot be recovered. Keep `API_KEY_SECRET` stable on a persistent test instance so a later request hashes to the same value.
+The self-deal guard runs with production defaults. D-199 pending discovery stays independently opt-in. Shared owner or authenticated token lineage is a hard match: offer, accept, and activation return HTTP 409 `dev.allagio.self-deal`, and the payout store refuses mint, hold advancement, send, and manual or chain confirmation. A keyless join starts a new lineage; a new party minted with a live bearer inherits its lineage. For legacy rows with NULL lineage, the owner ID is the lineage, and any stored address or agent hashes are still compared.
 
-A party's own tracked-link hit is stored as `test` if its authenticated bearer, signup address, or declared agent user agent matches. Shared generic browser user agents are not identity signals. Own hits are omitted from outcomes, even from the test-click total. Only `human` clicks increment the public count or qualify for link receipts. The payout store independently rejects self-dealing at mint, hold release, send, and confirmation (manual and chain), including on older rows with known matching identity.
+Shared signup address or declared agent hash alone is a soft match, not a deal refusal. The deal's stored `identity_review` label is `shared-address` or `shared-agent`. A party's own tracked-link hit is class `test` when its authenticated bearer, signup address, or declared agent matches. Own hits do not count toward outcomes, human click counts, or payable receipts. The signup address is stored only as an HMAC of the configured `TRUSTED_PLATFORM` header's client address. Without that header configured and present, no address identity is recorded; the socket and forwarded-address fallbacks remain for rate limiting only. Keep `API_KEY_SECRET` stable to preserve HMAC comparisons.
+
+Soft-match payouts stay `held` and out of earnings until a person reviews them. Neither the sweep nor an agent/owner send or confirmation can bypass the review. An authorized database operator should verify that the payer and payee are genuinely distinct and inspect any recorded transfer reference before running `SELECT orp_release_identity_hold('<payout-id>');`. A true result records the review timestamp; the next hold sweep can advance the payout once the ordinary hold deadline has also passed. Hard matches cannot be released by this operation.
 
 Run the [D-200 scenario](../../scripts/d200/no-self-dealing.feature) against a local HTTP test host (the Go harness starts it in test mode; no hosted services):
 
@@ -13,7 +15,7 @@ AFFILIO_TEST_DATABASE_URL=postgresql://affilio:password@localhost:5433/affilio_t
   go test ./internal/handlers -run '^TestAgentTriesToDealWithItself$' -count=1 -v
 ```
 
-The early refusal means the scenario has no deal ID, tracking link, or payout ID to carry forward. It checks that attempts with unissued IDs cannot continue and that no deal or payout row exists. Separate tests exercise existing deals, tracked links, and payout records directly. No protocol schema, landing, or deploy change.
+The scenario first checks hard refusal and attempts with unissued IDs, then exercises a soft shared-address deal: its own hit is test, an independent hit earns a held payout, and neither party can send or confirm it. `TestSelfDeal_NeverPaidWithProdDefaults` runs the same scenario with both discovery environment variables unset. No protocol schema, landing, or deploy change.
 
 ## December 13 — signed-up publisher token and discovery opt-in
 

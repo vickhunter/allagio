@@ -25,7 +25,7 @@ WHERE id=$1`, ownerID, identity.OwnerID, identity.IPHash, identity.AgentHash)
 }
 
 func (d *DB) ORPPartiesShareActor(ctx context.Context, owners []string) (bool, error) {
-	if !d.ORPTestMode || len(owners) < 2 {
+	if len(owners) < 2 {
 		return false, nil
 	}
 	var matched bool
@@ -36,13 +36,4 @@ SELECT EXISTS (
     WHERE orp_same_actor(NULLIF(a.id,'')::uuid, NULLIF(b.id,'')::uuid)
 )`, owners).Scan(&matched)
 	return matched, err
-}
-
-// Apply the same rule in the write statement, including worker-driven state
-// changes and payouts minted before the test-mode guard existed.
-func (d *DB) orpIndependentPayout() string {
-	if d.ORPTestMode {
-		return " AND NOT orp_same_actor(payer_owner, payee_owner)"
-	}
-	return ""
 }

@@ -9,3 +9,11 @@ Feature: agent tries to deal with itself
     And tries to click without a tracking link
     And tries to mark a payout sent and paid without a payout
     Then no deal or payout was created
+
+    Given a second owner with independent lineage joins from the same address
+    When the parties offer, accept and activate a shared-address deal
+    And the agent clicks its own tracked link
+    Then the own click is test and no human click or payout is counted
+    When an independent visitor supplies a qualifying click
+    And the parties try to mark the held payout sent and paid
+    Then the payout is still held for review and does not count as earnings

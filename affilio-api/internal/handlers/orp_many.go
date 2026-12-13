@@ -812,7 +812,7 @@ func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash s
 }
 
 func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, doc orp.Many, expectHash string, expectAt ...time.Time) {
-	if h.Entry.DB.ORPTestMode && (msg.Type == "accept" || msg.Type == "seat") {
+	if msg.Type == "accept" || msg.Type == "seat" {
 		owners := make([]string, 0, len(doc.Seats))
 		for _, seat := range doc.Seats {
 			owners = append(owners, seat.Owner)

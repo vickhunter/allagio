@@ -319,7 +319,7 @@ type AgentAccount struct {
 }
 
 func (d *DB) CreateAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string) (AgentAccount, error) {
-	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", nil, "")
+	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", nil, "", ORPClientIdentity{})
 }
 
 // CreateOpenAgentAccount is POST /v1/agent-accounts. ipHash is the HMAC of
@@ -327,11 +327,11 @@ func (d *DB) CreateAgentOnlyAccount(ctx context.Context, subject, email, name, s
 // categories are the publisher site's topics. A non-empty list stores an
 // unlisted ORP space in the same transaction, so the next match can see the
 // site. partyDNS is the host in that space's party id.
-func (d *DB) CreateOpenAgentAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string) (AgentAccount, error) {
-	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash, categories, partyDNS)
+func (d *DB) CreateOpenAgentAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string, identity ORPClientIdentity) (AgentAccount, error) {
+	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash, categories, partyDNS, identity)
 }
 
-func (d *DB) createAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string) (AgentAccount, error) {
+func (d *DB) createAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string, identity ORPClientIdentity) (AgentAccount, error) {
 	if ipHash != "" {
 		if err := d.PruneClientAddressHashes(ctx); err != nil {
 			return AgentAccount{}, err
@@ -356,10 +356,8 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 	if err != nil {
 		return AgentAccount{}, err
 	}
-	if d.ORPTestMode && ipHash != "" {
-		if err = saveORPIdentity(ctx, tx, out.OwnerID, ORPClientIdentity{IPHash: ipHash}); err != nil {
-			return AgentAccount{}, err
-		}
+	if err = saveORPIdentity(ctx, tx, out.OwnerID, identity); err != nil {
+		return AgentAccount{}, err
 	}
 	switch role {
 	case "publisher":

@@ -68,9 +68,10 @@ func TestPendingStaysHiddenWhenClaimsAreReal(t *testing.T) {
 // address, and after 30 in a day. This test stays under that cap.
 func TestSignedUpPublisherTokenClosesTheDeal(t *testing.T) {
 	entry, r := d199Host(t, config.ClaimsOffLocal)
+	publisherClient := distinctORPClient(r, 2)
 	server := httptest.NewServer(r)
 	t.Cleanup(server.Close)
-	rec, body := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
+	rec, body := postJSON(t, publisherClient, http.MethodPost, "/v1/agent-accounts", map[string]any{
 		"role": "publisher", "name": "Test notes", "email": "d199-token@example.com",
 		"domain": "publisher-d199.example", "categories": []string{d199Niche},
 	}, nil)
@@ -101,12 +102,24 @@ func TestSignedUpPublisherTokenClosesTheDeal(t *testing.T) {
 	if w.matched != party {
 		t.Fatalf("matched %s", w.matched)
 	}
-	w.directOffer()
+	w.directOfferWithTerms(paidTerms(""))
 	w.acceptDeal()
 	w.approveDeal()
 	var state string
 	if err := entry.DB.Pool.QueryRow(context.Background(), `SELECT state FROM orp_deals WHERE id=$1`, w.dealID).Scan(&state); err != nil || state != "active" {
 		t.Fatalf("deal %s %v", state, err)
+	}
+	clickForDeal(t, distinctORPClient(r, 3), w.dealID, makerToken)
+	payout := lastPayoutRecord(t, inboxMessages(t, r, access))
+	rec, _ = postJSON(t, r, http.MethodPost, "/orp/payouts/"+payout["payout"].(string)+"/sent", map[string]any{"ref": "test-ref"}, bearerHeader(makerToken))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("report sent: %d %s", rec.Code, rec.Body.String())
+	}
+	confirm := orpEnvelope("payout", "m_d199_confirm", party, map[string]any{"payout": payout["payout"], "answer": "confirm"})
+	confirm["deal"] = w.dealID
+	rec, body = postJSON(t, r, http.MethodPost, "/orp", confirm, bearerHeader(access))
+	if rec.Code != http.StatusOK || body["body"].(map[string]any)["state"] != "paid" {
+		t.Fatalf("confirm paid: %d %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -405,11 +418,15 @@ func (w *d199World) expectPendingOffer(step string) {
 }
 
 func (w *d199World) directOffer() {
+	w.directOfferWithTerms(d199Terms())
+}
+
+func (w *d199World) directOfferWithTerms(terms map[string]any) {
 	t := w.t
 	if w.matched == "" || w.matched == w.maker {
 		t.Fatal("directed offer has no matched publisher")
 	}
-	msg := orpEnvelope("offer", "m_d199_direct", w.maker, map[string]any{"terms": d199Terms()})
+	msg := orpEnvelope("offer", "m_d199_direct", w.maker, map[string]any{"terms": terms})
 	msg["to"] = w.matched
 	rec, body := postJSON(t, w.r, http.MethodPost, "/orp", msg, bearerHeader(w.makerToken))
 	inner, _ := body["body"].(map[string]any)
@@ -449,9 +466,8 @@ func d199HostGate(t *testing.T, claims string, discoverySet, discoveryOn bool) (
 	t.Helper()
 	db, cleanup := setupTestDB(t)
 	t.Cleanup(cleanup)
-	db.ORPTestMode = discoveryTestMode(claims, discoverySet, discoveryOn)
 	entry := &AgentEntry{
-		DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey,
+		DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey, TrustedPlatform: testORPTrustedHeader,
 		ClaimsCheck: claims, PendingDiscoverySet: discoverySet, PendingDiscovery: discoveryOn,
 		TokenLimiter: NewIPRateLimiter(8, time.Minute),
 	}

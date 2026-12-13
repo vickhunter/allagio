@@ -100,7 +100,7 @@ VALUES('https://offer-rails.agent', $1, $2, $3, 'mcp', true, false) RETURNING id
 	if err != nil {
 		return AgentJoinIssued{}, err
 	}
-	if err = d.recordJoinIdentity(ctx, tx, out.OwnerID, ipHash, origin); err != nil {
+	if err = recordJoinIdentity(ctx, tx, out.OwnerID, origin); err != nil {
 		return AgentJoinIssued{}, err
 	}
 	secs := int(AgentJoinTTL.Seconds())
@@ -143,7 +143,7 @@ func (d *DB) IssueAgentJoinTokenForOwner(ctx context.Context, ownerID, tokenHash
 	if err != nil {
 		return AgentJoinIssued{}, err
 	}
-	if err = d.recordJoinIdentity(ctx, tx, out.OwnerID, ipHash, origin); err != nil {
+	if err = recordJoinIdentity(ctx, tx, out.OwnerID, origin); err != nil {
 		return AgentJoinIssued{}, err
 	}
 	secs := int(AgentJoinTTL.Seconds())
@@ -161,14 +161,10 @@ RETURNING id::text, scope, expires_at`, tokenHash, prefix, out.OwnerID, agentJoi
 	return out, tx.Commit(ctx)
 }
 
-func (d *DB) recordJoinIdentity(ctx context.Context, tx pgx.Tx, ownerID, ipHash string, origin []ORPClientIdentity) error {
-	if !d.ORPTestMode {
-		return nil
-	}
-	identity := ORPClientIdentity{IPHash: ipHash}
+func recordJoinIdentity(ctx context.Context, tx pgx.Tx, ownerID string, origin []ORPClientIdentity) error {
+	var identity ORPClientIdentity
 	if len(origin) != 0 {
-		identity.OwnerID = origin[0].OwnerID
-		identity.AgentHash = origin[0].AgentHash
+		identity = origin[0]
 	}
 	return saveORPIdentity(ctx, tx, ownerID, identity)
 }

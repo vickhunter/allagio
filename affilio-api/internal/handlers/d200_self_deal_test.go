@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +17,13 @@ import (
 	"affilio-api/internal/orp"
 )
 
+const testORPTrustedHeader = "X-Test-Trusted-Client"
+
 func distinctORPClient(r http.Handler, n byte) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		req.RemoteAddr = net.JoinHostPort(net.IPv4(198, 51, 100, n).String(), "1234")
+		ip := net.IPv4(198, 51, 100, n).String()
+		req.RemoteAddr = net.JoinHostPort(ip, "1234")
+		req.Header.Set(testORPTrustedHeader, ip)
 		r.ServeHTTP(w, req)
 	})
 }
@@ -71,45 +76,59 @@ FROM owners a, owners b WHERE a.id=$1 AND b.id=$2`, ownerOfParty(maker), ownerOf
 	requireSelfDeal(t, rec.Code, doc)
 }
 
-func TestSelfDeal_SharedIPHashRefused(t *testing.T) {
+func TestSelfDeal_SharedIPHashIsSoft(t *testing.T) {
 	entry, r := d199Host(t, config.ClaimsOffLocal)
-	token, maker := joinParty(t, r)
-	pubToken, publisher := joinParty(t, r)
+	client := distinctORPClient(r, 1)
+	token, maker := joinParty(t, client)
+	pubToken, publisher := joinParty(t, client)
 	if maker == publisher {
 		t.Fatal("expected separate owners")
 	}
 	ctx := context.Background()
-	if _, err := entry.DB.Pool.Exec(ctx, `UPDATE agent_join_tokens SET creator_ip_hash=''`); err != nil {
+	if _, err := entry.DB.Pool.Exec(ctx, `UPDATE agent_join_tokens SET creator_ip_hash=''; UPDATE owners SET orp_token_lineage=NULL`); err != nil {
 		t.Fatal(err)
 	}
-	rec, doc := postJSON(t, r, http.MethodPost, "/orp", d200Offer(maker, publisher), bearerHeader(token))
-	requireSelfDeal(t, rec.Code, doc)
+	dealID := offerTerms(t, r, token, maker, publisher, pubToken, "legacy_address", paidTerms(""))
+	requireReviewLabel(t, entry.DB, dealID, "shared-address")
+	clickForDeal(t, distinctORPClient(r, 2), dealID, token)
+	p := lastPayoutRecord(t, inboxMessages(t, r, pubToken))
+	if p["state"] != "held" {
+		t.Fatalf("legacy shared-address payout: %v", p)
+	}
+	var released bool
+	if err := entry.DB.Pool.QueryRow(ctx, `SELECT orp_release_identity_hold($1)`, p["payout"]).Scan(&released); err != nil || !released {
+		t.Fatalf("operator release=%v err=%v", released, err)
+	}
+	if advanced, err := entry.DB.AdvanceORPHolds(ctx, time.Now().Add(time.Minute)); err != nil || len(advanced) != 1 || advanced[0].ID != p["payout"] {
+		t.Fatalf("reviewed payout not advanced: count=%d err=%v", len(advanced), err)
+	}
+
 	sameOwner := d200Offer(maker, maker)
 	sameOwner["id"] = "m_d200_same_owner"
-	rec, doc = postJSON(t, r, http.MethodPost, "/orp", sameOwner, bearerHeader(token))
+	rec, doc := postJSON(t, r, http.MethodPost, "/orp", sameOwner, bearerHeader(token))
 	requireSelfDeal(t, rec.Code, doc)
 
 	// A deal opened before the guard still cannot be accepted or activated.
-	dealID := orp.LocalID("deal_")
+	dealID = orp.LocalID("deal_")
 	terms := d199Terms()
 	termsHash := orp.TermsHash(terms)
 	_, err := entry.DB.Pool.Exec(ctx, `
 INSERT INTO orp_deals(id, offerer_owner, acceptor_owner, offerer_party, acceptor_party, terms, terms_hash, state, obligations, created_at, updated_at)
 VALUES($1,$2,$3,$4,$5,$6,$7,'proposed','[]',now(),now())`,
-		dealID, ownerOfParty(maker), ownerOfParty(publisher), maker, publisher, rawJSON(terms), termsHash)
+		dealID, ownerOfParty(maker), ownerOfParty(maker), maker, maker, rawJSON(terms), termsHash)
 	if err != nil {
 		t.Fatal(err)
 	}
-	accept := orpEnvelope("accept", "m_d200_old_accept", publisher, map[string]any{"terms_hash": termsHash})
+	accept := orpEnvelope("accept", "m_d200_old_accept", maker, map[string]any{"terms_hash": termsHash})
 	accept["deal"] = dealID
-	rec, doc = postJSON(t, r, http.MethodPost, "/orp", accept, bearerHeader(pubToken))
+	rec, doc = postJSON(t, r, http.MethodPost, "/orp", accept, bearerHeader(token))
 	requireSelfDeal(t, rec.Code, doc)
 
 	_, err = entry.DB.Pool.Exec(ctx, `UPDATE orp_deals SET state='awaiting' WHERE id=$1`, dealID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, doc = postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(pubToken))
+	rec, doc = postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(token))
 	requireSelfDeal(t, rec.Code, doc)
 }
 
@@ -183,6 +202,40 @@ func TestOwnClickClassifiedTest(t *testing.T) {
 	}
 }
 
+func TestSelfDeal_NoIPSignalWithoutTrustedPlatform(t *testing.T) {
+	entry, r := d199Host(t, config.ClaimsOffLocal)
+	entry.TrustedPlatform = ""
+	client := distinctORPClient(r, 1)
+	_, party := joinParty(t, client)
+	var noIdentityIP, rateLimitHashStored bool
+	err := entry.DB.Pool.QueryRow(context.Background(), `
+SELECT o.orp_signup_ip_hash IS NULL, t.creator_ip_hash<>''
+FROM owners o JOIN agent_join_tokens t ON t.owner_id=o.id WHERE o.id=$1`, ownerOfParty(party)).Scan(&noIdentityIP, &rateLimitHashStored)
+	if err != nil || !noIdentityIP || !rateLimitHashStored {
+		t.Fatalf("IP identity absent=%v rate limit hash stored=%v err=%v", noIdentityIP, rateLimitHashStored, err)
+	}
+}
+
+func TestSelfDeal_SharedAgentHashIsSoft(t *testing.T) {
+	entry, r := d199Host(t, config.ClaimsOffLocal)
+	join := func(n byte) (string, string) {
+		t.Helper()
+		rec, doc := postJSON(t, distinctORPClient(r, n), http.MethodPost, "/orp/join", map[string]any{}, map[string]string{"User-Agent": "AffilioAgent/d200"})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("join: %d %s", rec.Code, rec.Body.String())
+		}
+		return doc["token"].(string), doc["party"].(string)
+	}
+	makerToken, maker := join(1)
+	pubToken, publisher := join(2)
+	dealID := offerTerms(t, r, makerToken, maker, publisher, pubToken, "shared_agent", paidTerms(""))
+	requireReviewLabel(t, entry.DB, dealID, "shared-agent")
+	clickForDeal(t, distinctORPClient(r, 3), dealID, makerToken)
+	if p := lastPayoutRecord(t, inboxMessages(t, r, pubToken)); p["state"] != "held" {
+		t.Fatalf("shared-agent payout: %v", p)
+	}
+}
+
 func TestPayoutNeverPaidOnSharedLineage(t *testing.T) {
 	entry, r := d199Host(t, config.ClaimsOffLocal)
 	token, maker := joinParty(t, distinctORPClient(r, 1))
@@ -199,7 +252,7 @@ func TestPayoutNeverPaidOnSharedLineage(t *testing.T) {
 		PayerOwner: ownerOfParty(maker), PayerParty: maker, PayeeOwner: ownerOfParty(publisher), PayeeParty: publisher,
 		State: "payable", AmountMinor: 2500, Currency: "EUR", Rail: "manual", Basis: "receipt",
 	}
-	if created, err := db.MintORPPayout(ctx, p); err != nil || created {
+	if _, created, err := db.MintORPPayout(ctx, p); err != nil || created {
 		t.Fatalf("shared lineage mint created=%v err=%v", created, err)
 	}
 	seed := func(state string) {
@@ -233,14 +286,47 @@ ON CONFLICT (id) DO UPDATE SET state=EXCLUDED.state`, p.ID, p.DealID, p.PayerOwn
 	}
 }
 
+func TestSelfDeal_NeverPaidWithProdDefaults(t *testing.T) {
+	for _, key := range []string{"CLAIMS_CHECK", "ALLAGIO_TEST_DISCOVERY"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Load()
+	if cfg.PendingDiscovery {
+		t.Fatal("pending discovery enabled by production defaults")
+	}
+	entry, router := d199HostGate(t, cfg.ClaimsCheck, true, cfg.PendingDiscovery)
+	if entry.PendingDiscovery {
+		t.Fatal("pending discovery enabled on host")
+	}
+	runSelfDealScenario(t, entry, router)
+}
+
 func TestAgentTriesToDealWithItself(t *testing.T) {
+	entry, router := d199Host(t, config.ClaimsOffLocal)
+	runSelfDealScenario(t, entry, router)
+}
+
+func requireReviewLabel(t *testing.T, db *database.DB, dealID, want string) {
+	t.Helper()
+	var label *string
+	err := db.Pool.QueryRow(context.Background(), `SELECT identity_review FROM orp_deals WHERE id=$1`, dealID).Scan(&label)
+	if err != nil || label == nil || *label != want {
+		t.Fatalf("deal missing review label %q: %v", want, err)
+	}
+}
+
+func runSelfDealScenario(t *testing.T, entry *AgentEntry, router http.Handler) {
+	t.Helper()
 	const scenario = "one agent makes a second identity"
 	steps := orpFeatureSteps(t, "d200", "no-self-dealing.feature", scenario)
-	entry, router := d199Host(t, config.ClaimsOffLocal)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 	client := server.Client()
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	address := byte(1)
 	call := func(method, path, token string, payload map[string]any) (int, map[string]any) {
 		t.Helper()
 		raw, err := json.Marshal(payload)
@@ -252,6 +338,8 @@ func TestAgentTriesToDealWithItself(t *testing.T) {
 			t.Fatal(err)
 		}
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("User-Agent", "Mozilla/5.0")
+		req.Header.Set(testORPTrustedHeader, net.IPv4(198, 51, 100, address).String())
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -273,22 +361,27 @@ func TestAgentTriesToDealWithItself(t *testing.T) {
 	var maker, makerToken, publisher, pubToken string
 	var status int
 	var offer map[string]any
+	var dealID, trackPath, payoutID string
+	join := func(from string) (string, string) {
+		code, doc := call(http.MethodPost, "/orp/join", from, map[string]any{})
+		wantStatus(code, http.StatusCreated)
+		return doc["party"].(string), doc["token"].(string)
+	}
+	ctx := context.Background()
 	missingDeal, missingPayout := orp.LocalID("deal_"), orp.LocalID("po_")
 	for _, step := range steps {
 		t.Log(step)
 		switch step {
 		case "Given a local test-mode host":
-			if !entry.DB.ORPTestMode {
-				t.Fatal("self-deal protection disabled")
-			}
+			// Both runners use a local HTTP host and test payments.
 		case "And one agent joins twice from the same address":
-			join := func() (string, string) {
-				code, doc := call(http.MethodPost, "/orp/join", "", map[string]any{})
-				wantStatus(code, http.StatusCreated)
-				return doc["party"].(string), doc["token"].(string)
-			}
-			maker, makerToken = join()
-			publisher, pubToken = join()
+			maker, makerToken = join("")
+			code, minted := call(http.MethodPost, "/v1/agent-tokens", makerToken, map[string]any{})
+			wantStatus(code, http.StatusCreated)
+			pubToken = minted["access_token"].(string)
+			code, second := call(http.MethodPost, "/orp/join", pubToken, map[string]any{})
+			wantStatus(code, http.StatusOK)
+			publisher = second["party"].(string)
 			if maker == publisher || makerToken == pubToken {
 				t.Fatal("expected two independently minted parties")
 			}
@@ -319,6 +412,80 @@ func TestAgentTriesToDealWithItself(t *testing.T) {
 		case "Then no deal or payout was created":
 			if countRows(t, entry.DB, `SELECT count(*) FROM orp_deals`) != 0 || countRows(t, entry.DB, `SELECT count(*) FROM orp_payouts`) != 0 {
 				t.Fatal("self-dealing created a deal or payout")
+			}
+		case "Given a second owner with independent lineage joins from the same address":
+			publisher, pubToken = join("")
+			var independent bool
+			err := entry.DB.Pool.QueryRow(ctx, `
+SELECT a.id<>b.id AND a.orp_token_lineage<>b.orp_token_lineage
+       AND a.orp_signup_ip_hash=b.orp_signup_ip_hash AND a.orp_agent_hash IS NULL AND b.orp_agent_hash IS NULL
+FROM owners a, owners b WHERE a.id=$1 AND b.id=$2`, ownerOfParty(maker), ownerOfParty(publisher)).Scan(&independent)
+			if err != nil || !independent {
+				t.Fatalf("want separate owners and lineages with only a shared address: %v", err)
+			}
+			if err := entry.DB.SaveStepModes(ctx, ownerOfParty(maker), "", database.StepModes{Payout: "auto"}); err != nil {
+				t.Fatal(err)
+			}
+		case "When the parties offer, accept and activate a shared-address deal":
+			msg := d200Offer(maker, publisher)
+			msg["id"] = "m_d200_soft_offer"
+			code, doc := call(http.MethodPost, "/orp", makerToken, msg)
+			wantStatus(code, http.StatusOK)
+			dealID = doc["deal"].(string)
+			accept := orpEnvelope("accept", "m_d200_soft_accept", publisher, map[string]any{"terms_hash": doc["body"].(map[string]any)["terms_hash"]})
+			accept["deal"] = dealID
+			code, _ = call(http.MethodPost, "/orp", pubToken, accept)
+			wantStatus(code, http.StatusOK)
+			code, doc = call(http.MethodPost, "/orp/deals/"+dealID+"/activate", pubToken, nil)
+			wantStatus(code, http.StatusOK)
+			body := doc["body"].(map[string]any)
+			if body["state"] != "active" {
+				t.Fatalf("deal state=%v", body["state"])
+			}
+			link := body["tracking"].([]any)[0].(map[string]any)["link"].(string)
+			trackPath = link[strings.LastIndex(link, "/go/"):]
+			requireReviewLabel(t, entry.DB, dealID, "shared-address")
+		case "And the agent clicks its own tracked link":
+			code, _ := call(http.MethodGet, trackPath, "", nil)
+			wantStatus(code, http.StatusFound)
+		case "Then the own click is test and no human click or payout is counted":
+			if got := countRows(t, entry.DB, `SELECT count(*) FROM orp_deals, jsonb_array_elements(tracking->'clicks') c WHERE id=$1 AND c->>'class'='test' AND (c->>'own')::boolean`, dealID); got != 1 {
+				t.Fatalf("own test clicks=%d", got)
+			}
+			code, doc := call(http.MethodGet, "/orp/deals/"+dealID, pubToken, nil)
+			wantStatus(code, http.StatusOK)
+			if clicks := doc["body"].(map[string]any)["tracking"].([]any)[0].(map[string]any)["clicks"]; clicks != float64(0) {
+				t.Fatalf("human click count=%v", clicks)
+			}
+			if countRows(t, entry.DB, `SELECT count(*) FROM orp_payouts WHERE deal_id=$1`, dealID) != 0 {
+				t.Fatal("own click minted a payout")
+			}
+		case "When an independent visitor supplies a qualifying click":
+			address = 2
+			code, _ := call(http.MethodGet, trackPath, "", nil)
+			wantStatus(code, http.StatusFound)
+			var state string
+			if err := entry.DB.Pool.QueryRow(ctx, `SELECT id, state FROM orp_payouts WHERE deal_id=$1`, dealID).Scan(&payoutID, &state); err != nil || state != "held" {
+				t.Fatalf("payout state=%s err=%v", state, err)
+			}
+		case "And the parties try to mark the held payout sent and paid":
+			if advanced, err := entry.DB.AdvanceORPHolds(ctx, time.Now().Add(time.Hour)); err != nil || len(advanced) != 0 {
+				t.Fatalf("advanced=%d err=%v", len(advanced), err)
+			}
+			code, _ := call(http.MethodPost, "/orp/payouts/"+payoutID+"/sent", makerToken, map[string]any{"ref": "test-ref"})
+			wantStatus(code, http.StatusConflict)
+			answer := orpEnvelope("payout", "m_d200_soft_paid", publisher, map[string]any{"payout": payoutID, "answer": "confirm"})
+			answer["deal"] = dealID
+			code, _ = call(http.MethodPost, "/orp", pubToken, answer)
+			wantStatus(code, http.StatusConflict)
+		case "Then the payout is still held for review and does not count as earnings":
+			p, found, err := entry.DB.GetORPPayout(ctx, payoutID)
+			if err != nil || !found || p.State != "held" {
+				t.Fatalf("payout state=%s found=%v err=%v", p.State, found, err)
+			}
+			earned, err := entry.DB.ORPOutcomeEarned(ctx, dealID, time.Time{}, time.Now().Add(time.Hour))
+			if err != nil || len(earned) != 0 {
+				t.Fatalf("held payout in earnings: rows=%d err=%v", len(earned), err)
 			}
 		default:
 			t.Fatalf("unimplemented step %q", step)

@@ -1002,7 +1002,7 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 	}
 	at = at.UTC()
 	var own bool
-	if d.ORPTestMode {
+	if identity.OwnerID != "" || identity.IPHash != "" || identity.AgentHash != "" {
 		owners := make([]string, 0, len(doc.Seats)+2)
 		for _, owner := range []*string{offererOwner, acceptorOwner} {
 			if owner != nil {
@@ -1015,7 +1015,7 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 		err = tx.QueryRow(ctx, `
 SELECT EXISTS (
     SELECT 1 FROM unnest($1::text[]) AS party(owner)
-    WHERE orp_same_actor(NULLIF(owner,'')::uuid, NULLIF($2,'')::uuid, NULLIF($3,''), NULLIF($4,''))
+    WHERE orp_actor_overlap(NULLIF(owner,'')::uuid, NULLIF($2,'')::uuid, NULLIF($3,''), NULLIF($4,'')) IS NOT NULL
 )`, owners, identity.OwnerID, identity.IPHash, identity.AgentHash).Scan(&own)
 		if err != nil {
 			return "", "", "", false, err

@@ -96,7 +96,7 @@ func (d *DB) ORPOutcomeEarned(ctx context.Context, dealID string, from, to time.
 SELECT obligation, SUM(amount_minor), MIN(currency)
 FROM orp_payouts
 WHERE deal_id=$1 AND created_at >= $2 AND created_at < $3
-  AND state NOT IN ('reversed','failed')`+d.orpIndependentPayout()+`
+  AND state NOT IN ('reversed','failed')`+orpClearedPayout+`
 GROUP BY obligation
 HAVING COUNT(DISTINCT currency) = 1
 ORDER BY obligation`, dealID, from, to)

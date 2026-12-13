@@ -13,10 +13,11 @@ import (
 
 func (h *AgentEntry) orpClientIdentity(c *gin.Context) database.ORPClientIdentity {
 	var identity database.ORPClientIdentity
-	if !h.DB.ORPTestMode {
-		return identity
+	if header := strings.TrimSpace(h.TrustedPlatform); header != "" {
+		if ip := rightmostForwardedIP(c.GetHeader(header)); ip != "" {
+			identity.IPHash = h.clientAddressHash(ip)
+		}
 	}
-	identity.IPHash = h.clientAddressHash(h.joinClientIP(c))
 	if ua := strings.ToLower(strings.TrimSpace(c.Request.UserAgent())); ua != "" && declaredAgent(ua, c.Request.Header) {
 		identity.AgentHash = h.clientAddressHash("orp-agent:" + ua)
 	}
@@ -34,7 +35,7 @@ func (h *ORPHost) selfDealProblem(c *gin.Context, owners ...string) orp.Problem 
 		return internalProblem()
 	}
 	if same {
-		return orp.Problem{Status: http.StatusConflict, Code: "dev.allagio.self-deal", Message: "Deal parties must not share an owner, token lineage, or signup address."}
+		return orp.Problem{Status: http.StatusConflict, Code: "dev.allagio.self-deal", Message: "Deal parties must not share an owner or token lineage."}
 	}
 	return orp.Problem{}
 }
