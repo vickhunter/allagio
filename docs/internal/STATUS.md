@@ -1,6 +1,7 @@
 ## December 13 — SPA readiness and TEST offers (D-202)
 
 An empty app mount still triggers rendering when the served HTML already contains static footer links.
+Browser redirects are validated before the browser receives them, and only a successful HTTP(S) navigation contributes a DOM. TEST API responses are not cached, and TEST listings do not count against a maker's live catalog cap.
 
 Readiness probes static HTML first. On Linux, set `ALLAGIO_READINESS_CHROME` to an absolute path to a local Chromium binary to render empty app shells; the default is off. Chromium keeps its sandbox, uses a disposable profile and isolated network/PID namespaces, denies downloads, and is killed after an eight-second render budget. At most two renders run at once. Up to 64 read-only HTTP(S) requests on standard web ports are forwarded by the public-only Go transport, with redirects and resolved IPs checked on each hop, 4 MiB per response, 8 MiB total, and 512 KiB of DOM output.
 

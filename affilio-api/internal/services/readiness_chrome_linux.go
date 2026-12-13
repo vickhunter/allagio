@@ -129,9 +129,13 @@ func (r *readinessChrome) Render(parent context.Context, rawURL string) (string,
 				Value string
 			}
 		}
-		expression := `document.readyState === "complete" && /^https?:$/.test(location.protocol) &&
+		expression := `(() => {
+			const status = performance.getEntriesByType("navigation")[0]?.responseStatus;
+			return document.readyState === "complete" && /^https?:$/.test(location.protocol) &&
+			status >= 200 && status < 300 &&
 			document.documentElement && document.documentElement.outerHTML.length <= 524288
-			? document.documentElement.outerHTML : ""`
+			? document.documentElement.outerHTML : "";
+		})()`
 		if err := p.call("Runtime.evaluate", kv{"expression": expression, "returnByValue": true}, &evaluated); err != nil {
 			return "", err
 		}
@@ -252,13 +256,9 @@ func (p *chromePipe) fetch(rawURL, method string, headers map[string]string) (kv
 		(method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions) {
 		return nil, false
 	}
-	target, err := url.Parse(rawURL)
-	if err != nil || (target.Port() != "" && target.Port() != "80" && target.Port() != "443") {
-		return nil, false
-	}
 	ctx, cancel := context.WithTimeout(p.ctx, 2*time.Second)
 	defer cancel()
-	if p.probe.hostAllowed(ctx, rawURL) != nil {
+	if !p.allowedURL(ctx, rawURL) {
 		return nil, false
 	}
 	req, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
@@ -277,6 +277,13 @@ func (p *chromePipe) fetch(rawURL, method string, headers map[string]string) (kv
 		return nil, false
 	}
 	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		next, err := resp.Location()
+		if err != nil || !p.allowedURL(ctx, next.String()) {
+			return nil, false
+		}
+	}
 	if strings.Contains(strings.ToLower(resp.Header.Get("Content-Disposition")), "attachment") {
 		return nil, false
 	}
@@ -297,4 +304,10 @@ func (p *chromePipe) fetch(rawURL, method string, headers map[string]string) (kv
 		}
 	}
 	return kv{"responseCode": resp.StatusCode, "responseHeaders": responseHeaders, "body": base64.StdEncoding.EncodeToString(body)}, true
+}
+
+func (p *chromePipe) allowedURL(ctx context.Context, rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	return err == nil && (u.Port() == "" || u.Port() == "80" || u.Port() == "443") &&
+		p.probe.hostAllowed(ctx, rawURL) == nil
 }

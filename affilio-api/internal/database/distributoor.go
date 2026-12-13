@@ -283,7 +283,7 @@ func (d *DB) CountListedOffers(ctx context.Context, makerID string) (int, error)
 SELECT COUNT(*)
 FROM offers o
 JOIN products p ON p.id = o.product_id
-WHERE p.maker_id=$1 AND o.status='listed'`, makerID).Scan(&n)
+WHERE p.maker_id=$1 AND o.status='listed' AND p.name !~ $2`, makerID, testTitlePattern).Scan(&n)
 	return n, err
 }
 

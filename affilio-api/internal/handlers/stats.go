@@ -142,10 +142,14 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 		next = encodeOfferCursor(trust, q, category, offers[len(offers)-1])
 	}
 	out := make([]gin.H, 0, len(offers))
+	cacheControl := "public, max-age=60"
 	for _, offer := range offers {
 		out = append(out, publicOfferJSON(offer))
+		if database.IsTestOfferTitle(offer.ProductName) {
+			cacheControl = "no-store"
+		}
 	}
-	c.Header("Cache-Control", "public, max-age=60")
+	c.Header("Cache-Control", cacheControl)
 	c.JSON(200, gin.H{"offers": out, "next_cursor": next})
 }
 
@@ -188,6 +192,10 @@ func (h *AgentEntry) PublicOffer(c *gin.Context) {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	c.Header("Cache-Control", "public, max-age=60")
+	if database.IsTestOfferTitle(offer.ProductName) {
+		c.Header("Cache-Control", "no-store")
+	} else {
+		c.Header("Cache-Control", "public, max-age=60")
+	}
 	c.JSON(http.StatusOK, gin.H{"offer": publicOfferJSON(offer)})
 }

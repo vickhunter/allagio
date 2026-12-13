@@ -77,14 +77,23 @@ VALUES ($1,'percentage',20,'https://d202.example','verified') RETURNING id`, pro
 		if result := submit(t, testID, http.StatusOK, "", nil, nil); result["test"] != true || result["badge"] != "TEST" || result["program_id"] != nil {
 			t.Fatalf("TEST submit missing badge or published to live catalog: %v", result)
 		}
+		if count, err := db.CountListedOffers(ctx, maker); err != nil || count != 0 {
+			t.Fatalf("TEST offer consumed live catalog capacity: count %d, err %v", count, err)
+		}
 		rec, body := postJSON(t, r, http.MethodGet, "/v1/offers/"+testID, nil, nil)
 		card, _ := body["offer"].(map[string]any)
 		if rec.Code != http.StatusOK || card["test"] != true || card["badge"] != "TEST" {
 			t.Fatalf("TEST detail: %s", rec.Body.String())
 		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("TEST detail must not be cached: %q", got)
+		}
 		rec, _ = postJSON(t, r, http.MethodGet, "/v1/offers", nil, nil)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"badge":"TEST"`) || !strings.Contains(rec.Body.String(), testID) {
 			t.Fatalf("TEST offer must list with badge: %s", rec.Body.String())
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("feed with TEST offers must not be cached: %q", got)
 		}
 		rec, _ = postJSON(t, r, http.MethodPatch, "/v1/maker/products/"+product, gin.H{"name": "Unmarked writing tools"}, nil)
 		if rec.Code != http.StatusConflict {
@@ -97,6 +106,9 @@ VALUES ($1,'percentage',20,'https://d202.example','verified') RETURNING id`, pro
 		rec, _ := postJSON(t, r, http.MethodGet, "/v1/offers/"+readyID, nil, nil)
 		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"badge":"TEST"`) {
 			t.Fatalf("regular offer should list without TEST badge: %s", rec.Body.String())
+		}
+		if count, err := db.CountListedOffers(ctx, maker); err != nil || count != 1 {
+			t.Fatalf("regular offer should use live catalog capacity: count %d, err %v", count, err)
 		}
 	})
 	t.Run("test_offer_hidden_from_live_feed_and_detail", func(t *testing.T) {
