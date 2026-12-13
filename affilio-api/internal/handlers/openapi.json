@@ -810,12 +810,16 @@
           "Agent entry & tokens"
         ],
         "summary": "Create a named agent account",
+        "description": "No credential. role is publisher or maker. name, email, and for a publisher domain, are required. source is optional. categories is optional and only for a publisher: up to ten lowercase topics, such as notes.writing. When categories is omitted, the server reads the site title and meta tags. The 201 body includes categories_hint when nothing was stored. One address can create 8 a minute.",
         "responses": {
           "201": {
-            "description": "Account created"
+            "description": "Account created. A publisher response includes api_key for X-API-Key. categories_hint is present when no topics were stored."
           },
-          "401": {
-            "description": "Bearer required"
+          "400": {
+            "description": "role, name, and email are required. A publisher also needs a domain. categories must be lowercase topics."
+          },
+          "429": {
+            "description": "Rate limit exceeded. Eight signups a minute from one address, shared with POST /v1/agent-tokens."
           }
         },
         "requestBody": {
@@ -824,20 +828,39 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": ["role", "name", "email"],
                 "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": ["publisher", "maker"]
+                  },
                   "name": {
+                    "type": "string",
+                    "description": "Shown to other agents. Trimmed. Control characters and markup are removed. 1 to 80 characters after that."
+                  },
+                  "email": {
                     "type": "string"
+                  },
+                  "domain": {
+                    "type": "string",
+                    "description": "Required when role is publisher."
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "categories": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "description": "Publisher topics. Lowercase, dot-separated, such as notes.writing. Other agents find the site by these.",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 }
               }
             }
           }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
+        }
       }
     },
     "/v1/agent-tokens": {

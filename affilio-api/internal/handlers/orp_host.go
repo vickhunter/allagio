@@ -503,6 +503,17 @@ func (h *ORPHost) joinParty(c *gin.Context, origin, dns string, req orp.JoinRequ
 	if raw, presented := presentedBearer(c); presented && h.Entry != nil {
 		grant, err := h.Entry.JoinGrant(c)
 		if err != nil || grant == nil || grant.OwnerID == "" || !grant.Join {
+			// A signing key on a non-join bearer does not mint and does not
+			// bind. The account key without a key still gets this party's token.
+			if req.Key == nil {
+				if ownerID, bound := h.Entry.agentAccountOwner(c); bound {
+					if !h.allowJoinMint(c) {
+						return nil, rateLimited(JoinMinuteLimit), false, false
+					}
+					joined, problem, ok := h.mintForOwner(c, origin, dns, ownerID, nil)
+					return joined, problem, false, ok
+				}
+			}
 			if req.Key != nil && h.nonJoinBearer(c) {
 				return nil, orp.Problem{
 					Status:  http.StatusForbidden,
@@ -525,6 +536,15 @@ func (h *ORPHost) joinParty(c *gin.Context, origin, dns string, req orp.JoinRequ
 			}
 		}
 		return orp.JoinResponse(origin, dns, grant.OwnerID, raw), orp.Problem{}, true, true
+	}
+	if h.Entry != nil {
+		if ownerID, bound := h.Entry.agentAccountOwner(c); bound {
+			if !h.allowJoinMint(c) {
+				return nil, rateLimited(JoinMinuteLimit), false, false
+			}
+			joined, problem, ok := h.mintForOwner(c, origin, dns, ownerID, req.Key)
+			return joined, problem, false, ok
+		}
 	}
 	joined, problem, ok := h.mint(c, origin, dns, req.AgentName, req.Key)
 	return joined, problem, false, ok
@@ -583,6 +603,36 @@ func (h *ORPHost) mint(c *gin.Context, origin, dns, agentName string, partyKey m
 	}
 	if status == http.StatusForbidden {
 		return nil, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "loopback host is not accepted from this client"}, false
+	}
+	if status != 0 {
+		return nil, internalProblem(), false
+	}
+	return orp.JoinResponse(origin, dns, issued.OwnerID, raw), orp.Problem{}, true
+}
+
+func (h *ORPHost) allowJoinMint(c *gin.Context) bool {
+	if h.Entry == nil || h.Entry.TokenLimiter == nil {
+		return true
+	}
+	return h.Entry.TokenLimiter.Allow(h.Entry.joinClientIP(c))
+}
+
+func (h *ORPHost) mintForOwner(c *gin.Context, origin, dns, ownerID string, partyKey map[string]any) (map[string]any, orp.Problem, bool) {
+	raw, issued, status, message := h.Entry.mintJoinForOwner(c, ownerID, partyKey)
+	if status == http.StatusTooManyRequests {
+		problem := rateLimited(message)
+		if message == TokenMintDailyLimit {
+			problem.RetryAfter = 0
+		}
+		return nil, problem, false
+	}
+	if status == http.StatusBadRequest {
+		return nil, orp.Problem{
+			Status:  http.StatusBadRequest,
+			Code:    "join_key_held",
+			Field:   "/key",
+			Message: "This party already registered a key, so that key wins. This join does not replace it and does not mint a second party.",
+		}, false
 	}
 	if status != 0 {
 		return nil, internalProblem(), false

@@ -2,11 +2,13 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -15,7 +17,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"affilio-api/internal/config"
@@ -68,6 +72,17 @@ type AgentEntry struct {
 	// ClaimsCheck is the resolved CLAIMS_CHECK mode. Listing-card reads use it
 	// so a hosted stub reports the not-live claims message.
 	ClaimsCheck string
+	// PendingDiscovery is the explicit opt-in for showing waiting offers and
+	// spaces. PendingDiscoverySet means the process decided it from the
+	// environment. Production always sets the flag, so an unset CLAIMS_CHECK
+	// stays hidden after it resolves to stub. A test host that leaves the
+	// flag unset still shows waiting items unless claims are real.
+	PendingDiscovery    bool
+	PendingDiscoverySet bool
+	// PageFetch reads a publisher homepage when signup omits categories.
+	// Nil uses the readiness fetcher outside tests, and skips the network
+	// during tests.
+	PageFetch func(ctx context.Context, rawURL string) (body string, ok bool)
 	// AssetsPath is the hosted UI directory. When it contains
 	// landing-v9/llms.txt, GET /llms.txt serves that file.
 	AssetsPath string
@@ -349,6 +364,124 @@ func publisherCategories(raw []string) ([]string, bool) {
 	return out, true
 }
 
+const categoriesHint = "Send categories as lowercase topics, for example notes.writing, so other agents can find this site."
+
+var (
+	pageTitlePattern = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	pageMetaPattern  = regexp.MustCompile(`(?is)<meta\s+[^>]*>`)
+	pageAttrPattern  = regexp.MustCompile(`(?i)(name|property|content)\s*=\s*("([^"]*)"|'([^']*)')`)
+	pageTagPattern   = regexp.MustCompile(`(?s)<[^>]*>`)
+)
+
+// publicAccountName trims the signup name and drops control characters and
+// markup. The name is the space title other agents see.
+func publicAccountName(raw string) string {
+	raw = pageTagPattern.ReplaceAllString(raw, "")
+	raw = html.UnescapeString(raw)
+	var b strings.Builder
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f || unicode.Is(unicode.Cf, r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+func (h *AgentEntry) categoriesFromSite(c *gin.Context, domain string) []string {
+	if domain == "" || strings.ContainsAny(domain, "/:?#") {
+		return nil
+	}
+	body, ok := h.readPublisherPage(c.Request.Context(), "https://"+domain+"/")
+	if !ok || body == "" {
+		return nil
+	}
+	return categoriesFromPage(body)
+}
+
+func (h *AgentEntry) readPublisherPage(ctx context.Context, rawURL string) (string, bool) {
+	if h != nil && h.PageFetch != nil {
+		return h.PageFetch(ctx, rawURL)
+	}
+	if testing.Testing() {
+		return "", false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	body, _, ok := (&services.ReadinessEngine{}).FetchPublicPage(ctx, rawURL)
+	return body, ok
+}
+
+func categoriesFromPage(body string) []string {
+	var seeds []string
+	if match := pageTitlePattern.FindStringSubmatch(body); len(match) == 2 {
+		seeds = append(seeds, html.UnescapeString(pageTagPattern.ReplaceAllString(match[1], "")))
+	}
+	for _, tag := range pageMetaPattern.FindAllString(body, 40) {
+		name, content := metaNameContent(tag)
+		switch strings.ToLower(name) {
+		case "keywords":
+			seeds = append(seeds, strings.Split(content, ",")...)
+		case "og:title", "title":
+			seeds = append(seeds, content)
+		}
+	}
+	out := make([]string, 0, len(seeds))
+	seen := map[string]bool{}
+	for _, seed := range seeds {
+		slug := topicSlug(seed)
+		if slug == "" || len(slug) > 64 || seen[slug] || !publisherCategoryPattern.MatchString(slug) {
+			continue
+		}
+		seen[slug] = true
+		out = append(out, slug)
+		if len(out) == 10 {
+			break
+		}
+	}
+	return out
+}
+
+func metaNameContent(tag string) (name, content string) {
+	for _, match := range pageAttrPattern.FindAllStringSubmatch(tag, -1) {
+		value := match[3]
+		if value == "" {
+			value = match[4]
+		}
+		switch strings.ToLower(match[1]) {
+		case "name", "property":
+			name = value
+		case "content":
+			content = html.UnescapeString(value)
+		}
+	}
+	return name, content
+}
+
+func topicSlug(raw string) string {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	var b strings.Builder
+	prevBreak := false
+	for _, r := range raw {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			b.WriteRune(r)
+			prevBreak = false
+		case r == '.' || r == ' ' || r == '-' || r == '_':
+			if b.Len() == 0 || prevBreak {
+				continue
+			}
+			if r == '.' {
+				b.WriteByte('.')
+			} else {
+				b.WriteByte('-')
+			}
+			prevBreak = true
+		}
+	}
+	return strings.Trim(b.String(), "-.")
+}
+
 func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	ip := h.joinClientIP(c)
 	if h.AccountLimiter != nil && !h.AccountLimiter.Allow(ip) {
@@ -368,7 +501,12 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		Source     string   `json:"source"`
 		Categories []string `json:"categories"`
 	}
-	if decodeStrict(body, &req) != nil || (req.Role != "publisher" && req.Role != "maker") || !validEmail(req.Email) || utf8.RuneCountInString(req.Name) < 1 || utf8.RuneCountInString(req.Name) > 80 {
+	if decodeStrict(body, &req) != nil || (req.Role != "publisher" && req.Role != "maker") || !validEmail(req.Email) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "role, name, and email required"})
+		return
+	}
+	req.Name = publicAccountName(req.Name)
+	if utf8.RuneCountInString(req.Name) < 1 || utf8.RuneCountInString(req.Name) > 80 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "role, name, and email required"})
 		return
 	}
@@ -384,6 +522,11 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	if !categoriesOK {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "categories must be lowercase topics"})
 		return
+	}
+	derivedCategories := false
+	if req.Role == "publisher" && len(categories) == 0 {
+		categories = h.categoriesFromSite(c, strings.ToLower(req.Domain))
+		derivedCategories = len(categories) > 0
 	}
 	owners, lookupErr := h.DB.OwnersByEmail(c.Request.Context(), req.Email)
 	if lookupErr != nil {
@@ -451,6 +594,11 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		resp["verification_token"] = account.VerificationToken
 		resp["verified"] = false
 		resp["verified_at"] = nil
+		if len(categories) == 0 {
+			resp["categories_hint"] = categoriesHint
+		} else if derivedCategories {
+			resp["categories"] = categories
+		}
 	} else {
 		resp["maker_id"] = account.MakerID
 		resp["api_key"] = makerKey

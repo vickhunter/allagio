@@ -73,17 +73,16 @@ func (h *HostedHandler) DirectoryMakers(c *gin.Context) {
 }
 
 // DirectoryPublishers is GET /v1/directory/publishers. It lists publisher
-// spaces with the locator removed. In test mode a space still waiting on
-// the owner is included and labelled pending owner approval. When claims
-// check is real the list stays empty, which is the live list-ask gate.
-// The sites table is not read: it holds keys and emails.
+// spaces with the locator removed. Waiting spaces are included, labelled
+// pending owner approval, only when pending discovery is opted in. Otherwise
+// the list stays empty. The sites table is not read: it holds keys and emails.
 func (h *HostedHandler) DirectoryPublishers(c *gin.Context) {
 	if err := directoryMakersReady(c.Request.Context(), h.DB); err != nil {
 		log.Printf("directory publishers unavailable: %v", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "directory unavailable"})
 		return
 	}
-	if h == nil || !discoveryTestMode(h.ClaimsCheck) {
+	if h == nil || !h.pendingDiscoveryOpen() {
 		c.JSON(http.StatusOK, gin.H{
 			"items":       []any{},
 			"next_cursor": nil,
@@ -119,6 +118,13 @@ func (h *HostedHandler) DirectoryPublishers(c *gin.Context) {
 		"next_cursor": nil,
 		"total":       len(items),
 	})
+}
+
+func (h *HostedHandler) pendingDiscoveryOpen() bool {
+	if h == nil {
+		return false
+	}
+	return discoveryTestMode(h.ClaimsCheck, h.PendingDiscoverySet, h.PendingDiscovery)
 }
 
 func spaceTopics(space map[string]any) []any {

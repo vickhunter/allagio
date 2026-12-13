@@ -9,10 +9,16 @@ import (
 // host is in test mode. The owner has not listed it. Accept stays closed.
 const pendingOwnerApproval = "pending owner approval"
 
-// discoveryTestMode is true unless claims check is real. Empty, stub, and
-// off-local are the testing host: no money moves, and a waiting offer or
-// space can be found. real keeps the list-ask gate.
-func discoveryTestMode(claims string) bool {
+// discoveryTestMode is the pending-owner-approval gate. Production sets
+// decided from the environment: ALLAGIO_TEST_DISCOVERY=1, or CLAIMS_CHECK
+// explicitly stub or off-local, opens it. An unset CLAIMS_CHECK stays closed
+// there, including when the resolved mode is the hosted stub default. A test
+// host that leaves decided false keeps the previous rule: waiting items show
+// unless claims are real.
+func discoveryTestMode(claims string, decided, enabled bool) bool {
+	if decided {
+		return enabled
+	}
 	return !claimsReal(claims)
 }
 
@@ -20,7 +26,7 @@ func (h *ORPHost) discoveryTestMode() bool {
 	if h == nil || h.Entry == nil {
 		return false
 	}
-	return discoveryTestMode(h.Entry.ClaimsCheck)
+	return discoveryTestMode(h.Entry.ClaimsCheck, h.Entry.PendingDiscoverySet, h.Entry.PendingDiscovery)
 }
 
 // markPending adds the owner-approval label. The exact phrase is a fit

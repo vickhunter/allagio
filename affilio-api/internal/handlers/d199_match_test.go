@@ -61,6 +61,114 @@ func TestPendingStaysHiddenWhenClaimsAreReal(t *testing.T) {
 	}
 }
 
+// TestSignedUpPublisherTokenClosesTheDeal is the path an agent actually
+// runs: signup with categories, then a token for that same site key. The
+// maker finds that party and the publisher's token accepts. Open signup
+// returns 429 after OpenSignupPerMinute (8) requests a minute from one
+// address, and after 30 in a day. This test stays under that cap.
+func TestSignedUpPublisherTokenClosesTheDeal(t *testing.T) {
+	entry, r := d199Host(t, config.ClaimsOffLocal)
+	server := httptest.NewServer(r)
+	t.Cleanup(server.Close)
+	rec, body := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
+		"role": "publisher", "name": "Test notes", "email": "d199-token@example.com",
+		"domain": "publisher-d199.example", "categories": []string{d199Niche},
+	}, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("signup %d %s", rec.Code, rec.Body.String())
+	}
+	ownerID, _ := body["owner_id"].(string)
+	siteKey, _ := body["api_key"].(string)
+	tokenRec, tokenBody := postJSON(t, r, http.MethodPost, "/v1/agent-tokens", map[string]any{}, map[string]string{"X-API-Key": siteKey})
+	party, _ := tokenBody["party"].(string)
+	access, _ := tokenBody["access_token"].(string)
+	if tokenRec.Code != http.StatusCreated || tokenBody["owner_id"] != ownerID || party != orp.MemberParty("127.0.0.1:8080", ownerID) || access == "" {
+		t.Fatalf("token %d owner %v party %s", tokenRec.Code, tokenBody["owner_id"], party)
+	}
+	joinRec, joinBody := postJSON(t, r, http.MethodPost, "/orp/join", map[string]any{}, map[string]string{"X-API-Key": siteKey})
+	if joinRec.Code != http.StatusCreated || joinBody["party"] != party || joinBody["token"] == "" || joinBody["token"] == access {
+		t.Fatalf("join %d %v", joinRec.Code, joinBody["party"])
+	}
+	makerToken, maker := joinParty(t, r)
+	if maker == "" || maker == party {
+		t.Fatalf("maker party %s", maker)
+	}
+	w := &d199World{
+		t: t, db: entry.DB, r: r, server: server,
+		publisherToken: access, publisher: party, makerToken: makerToken, maker: maker,
+	}
+	w.matched = w.partyFromFindPartners(d199Niche)
+	if w.matched != party {
+		t.Fatalf("matched %s", w.matched)
+	}
+	w.directOffer()
+	w.acceptDeal()
+	w.approveDeal()
+	var state string
+	if err := entry.DB.Pool.QueryRow(context.Background(), `SELECT state FROM orp_deals WHERE id=$1`, w.dealID).Scan(&state); err != nil || state != "active" {
+		t.Fatalf("deal %s %v", state, err)
+	}
+}
+
+// TestUnsetClaimsCheckHidesPendingDiscovery locks the hosted default. An
+// empty CLAIMS_CHECK resolves to stub, and waiting spaces stay hidden until
+// someone sets ALLAGIO_TEST_DISCOVERY or CLAIMS_CHECK to stub or off-local.
+func TestUnsetClaimsCheckHidesPendingDiscovery(t *testing.T) {
+	_, r := d199HostGate(t, config.ClaimsStub, true, false)
+	rec, _ := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
+		"role": "publisher", "name": "Hidden notes", "email": "d199-hidden@example.com",
+		"domain": "hidden-d199.example", "categories": []string{d199Niche},
+	}, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("signup %d %s", rec.Code, rec.Body.String())
+	}
+	dirRec, dirBody := postJSON(t, r, http.MethodGet, "/v1/directory/publishers", nil, nil)
+	if dirRec.Code != http.StatusOK || dirBody["total"] != float64(0) {
+		t.Fatalf("unset directory %v", dirBody["total"])
+	}
+	suggestRec, _ := postJSON(t, r, http.MethodPost, "/orp/suggest", map[string]any{"text": d199Niche, "limit": 5}, nil)
+	if suggestRec.Code != http.StatusOK || strings.Contains(suggestRec.Body.String(), d199Niche) {
+		t.Fatalf("unset suggest %d %s", suggestRec.Code, suggestRec.Body.String())
+	}
+	makerToken, maker := joinParty(t, r)
+	if items := discoverSpaces(t, r, makerToken, maker, "m_d199_unset"); len(items) != 0 {
+		t.Fatalf("unset discover %v", items)
+	}
+}
+
+func TestPublisherSignupCategoriesAndName(t *testing.T) {
+	entry, r := d199Host(t, config.ClaimsOffLocal)
+	entry.PageFetch = func(_ context.Context, rawURL string) (string, bool) {
+		if strings.Contains(rawURL, "derived-d199.example") {
+			return `<html><head><title>Ignored</title><meta name="keywords" content="notes.writing, News!"></head></html>`, true
+		}
+		return "", false
+	}
+	rec, body := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
+		"role": "publisher", "name": "  <b>Notes</b>\u200b ", "email": "d199-derived@example.com",
+		"domain": "derived-d199.example",
+	}, nil)
+	cats, _ := body["categories"].([]any)
+	if rec.Code != http.StatusCreated || len(cats) != 3 || cats[0] != "ignored" || cats[1] != "notes.writing" || cats[2] != "news" {
+		t.Fatalf("derived %d %s", rec.Code, rec.Body.String())
+	}
+	var storedName string
+	if err := entry.DB.Pool.QueryRow(context.Background(), `SELECT name FROM owners WHERE id=$1`, body["owner_id"]).Scan(&storedName); err != nil || storedName != "Notes" {
+		t.Fatalf("stored name %q %v", storedName, err)
+	}
+	var topics string
+	if err := entry.DB.Pool.QueryRow(context.Background(), `SELECT space->>'title' FROM orp_spaces WHERE owner_id=$1`, body["owner_id"]).Scan(&topics); err != nil || topics != "Notes" {
+		t.Fatalf("space title %q %v", topics, err)
+	}
+	hintRec, hintBody := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
+		"role": "publisher", "name": "No topics", "email": "d199-hint@example.com",
+		"domain": "hint-d199.example",
+	}, nil)
+	if hintRec.Code != http.StatusCreated || hintBody["categories_hint"] != categoriesHint || hintBody["categories"] != nil {
+		t.Fatalf("hint %d %s", hintRec.Code, hintRec.Body.String())
+	}
+}
+
 type d199World struct {
 	t              *testing.T
 	db             *database.DB
@@ -334,14 +442,20 @@ func (w *d199World) approveDeal() {
 
 func d199Host(t *testing.T, claims string) (*AgentEntry, *gin.Engine) {
 	t.Helper()
+	return d199HostGate(t, claims, false, false)
+}
+
+func d199HostGate(t *testing.T, claims string, discoverySet, discoveryOn bool) (*AgentEntry, *gin.Engine) {
+	t.Helper()
 	db, cleanup := setupTestDB(t)
 	t.Cleanup(cleanup)
 	entry := &AgentEntry{
 		DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey,
-		ClaimsCheck: claims, TokenLimiter: NewIPRateLimiter(8, time.Minute),
+		ClaimsCheck: claims, PendingDiscoverySet: discoverySet, PendingDiscovery: discoveryOn,
+		TokenLimiter: NewIPRateLimiter(8, time.Minute),
 	}
 	r := mountORP(entry, &ORPHost{Entry: entry, SuggestLimiter: NewIPRateLimiter(30, time.Minute)})
-	hosted := &HostedHandler{DB: db, ClaimsCheck: claims}
+	hosted := &HostedHandler{DB: db, ClaimsCheck: claims, PendingDiscovery: entry.PendingDiscovery, PendingDiscoverySet: entry.PendingDiscoverySet}
 	r.GET("/v1/directory/publishers", hosted.DirectoryPublishers)
 	return entry, r
 }

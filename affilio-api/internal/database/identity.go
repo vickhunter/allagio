@@ -343,30 +343,30 @@ func (d *DB) AgentAccountBearer(ctx context.Context, keyHash, rawKey, resource s
 	if keyHash == "" || rawKey == "" {
 		return nil, errors.New("missing agent account key")
 	}
-	var siteID string
+	var ownerID, siteID string
 	err := d.Pool.QueryRow(ctx, `
-SELECT s.id::text
+SELECT o.id::text, s.id::text
 FROM sites s
 JOIN owners o ON o.site_id = s.id AND o.agent_only
 WHERE s.api_key_hash = $1
-LIMIT 1`, keyHash).Scan(&siteID)
+LIMIT 1`, keyHash).Scan(&ownerID, &siteID)
 	if err == nil {
-		return &AgentGrant{ClientName: "agent account", Resource: resource, Scope: "publisher", SiteID: siteID, ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return &AgentGrant{ClientName: "agent account", Resource: resource, Scope: "publisher", SiteID: siteID, OwnerID: ownerID, ExpiresAt: time.Now().Add(time.Hour)}, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	var makerID string
 	err = d.Pool.QueryRow(ctx, `
-SELECT m.id::text
+SELECT o.id::text, m.id::text
 FROM makers m
 JOIN owners o ON o.maker_id = m.id AND o.agent_only
 WHERE m.status = 'active' AND (m.api_key_hash = $1 OR (m.api_key_prev_hash = $1 AND m.api_key_prev_expires_at > NOW()))
-LIMIT 1`, keyHash).Scan(&makerID)
+LIMIT 1`, keyHash).Scan(&ownerID, &makerID)
 	if err != nil {
 		return nil, err
 	}
-	return &AgentGrant{ClientName: "agent account", Resource: resource, Scope: "maker", MakerID: makerID, ExpiresAt: time.Now().Add(time.Hour)}, nil
+	return &AgentGrant{ClientName: "agent account", Resource: resource, Scope: "maker", MakerID: makerID, OwnerID: ownerID, ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 func (d *DB) AgentToken(ctx context.Context, hash, resource string) (*AgentGrant, error) {

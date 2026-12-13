@@ -44,7 +44,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "find_partners",
-		Description: "Search the network for counterparties. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. In test mode, when claims check is not real, a waiting offer or space is discoverable and labelled pending owner approval, and accepting it stays closed until the owner lists it. When claims check is real, offers and spaces stay list ask until the owner opts in. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
+		Description: "Search the network for counterparties. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. Waiting offers and spaces are discoverable and labelled pending owner approval only when ALLAGIO_TEST_DISCOVERY=1 or CLAIMS_CHECK is set to stub or off-local. An unset CLAIMS_CHECK leaves them hidden. Accepting a waiting offer stays closed until the owner lists it. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
 		InputSchema: schema([]string{"text"}, map[string]interface{}{
 			"text":  str("What you are looking for, in plain words"),
 			"limit": num("Max pitches to return (default 3)"),

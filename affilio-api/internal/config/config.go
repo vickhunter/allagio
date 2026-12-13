@@ -72,6 +72,11 @@ type Config struct {
 	// ClaimsCheck is the resolved CLAIMS_CHECK mode: stub, real, or off-local.
 	ClaimsCheck    string
 	claimsCheckErr error
+	// PendingDiscovery is true only when waiting offers and spaces may be
+	// found. ALLAGIO_TEST_DISCOVERY=1 opts in, and so does CLAIMS_CHECK set
+	// to stub or off-local. An unset CLAIMS_CHECK stays off, including when
+	// the resolved mode is the hosted stub default.
+	PendingDiscovery bool
 
 	// LoadMode counts X-Forwarded-For from a loopback peer and lets preview
 	// fetch one loopback fixture. ValidateLoadMode refuses every other host
@@ -101,7 +106,8 @@ func Load() Config {
 			offlineAfter = parsed
 		}
 	}
-	claims, claimsErr := ResolveClaimsCheck(os.Getenv("GIN_MODE"), os.Getenv("CLAIMS_CHECK"))
+	rawClaims := os.Getenv("CLAIMS_CHECK")
+	claims, claimsErr := ResolveClaimsCheck(os.Getenv("GIN_MODE"), rawClaims)
 	return Config{
 		Port:                   getEnvValue("PORT", "8080"),
 		Host:                   os.Getenv("HOST"),
@@ -146,6 +152,7 @@ func Load() Config {
 		TelegramAPIBase:           os.Getenv("TELEGRAM_API_BASE"),
 		ClaimsCheck:               claims,
 		claimsCheckErr:            claimsErr,
+		PendingDiscovery:          PendingDiscoveryEnabled(rawClaims, os.Getenv("ALLAGIO_TEST_DISCOVERY")),
 		LoadMode:                  envLoadMode(os.Getenv("ALLAGIO_LOAD_MODE")),
 		LoadFixtureOrigin:         strings.TrimSpace(os.Getenv("ALLAGIO_LOAD_FIXTURE_ORIGIN")),
 	}
@@ -156,6 +163,24 @@ func Load() Config {
 // test are local or dev.
 func Hosted(ginMode string) bool {
 	return strings.EqualFold(strings.TrimSpace(ginMode), "release")
+}
+
+// PendingDiscoveryEnabled reports whether waiting offers and spaces are
+// discoverable. The flag ALLAGIO_TEST_DISCOVERY opts in when it is 1, true,
+// yes, or on. CLAIMS_CHECK set to stub or off-local also opts in. An empty
+// CLAIMS_CHECK does not, even though a hosted server resolves that empty
+// value to stub.
+func PendingDiscoveryEnabled(rawClaims, testDiscovery string) bool {
+	switch strings.ToLower(strings.TrimSpace(testDiscovery)) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(rawClaims)) {
+	case ClaimsStub, ClaimsOffLocal:
+		return true
+	default:
+		return false
+	}
 }
 
 // ResolveClaimsCheck applies CLAIMS_CHECK. An empty value is stub on a hosted

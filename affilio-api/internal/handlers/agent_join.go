@@ -53,7 +53,15 @@ func (h *AgentEntry) CreateAgentToken(c *gin.Context) {
 	if !ok {
 		return
 	}
-	raw, issued, status, errText := h.mintJoinToken(c, name, nil)
+	var raw string
+	var issued database.AgentJoinIssued
+	var status int
+	var errText string
+	if ownerID, bound := h.agentAccountOwner(c); bound {
+		raw, issued, status, errText = h.mintJoinForOwner(c, ownerID, nil)
+	} else {
+		raw, issued, status, errText = h.mintJoinToken(c, name, nil)
+	}
 	if status != 0 {
 		c.JSON(status, gin.H{"error": errText})
 		return
@@ -173,6 +181,57 @@ func (h *AgentEntry) mintJoinToken(c *gin.Context, name string, partyKey map[str
 		return "", database.AgentJoinIssued{}, http.StatusInternalServerError, "token failed"
 	}
 	return raw, issued, 0, ""
+}
+
+// mintJoinForOwner issues a bearer for the owner the site or maker key
+// already names. The party id is that owner, the same party a signup space
+// was stored under.
+func (h *AgentEntry) mintJoinForOwner(c *gin.Context, ownerID string, partyKey map[string]any) (string, database.AgentJoinIssued, int, string) {
+	raw, err := newAgentJoinSecret()
+	if err != nil {
+		return "", database.AgentJoinIssued{}, http.StatusInternalServerError, "token failed"
+	}
+	issued, err := h.DB.IssueAgentJoinTokenForOwner(c.Request.Context(), ownerID, services.HashAPIKey(raw), services.KeyPrefix(raw), h.clientAddressHash(h.joinClientIP(c)), h.mcpResource(c), partyKey)
+	if errors.Is(err, database.ErrJoinLimited) {
+		return "", database.AgentJoinIssued{}, http.StatusTooManyRequests, TokenMintDailyLimit
+	}
+	if errors.Is(err, database.ErrPartyKeyHeld) {
+		return "", database.AgentJoinIssued{}, http.StatusBadRequest, "party key held"
+	}
+	if err != nil {
+		return "", database.AgentJoinIssued{}, http.StatusInternalServerError, "token failed"
+	}
+	return raw, issued, 0, ""
+}
+
+// agentAccountOwner reads the api_key from POST /v1/agent-accounts. A join
+// bearer is not an account key. X-API-Key and X-Maker-Key are read when
+// Authorization is absent, which is how a signed-up publisher asks for a token.
+func (h *AgentEntry) agentAccountOwner(c *gin.Context) (string, bool) {
+	if h == nil || h.DB == nil || c == nil || c.Request == nil {
+		return "", false
+	}
+	if raw, ok := presentedBearer(c); ok {
+		return h.ownerForAccountKey(c, raw)
+	}
+	for _, header := range []string{"X-API-Key", "X-Maker-Key"} {
+		key := strings.TrimSpace(c.GetHeader(header))
+		if key == "" {
+			continue
+		}
+		if ownerID, ok := h.ownerForAccountKey(c, key); ok {
+			return ownerID, true
+		}
+	}
+	return "", false
+}
+
+func (h *AgentEntry) ownerForAccountKey(c *gin.Context, key string) (string, bool) {
+	grant, err := h.DB.AgentAccountBearer(c.Request.Context(), services.HashAPIKey(key), key, h.mcpResource(c))
+	if err != nil || grant == nil || grant.OwnerID == "" {
+		return "", false
+	}
+	return grant.OwnerID, true
 }
 
 // MintJoin is the ORP join. It uses the same per-minute limiter, the same

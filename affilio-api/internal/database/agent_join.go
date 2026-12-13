@@ -26,6 +26,9 @@ const (
 // ErrJoinLimited is the daily cap for POST /v1/agent-tokens.
 var ErrJoinLimited = errors.New("join limited")
 
+// ErrPartyKeyHeld means this owner already has a different signing key.
+var ErrPartyKeyHeld = errors.New("party key held")
+
 // AgentJoinIssued is the row created with a new join token. The plaintext
 // token is not stored.
 type AgentJoinIssued struct {
@@ -115,6 +118,73 @@ RETURNING id::text, scope, expires_at`, tokenHash, prefix, out.OwnerID, agentJoi
 		}
 	}
 	return out, tx.Commit(ctx)
+}
+
+// IssueAgentJoinTokenForOwner mints a join bearer for an account that already
+// exists. The party id stays orp:<host>/<owner id>, which is the party a
+// publisher space was stored under at signup. A new owner is not created.
+func (d *DB) IssueAgentJoinTokenForOwner(ctx context.Context, ownerID, tokenHash, prefix, ipHash, resource string, partyKey map[string]any) (AgentJoinIssued, error) {
+	if err := d.PruneClientAddressHashes(ctx); err != nil {
+		return AgentJoinIssued{}, err
+	}
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return AgentJoinIssued{}, err
+	}
+	defer tx.Rollback(ctx)
+	if err = reserveOpenSignup(ctx, tx, ipHash); err != nil {
+		return AgentJoinIssued{}, err
+	}
+	var out AgentJoinIssued
+	err = tx.QueryRow(ctx, `SELECT id::text FROM owners WHERE id=$1 AND agent_only FOR UPDATE`, ownerID).Scan(&out.OwnerID)
+	if err != nil {
+		return AgentJoinIssued{}, err
+	}
+	secs := int(AgentJoinTTL.Seconds())
+	err = tx.QueryRow(ctx, `INSERT INTO agent_join_tokens(token_hash, token_prefix, owner_id, scope, resource, expires_at, creator_ip_hash)
+VALUES($1, $2, $3, $4, $5, NOW() + ($6 * INTERVAL '1 second'), $7)
+RETURNING id::text, scope, expires_at`, tokenHash, prefix, out.OwnerID, agentJoinScope, resource, secs, ipHash).Scan(&out.TokenID, &out.Scope, &out.ExpiresAt)
+	if err != nil {
+		return AgentJoinIssued{}, err
+	}
+	if partyKey != nil {
+		if err = insertFirstPartyKey(ctx, tx, out.OwnerID, partyKey); err != nil {
+			return AgentJoinIssued{}, err
+		}
+	}
+	return out, tx.Commit(ctx)
+}
+
+func insertFirstPartyKey(ctx context.Context, tx pgx.Tx, ownerID string, partyKey map[string]any) error {
+	raw, err := json.Marshal(partyKey)
+	if err != nil {
+		return err
+	}
+	kid, _ := partyKey["kid"].(string)
+	pub, _ := partyKey["x"].(string)
+	var existingKid, existingX string
+	err = tx.QueryRow(ctx, `
+SELECT COALESCE(jwk->>'kid', ''), COALESCE(jwk->>'x', '')
+FROM party_keys
+WHERE owner_id=$1 AND revoked_at IS NULL
+LIMIT 1`, ownerID).Scan(&existingKid, &existingX)
+	if err == nil {
+		if existingKid == kid && existingX == pub {
+			return nil
+		}
+		return ErrPartyKeyHeld
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO party_keys(owner_id, kid, jwk) VALUES($1, $2, $3)`, ownerID, kid, raw); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return ErrPartyKeyHeld
+		}
+		return err
+	}
+	return nil
 }
 
 // BindPartyKey stores the first public key for a party that joined without one.
