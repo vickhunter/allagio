@@ -72,7 +72,12 @@ async function assertHydratedHome(page) {
     await expect(page.getByRole('heading', { name: 'Fees, privacy, and reversals', exact: true })).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'Setup details' })).toBeVisible();
     await expect(page.locator('details a[href="/llms.txt"]')).toHaveCount(1);
-    await expect(page.locator('#hero [data-slot="dither"]')).toHaveCount(1);
+    const hero = page.locator('#hero[data-outcome-hero]');
+    await expect(hero).toBeVisible();
+    await expect(hero.locator('[data-primary-action]')).toHaveAttribute('href', '/try');
+    await expect(hero.locator('[data-test-mode]')).toHaveText('Test mode · No money moves');
+    await expect(hero.locator('[data-outcome-label]')).toHaveText('Example sponsor card from public program info');
+    await expect(hero.locator('[data-hero-trust] a')).toHaveAttribute('href', '/marketplace');
 }
 const joinLine = 'Join with POST /v1/agent-tokens and send the bearer.';
 async function copyJoinLine(page) {
@@ -180,19 +185,18 @@ async function journey() {
     await screenshot(builder, 'home-desktop-1440x900');
     await noHorizontalOverflow(builder);
     await builder.emulateMedia({ reducedMotion: 'reduce' });
-    // Reduced motion only has to keep the non-animated fallback readable;
-    // the canvas itself may already be suspended by the browser.
-    await expect(builder.locator('[data-hero-bg="fallback"]')).toBeVisible();
+    // The outcome hero is a static paper gradient. Reduced motion keeps the
+    // headline and the primary action readable; there is no shader canvas.
+    await expect(builder.locator('#hero-h')).toBeVisible();
+    await expect(builder.locator('#hero[data-outcome-hero] [data-primary-action]')).toBeVisible();
     await revealSignIn(builder);
     await builder.setViewportSize(mobile);
     await noHorizontalOverflow(builder);
     await screenshot(builder, 'home-mobile-390x844');
     await builder.setViewportSize(desktop);
     await builder.emulateMedia({ reducedMotion: 'no-preference' });
-    // WebGL is optional in CI browsers; the Dither component intentionally
-    // falls back to its CSS dot layer when WebGL2 is unavailable.
-    await expect(builder.locator('#hero [data-slot="dither"]')).toHaveCount(1);
-    await expect(builder.locator('#hero [data-slot="dither"]')).toBeVisible();
+    await expect(builder.locator('#hero[data-outcome-hero] [data-outcome-label]')).toHaveCount(1);
+    await expect(builder.locator('#hero[data-outcome-hero] [data-outcome-label]')).toBeVisible();
     const fallbackContext = await browser.newContext({ javaScriptEnabled: false, viewport: mobile });
     contexts.push(fallbackContext);
     const fallbackPage = await fallbackContext.newPage();
