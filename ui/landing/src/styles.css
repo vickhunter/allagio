@@ -301,6 +301,8 @@ body{margin:0;font-weight:500}
   .hero-grid{grid-template-columns:minmax(0,.9fr) minmax(280px,.85fr);align-items:start;column-gap:40px;padding-top:48px}
 }
 .home-hero :focus-visible{outline:2px solid rgb(var(--rgb-setup));outline-offset:3px}
+.home-hero [data-outcome-card] [data-x-preview-label]{display:none}
+.home-hero [data-outcome-card] [data-card-text]{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .home-hero [data-join-prompt] button{background:rgb(var(--rgb-surface-0));color:rgb(var(--rgb-text-1));border:1px solid rgb(var(--rgb-line-strong));box-shadow:none;transform:none}
 .hero-grid{grid-template-columns:1fr;align-items:start}
 .hero-lead{order:1}
