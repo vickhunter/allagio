@@ -1,3 +1,7 @@
+## December 13 — phone platform tabs
+
+Below 640px the homepage platform tabs wrap onto extra rows, so X through Podcast stay inside the phone width and the page does not scroll sideways at 360, 390, or 414. At 768 and 1440 the row stays one line. No copy change. No deploy.
+
 ## December 13 — marketplace browse
 
 People can search and filter the offer list, and open one offer. `/marketplace` takes `q` and `category` in the query string, so the form works with JavaScript off. The search matches the offer name, the maker, the description, and the terms, across the whole listed catalog. A category is one of the taxonomy slugs. A search or filter with no rows, including Verified or Joined, shows a bordered empty state and a control that clears every filter. Each card links to `/marketplace/<offer-id>`. That page names the maker, the commission, the cookie window, the refund window, and the terms when those fields are present, a quote when the listing has one, and the `join_offer` call an agent uses. Blank fields are left off the page. `GET /v1/offers/:id` returns one listed offer and is listed in the OpenAPI document. The offer HTML pages are not. The offers heading, search, filters, and card grid sit in the same centered 72rem column as the header. `/reference` keeps wide tables and code blocks scrolling inside the block. The home page is unchanged. No deploy.
