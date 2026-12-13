@@ -153,7 +153,7 @@ function OfferPage({ id }: { id: string }) {
 
   return (
     <Page page="marketplace">
-      <div className="mx-auto max-w-6xl px-5 pb-16 pt-6" data-offer-page style={{ minWidth: 0, maxWidth: '100%' }}>
+      <div className="mx-auto max-w-6xl px-5 pb-16 pt-6" data-offer-page style={{ minWidth: 0 }}>
         <p><a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={offersHomeHref()}>{backToOffers}</a></p>
         {view === 'loading' ? <p className="mt-4 text-t2" role="status">{loadingLine}</p> : null}
         {view === 'error' ? (
@@ -314,7 +314,7 @@ function OfferList() {
 
   return (
     <Page page="marketplace">
-      <div className="mx-auto max-w-6xl px-5 pb-16 pt-6" data-market style={{ minWidth: 0, maxWidth: '100%' }}>
+      <div className="mx-auto max-w-6xl px-5 pb-16 pt-6" data-market style={{ minWidth: 0 }}>
         <h1 id="offers-h" className="h-display text-3xl sm:text-4xl">{pageTitle}</h1>
         <p data-agent-line className="mt-2 max-w-3xl text-base leading-relaxed text-t2">{agentLine}</p>
         <form method="get" role="search" className="mt-4 grid gap-2 lg:grid-cols-3" data-offer-search>
