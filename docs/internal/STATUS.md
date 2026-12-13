@@ -10,6 +10,12 @@ Run the [D-201 scenario](../../scripts/d201/agent-free-value.feature) (local tes
 cd affilio-api && make test-db-up && AFFILIO_TEST_DATABASE_URL=postgresql://affilio:password@localhost:5433/affilio_test go test ./internal/handlers -run '^TestD201AgentGivenOnlyTheURL$' -count=1 -v
 ```
 
+### D-201 round 2 — discover the docs from the home URL
+
+Only the Go response for `/` advertises `/llms.txt` and `/skill.md` in the HTML head and a `noscript` block, using the docs' free-value paragraph. GET and HEAD advertise the alternate in `Link` and vary by `Accept`; clients that prefer Markdown receive the same document as `/llms.txt`. No landing assets or JavaScript-enabled page copy changed.
+
+Run the [URL-only discovery scenario](../../scripts/d201/agent-discovery.feature) from `affilio-api`: `go test ./internal/handlers -run '^TestD201AgentFindsDocsFromHome$' -count=1 -v`.
+
 ## D-200 — unconditional ORP self-deal protection
 
 The self-deal guard runs with production defaults. D-199 pending discovery stays independently opt-in. Shared owner or authenticated token lineage is a hard match: offer, accept, and activation return HTTP 409 `dev.allagio.self-deal`, and the payout store refuses mint, hold advancement, send, and manual or chain confirmation. A keyless join starts a new lineage; a new party minted with a live bearer inherits its lineage. For legacy rows with NULL lineage, the owner ID is the lineage, and any stored address or agent hashes are still compared.

@@ -116,6 +116,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	public.HEAD("/sitemap.xml", h.Sitemap)
 	if h.AssetsPath != "" {
 		public.GET("/", h.Home)
+		public.HEAD("/", h.Home)
 		public.GET("/makers", h.Makers)
 		public.GET("/makers/", h.Makers)
 		public.GET("/publishers", h.Publishers)
@@ -371,6 +372,12 @@ func (h *HostedHandler) renderLandingShells(c *gin.Context) {
 
 func (h *HostedHandler) Home(c *gin.Context) {
 	rememberLaunchRef(c)
+	c.Writer.Header().Add("Vary", "Accept")
+	c.Writer.Header().Add("Link", `</llms.txt>; rel="alternate"; type="text/markdown"`)
+	if prefersHomeMarkdown(c.Request.Header.Values("Accept")) {
+		serveLLMs(c, h.AssetsPath, h.BaseURL, "text/markdown; charset=utf-8")
+		return
+	}
 	h.landing(c, "home.html")
 }
 func (h *HostedHandler) Makers(c *gin.Context)         { h.landing(c, "makers.html") }
@@ -462,7 +469,12 @@ func (h *HostedHandler) landing(c *gin.Context, name string) {
 		h.writeLandingUnavailable(c, name)
 		return
 	}
-	c.Data(http.StatusOK, "text/html; charset=utf-8", stampLandingLinks(body, landingSourceFrom(c)))
+	body = stampLandingLinks(body, landingSourceFrom(c))
+	if name == "home.html" {
+		writeMethodBody(c, http.StatusOK, "text/html; charset=utf-8", addHomeDiscovery(body, h.BaseURL))
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
 }
 
 func landingPageName(name string) string {
@@ -496,7 +508,7 @@ func (h *HostedHandler) writeLandingUnavailable(c *gin.Context, name string) {
 	page := template.HTMLEscapeString(landingPageName(name))
 	body := []byte(fmt.Sprintf(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Allagio · %s</title></head><body><nav><a href="/">Home</a></nav><main><h1>%s</h1><p>This page is temporarily unavailable.</p></main></body></html>`, page, page))
 	c.Header("Retry-After", "60")
-	c.Data(http.StatusServiceUnavailable, "text/html; charset=utf-8", stampLandingLinks(body, landingSourceFrom(c)))
+	writeMethodBody(c, http.StatusServiceUnavailable, "text/html; charset=utf-8", stampLandingLinks(body, landingSourceFrom(c)))
 }
 
 func (h *HostedHandler) writeYouPlain(c *gin.Context) {
