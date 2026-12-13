@@ -29,6 +29,9 @@ func stubAPI(t *testing.T) (*httptest.Server, *http.Request, *[]byte) {
 		case r.URL.Path == "/v1/maker/offers/offer-1/submit":
 			w.WriteHeader(http.StatusConflict)
 			w.Write([]byte(`{"error":"product has not passed readiness assessment"}`))
+		case r.URL.Path == "/orp/join":
+			w.WriteHeader(http.StatusCreated)
+			w.Write([]byte(`{"access_token":"joined-agent-token","member":"orp:allagio.dev/party-1","token_type":"Bearer"}`))
 		default:
 			w.Write([]byte(`{"ok":true}`))
 		}
@@ -229,5 +232,48 @@ func TestMCPHandshakeAndToolFlow(t *testing.T) {
 	unknown := rpc(t, client, `{"jsonrpc":"2.0","id":5,"method":"bogus/method"}`)
 	if unknown["error"] == nil {
 		t.Fatalf("expected method-not-found error")
+	}
+}
+
+func TestSayHelloSendsSupportedVersions(t *testing.T) {
+	server, lastReq, lastBody := stubAPI(t)
+	client := NewClient(server.URL, "")
+	client.Bearer = "agent-token"
+
+	if _, err := CallTool(client, "say_hello", map[string]interface{}{"party": "orp:allagio.dev/party-1"}); err != nil {
+		t.Fatalf("say_hello: %v", err)
+	}
+	if lastReq.Method != http.MethodPost || lastReq.URL.Path != "/orp" {
+		t.Fatalf("say_hello called %s %s", lastReq.Method, lastReq.URL.Path)
+	}
+	var message map[string]interface{}
+	if err := json.Unmarshal(*lastBody, &message); err != nil {
+		t.Fatalf("decode hello: %v", err)
+	}
+	body, _ := message["body"].(map[string]interface{})
+	versions, _ := body["versions"].([]interface{})
+	if len(versions) != 1 || versions[0] != "0.3" {
+		t.Fatalf("hello versions %v in %s", body["versions"], string(*lastBody))
+	}
+	if message["type"] != "hello" || message["orp"] != "0.3" || message["from"] != "orp:allagio.dev/party-1" {
+		t.Fatalf("hello envelope %s", string(*lastBody))
+	}
+}
+
+func TestJoinAgentKeepsBearerForSession(t *testing.T) {
+	server, lastReq, _ := stubAPI(t)
+	client := NewClient(server.URL, "")
+
+	if _, err := CallTool(client, "join_agent", map[string]interface{}{"name": "e2e-agent"}); err != nil {
+		t.Fatalf("join_agent: %v", err)
+	}
+	if client.Bearer != "joined-agent-token" {
+		t.Fatalf("join_agent did not keep bearer: %q", client.Bearer)
+	}
+	if _, err := CallTool(client, "say_hello", map[string]interface{}{"party": "orp:allagio.dev/party-1"}); err != nil {
+		t.Fatalf("say_hello after join: %v", err)
+	}
+	if got := lastReq.Header.Get("Authorization"); got != "Bearer joined-agent-token" {
+		t.Fatalf("say_hello authorization %q", got)
 	}
 }

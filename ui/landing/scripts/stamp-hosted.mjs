@@ -177,6 +177,7 @@ const setupShell = `<div id="static-landing">
         <li>
           <h2>Connect your site</h2>
           <p>To do</p>
+          <p>Sign in securely. Then open the plugin’s Distribution screen in WordPress; it creates the one-time secure link that connects the site.</p>
           <p><a data-step-action href="/auth/login?return_to=%2Fowner%2Fconnect-site" style="display:inline-flex;min-height:44px;align-items:center">Connect your site</a></p>
         </li>
         <li>
