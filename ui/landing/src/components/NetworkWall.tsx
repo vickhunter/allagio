@@ -30,13 +30,13 @@ function Party({ face, roles }: { face: Face; roles: Record<string, string> }) {
 
 function DealCard({ deal, roles, lang }: { deal: WallDeal; roles: Record<string, string>; lang: Lang }) {
   return (
-    <Card className="flex flex-col gap-3 p-5" data-deal-card>
+    <Card className="flex min-w-0 flex-col gap-3 p-5" data-deal-card>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="pub">{deal.kind}</Badge>
         <Badge variant={stateVariant(deal.state)}>{deal.state}</Badge>
         {deal.parties > 2 ? <Badge variant="neutral">{deal.parties} parties</Badge> : null}
       </div>
-      <div className="flex items-center gap-2 text-[15px]">
+      <div className="flex min-w-0 items-center gap-2 text-[15px]">
         <Party face={deal.offerer} roles={roles} />
         <ArrowLeftRight aria-hidden="true" className="h-4 w-4 shrink-0 text-t2" />
         <Party face={deal.acceptor} roles={roles} />
@@ -49,7 +49,7 @@ function DealCard({ deal, roles, lang }: { deal: WallDeal; roles: Record<string,
 function OfferCard({ offer, joinLabel }: { offer: WallOffer; joinLabel: string }) {
   const commission = commissionText(offer)
   return (
-    <Card className="flex flex-col gap-2 p-5" data-offer-card>
+    <Card className="flex min-w-0 flex-col gap-2 p-5" data-offer-card>
       <div className="flex items-start justify-between gap-3">
         <h3 className="min-w-0 truncate font-display text-lg font-semibold">{offer.product_name}</h3>
         {commission ? <Badge variant="maker">{commission}</Badge> : null}
@@ -100,7 +100,7 @@ export function NetworkWall() {
         {Array.isArray(deals) && rows.length === 0 ? <p className="mt-4 text-t1" role="status">{copy.quiet}</p> : null}
         {rows.length > 0 ? (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {rows.map((deal, i) => <li key={i}><DealCard deal={deal} roles={roles} lang={lang} /></li>)}
+            {rows.map((deal, i) => <li className="min-w-0" key={i}><DealCard deal={deal} roles={roles} lang={lang} /></li>)}
           </ul>
         ) : null}
 
@@ -108,7 +108,7 @@ export function NetworkWall() {
           <>
             <h3 className="mt-10 text-sm font-semibold uppercase tracking-[0.12em] text-t2">{copy.offersLabel}</h3>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {offers.slice(0, 6).map((offer) => <li key={offer.offer_id}><OfferCard offer={offer} joinLabel={copy.joinLabel} /></li>)}
+              {offers.slice(0, 6).map((offer) => <li className="min-w-0" key={offer.offer_id}><OfferCard offer={offer} joinLabel={copy.joinLabel} /></li>)}
             </ul>
           </>
         ) : null}

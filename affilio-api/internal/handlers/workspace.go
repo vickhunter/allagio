@@ -67,7 +67,15 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	})
 	api.GET("/session", func(c *gin.Context) {
 		o := ownerFrom(c)
-		c.JSON(200, gin.H{"name": o.Name, "email": o.Email, "owner_id": o.ID, "maker": o.MakerID != "", "publisher": o.SiteID != "", "operator": h.OperatorID != "" && o.ID == h.OperatorID, "mcp_url": h.resource(), "install_command": h.installCommand()})
+		publisherDomain := ""
+		publisherVerified := false
+		if o.SiteID != "" {
+			if err := h.DB.Pool.QueryRow(c.Request.Context(), `SELECT domain, verified_at IS NOT NULL FROM sites WHERE id=$1`, o.SiteID).Scan(&publisherDomain, &publisherVerified); err != nil {
+				c.Status(500)
+				return
+			}
+		}
+		c.JSON(200, gin.H{"name": o.Name, "email": o.Email, "owner_id": o.ID, "maker": o.MakerID != "", "publisher": o.SiteID != "", "publisher_domain": publisherDomain, "publisher_verified": publisherVerified, "operator": h.OperatorID != "" && o.ID == h.OperatorID, "mcp_url": h.resource(), "install_command": h.installCommand()})
 	})
 	products := &ProductsHandler{DB: h.DB}
 	offers := &OffersHandler{DB: h.DB, ClaimsCheck: h.ClaimsCheck}

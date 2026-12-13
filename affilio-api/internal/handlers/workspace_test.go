@@ -271,3 +271,38 @@ func TestMerchantPaymentAuthority(t *testing.T) {
 		t.Fatal("foreign payout exposed")
 	}
 }
+
+func TestWorkspaceSessionIncludesPublisherDomain(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	h, r, _ := hostedTestServer(t, db)
+	o, cookie := testOwnerSession(t, h, "publisher-session", "publisher-session@example.com")
+	if err := db.CreateOwnerAccount(context.Background(), o, "publisher", "victormotricala.it", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	rec := ownerJSON(t, h, r, cookie, o.CSRF, http.MethodGet, "/owner/api/session", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("session: %d %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["publisher"] != true || body["publisher_domain"] != "victormotricala.it" || body["publisher_verified"] != false {
+		t.Fatalf("publisher session fields: %v", body)
+	}
+}
+
+func TestConnectSiteWithoutTokenExplainsWordPressStart(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	h, r, _ := hostedTestServer(t, db)
+	_, cookie := testOwnerSession(t, h, "connect-guide", "connect-guide@example.com")
+	req := httptest.NewRequest(http.MethodGet, "/owner/connect-site", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Start inside WordPress") || strings.Contains(rec.Body.String(), "Connection link expired") {
+		t.Fatalf("tokenless connect guide: %d %s", rec.Code, rec.Body.String())
+	}
+}

@@ -102,7 +102,7 @@ export function PlatformShowcase() {
         role="tablist"
         aria-label={t.showcase.tabsLabel}
         onKeyDown={handleKeyDown}
-        className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {platforms.map((item, i) => {
           const Icon = tabIcons[item.id]
