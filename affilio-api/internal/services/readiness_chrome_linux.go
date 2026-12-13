@@ -137,8 +137,7 @@ func (r *readinessChrome) Render(parent context.Context, rawURL string) (string,
 		}
 		body := evaluated.Result.Value
 		if len(body) <= readinessBodyLimit && body != "" && body == previous &&
-			(!looksLikeAppShell(fetchedPage{OK: true, Body: body}) || pageHasCheckoutAction(body) ||
-				privacyMarkerPattern.MatchString(body) && termsMarkerPattern.MatchString(body)) {
+			(!looksLikeAppShell(fetchedPage{OK: true, Body: body}) || pageHasCheckoutAction(body)) {
 			return body, nil
 		}
 		previous = body

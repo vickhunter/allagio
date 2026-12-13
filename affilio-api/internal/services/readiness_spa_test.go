@@ -23,7 +23,7 @@ func readinessSPAFixture(t *testing.T) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `<html><body><div id="app"></div><script src="/bundle.js"></script></body></html>`)
+		fmt.Fprint(w, `<html><body><div id="app"></div><footer><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="/about">About</a></footer><script src="/bundle.js"></script></body></html>`)
 	})
 	mux.HandleFunc("/bundle.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/javascript")
@@ -33,7 +33,7 @@ func readinessSPAFixture(t *testing.T) *httptest.Server {
 		fmt.Fprint(w, renderedCheckout)
 	})
 	mux.HandleFunc("/redirect", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://127.0.0.1/checkout", http.StatusFound)
+		http.Redirect(w, r, "https://www.example.com/checkout", http.StatusFound)
 	})
 	mux.HandleFunc("/pricing", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "Paid plan: $9/month")
@@ -66,24 +66,43 @@ func TestReadinessSPAAndDeclaredCheckout(t *testing.T) {
 	server := readinessSPAFixture(t)
 	engine := publicSPATestEngine(server)
 	origin := "https://example.com"
-	product := ReadinessProduct{WebsiteURL: origin, PricingURL: origin + "/pricing", DocsURL: origin + "/docs"}
-	engine.Renderer = readinessRenderFunc(func(ctx context.Context, raw string) (string, error) {
-		if _, ok := ctx.Deadline(); !ok || strings.TrimSuffix(raw, "/") != origin {
-			t.Fatalf("unexpected renderer input %q", raw)
+	base := ReadinessProduct{WebsiteURL: origin, PricingURL: origin + "/pricing", DocsURL: origin + "/docs"}
+	t.Run("injected_renderer_passes_shell_with_static_footer", func(t *testing.T) {
+		called := false
+		engine.Renderer = readinessRenderFunc(func(ctx context.Context, raw string) (string, error) {
+			if _, ok := ctx.Deadline(); !ok || strings.TrimSuffix(raw, "/") != origin {
+				t.Fatalf("unexpected renderer input %q", raw)
+			}
+			called = true
+			return renderedCheckout, nil
+		})
+		result := engine.Assess(context.Background(), base)
+		engine.Renderer = nil
+		if !called || result.Status != "ready" || findCheck(t, result.Checks, "checkout_present").Status != "pass" {
+			t.Fatalf("rendered checkout and marker gates: %+v", result.Checks)
 		}
-		return renderedCheckout, nil
 	})
-	if result := engine.Assess(context.Background(), product); result.Status != "ready" {
-		t.Fatalf("rendered checkout and marker gates: %+v", result.Checks)
-	}
-	engine.Renderer = nil
-	product.CheckoutURL = origin + "/checkout"
-	if result := engine.Assess(context.Background(), product); result.Status != "ready" {
-		t.Fatalf("declared checkout fallback: %+v", result.Checks)
-	}
-	for _, raw := range []string{"", "http://example.com/checkout", "file:///checkout", "https://unrelated.example/checkout", "https://192.168.1.10/checkout", "https://127.0.0.1/checkout", "https://www.example.com/checkout", origin + "/redirect", origin + "/missing"} {
-		t.Run(raw, func(t *testing.T) {
-			product.CheckoutURL = raw
+	t.Run("checkout_url_fallback_without_renderer", func(t *testing.T) {
+		product := base
+		product.CheckoutURL = origin + "/checkout"
+		if result := engine.Assess(context.Background(), product); result.Status != "ready" {
+			t.Fatalf("declared checkout fallback: %+v", result.Checks)
+		}
+	})
+	for _, tc := range []struct{ name, url string }{
+		{"no_checkout_url", ""},
+		{"non_https_checkout_url", "http://example.com/checkout"},
+		{"file_scheme_checkout_url", "file:///checkout"},
+		{"unrelated_checkout_hostname", "https://unrelated.example/checkout"},
+		{"private_ip_checkout_url", "https://192.168.1.10/checkout"},
+		{"loopback_checkout_url", "https://127.0.0.1/checkout"},
+		{"same_host_checkout_resolves_to_private_ip", "https://www.example.com/checkout"},
+		{"checkout_redirect_to_private_ip", origin + "/redirect"},
+		{"checkout_returns_not_found", origin + "/missing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			product := base
+			product.CheckoutURL = tc.url
 			result := engine.Assess(context.Background(), product)
 			check := findCheck(t, result.Checks, "checkout_present")
 			if result.Status != "failing" || check.Status != "fail" || !strings.Contains(check.Remediation, "checkout_url") {
@@ -91,18 +110,29 @@ func TestReadinessSPAAndDeclaredCheckout(t *testing.T) {
 			}
 		})
 	}
-	product.CheckoutURL = origin + "/checkout"
-	engine.Renderer = readinessRenderFunc(func(ctx context.Context, _ string) (string, error) {
-		limited, cancel := context.WithTimeout(ctx, time.Millisecond)
-		defer cancel()
-		<-limited.Done()
-		return "", limited.Err()
+	t.Run("renderer_timeout_falls_back_to_checkout_url", func(t *testing.T) {
+		product := base
+		product.CheckoutURL = origin + "/checkout"
+		timedOut := false
+		engine.Renderer = readinessRenderFunc(func(ctx context.Context, _ string) (string, error) {
+			limited, cancel := context.WithTimeout(ctx, time.Millisecond)
+			defer cancel()
+			<-limited.Done()
+			timedOut = limited.Err() == context.DeadlineExceeded
+			return "", limited.Err()
+		})
+		result := engine.Assess(context.Background(), product)
+		engine.Renderer = nil
+		if !timedOut || result.Status != "ready" {
+			t.Fatalf("renderer timeout did not fall back: %+v", result.Checks)
+		}
 	})
-	if result := engine.Assess(context.Background(), product); result.Status != "ready" {
-		t.Fatalf("renderer timeout did not fall back: %+v", result.Checks)
-	}
-	product.DocsURL = origin + "/missing"
-	if result := engine.Assess(context.Background(), product); result.Status != "failing" || findCheck(t, result.Checks, "docs_present").Status != "fail" {
-		t.Fatalf("checkout overrode a real docs failure: %+v", result.Checks)
-	}
+	t.Run("checkout_does_not_bypass_real_docs_failure", func(t *testing.T) {
+		product := base
+		product.CheckoutURL = origin + "/checkout"
+		product.DocsURL = origin + "/missing"
+		if result := engine.Assess(context.Background(), product); result.Status != "failing" || findCheck(t, result.Checks, "docs_present").Status != "fail" {
+			t.Fatalf("checkout overrode a real docs failure: %+v", result.Checks)
+		}
+	})
 }

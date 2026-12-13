@@ -45,45 +45,75 @@ VALUES ($1,'percentage',20,'https://d202.example','verified') RETURNING id`, pro
 	r.PATCH("/v1/maker/products/:id", (&ProductsHandler{DB: db}).Patch)
 	r.GET("/v1/offers", entry.PublicOffers)
 	r.GET("/v1/offers/:id", entry.PublicOffer)
-	submit := func(id string, status int) map[string]any {
+	submit := func(t *testing.T, id string, status int, query string, payload any, headers map[string]string) map[string]any {
 		t.Helper()
-		rec, body := postJSON(t, r, http.MethodPost, "/v1/maker/offers/"+id+"/submit?test_mode=true", gin.H{"test": true, "payment_mode": "test"}, map[string]string{"X-Test-Mode": "true"})
+		rec, body := postJSON(t, r, http.MethodPost, "/v1/maker/offers/"+id+"/submit"+query, payload, headers)
 		if rec.Code != status {
 			t.Fatalf("submit got %d want %d: %s", rec.Code, status, rec.Body.String())
 		}
 		return body
 	}
-	submit(otherTestID, http.StatusConflict)
-	submit(regularID, http.StatusConflict)
+	t.Run("rejects_test_offer_outside_test_mode_even_when_ready", func(t *testing.T) {
+		submit(t, otherTestID, http.StatusConflict, "", nil, nil)
+	})
+	for _, tc := range []struct {
+		name, query string
+		payload     any
+		headers     map[string]string
+	}{
+		{name: "query_cannot_enable_test_mode", query: "?test_mode=true"},
+		{name: "header_cannot_enable_test_mode", headers: map[string]string{"X-Test-Mode": "true"}},
+		{name: "body_cannot_enable_test_mode", payload: gin.H{"test": true, "payment_mode": "test"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			submit(t, otherTestID, http.StatusConflict, tc.query, tc.payload, tc.headers)
+		})
+	}
+	t.Run("non_test_failing_offer_rejected_in_live_mode", func(t *testing.T) {
+		submit(t, regularID, http.StatusConflict, "", nil, nil)
+	})
 	db.TestOffers = true
-	if result := submit(testID, http.StatusOK); result["test"] != true || result["badge"] != "TEST" || result["program_id"] != nil {
-		t.Fatalf("TEST submit missing badge or published to live catalog: %v", result)
-	}
-	submit(regularID, http.StatusConflict)
-	submit(readyID, http.StatusOK)
-	rec, body := postJSON(t, r, http.MethodGet, "/v1/offers/"+testID, nil, nil)
-	card, _ := body["offer"].(map[string]any)
-	if rec.Code != http.StatusOK || card["test"] != true || card["badge"] != "TEST" {
-		t.Fatalf("TEST detail: %s", rec.Body.String())
-	}
-	rec, _ = postJSON(t, r, http.MethodGet, "/v1/offers", nil, nil)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"badge":"TEST"`) || !strings.Contains(rec.Body.String(), readyID) {
-		t.Fatalf("TEST and normal offers must both list: %s", rec.Body.String())
-	}
-	rec, _ = postJSON(t, r, http.MethodPatch, "/v1/maker/products/"+product, gin.H{"name": "Unmarked writing tools"}, nil)
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("renaming a listed TEST offer returned %d", rec.Code)
-	}
-
-	db.TestOffers = false
-	rec, _ = postJSON(t, r, http.MethodGet, "/v1/offers?test_mode=true", nil, nil)
-	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), testID) || !strings.Contains(rec.Body.String(), readyID) {
-		t.Fatalf("live feed leaked TEST or lost regular offer: %s", rec.Body.String())
-	}
-	rec, _ = postJSON(t, r, http.MethodGet, "/v1/offers/"+testID+"?test=true", nil, nil)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("TEST detail outside server test mode returned %d", rec.Code)
-	}
+	t.Run("test_offer_bypasses_readiness_and_lists_with_badge", func(t *testing.T) {
+		if result := submit(t, testID, http.StatusOK, "", nil, nil); result["test"] != true || result["badge"] != "TEST" || result["program_id"] != nil {
+			t.Fatalf("TEST submit missing badge or published to live catalog: %v", result)
+		}
+		rec, body := postJSON(t, r, http.MethodGet, "/v1/offers/"+testID, nil, nil)
+		card, _ := body["offer"].(map[string]any)
+		if rec.Code != http.StatusOK || card["test"] != true || card["badge"] != "TEST" {
+			t.Fatalf("TEST detail: %s", rec.Body.String())
+		}
+		rec, _ = postJSON(t, r, http.MethodGet, "/v1/offers", nil, nil)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"badge":"TEST"`) || !strings.Contains(rec.Body.String(), testID) {
+			t.Fatalf("TEST offer must list with badge: %s", rec.Body.String())
+		}
+		rec, _ = postJSON(t, r, http.MethodPatch, "/v1/maker/products/"+product, gin.H{"name": "Unmarked writing tools"}, nil)
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("renaming a listed TEST offer returned %d", rec.Code)
+		}
+	})
+	t.Run("non_test_offer_still_requires_readiness_in_test_mode", func(t *testing.T) {
+		submit(t, regularID, http.StatusConflict, "", nil, nil)
+		submit(t, readyID, http.StatusOK, "", nil, nil)
+		rec, _ := postJSON(t, r, http.MethodGet, "/v1/offers/"+readyID, nil, nil)
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"badge":"TEST"`) {
+			t.Fatalf("regular offer should list without TEST badge: %s", rec.Body.String())
+		}
+	})
+	t.Run("test_offer_hidden_from_live_feed_and_detail", func(t *testing.T) {
+		_, hiddenID := draft("TEST hidden offer", "failing")
+		_, liveID := draft("Live regular offer", "ready")
+		submit(t, hiddenID, http.StatusOK, "", nil, nil)
+		db.TestOffers = false
+		submit(t, liveID, http.StatusOK, "", nil, nil)
+		rec, _ := postJSON(t, r, http.MethodGet, "/v1/offers?test_mode=true", nil, nil)
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), hiddenID) || !strings.Contains(rec.Body.String(), liveID) {
+			t.Fatalf("live feed leaked TEST or lost regular offer: %s", rec.Body.String())
+		}
+		rec, _ = postJSON(t, r, http.MethodGet, "/v1/offers/"+hiddenID+"?test=true", nil, nil)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("TEST detail outside server test mode returned %d", rec.Code)
+		}
+	})
 }
 
 func TestD202StandingTestOfferHiddenOutsideTestMode(t *testing.T) {

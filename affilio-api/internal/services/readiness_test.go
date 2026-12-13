@@ -234,6 +234,10 @@ func findCheck(t *testing.T, checks []ReadinessCheck, key string) ReadinessCheck
 func TestReadinessAssessPassesGatesForHealthySite(t *testing.T) {
 	site := readyProductSite(t)
 	engine := testEngine()
+	engine.Renderer = readinessRenderFunc(func(context.Context, string) (string, error) {
+		t.Fatal("a healthy static site should not require rendering")
+		return "", nil
+	})
 
 	result := engine.Assess(context.Background(), ReadinessProduct{
 		Name:            "PromptForge",

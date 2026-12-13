@@ -724,16 +724,17 @@ func checkDocsPresent(docsURL string, page fetchedPage) ReadinessCheck {
 }
 
 var shellLinkPattern = regexp.MustCompile(`(?i)<a\b[^>]*\bhref\s*=`)
+var emptyAppMountPattern = regexp.MustCompile(`(?is)<(?:div|main)\b[^>]*\sid\s*=\s*["'](?:app|root|__next)["'][^>]*>\s*</(?:div|main)>`)
 
 // looksLikeAppShell reports whether the fetch returned a JavaScript app shell:
-// a bundle <script src> loads, the stripped text is thin, and there are almost
-// no anchor links — a real landing page always links somewhere. Crawlers that
-// do not execute JavaScript then see a blank page.
+// a bundle <script src> loads, the stripped text is thin, and either the app
+// mount is still empty or there are almost no anchor links.
 func looksLikeAppShell(page fetchedPage) bool {
 	if !page.OK || page.Rendered || !appShellScriptPattern.MatchString(page.Body) {
 		return false
 	}
-	return len(stripHTML(page.Body)) < 250 && len(shellLinkPattern.FindAllString(page.Body, -1)) < 3
+	return len(stripHTML(page.Body)) < 250 &&
+		(emptyAppMountPattern.MatchString(page.Body) || len(shellLinkPattern.FindAllString(page.Body, -1)) < 3)
 }
 
 func checkBodyMarker(site fetchedPage, key string, pattern *regexp.Regexp, gate bool, passEvidence, remediation string) ReadinessCheck {
