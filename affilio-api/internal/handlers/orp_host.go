@@ -216,7 +216,12 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
 		return
 	}
-	items = orp.PromoteExactProduct(append(fresh, items...), req.Text)
+	spaces, err := h.spaceMatches(c, req.Text, 0, true)
+	if err != nil {
+		h.writeProblem(c, dns, "", "", internalProblem(), true)
+		return
+	}
+	items = orp.PromoteExactProduct(append(append(fresh, spaces...), items...), req.Text)
 	limit := req.Limit
 	if limit <= 0 {
 		limit = 3

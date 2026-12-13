@@ -985,14 +985,22 @@ func (h *ORPHost) freshPitches(c *gin.Context, text string) ([]any, error) {
 	if h.Entry == nil || h.Entry.DB == nil {
 		return nil, nil
 	}
-	offers, err := h.Entry.DB.ListORPOffers(c.Request.Context(), 50)
+	offers, err := h.Entry.DB.ListORPOffersForDiscovery(c.Request.Context(), 50, h.discoveryTestMode())
 	if err != nil {
 		return nil, err
 	}
 	items := make([]any, 0)
 	for _, offer := range offers {
 		terms, err := decodeObject(offer.Terms)
-		if err != nil || !orp.HasCheckedAt(terms) || orp.OfferExpired(terms, h.now()) {
+		if err != nil || orp.OfferExpired(terms, h.now()) {
+			continue
+		}
+		// A listed offer still needs a freshness stamp. A waiting offer in
+		// test mode is shown before that stamp, labelled pending.
+		if offer.Listed && !orp.HasCheckedAt(terms) {
+			continue
+		}
+		if !offer.Listed && !h.discoveryTestMode() {
 			continue
 		}
 		score, reason, ok := orp.ScoreOffer(terms, text)
@@ -1003,14 +1011,18 @@ func (h *ORPHost) freshPitches(c *gin.Context, text string) ([]any, error) {
 		if utf8.RuneCountInString(pitch) > 280 {
 			pitch = string([]rune(pitch)[:280])
 		}
-		items = append(items, map[string]any{
+		item := map[string]any{
 			"offer":  map[string]any{"id": offer.ID, "terms": terms, "terms_hash": offer.TermsHash},
 			"party":  offer.Party,
 			"fit":    map[string]any{"score": score, "reasons": []any{reason}},
 			"pool":   "test",
 			"checks": map[string]any{"claims": "not_checked"},
 			"pitch":  pitch,
-		})
+		}
+		if !offer.Listed {
+			markPending(item)
+		}
+		items = append(items, item)
 	}
 	return items, nil
 }

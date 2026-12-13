@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -71,22 +72,61 @@ func (h *HostedHandler) DirectoryMakers(c *gin.Context) {
 	})
 }
 
-// DirectoryPublishers is GET /v1/directory/publishers. ORP spaces are
-// agent-discovery records, not public directory listings: discovery strips
-// their locators before showing them to another party. Until a public
-// publisher-listing consent record exists, the healthy public list is empty
-// rather than a missing route or a leaked locator.
+// DirectoryPublishers is GET /v1/directory/publishers. It lists publisher
+// spaces with the locator removed. In test mode a space still waiting on
+// the owner is included and labelled pending owner approval. When claims
+// check is real the list stays empty, which is the live list-ask gate.
+// The sites table is not read: it holds keys and emails.
 func (h *HostedHandler) DirectoryPublishers(c *gin.Context) {
 	if err := directoryMakersReady(c.Request.Context(), h.DB); err != nil {
 		log.Printf("directory publishers unavailable: %v", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "directory unavailable"})
 		return
 	}
+	if h == nil || !discoveryTestMode(h.ClaimsCheck) {
+		c.JSON(http.StatusOK, gin.H{
+			"items":       []any{},
+			"next_cursor": nil,
+			"total":       0,
+		})
+		return
+	}
+	spaces, err := h.DB.ListORPSpacesForDiscovery(c.Request.Context(), 200, true)
+	if err != nil {
+		log.Printf("directory publishers list: %v", err)
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "directory unavailable"})
+		return
+	}
+	items := make([]any, 0, len(spaces))
+	for _, stored := range spaces {
+		var space map[string]any
+		if json.Unmarshal(stored.Space, &space) != nil {
+			continue
+		}
+		delete(space, "locator")
+		entry := map[string]any{
+			"party":      stored.Party,
+			"title":      space["title"],
+			"categories": spaceTopics(space),
+		}
+		if !stored.Listed {
+			entry["approval"] = pendingOwnerApproval
+		}
+		items = append(items, entry)
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"items":       []any{},
+		"items":       items,
 		"next_cursor": nil,
-		"total":       0,
+		"total":       len(items),
 	})
+}
+
+func spaceTopics(space map[string]any) []any {
+	topics, _ := space["topics"].([]any)
+	if topics == nil {
+		return []any{}
+	}
+	return topics
 }
 
 func directoryMakersReady(ctx context.Context, db *database.DB) error {

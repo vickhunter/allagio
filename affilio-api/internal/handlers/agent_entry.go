@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
 	"affilio-api/internal/middleware"
+	"affilio-api/internal/orp"
 	"affilio-api/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -327,6 +329,26 @@ func (h *AgentEntry) ApproveDevice(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "approved", "human_login": true, "owner_id": owner.ID, "human_login_at": at.UTC().Format(time.RFC3339)})
 }
 
+var publisherCategoryPattern = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)*$`)
+
+// publisherCategories checks ORP topic slugs. An empty list is valid and
+// stores no space. More than ten, or a slug that is not a lowercase topic,
+// is refused.
+func publisherCategories(raw []string) ([]string, bool) {
+	if len(raw) > 10 {
+		return nil, false
+	}
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		item = strings.TrimSpace(item)
+		if item == "" || len(item) > 64 || !publisherCategoryPattern.MatchString(item) {
+			return nil, false
+		}
+		out = append(out, item)
+	}
+	return out, true
+}
+
 func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	ip := h.joinClientIP(c)
 	if h.AccountLimiter != nil && !h.AccountLimiter.Allow(ip) {
@@ -339,11 +361,12 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Role   string `json:"role"`
-		Name   string `json:"name"`
-		Email  string `json:"email"`
-		Domain string `json:"domain"`
-		Source string `json:"source"`
+		Role       string   `json:"role"`
+		Name       string   `json:"name"`
+		Email      string   `json:"email"`
+		Domain     string   `json:"domain"`
+		Source     string   `json:"source"`
+		Categories []string `json:"categories"`
 	}
 	if decodeStrict(body, &req) != nil || (req.Role != "publisher" && req.Role != "maker") || !validEmail(req.Email) || utf8.RuneCountInString(req.Name) < 1 || utf8.RuneCountInString(req.Name) > 80 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "role, name, and email required"})
@@ -351,6 +374,15 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	}
 	if req.Role == "publisher" && (req.Domain == "" || strings.Contains(req.Domain, " ") || len(req.Domain) > 255) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "domain required"})
+		return
+	}
+	if req.Role != "publisher" && len(req.Categories) > 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "categories are for a publisher site"})
+		return
+	}
+	categories, categoriesOK := publisherCategories(req.Categories)
+	if !categoriesOK {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "categories must be lowercase topics"})
 		return
 	}
 	owners, lookupErr := h.DB.OwnersByEmail(c.Request.Context(), req.Email)
@@ -395,7 +427,8 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		pluginHash = services.HashAPIKey(pluginKey)
 		pluginPrefix = services.KeyPrefix(pluginKey)
 	}
-	account, err := h.DB.CreateOpenAgentAccount(c.Request.Context(), "agent:"+subject, strings.ToLower(req.Email), req.Name, database.NormalizeAttributionSource(req.Source), req.Role, strings.ToLower(req.Domain), services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, h.clientAddressHash(ip))
+	_, partyDNS := orp.Origin(h.BaseURL, "http", c.Request.Host)
+	account, err := h.DB.CreateOpenAgentAccount(c.Request.Context(), "agent:"+subject, strings.ToLower(req.Email), req.Name, database.NormalizeAttributionSource(req.Source), req.Role, strings.ToLower(req.Domain), services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, h.clientAddressHash(ip), categories, partyDNS)
 	if errors.Is(err, database.ErrJoinLimited) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
 		return

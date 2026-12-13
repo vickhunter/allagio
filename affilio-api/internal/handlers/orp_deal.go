@@ -651,9 +651,11 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 		body["expires"] = expires
 	}
 	// list follows placement publish. A new party has no saved row, so the
-	// mode is ask, which is what join advertises. The offer waits and is not
-	// discoverable, and the maker is not bound by mandate. A saved auto
-	// still lists the offer.
+	// mode is ask, which is what join advertises. The offer stays unlisted
+	// and the maker is not bound by mandate, so accept does not open a deal.
+	// In test mode the same row is discoverable and labelled pending owner
+	// approval. A saved auto still lists the offer. Claims check real keeps
+	// the unlisted offer hidden.
 	listed := mode == database.ModeAuto
 	if !listed {
 		origin, _ := h.origin(c)
@@ -1117,7 +1119,7 @@ func (h *ORPHost) standingItems(c *gin.Context, text string) ([]any, error) {
 	if h.Entry == nil || h.Entry.DB == nil {
 		return nil, errors.New("no database")
 	}
-	offers, err := h.Entry.DB.ListORPOffers(c.Request.Context(), 50)
+	offers, err := h.Entry.DB.ListORPOffersForDiscovery(c.Request.Context(), 50, h.discoveryTestMode())
 	if err != nil {
 		return nil, err
 	}
@@ -1131,7 +1133,7 @@ func (h *ORPHost) standingItems(c *gin.Context, text string) ([]any, error) {
 		if !ok {
 			continue
 		}
-		items = append(items, map[string]any{
+		item := map[string]any{
 			"offer": map[string]any{
 				"id":         offer.ID,
 				"terms":      terms,
@@ -1144,7 +1146,11 @@ func (h *ORPHost) standingItems(c *gin.Context, text string) ([]any, error) {
 			},
 			"pool":   "test",
 			"checks": map[string]any{"claims": "not_checked"},
-		})
+		}
+		if !offer.Listed {
+			markPending(item)
+		}
+		items = append(items, item)
 	}
 	return items, nil
 }

@@ -620,8 +620,8 @@ func TestORPLLMsWalkthrough(t *testing.T) {
 	hiddenRec, hiddenBody := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("discover", "m_d105_find02", acceptor, map[string]any{
 		"want": "offers", "query": "zqwalkthrough", "limit": 5,
 	}), bearerHeader(acceptorToken))
-	if hiddenRec.Code != http.StatusOK || strings.Contains(hiddenRec.Body.String(), waitID) || hiddenBody["body"].(map[string]any)["empty_reason"] != "no_match" {
-		t.Fatalf("hidden discover %d %s", hiddenRec.Code, hiddenRec.Body.String())
+	if hiddenRec.Code != http.StatusOK || !strings.Contains(hiddenRec.Body.String(), waitID) || !strings.Contains(hiddenRec.Body.String(), pendingOwnerApproval) || hiddenBody["body"].(map[string]any)["empty_reason"] != nil {
+		t.Fatalf("pending discover %d %s", hiddenRec.Code, hiddenRec.Body.String())
 	}
 	missRec, missBody := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("accept", "m_d105_miss", acceptor, map[string]any{
 		"offer": waitID, "terms_hash": waitHash,

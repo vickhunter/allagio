@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,8 +41,9 @@ func discoverSpaces(t *testing.T, r http.Handler, token, from, id string) []any 
 	return items
 }
 
-// A fresh party's list step is ask: put stores the space waiting, and it is
-// not discoverable until the owner lists it.
+// A fresh party's list step is ask: put stores the space waiting. Test mode
+// shows it on the next discover, labelled pending owner approval, without
+// the locator. Accept is not this path. The owner list step still lists it.
 func TestORPSpacePutAskWaiting(t *testing.T) {
 	_, r := trustHost(t)
 	pubToken, publisher := joinParty(t, r)
@@ -53,8 +55,18 @@ func TestORPSpacePutAskWaiting(t *testing.T) {
 	if code != http.StatusOK || inner["status"] != "waiting" || waiting["step"] != "list" {
 		t.Fatalf("space put %d %v", code, body)
 	}
-	if items := discoverSpaces(t, r, makerToken, maker, "m_spdcd1"); len(items) != 0 {
-		t.Fatalf("waiting space discoverable %v", items)
+	items := discoverSpaces(t, r, makerToken, maker, "m_spdcd1")
+	if len(items) != 1 {
+		t.Fatalf("waiting space %v", items)
+	}
+	item, _ := items[0].(map[string]any)
+	space, _ := item["space"].(map[string]any)
+	reasons := stringList(item["fit"].(map[string]any)["reasons"])
+	if item["party"] != publisher || space["id"] != "sp_news_1" || !hasAll(reasons, pendingOwnerApproval) {
+		t.Fatalf("pending space %v", item)
+	}
+	if _, hasLocator := space["locator"]; hasLocator {
+		t.Fatal("locator must be stripped for another party")
 	}
 }
 
@@ -137,8 +149,9 @@ func TestORPSpaceWithdraw(t *testing.T) {
 	}
 }
 
-// A standing offer under list:ask waits unlisted; the owner's list step
-// (the same approval the /owner/offers form posts) flips it discoverable.
+// A standing offer under list:ask stays unlisted. Test mode shows it
+// labelled pending owner approval. The owner's list step removes that
+// label. Accept of the waiting offer stays closed.
 func TestORPOfferOwnerListApproval(t *testing.T) {
 	entry, r := trustHost(t)
 	makerToken, maker := joinParty(t, r)
@@ -155,11 +168,11 @@ func TestORPOfferOwnerListApproval(t *testing.T) {
 		t.Fatalf("offer reply %s", rec.Body.String())
 	}
 
-	miss, missBody := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("discover", "m_oa_002", publisher, map[string]any{
+	miss, _ := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("discover", "m_oa_002", publisher, map[string]any{
 		"want": "offers", "query": "zqtestmention", "limit": 5,
 	}), bearerHeader(pubToken))
-	if miss.Code != http.StatusOK || missBody["body"].(map[string]any)["empty_reason"] != "no_match" {
-		t.Fatalf("waiting offer discoverable %s", miss.Body.String())
+	if miss.Code != http.StatusOK || !strings.Contains(miss.Body.String(), offerID) || !strings.Contains(miss.Body.String(), pendingOwnerApproval) {
+		t.Fatalf("waiting offer hidden %s", miss.Body.String())
 	}
 
 	listed, err := entry.DB.ListORPOfferOwner(context.Background(), ownerOfParty(maker), offerID)
@@ -173,7 +186,7 @@ func TestORPOfferOwnerListApproval(t *testing.T) {
 		t.Fatalf("discover %d %s", found.Code, found.Body.String())
 	}
 	items, _ := foundBody["body"].(map[string]any)["items"].([]any)
-	if len(items) != 1 {
+	if len(items) != 1 || strings.Contains(found.Body.String(), pendingOwnerApproval) {
 		t.Fatalf("items %s", found.Body.String())
 	}
 }
