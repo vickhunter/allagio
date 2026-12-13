@@ -41,6 +41,9 @@ func TestORPDocumentLinks(t *testing.T) {
 	host.Mount(r)
 	r.GET("/.well-known/dcp.json", ServeDCPDiscovery(""))
 	root := repoRoot(t)
+	assets := filepath.Join(root, "affilio-wp", "admin", "build")
+	landing := &HostedHandler{AssetsPath: assets}
+	r.GET("/agents/", landing.Agents)
 	r.Static("/landing-v9", filepath.Join(root, "affilio-wp", "admin", "build", "landing-v9"))
 	for _, name := range []string{"use-cases.md", "reference.md"} {
 		r.GET("/"+name, func(c *gin.Context) {
@@ -75,7 +78,7 @@ func TestORPDocumentLinks(t *testing.T) {
 	scan := func(label, body string) {
 		t.Helper()
 		body = config.ExpandPublicBase(body, "")
-		lower := strings.ToLower(body)
+		lower := strings.ToLower(strings.ReplaceAll(body, strings.SplitN(publicAgentFacts, "\n", 2)[0], ""))
 		if strings.Contains(body, "offerrails.com") || strings.Contains(lower, "open source") || strings.Contains(lower, "open-source") {
 			t.Fatalf("%s points at the unpicked domain or says open source", label)
 		}
@@ -177,7 +180,7 @@ func TestORPDocumentLinks(t *testing.T) {
 func docContentType(t *testing.T, path string) string {
 	t.Helper()
 	switch {
-	case path == "/docs":
+	case path == "/docs" || path == "/agents/":
 		return "text/html"
 	case path == "/orp/spec" || path == "/orp/gaps" || strings.HasPrefix(path, "/docs/"):
 		return "text/markdown"

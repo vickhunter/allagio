@@ -59,7 +59,7 @@ export function BuiltTrust() {
         <p className="mx-auto mt-10 max-w-3xl text-center text-[15px] leading-relaxed text-t2">
           <a
             className="font-semibold text-t1 underline underline-offset-4 hover:no-underline"
-            href={`${protocolSite}/`}
+            href={`${protocolSite}`}
           >
             {t.trusted.linePreLink}
           </a>

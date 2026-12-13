@@ -1,3 +1,12 @@
+## D-215 — readable public pages and fee-free deal terms
+
+- New and existing placement API responses report a zero Allagio fee, without
+  updating historical placement snapshots; the owner review says “No Allagio fee.”
+- Marketplace authentication errors explain how to register a site and send its key.
+- The legal terms and first page of the public marketplace are readable without
+  JavaScript. Landing pages link to `/orp/spec` and use `/landing-assets/`; legacy
+  asset URLs still work. The landing fee examples remain visually frozen.
+
 ## D-213 — local agent flows without SQL writes
 
 - Create an account with `POST /v1/agent-accounts` and the bearer from

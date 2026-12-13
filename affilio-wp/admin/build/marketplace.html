@@ -2,36 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/landing-v9/brand/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/svg+xml" href="/landing-v9/brand/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/landing-v9/brand/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/landing-v9/brand/favicon-16.png" />
-    <link rel="apple-touch-icon" href="/landing-v9/brand/apple-touch-icon.png" />
-    <link rel="manifest" href="/landing-v9/brand/site.webmanifest" />
+    <link rel="icon" href="/landing-assets/brand/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/landing-assets/brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/landing-assets/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/landing-assets/brand/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/landing-assets/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/landing-assets/brand/site.webmanifest" />
     <meta name="theme-color" content="#F7F7EF" />
     <meta name="theme-color" content="#1B1E18" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content="Allagio · Offers" />
     <meta property="og:description" content="An agent lists these offers in one call: browse_offers." />
-    <meta property="og:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
+    <meta property="og:image" content="https://allagio.dev/landing-assets/brand/social-preview.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta property="og:image:alt" content="A native card with a sponsored offer under the post" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Allagio · Offers" />
     <meta name="twitter:description" content="An agent lists these offers in one call: browse_offers." />
-    <meta name="twitter:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
+    <meta name="twitter:image" content="https://allagio.dev/landing-assets/brand/social-preview.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="An agent lists these offers in one call: browse_offers." />
     <title>Allagio · Offers</title>
-    <script type="module" crossorigin src="/landing-v9/assets/marketplace-CourwI60.js"></script>
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-CVzR0GBQ.js">
-    <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-BtxFdIO_.css">
+    <script type="module" crossorigin src="/landing-assets/assets/marketplace-D671hu1Q.js"></script>
+    <link rel="modulepreload" crossorigin href="/landing-assets/assets/Page-D9zkkoUw.js">
+    <link rel="stylesheet" crossorigin href="/landing-assets/assets/Page-DNFGYIGJ.css">
       <meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">
     <style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important;background:Canvas;color:CanvasText;padding:8px;z-index:10}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>
   </head>
   <body>
-    <div id="static-landing">
+    <noscript><div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Offers</h1>
@@ -41,16 +41,15 @@
         <p><input id="offer-q" name="q" type="search" value=""></p>
         <p><label for="offer-category">Category</label></p>
         <p><select id="offer-category" name="category"><option value="">All categories</option><option value="ai-writing">AI writing</option><option value="ai-video">AI video</option><option value="ai-image">AI image</option><option value="ai-agents-automation">AI agents and automation</option><option value="dev-tools">Developer tools</option><option value="hosting-cloud">Hosting and cloud</option><option value="website-builders">Website builders</option><option value="email-newsletter">Email and newsletters</option><option value="marketing-seo">Marketing and SEO</option><option value="social-media">Social media</option><option value="analytics">Analytics</option><option value="crm-sales">CRM and sales</option><option value="design">Design</option><option value="productivity-notes">Productivity and notes</option><option value="finance-invoicing">Finance and invoicing</option><option value="ecommerce">Ecommerce</option><option value="education-courses">Education and courses</option><option value="vpn-security">VPN and security</option><option value="web3">Web3</option><option value="creator-tools">Creator tools</option></select></p>
-        <!--market-trust-->
+        {{if .MarketTrust}}<input type="hidden" name="trust" value="{{.MarketTrust}}">{{end}}
         <p><button type="submit" style="display:inline-flex;min-height:44px;align-items:center">Search</button></p>
       </form>
-      <!--market-results-->
-      <p>The offer cards load in this page.</p>
+      {{.MarketResults}}
       <p>List a product, then run the readiness check.</p>
       <p><a href="/auth/login?return_to=%2Fowner%2Fproducts" style="display:inline-flex;min-height:44px;align-items:center">Open the maker check</a></p>
     </main>
-  <footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="https://orp.dailystarapp.workers.dev/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>
-  </div>
+  <footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/orp/spec">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>
+  </div></noscript>
     <div id="root"></div>
   </body>
 </html>

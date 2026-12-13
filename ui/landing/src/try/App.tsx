@@ -201,7 +201,7 @@ export function App() {
                 <details className="mt-4 rounded-2xl border border-line bg-s1 p-4">
                   <summary className="cursor-pointer text-[15px] font-semibold">{detailsSummary}</summary>
                   <p className="mt-2 text-[15px] leading-relaxed text-t2">{detailsBody}</p>
-                  <p className="mt-2"><a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/landing-v9/agents/">{setupLinkLabel}</a></p>
+                  <p className="mt-2"><a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/agents">{setupLinkLabel}</a></p>
                 </details>
               ) : null}
             </div>

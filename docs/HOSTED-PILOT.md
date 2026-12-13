@@ -8,7 +8,7 @@ The next pilot supports hosted MCP, signed-in owner review and a Stripe configur
 2. Sign in with the configured OIDC provider. Google is supported by standard OIDC; GitHub user login would require a separate OAuth adapter.
 3. Choose maker or publisher. New accounts need no API key. A verified OIDC email links an existing maker with that email when no other owner already holds it. An existing publisher site still requires its owner key once. A scoped publisher agent key cannot claim an account.
 4. Review the requesting client's name, callback and role permissions, then allow access for seven days.
-5. A publisher agent prepares a placement and returns `/owner/placements/{id}`. The owner reviews exact copy, disclosure, commission, refund hold, service fee, currency and payment mode. After approval the agent commits the tracked link and publishes using the owner's existing tool.
+5. A publisher agent prepares a placement and returns `/owner/placements/{id}`. The owner reviews exact copy, disclosure, commission, refund hold, currency and payment mode. Allagio takes no fee. After approval the agent commits the tracked link and publishes using the owner's existing tool.
 
 The owner workspace creates and edits products and offers, runs readiness checks, lists proposals, agent connections, commissions and payment reports. WordPress administrators link their installed site through an expiring, single-use owner confirmation link and publish approved placements from the Distribution screen. Disconnecting an agent invalidates its access and refresh tokens. Human receipt confirmation remains a separate action after a merchant-reported live payment.
 
@@ -76,7 +76,7 @@ Start with three makers and three independently owned developer tutorials/blogs 
 
 Measure elapsed time from agent connection to approved placement, relevant versus rejected suggestions, published placements, attributed clicks, unrelated paid buyers, refunds, cleared commissions, merchant payment reports and separately confirmed publisher receipts. Compare placement against a similar untreated article or a documented baseline when traffic permits. Preserve negative results instead of treating suggested earnings as achieved revenue.
 
-The first success is one unrelated buyer, a Stripe-delivered attributed payment, matching maker/publisher ledgers, a refund window observed and a publisher receiving the merchant's commission. A test-mode record is not that success. Subscription support, external affiliate-program reconciliation, autonomous bidding, disputes/funding, service-fee collection and JEV/CLM ranking stay outside this first experiment.
+The first success is one unrelated buyer, a Stripe-delivered attributed payment, matching maker/publisher ledgers, a refund window observed and a publisher receiving the merchant's commission. A test-mode record is not that success. Subscription support, external affiliate-program reconciliation, autonomous bidding, disputes/funding and JEV/CLM ranking stay outside this first experiment.
 
 ## Verification
 

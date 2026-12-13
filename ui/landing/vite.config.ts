@@ -9,7 +9,7 @@ const feeFile = resolve(__dirname, 'src/lib/fee.mjs')
 function feeModule() {
   const send = (req: { url?: string }, res: { setHeader: (name: string, value: string) => void; end: (body: string) => void }, next: () => void) => {
     const path = req.url?.split('?')[0] ?? ''
-    if (path !== '/landing-v9/fee.mjs' && path !== '/fee.mjs') {
+    if (path !== '/landing-v9/fee.mjs' && path !== '/landing-assets/fee.mjs' && path !== '/fee.mjs') {
       next()
       return
     }
@@ -45,11 +45,21 @@ function marketplaceOfferPages() {
   }
 }
 
-// v9: home (C editorial) + two deep-dives served at /makers/ and /publishers/.
-// Assets are rooted at /landing-v9/ so they do not collide with /assets/*.
-export default defineConfig({
-  base: '/landing-v9/',
-  plugins: [react(), tailwindcss(), feeModule(), marketplaceOfferPages()],
+function developmentAssetAlias() {
+  return {
+    name: 'development-asset-alias',
+    configureServer(server: { middlewares: { use: (fn: (req: { url?: string }, res: unknown, next: () => void) => void) => void } }) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url?.startsWith('/landing-assets/')) req.url = req.url.replace('/landing-assets/', '/landing-v9/')
+        next()
+      })
+    },
+  }
+}
+
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? '/landing-assets/' : '/landing-v9/',
+  plugins: [react(), tailwindcss(), feeModule(), developmentAssetAlias(), marketplaceOfferPages()],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: {
     target: 'es2022',
@@ -59,4 +69,4 @@ export default defineConfig({
       input: { index: resolve(__dirname, 'index.html'), makers: resolve(__dirname, 'makers/index.html'), publishers: resolve(__dirname, 'publishers/index.html'), publishersSetup: resolve(__dirname, 'publishers/setup/index.html'), useCases: resolve(__dirname, 'use-cases/index.html'), reference: resolve(__dirname, 'reference/index.html'), protocol: resolve(__dirname, 'protocol/index.html'), you: resolve(__dirname, 'you/index.html'), privacy: resolve(__dirname, 'privacy/index.html'), terms: resolve(__dirname, 'terms/index.html'), agents: resolve(__dirname, 'agents/index.html'), marketplace: resolve(__dirname, 'marketplace/index.html'), notFound: resolve(__dirname, 'not-found/index.html'), profile: resolve(__dirname, 'profile/index.html'), try: resolve(__dirname, 'try/index.html') },
     },
   },
-})
+}))

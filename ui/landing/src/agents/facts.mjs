@@ -6,7 +6,7 @@ const placingBearer = 'That access_token is a bearer for /mcp and for ORP. It is
 const origin = publicOrigin()
 
 export const mcpUrl = `${origin}/mcp`
-export const pagePath = '/landing-v9/agents/'
+export const pagePath = '/agents'
 export const aliasPath = '/agents'
 export const mcpConfig = `{"mcpServers":{"allagio":{"type":"http","url":"${origin}/mcp","headers":{"Authorization":"Bearer \${env:ALLAGIO_TOKEN}"}}}}`
 

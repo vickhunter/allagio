@@ -128,7 +128,8 @@ test('fixtures are TEST data and are not imported by the page', () => {
 test('built Directory chunk contains the allagio install label', () => {
   const here = dirname(fileURLToPath(import.meta.url))
   const assets = resolve(here, '../../../../affilio-wp/admin/build/landing-v9/assets')
-  const chunks = readdirSync(assets).filter((name) => /^Directory-.*\.js$/.test(name))
+  const makers = readFileSync(resolve(assets, '../../makers.html'), 'utf8')
+  const chunks = readdirSync(assets).filter((name) => /^Directory-.*\.js$/.test(name) && makers.includes('/assets/' + name + '"'))
   assert.equal(chunks.length, 1)
   const built = readFileSync(resolve(assets, chunks[0]), 'utf8')
   assert.equal(built.includes('allagio'), true)

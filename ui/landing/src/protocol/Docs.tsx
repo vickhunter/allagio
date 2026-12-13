@@ -173,7 +173,7 @@ function Overview({ hostLine }: { hostLine: string }) {
       <aside className="mt-6 rounded-2xl border border-line bg-s1 p-5">
         <h2 className="h-display text-xl">ORP now has its own home</h2>
         <p className="mt-2 text-[16px] leading-7 text-t2">The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
-        <p className="mt-3 text-[16px] leading-7 text-t2"><a className="font-semibold text-t1 underline underline-offset-4" href={`${protocolSite}/`}>Open the independent ORP documentation</a> · <a className="font-semibold text-t1 underline underline-offset-4" href={protocolRepo}>Open the ORP repository</a></p>
+        <p className="mt-3 text-[16px] leading-7 text-t2"><a className="font-semibold text-t1 underline underline-offset-4" href={`${protocolSite}`}>Open the independent ORP documentation</a> · <a className="font-semibold text-t1 underline underline-offset-4" href={protocolRepo}>Open the ORP repository</a></p>
       </aside>
       <h2 className="h-display mt-10 text-2xl">Three properties</h2>
       <ol className="mt-4 grid gap-3">

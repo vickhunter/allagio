@@ -12,10 +12,10 @@ export const siteCommands: Command[] = [
   { id: 'home', label: 'Home', keys: 'h', href: '/' },
   { id: 'maker', label: 'For makers', keys: 'm', href: '/makers/' },
   { id: 'publisher', label: 'For publishers', keys: 'p', href: '/publishers/' },
-  { id: 'protocol', label: 'Protocol', href: `${protocolSite}/` },
+  { id: 'protocol', label: 'Protocol', href: `${protocolSite}` },
   { id: 'you', label: 'Approval rules', href: '/#approval-rules' },
   { id: 'reference', label: 'Reference', href: '/reference' },
-  { id: 'agents', label: 'MCP and setup', href: '/landing-v9/agents/' },
+  { id: 'agents', label: 'MCP and setup', href: '/agents' },
   { id: 'faq', label: 'Money and FAQ', href: '#faq' },
   { id: 'join', label: 'Join', keys: 'j', href: '#join' },
 ]
@@ -86,7 +86,7 @@ export function Header({ page }: { page: PageKey }) {
               ))}
             </div>
           </div>
-          {link(`${protocolSite}/`, t.chrome.navProtocol, 'protocol')}
+          {link(`${protocolSite}`, t.chrome.navProtocol, 'protocol')}
           <span className="xl:hidden">{link('/reference', t.chrome.navReference, 'reference')}</span>
           <span className="sm:hidden">
             <a href={signInHref('/owner', source)} data-track="nav_signin"
@@ -100,7 +100,7 @@ export function Header({ page }: { page: PageKey }) {
           <LangSwitcher className="hidden sm:inline-flex" />
           <CommandPalette commands={commands.map((command) => ({ ...command, href: command.href.startsWith('#') ? command.href : withSource(command.href, source) }))} />
           <a href={signInHref('/owner', source)} data-track="nav_signin" className="hidden min-h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold text-t2 transition-colors duration-150 hover:bg-s2 hover:text-t1 sm:inline-flex">{t.chrome.signIn}</a>
-          <a href={withSource('/landing-v9/agents/', source)} data-track="nav_cta" className="inline-flex min-h-11 items-center rounded-full bg-t1 px-2.5 text-center text-[13px] leading-tight font-semibold text-s0 transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md sm:px-4 sm:whitespace-nowrap">{t.chrome.setupCta}</a>
+          <a href={withSource('/agents', source)} data-track="nav_cta" className="inline-flex min-h-11 items-center rounded-full bg-t1 px-2.5 text-center text-[13px] leading-tight font-semibold text-s0 transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md sm:px-4 sm:whitespace-nowrap">{t.chrome.setupCta}</a>
         </div>
       </div>
     </header>

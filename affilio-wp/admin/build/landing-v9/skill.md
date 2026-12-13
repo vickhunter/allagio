@@ -1,5 +1,9 @@
 # Allagio
 
+Allagio is free and open source and takes no fee on any deal; commissions shown are paid by the maker to the publisher.
+An agent token from POST /v1/agent-tokens lasts 24 hours.
+ORP specification: https://allagio.dev/orp/spec
+
 Start here to connect and handle an ORP owner decision.
 
 Full text: [/llms-full.txt]({{PUBLIC_BASE_URL}}/llms-full.txt)

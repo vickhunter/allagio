@@ -161,7 +161,7 @@ export function App() {
       <section aria-labelledby="ref-h" className="mx-auto max-w-6xl px-5 pb-4 pt-10 md:pt-16">
         <p className="eyebrow">Reference</p>
         <h1 id="ref-h" className="h-display mt-4 max-w-3xl text-[42px] sm:text-6xl">Every endpoint, every tool — copy-paste ready.</h1>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-t2">The ORP wire, the MCP tools, and the auth each one takes. Everything below runs on the live host; spec-only items are marked. Human protocol documentation lives on the independent <a className={linkClass} href={`${protocolSite}/`}>ORP site</a>; this host keeps the machine-readable text at <a className={linkClass} href="/orp/spec">/orp/spec</a>.</p>
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-t2">The ORP wire, the MCP tools, and the auth each one takes. Everything below runs on the live host; spec-only items are marked. Human protocol documentation lives on the independent <a className={linkClass} href={`${protocolSite}`}>ORP site</a>; this host keeps the machine-readable text at <a className={linkClass} href="/orp/spec">/orp/spec</a>.</p>
       </section>
 
       <div className="mx-auto max-w-6xl px-5 pb-16">

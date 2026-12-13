@@ -169,6 +169,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/try", h.Try)
 		public.GET("/try/", h.Try)
 		public.Use(h.renderLandingShells)
+		public.Static("/landing-assets", filepath.Join(h.AssetsPath, "landing-v9"))
 		public.Static("/landing-v9", filepath.Join(h.AssetsPath, "landing-v9"))
 		for _, name := range []string{"workspace.css", "workspace.js", "setup-controls.js", "landing.css", "landing.js", "landing-scene.bundle.js", "landing-scene.bundle.js.LEGAL.txt", "THIRD_PARTY_NOTICES.md"} {
 			file := name
@@ -293,7 +294,8 @@ func landingMiss(path string) bool {
 		strings.HasPrefix(path, "/orp"),
 		strings.HasPrefix(path, "/downloads"),
 		strings.HasPrefix(path, "/assets"),
-		strings.HasPrefix(path, "/landing-v9"):
+		strings.HasPrefix(path, "/landing-v9"),
+		strings.HasPrefix(path, "/landing-assets"):
 		return false
 	default:
 		return true
@@ -416,6 +418,8 @@ func draftLegalPath(requestPath string) bool {
 	switch path.Clean(requestPath) {
 	case "/privacy", "/privacy/index.html", "/privacy.md",
 		"/terms", "/terms/index.html", "/terms.md",
+		"/landing-assets/privacy", "/landing-assets/privacy/index.html", "/landing-assets/privacy.md",
+		"/landing-assets/terms", "/landing-assets/terms/index.html", "/landing-assets/terms.md",
 		"/landing-v9/privacy", "/landing-v9/privacy/index.html", "/landing-v9/privacy.md",
 		"/landing-v9/terms", "/landing-v9/terms/index.html", "/landing-v9/terms.md":
 		return true

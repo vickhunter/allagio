@@ -98,11 +98,10 @@ export const staticShell = `<div id="static-landing">
         <p><input id="offer-q" name="q" type="search" value=""></p>
         <p><label for="offer-category">${categoryLabel}</label></p>
         <p><select id="offer-category" name="category"><option value="">${allCategoriesLabel}</option>${categoryOptions()}</select></p>
-        <!--market-trust-->
+        {{if .MarketTrust}}<input type="hidden" name="trust" value="{{.MarketTrust}}">{{end}}
         <p><button type="submit" style="display:inline-flex;min-height:44px;align-items:center">${searchButton}</button></p>
       </form>
-      <!--market-results-->
-      <p>The offer cards load in this page.</p>
+      {{.MarketResults}}
       <p>${emptyNext}</p>
       <p><a href="/auth/login?return_to=%2Fowner%2Fproducts" style="display:inline-flex;min-height:44px;align-items:center">${makerCheckLabel}</a></p>
     </main>

@@ -100,7 +100,7 @@ test('quickstart names the hosted thin layer', () => {
   assert.equal(page.includes('does not speak ORP 0.4'), false)
   assert.match(page, /useHostSpeech|hostLine/)
   const links = readFileSync(join(here, '../lib/protocol.ts'), 'utf8')
-  assert.equal(links.includes('https://orp.dailystarapp.workers.dev'), true)
+  assert.equal(links.includes('/orp/spec'), true)
   assert.equal(links.includes('https://github.com/vickhunter/orp'), true)
   assert.match(page, /protocolSite/)
   assert.match(page, /protocolRepo/)

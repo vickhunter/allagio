@@ -38,7 +38,15 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 					Details:   map[string]interface{}{"reason": "missing api key"},
 				})
 			}
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing api key"})
+			body := gin.H{"error": "missing api key"}
+			if strings.HasPrefix(c.FullPath(), "/v1/marketplace/") {
+				body["next_step"] = "Register your site with POST /v1/sites/register, then send the returned api_key in the X-API-Key header."
+				body["docs_url"] = "/docs"
+				if len(resources) > 0 {
+					body["docs_url"] = strings.TrimSuffix(resources[0], "/mcp") + "/docs"
+				}
+			}
+			c.AbortWithStatusJSON(http.StatusUnauthorized, body)
 			return
 		}
 		keyHash := services.HashAPIKey(apiKey)

@@ -72,7 +72,7 @@ export function App() {
             <h2 id="rails-h" className="editorial-title mt-3 max-w-3xl text-4xl font-normal tracking-tight text-balance sm:text-5xl">{t.rails.heading}</h2>
             <p className="mt-4 text-lg leading-relaxed text-t2">{t.rails.intro}</p>
             <p className="mt-4 text-[15px] leading-relaxed text-t2">{t.rails.autonomy}</p>
-            <p><a className={linkClass} href={`${protocolSite}/spec/`}>{t.rails.protocolLink}</a></p>
+            <p><a className={linkClass} href={`${protocolSite}`}>{t.rails.protocolLink}</a></p>
           </div>
           <figure className="mt-10">
             <figcaption className="sr-only">{t.rails.figcaption}</figcaption>

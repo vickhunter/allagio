@@ -1123,7 +1123,6 @@ func (h *HostedHandler) ReviewPlacement(c *gin.Context) {
 		CookieDays           int    `json:"cookie_duration_days"`
 		RefundDays           int    `json:"refund_window_days"`
 		Mode                 string `json:"payment_mode"`
-		FeePercent           int    `json:"service_fee_percent_of_commission"`
 		Text                 string `json:"terms"`
 	}
 	if err = json.Unmarshal(p.Terms, &terms); err != nil {
@@ -1134,7 +1133,7 @@ func (h *HostedHandler) ReviewPlacement(c *gin.Context) {
 	if terms.CommissionType == "percentage" {
 		commission = fmt.Sprintf("%.2f%% of the first paid checkout, excluding tax and shipping", float64(terms.CommissionValueMinor)/100)
 	}
-	summary := fmt.Sprintf("Destination: %s\n%s\nRefund hold: %d days. Attribution window: %d days.\nMerchant pays directly. Service fee: %d%% of commission.\nCurrency: %s. Payment mode: %s.\n%s", terms.LandingURL, commission, terms.RefundDays, terms.CookieDays, terms.FeePercent, terms.Currency, terms.Mode, terms.Text)
+	summary := fmt.Sprintf("Destination: %s\n%s\nRefund hold: %d days. Attribution window: %d days.\nMerchant pays directly. No Allagio fee.\nCurrency: %s. Payment mode: %s.\n%s", terms.LandingURL, commission, terms.RefundDays, terms.CookieDays, terms.Currency, terms.Mode, terms.Text)
 	approvedBy := ""
 	if p.ApprovedBy != "" {
 		approvedBy = `<p>Approved by: ` + template.HTMLEscapeString(p.ApprovedBy)

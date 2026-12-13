@@ -34,11 +34,11 @@
 }
 
 /* Offer Rails tokens (DESIGN.md v7, copied from d032-ui/assets/offer-rails.css). RGB triplets. Shared by A, B, C. */
-@font-face{font-family:"Archivo Rail";src:url(/landing-v9/fonts/archivo-600.woff2) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"Archivo Rail";src:url(/landing-v9/fonts/archivo-700.woff2) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"Plex Mono Rail";src:url(/landing-v9/fonts/ibm-plex-mono-400.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Plex Mono Rail";src:url(/landing-v9/fonts/ibm-plex-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
-@font-face{font-family:"Instrument Serif";src:url(/landing-v9/fonts/instrument-serif-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Archivo Rail";src:url(/landing-assets/fonts/archivo-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Archivo Rail";src:url(/landing-assets/fonts/archivo-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Plex Mono Rail";src:url(/landing-assets/fonts/ibm-plex-mono-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Mono Rail";src:url(/landing-assets/fonts/ibm-plex-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url(/landing-assets/fonts/instrument-serif-400.woff2) format("woff2");font-weight:400;font-display:swap}
 
 :root{
   --rgb-surface-0:248 245 238; --rgb-surface-1:255 252 247; --rgb-surface-2:239 233 222; --rgb-surface-inv:35 39 32;

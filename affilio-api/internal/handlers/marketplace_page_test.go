@@ -3,23 +3,22 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"affilio-api/internal/database"
+	"github.com/gin-gonic/gin"
 )
 
 func TestApplyMarketQueryFillsTheForm(t *testing.T) {
-	in := `<input id="offer-q" name="q" type="search" value=""><select id="offer-category" name="category"><option value="">All categories</option><option value="dev-tools">Developer tools</option></select><!--market-trust-->`
-	out := applyMarketQuery(in, `host<script>`, "dev-tools", "verified")
+	in := `<input id="offer-q" name="q" type="search" value=""><select id="offer-category" name="category"><option value="">All categories</option><option value="dev-tools">Developer tools</option></select>`
+	out := applyMarketQuery(in, `host<script>`, "dev-tools")
 	if !strings.Contains(out, `value="host&lt;script&gt;"`) {
 		t.Fatalf("query was not escaped: %s", out)
 	}
 	if !strings.Contains(out, `<option value="dev-tools" selected>`) {
 		t.Fatalf("category was not selected: %s", out)
-	}
-	if !strings.Contains(out, `<input type="hidden" name="trust" value="verified">`) {
-		t.Fatalf("trust was not kept: %s", out)
 	}
 }
 
@@ -83,6 +82,20 @@ VALUES($1,'Northwind Desk','A quiet desk','https://northwind.test','saas','devto
 	if err := db.Pool.QueryRow(ctx, `INSERT INTO offers(product_id,status,commission_type,commission_value,commission_currency,cookie_duration_days,landing_url,listing_trust,last_checked,source_url,commission_text,terms,category)
 VALUES($1,'listed','percentage',20,'USD',30,'https://northwind.test','unverified','2026-12-11','https://northwind.test/program','20% of the first payment.','Paid when the invoice clears','dev-tools') RETURNING id`, productID).Scan(&offerID); err != nil {
 		t.Fatal(err)
+	}
+	page := &HostedHandler{DB: db, AssetsPath: "../../../affilio-wp/admin/build"}
+	landing := gin.New()
+	landing.GET("/marketplace", page.Marketplace)
+	landing.GET("/marketplace/:id", page.MarketplaceOffer)
+	for _, path := range []string{"/marketplace?trust=unverified", "/marketplace/" + offerID} {
+		rec := httptest.NewRecorder()
+		landing.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Northwind Desk") || !strings.Contains(rec.Body.String(), "20% of the first payment.") {
+			t.Errorf("%s did not render the offer and quote in HTML (HTTP %d)", path, rec.Code)
+		}
+		if strings.Contains(path, "trust=") && !strings.Contains(rec.Body.String(), `<input type="hidden" name="trust" value="unverified">`) {
+			t.Errorf("%s dropped the selected trust filter", path)
+		}
 	}
 	r := publicOfferRouter(db)
 	for _, q := range []string{"lumen", "invoice", "Northwind"} {
