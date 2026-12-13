@@ -153,6 +153,20 @@ func (h *ORPHost) inboxPayout(c *gin.Context, dns string, p database.ORPPayout, 
 }
 
 func insertPayoutRecords(ctx context.Context, db *database.DB, dns string, p database.ORPPayout, now time.Time) {
+	items, err := payoutInboxItems(dns, p, now)
+	if err != nil {
+		log.Printf("orp payout record: %v", err)
+		return
+	}
+	for _, item := range items {
+		if err := db.InsertORPInbox(ctx, item.OwnerID, item.Message); err != nil {
+			log.Printf("orp payout inbox: %v", err)
+		}
+	}
+}
+
+func payoutInboxItems(dns string, p database.ORPPayout, now time.Time) ([]database.ORPInboxItem, error) {
+	items := make([]database.ORPInboxItem, 0, 2)
 	view := payoutView(p)
 	for _, target := range []struct {
 		party string
@@ -160,13 +174,11 @@ func insertPayoutRecords(ctx context.Context, db *database.DB, dns string, p dat
 	}{{p.PayerParty, p.PayerOwner}, {p.PayeeParty, p.PayeeOwner}} {
 		raw, err := json.Marshal(orp.PayoutRecord(dns, target.party, p.DealID, view, now))
 		if err != nil {
-			log.Printf("orp payout record: %v", err)
-			return
+			return nil, err
 		}
-		if err := db.InsertORPInbox(ctx, target.owner, raw); err != nil {
-			log.Printf("orp payout inbox: %v", err)
-		}
+		items = append(items, database.ORPInboxItem{OwnerID: target.owner, Message: raw})
 	}
+	return items, nil
 }
 
 // payout is the payee's answer to a sent payout. confirm marks it paid;

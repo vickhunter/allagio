@@ -610,6 +610,8 @@ func agentDoc(name string) (string, bool) {
 		return mcpDoc, true
 	case "settlement.md":
 		return settlementDoc, true
+	case "test-conversions.md":
+		return testConversionsDoc, true
 	case "device-login.md":
 		return deviceLoginDoc, true
 	case "settings.md":
