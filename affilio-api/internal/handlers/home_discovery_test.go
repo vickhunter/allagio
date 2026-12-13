@@ -102,6 +102,59 @@ func htmlSection(t *testing.T, source, open, close string) string {
 	return ""
 }
 
+func TestHomeDiscoveryPreservesShellTagsAndFile(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name, headEnd, bodyStart string
+	}{
+		{"body class", "</head>", `<body class="x">`},
+		{"quoted delimiter", "</head>", `<body class="x > y">`},
+		{"uppercase tags", "</HEAD \t>", "<BODY\n lang=\"en\">"},
+		{"missing body", "</head>", ""},
+		{"missing head close", "", `<body lang="en">`},
+		{"missing both", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			file := filepath.Join(dir, "home.html")
+			built := `<!doctype html><html><head><!-- </head><body> --><script>let s = "</head><body>";</script>` +
+				tc.headEnd + tc.bodyStart + `<div id="root"></div></html>`
+			if err := os.WriteFile(file, []byte(built), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			router := gin.New()
+			h := &HostedHandler{AssetsPath: dir}
+			h.Mount(router)
+			rendered, err := executeLandingTemplate("home.html", []byte(built), h.landingView())
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := homeDiscoveryRequest(router, http.MethodGet, "/")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET /: %d", rec.Code)
+			}
+			got := rec.Body.String()
+			head := regexp.MustCompile(`(?s)  <link rel="alternate" type="text/markdown"[^>]*>\n    <meta name="agents"[^>]*>\n  `)
+			noscript := regexp.MustCompile(`(?s)\n    <noscript>.*?</noscript>`)
+			headHints := head.FindString(got)
+			if tc.headEnd == "" && headHints != "" ||
+				tc.headEnd != "" && (headHints == "" || !strings.Contains(got, headHints+tc.headEnd)) {
+				t.Fatal("head hints must precede the real closing head tag only")
+			}
+			if tc.bodyStart == "" && noscript.MatchString(got) ||
+				tc.bodyStart != "" && !strings.Contains(got, tc.bodyStart+"\n    <noscript>") {
+				t.Fatal("noscript must follow the real opening body tag only")
+			}
+			if stripped := noscript.ReplaceAllString(head.ReplaceAllString(got, ""), ""); stripped != string(rendered) {
+				t.Fatal("home response changed beyond the injected hints")
+			}
+			if after, err := os.ReadFile(file); err != nil || string(after) != built {
+				t.Fatalf("built home file changed; read error: %v", err)
+			}
+		})
+	}
+}
+
 func TestHomeDiscoveryNegotiatesMarkdown(t *testing.T) {
 	_, router := homeDiscoveryRouter(t, "https://allagio.example")
 	llms := homeDiscoveryRequest(router, http.MethodGet, "/llms.txt")

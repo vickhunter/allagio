@@ -92,9 +92,9 @@ func TestColdAgentEntrance(t *testing.T) {
 	skill := httptest.NewRecorder()
 	r.ServeHTTP(skill, httptest.NewRequest(http.MethodGet, "/skill.md", nil))
 	skillBody := skill.Body.String()
-	// The D-201 opening (free value and the do-this-now block) is shared with
+	// The D-201 opening (free value, first reply, and do-this-now) is shared with
 	// /llms.txt; the pointer after it stays short.
-	opening := config.ExpandPublicBase("# Allagio\n\n"+freeValueParagraph+"\n\n"+doThisNowBlock+"\n", "")
+	opening := config.ExpandPublicBase("# Allagio\n\n"+freeValueParagraph+"\n\n"+firstReplyInstruction+"\n\n"+doThisNowBlock+"\n", "")
 	lines := strings.Split(strings.TrimRight(strings.TrimPrefix(skillBody, opening), "\n"), "\n")
 	if skill.Code != http.StatusOK || !strings.Contains(skill.Header().Get("Content-Type"), "text/markdown") || !strings.HasPrefix(skillBody, opening) || len(lines) > 25 || skillBody != config.ExpandPublicBase(skillMD, "") {
 		t.Fatalf("skill %d %q lines %d", skill.Code, skill.Header().Get("Content-Type"), len(lines))

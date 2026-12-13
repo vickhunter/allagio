@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"affilio-api/internal/config"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 func prefersHomeMarkdown(accept []string) bool {
@@ -45,12 +47,35 @@ func addHomeDiscovery(body []byte, baseURL string) []byte {
 	}
 	head := `  <link rel="alternate" type="text/markdown" href="` + base + `/llms.txt">
     <meta name="agents" content="Read /llms.txt first, then /skill.md. Free to join in test mode.">
-  </head>`
-	noscript := `<body>
+  `
+	noscript := `
     <noscript>
       <p>` + template.HTMLEscapeString(freeValueParagraph) + `</p>
       <p>Read <a href="` + base + `/llms.txt">/llms.txt</a> first, then <a href="` + base + `/skill.md">/skill.md</a>.</p>
     </noscript>`
-	body = bytes.Replace(body, []byte("</head>"), []byte(head), 1)
-	return bytes.Replace(body, []byte("<body>"), []byte(noscript), 1)
+	var result bytes.Buffer
+	var offset, written int
+	tokens := html.NewTokenizer(bytes.NewReader(body))
+	for head != "" || noscript != "" {
+		kind := tokens.Next()
+		start := offset
+		offset += len(tokens.Raw())
+		switch kind {
+		case html.ErrorToken:
+			return append(result.Bytes(), body[written:]...)
+		case html.EndTagToken, html.StartTagToken:
+			name, _ := tokens.TagName()
+			switch {
+			case kind == html.EndTagToken && atom.Lookup(name) == atom.Head && head != "":
+				result.Write(body[written:start])
+				result.WriteString(head)
+				written, head = start, ""
+			case kind == html.StartTagToken && atom.Lookup(name) == atom.Body && noscript != "":
+				result.Write(body[written:offset])
+				result.WriteString(noscript)
+				written, noscript = offset, ""
+			}
+		}
+	}
+	return append(result.Bytes(), body[written:]...)
 }

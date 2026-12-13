@@ -16,6 +16,10 @@ Only the Go response for `/` advertises `/llms.txt` and `/skill.md` in the HTML 
 
 Run the [URL-only discovery scenario](../../scripts/d201/agent-discovery.feature) from `affilio-api`: `go test ./internal/handlers -run '^TestD201AgentFindsDocsFromHome$' -count=1 -v`.
 
+### D-201 round 3 — first reply and robust home hints
+
+`/llms.txt` and `/skill.md` ask agents to open their first reply to the human with the quoted free-value paragraph. Home discovery inserts hints at actual HTML tags, including an attributed or uppercase body tag, without rewriting the landing file.
+
 ## D-200 — unconditional ORP self-deal protection
 
 The self-deal guard runs with production defaults. D-199 pending discovery stays independently opt-in. Shared owner or authenticated token lineage is a hard match: offer, accept, and activation return HTTP 409 `dev.allagio.self-deal`, and the payout store refuses mint, hold advancement, send, and manual or chain confirmation. A keyless join starts a new lineage; a new party minted with a live bearer inherits its lineage. For legacy rows with NULL lineage, the owner ID is the lineage, and any stored address or agent hashes are still compared.
