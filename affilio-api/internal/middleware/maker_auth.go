@@ -45,7 +45,7 @@ func MakerKeyAuth(db *database.DB, resources ...string) gin.HandlerFunc {
 			account, accountErr := db.ActiveAccountKey(c.Request.Context(), keyHash)
 			if accountErr == nil {
 				if account.MakerID == "" {
-					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "this account has no maker"})
+					abortAuthFailure(c, http.StatusForbidden, gin.H{"error": "this account has no maker"})
 					return
 				}
 				c.Set("api_key_hash", keyHash)
@@ -55,7 +55,7 @@ func MakerKeyAuth(db *database.DB, resources ...string) gin.HandlerFunc {
 				c.Next()
 				return
 			}
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid maker key"})
+			abortAuthFailure(c, http.StatusUnauthorized, gin.H{"error": "invalid maker key"})
 			return
 		}
 		c.Set("api_key_hash", keyHash)

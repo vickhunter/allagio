@@ -187,7 +187,7 @@ func (h *HostedHandler) unmatched(c *gin.Context, r *gin.Engine) {
 			return
 		}
 		cleaned := path.Clean(requestPath)
-		if strings.HasSuffix(cleaned, ".md") && landingMiss(cleaned) && (directoryMarkdownMiss(cleaned) || !markdownRoute(c.Request.Method, cleaned, r)) {
+		if !isSignupAPIPath(cleaned) && strings.HasSuffix(cleaned, ".md") && landingMiss(cleaned) && (directoryMarkdownMiss(cleaned) || !markdownRoute(c.Request.Method, cleaned, r)) {
 			h.writePublicHeaders(c)
 			writeMethodBody(c, http.StatusNotFound, "text/markdown; charset=utf-8", []byte("not found\n"))
 			return
@@ -224,6 +224,9 @@ func (h *HostedHandler) unmatched(c *gin.Context, r *gin.Engine) {
 	if redirectTrailingSlash(c, r) {
 		return
 	}
+	if unmatchedSignupAPI(c) {
+		return
+	}
 	// A cleaned draft path that is not a page, such as /docs/../privacy/index.html,
 	// stays a 404. It still sends noindex while the wording is unapproved.
 	if !LEGAL_PAGES_APPROVED && draftLegalPath(requestPath) {
@@ -246,8 +249,23 @@ func InstallSlashRedirect(r *gin.Engine) {
 		if redirectTrailingSlash(c, r) {
 			return
 		}
+		if unmatchedSignupAPI(c) {
+			return
+		}
 		c.String(http.StatusNotFound, "404 page not found")
 	})
+}
+
+func unmatchedSignupAPI(c *gin.Context) bool {
+	if !isSignupAPIPath(c.Request.URL.Path) {
+		return false
+	}
+	middleware.SignupFailure(c, http.StatusNotFound, gin.H{"error": "not found"})
+	return true
+}
+
+func isSignupAPIPath(path string) bool {
+	return path == "/v1" || path == "/orp" || strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/orp/")
 }
 
 func redirectTrailingSlash(c *gin.Context, r *gin.Engine) bool {
@@ -483,6 +501,13 @@ func (h *HostedHandler) currentOwner(c *gin.Context) (*database.Owner, error) {
 func (h *HostedHandler) ownerSession(c *gin.Context) {
 	o, err := h.currentOwner(c)
 	if err != nil {
+		browserGET := c.Request.Method == http.MethodGet && !credentialPresented(c) &&
+			strings.Contains(strings.Join(c.Request.Header.Values("Accept"), ","), "text/html")
+		if c.FullPath() == "/v1/setup/settings" && !browserGET {
+			middleware.SignupFailure(c, http.StatusUnauthorized, gin.H{"error": "sign in at /auth/login"})
+			c.Abort()
+			return
+		}
 		if c.Request.Method == http.MethodGet {
 			c.Redirect(http.StatusFound, "/auth/login?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
 			c.Abort()
@@ -496,13 +521,24 @@ func (h *HostedHandler) ownerSession(c *gin.Context) {
 		csrf := c.GetHeader("X-CSRF-Token")
 		if !strings.HasPrefix(c.GetHeader("Content-Type"), "application/json") {
 			if c.Request.ParseForm() != nil {
-				c.AbortWithStatus(http.StatusBadRequest)
+				if c.FullPath() == "/v1/setup/settings" {
+					middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "invalid payload"})
+					c.Abort()
+				} else {
+					c.AbortWithStatus(http.StatusBadRequest)
+				}
 				return
 			}
 			csrf = c.PostForm("csrf")
 		}
 		if c.GetHeader("Origin") != h.BaseURL || subtle.ConstantTimeCompare([]byte(csrf), []byte(o.CSRF)) != 1 {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "invalid owner confirmation"})
+			body := gin.H{"error": "invalid owner confirmation"}
+			if c.FullPath() == "/v1/setup/settings" {
+				middleware.SignupFailure(c, http.StatusForbidden, body)
+				c.Abort()
+			} else {
+				c.AbortWithStatusJSON(http.StatusForbidden, body)
+			}
 			return
 		}
 	}

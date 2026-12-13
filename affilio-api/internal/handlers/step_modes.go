@@ -9,6 +9,7 @@ import (
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -113,7 +114,12 @@ func holdStep(c *gin.Context, db *database.DB, step, ownerID, siteID string, pay
 	}
 	switch modes.Get(step) {
 	case database.ModeOff:
-		c.JSON(http.StatusForbidden, stepBody(step, "step_off", stepOffMessage(step)))
+		body := stepBody(step, "step_off", stepOffMessage(step))
+		if c.FullPath() == "/v1/sites/register" {
+			middleware.SignupFailure(c, http.StatusForbidden, body)
+		} else {
+			c.JSON(http.StatusForbidden, body)
+		}
 		return true
 	case database.ModeAsk:
 		raw, err := json.Marshal(payload)
