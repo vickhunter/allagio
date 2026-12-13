@@ -45,8 +45,8 @@ WHERE deal_id=$1 AND client_id=$2`, p.DealID, basis.ClientID).Scan(&existingID, 
 	}
 	stored, err := scanORPPayout(tx.QueryRow(ctx, `
 INSERT INTO orp_payouts(id, deal_id, obligation, basis_obligation, payer_owner, payer_party,
-    payee_owner, payee_party, state, amount_minor, currency, rail, basis, created_at, is_test_conversion)
-SELECT $1,$2,$3,$1,$4::uuid,$5,$6::uuid,$7,'held',$8,$9,'test','attestation',$10,true
+    payee_owner, payee_party, state, amount_minor, currency, rail, basis, created_at, is_test_conversion, mode)
+SELECT $1,$2,$3,$1,$4::uuid,$5,$6::uuid,$7,'held',$8,$9,'test','attestation',$10,true,'test'
 WHERE orp_actor_overlap($4::uuid,$6::uuid) IS DISTINCT FROM 'hard'
 RETURNING `+orpPayoutCols, p.ID, p.DealID, p.Obligation, p.PayerOwner, p.PayerParty, p.PayeeOwner,
 		p.PayeeParty, p.AmountMinor, p.Currency, now))

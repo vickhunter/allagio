@@ -20,6 +20,7 @@ type ORPPayout struct {
 	PayeeOwner      string
 	PayeeParty      string
 	State           string
+	Mode            string
 	AmountMinor     int64
 	Currency        string
 	Rail            string
@@ -49,7 +50,7 @@ func scanORPPayout(row interface {
 		&p.PayerOwner, &p.PayerParty, &p.PayeeOwner, &p.PayeeParty,
 		&p.State, &p.AmountMinor, &p.Currency, &p.Rail, &p.Basis,
 		&p.HoldUntil, &p.SentAt, &p.AnsweredAt, &answer, &p.CreatedAt,
-		&ref, &chainTx, &chainStatus, &chainReason, &p.ChainCheckedAt, &chainPayTo)
+		&ref, &chainTx, &chainStatus, &chainReason, &p.ChainCheckedAt, &chainPayTo, &p.Mode)
 	for _, pair := range []struct {
 		from *string
 		to   *string
@@ -70,7 +71,7 @@ func scanORPPayout(row interface {
 const orpPayoutCols = `id, deal_id, obligation, basis_obligation, payer_owner::text,
 payer_party, payee_owner::text, payee_party, state, amount_minor, currency,
 rail, basis, hold_until, sent_at, answered_at, answer, created_at,
-ref, chain_tx, chain_status, chain_reason, chain_checked_at, chain_pay_to`
+ref, chain_tx, chain_status, chain_reason, chain_checked_at, chain_pay_to, mode`
 
 const orpClearedPayout = ` AND orp_payout_identity_cleared(payer_owner, payee_owner, identity_review, identity_reviewed_at)`
 
@@ -168,10 +169,10 @@ func (d *DB) MintORPPayout(ctx context.Context, p ORPPayout) (ORPPayout, bool, e
 	stored, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 INSERT INTO orp_payouts(id, deal_id, obligation, basis_obligation, payer_owner,
   payer_party, payee_owner, payee_party, state, amount_minor, currency, rail,
-  basis, hold_until, identity_review)
+  basis, hold_until, identity_review, mode)
 SELECT $1,$2,$3::text,$4::text,$5::uuid,$6::text,$7::uuid,$8::text,
        CASE WHEN signal IS NULL THEN $9::text ELSE 'held' END,$10::bigint,$11::text,$12::text,$13::text,
-       CASE WHEN signal IS NULL THEN $14::timestamptz ELSE COALESCE($14, now()) END, signal
+       CASE WHEN signal IS NULL THEN $14::timestamptz ELSE COALESCE($14, now()) END, signal, 'test'
 FROM orp_actor_overlap($5::uuid, $7::uuid) AS signal
 WHERE signal IS DISTINCT FROM 'hard'
 ON CONFLICT DO NOTHING
@@ -190,6 +191,34 @@ func (d *DB) GetORPPayout(ctx context.Context, id string) (ORPPayout, bool, erro
 		return ORPPayout{}, false, nil
 	}
 	return p, err == nil, err
+}
+
+type ORPPayoutStatus struct {
+	Mode  string
+	State string
+}
+
+// LatestORPPayoutsByDeal returns the most recent payout's mode and state for each deal.
+func (d *DB) LatestORPPayoutsByDeal(ctx context.Context, dealIDs []string) (map[string]ORPPayoutStatus, error) {
+	rows, err := d.Pool.Query(ctx, `
+SELECT DISTINCT ON (deal_id) deal_id, mode, state
+FROM orp_payouts
+WHERE deal_id = ANY($1)
+ORDER BY deal_id, created_at DESC, id DESC`, dealIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]ORPPayoutStatus, len(dealIDs))
+	for rows.Next() {
+		var id string
+		var p ORPPayoutStatus
+		if err := rows.Scan(&id, &p.Mode, &p.State); err != nil {
+			return nil, err
+		}
+		out[id] = p
+	}
+	return out, rows.Err()
 }
 
 // SettleORPPayout moves a payable payout to sent. The rail is test-mode

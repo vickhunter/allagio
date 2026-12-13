@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"net/http"
 	"testing"
 	"time"
 
@@ -9,6 +10,44 @@ import (
 )
 
 const dealTestDNS = "example.test"
+
+func assertOwnerPayout(t *testing.T, r http.Handler, cookie *http.Cookie, id, state string) {
+	t.Helper()
+	check := func(path string, deal map[string]any) {
+		t.Helper()
+		payout, _ := deal["payout"].(map[string]any)
+		if len(payout) != 2 || payout["mode"] != "test" || payout["state"] != state {
+			t.Errorf("%s: payout = %v, want test/%s", path, payout, state)
+		}
+		if payout != nil {
+			t.Logf("%s: %s", path, mustJSON(map[string]any{"payout": payout}))
+		}
+	}
+	const list = "/owner/api/deals"
+	rec, data := serveCookie(t, r, http.MethodGet, list, cookie, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner deals: %d %s", rec.Code, rec.Body)
+	}
+	var match map[string]any
+	deals, _ := data["deals"].([]any)
+	for _, item := range deals {
+		if deal, _ := item.(map[string]any); deal["id"] == id {
+			match = deal
+			break
+		}
+	}
+	if match == nil {
+		t.Fatalf("deal %q not in owner list: %s", id, rec.Body)
+	}
+	check(list, match)
+	path := list + "/" + id
+	rec, data = serveCookie(t, r, http.MethodGet, path, cookie, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner deal: %d %s", rec.Code, rec.Body)
+	}
+	detail, _ := data["deal"].(map[string]any)
+	check(path, detail)
+}
 
 func dealFixture(t *testing.T, mutate func(*database.ORPDeal)) database.ORPDeal {
 	t.Helper()
