@@ -30,10 +30,8 @@ try:
 except (KeyError, TypeError):
     fail("mcp.json is missing the allagio url and Authorization header")
 
-token = os.environ.get("ALLAGIO_TOKEN", "")
-header = header.replace("${env:ALLAGIO_TOKEN}", token)
-if not token or "${" in header or not header.startswith("Bearer ") or header == "Bearer ":
-    fail("ALLAGIO_TOKEN was not passed to the agent process")
+if not isinstance(header, str) or not header.startswith("Bearer ") or header.strip() == "Bearer" or "${" in header:
+    fail("bearer is not stored in mcp.json")
 
 host = urllib.parse.urlparse(url).hostname
 if host not in ("127.0.0.1", "localhost"):

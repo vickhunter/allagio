@@ -1,7 +1,8 @@
 #!/bin/bash
 # CI stand-in for the Cursor CLI. enable checks the documented mcp.json.
-# list-tools reads that file, expands ${env:ALLAGIO_TOKEN}, and prints the
-# tool names from the local server. It refuses any host that is not loopback.
+# list-tools reads the bearer stored in that file and prints the tool names
+# from the local server. It does not read ALLAGIO_TOKEN. It refuses any host
+# that is not loopback.
 set -euo pipefail
 
 if [[ "${1:-}" != "mcp" ]]; then
@@ -17,6 +18,7 @@ case "${2:-}" in
       echo "agent harness: allagio is not configured" >&2
       exit 1
     fi
+    python3 -c 'import json,os,sys; d=json.load(open(os.path.expanduser("~/.cursor/mcp.json"))); h=d["mcpServers"]["allagio"]["headers"]["Authorization"]; sys.exit(0 if isinstance(h,str) and h.startswith("Bearer ") and h.strip()!="Bearer" and "${" not in h else 1)'
     ;;
   list-tools)
     if [[ "${3:-}" != "allagio" ]]; then

@@ -9,7 +9,22 @@ if [[ "${1:-}" != "mcp" ]]; then
   exit 1
 fi
 
+state="$HOME/.claude-d194-harness/allagio"
+
 case "${2:-}" in
+  remove)
+    if [[ "${3:-}" != "allagio" || -n "${4:-}" ]]; then
+      echo "claude harness: remove allagio" >&2
+      exit 1
+    fi
+    if [[ -f "$state" ]]; then
+      rm -f "$state"
+      printf 'Removed allagio\n'
+      exit 0
+    fi
+    echo "No MCP server named allagio" >&2
+    exit 1
+    ;;
   add)
     shift 2
     transport=""
@@ -63,9 +78,19 @@ case "${2:-}" in
         exit 1
         ;;
     esac
+    if [[ -f "$state" ]]; then
+      echo "MCP server allagio already exists in local config" >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname "$state")"
+    : > "$state"
     printf 'Added allagio\n'
     ;;
   list)
+    if [[ ! -f "$state" ]]; then
+      echo "allagio is not configured" >&2
+      exit 1
+    fi
     printf 'allagio: Connected\n'
     ;;
   *)

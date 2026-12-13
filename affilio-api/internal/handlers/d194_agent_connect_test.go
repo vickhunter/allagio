@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/url"
 	"os"
@@ -22,6 +23,7 @@ func TestAgentConnectsInOneLine(t *testing.T) {
 
 	var home string
 	var lastOut string
+	var invalidBefore []byte
 	for _, step := range steps {
 		switch step {
 		case "Given a local Allagio server":
@@ -30,18 +32,17 @@ func TestAgentConnectsInOneLine(t *testing.T) {
 			}
 		case "And a fresh shell with no client config":
 			home = t.TempDir()
-		case "When I paste the Claude Code connect line":
+		case "And Cursor already has another MCP server configured":
+			writeOtherCursorServer(t, home)
+		case "When I paste the Claude Code connect line", "When I paste the Claude Code connect line again":
 			lastOut = pasteConnectLine(t, root, home, lines["claudeConnectLine"], server.URL, "claude")
-		case "When I paste the Cursor CLI connect line":
+		case "When I paste the Cursor CLI connect line", "When I paste the Cursor CLI connect line again":
 			lastOut = pasteConnectLine(t, root, home, lines["cursorConnectLine"], server.URL, "cursor")
-			written, err := os.ReadFile(filepath.Join(home, ".cursor", "mcp.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			text := string(written)
-			if strings.Contains(text, "orat_") || !strings.Contains(text, "${env:ALLAGIO_TOKEN}") || strings.Contains(text, "allagio.dev") {
-				t.Fatalf("mcp.json %s", text)
-			}
+			assertCursorMerged(t, home, server.URL+"/mcp")
+		case "And the other MCP server is still configured":
+			assertOtherCursorServer(t, home)
+		case "When I list Cursor tools in a later session":
+			lastOut = runHarness(t, root, home, "agent", "mcp", "list-tools", "allagio")
 		case "Then I see the MCP tool list":
 			for _, name := range []string{"preview_revenue", "get_started"} {
 				if !strings.Contains(lastOut, name) {
@@ -51,10 +52,88 @@ func TestAgentConnectsInOneLine(t *testing.T) {
 			if strings.Contains(lastOut, "orat_") {
 				t.Fatal("tool list echoed a bearer")
 			}
+		case "When I paste the Cursor CLI connect line over invalid JSON":
+			path := filepath.Join(home, ".cursor", "mcp.json")
+			invalidBefore = []byte("{not json\n")
+			if err := os.WriteFile(path, invalidBefore, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := runConnectLine(t, root, home, lines["cursorConnectLine"], server.URL); err == nil {
+				t.Fatal("invalid mcp.json was accepted")
+			}
+		case "Then the invalid Cursor config is left unchanged":
+			got, err := os.ReadFile(filepath.Join(home, ".cursor", "mcp.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, invalidBefore) {
+				t.Fatalf("invalid mcp.json changed to %q", got)
+			}
 		default:
 			t.Fatalf("step is not executable: %q", step)
 		}
 	}
+}
+
+func writeOtherCursorServer(t *testing.T, home string) {
+	t.Helper()
+	dir := filepath.Join(home, ".cursor")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte("{\n  \"extra\": true,\n  \"mcpServers\": {\n    \"other\": {\n      \"url\": \"http://127.0.0.1:9/mcp\",\n      \"command\": \"keep\"\n    }\n  }\n}\n")
+	if err := os.WriteFile(filepath.Join(dir, "mcp.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertCursorMerged(t *testing.T, home, mcpURL string) {
+	t.Helper()
+	cfg := readCursorConfig(t, home)
+	allagio, _ := cfg["mcpServers"].(map[string]any)["allagio"].(map[string]any)
+	headers, _ := allagio["headers"].(map[string]any)
+	auth, _ := headers["Authorization"].(string)
+	if allagio["url"] != mcpURL || !strings.HasPrefix(auth, "Bearer orat_") || strings.Contains(auth, "${") || strings.Contains(auth, "ALLAGIO_TOKEN") {
+		t.Fatal("allagio entry did not store the bearer")
+	}
+	assertOtherCursorServer(t, home)
+}
+
+func assertOtherCursorServer(t *testing.T, home string) {
+	t.Helper()
+	cfg := readCursorConfig(t, home)
+	if cfg["extra"] != true {
+		t.Fatal("top-level Cursor config key was dropped")
+	}
+	other, _ := cfg["mcpServers"].(map[string]any)["other"].(map[string]any)
+	if other["url"] != "http://127.0.0.1:9/mcp" || other["command"] != "keep" {
+		t.Fatal("the other MCP server did not survive")
+	}
+}
+
+func readCursorConfig(t *testing.T, home string) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(home, ".cursor", "mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Extra      bool                       `json:"extra"`
+		MCPServers map[string]json.RawMessage `json:"mcpServers"`
+	}
+	if err = json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]any{"extra": cfg.Extra, "mcpServers": map[string]any{}}
+	servers := out["mcpServers"].(map[string]any)
+	for name, rawServer := range cfg.MCPServers {
+		var server map[string]any
+		if err = json.Unmarshal(rawServer, &server); err != nil {
+			t.Fatal(err)
+		}
+		servers[name] = server
+	}
+	return out
 }
 
 func loadConnectLines(t *testing.T, root string) map[string]string {
@@ -79,19 +158,21 @@ process.stdout.write(JSON.stringify({ claudeConnectLine, cursorConnectLine }))
 		if strings.Contains(line, "\n") {
 			t.Fatalf("%s is not one line", name)
 		}
-		if strings.Contains(line, "export ") || strings.Contains(line, "orat_") {
-			t.Fatalf("%s contains an export or a token", name)
+		if strings.Contains(line, "export ") || strings.Contains(line, "orat_") || strings.Contains(line, "${env:ALLAGIO_TOKEN}") {
+			t.Fatalf("%s contains an export, a token, or an env placeholder", name)
 		}
 		if !strings.Contains(line, "https://allagio.dev/mcp") || !strings.Contains(line, "https://allagio.dev/v1/agent-tokens") {
 			t.Fatalf("%s does not name the hosted MCP server and the keyless join", name)
 		}
 		assertCleanURLs(t, name, line)
 	}
-	if !strings.Contains(lines["claudeConnectLine"], "claude mcp add --transport http allagio ") || !strings.Contains(lines["claudeConnectLine"], `--header "Authorization: Bearer $token"`) {
-		t.Fatalf("claude line %s", lines["claudeConnectLine"])
+	claude := lines["claudeConnectLine"]
+	if !strings.Contains(claude, "claude mcp remove allagio") || !strings.Contains(claude, "claude mcp add --transport http allagio ") || !strings.Contains(claude, `--header "Authorization: Bearer $token"`) {
+		t.Fatalf("claude line %s", claude)
 	}
-	if !strings.Contains(lines["cursorConnectLine"], "agent mcp list-tools allagio") || !strings.Contains(lines["cursorConnectLine"], "${env:ALLAGIO_TOKEN}") || !strings.Contains(lines["cursorConnectLine"], "agent mcp enable allagio") {
-		t.Fatalf("cursor line %s", lines["cursorConnectLine"])
+	cursor := lines["cursorConnectLine"]
+	if !strings.Contains(cursor, "json.load") || !strings.Contains(cursor, "os.replace") || !strings.Contains(cursor, "agent mcp enable allagio") || !strings.Contains(cursor, "agent mcp list-tools allagio") || strings.Contains(cursor, "ALLAGIO_TOKEN=") {
+		t.Fatalf("cursor line %s", cursor)
 	}
 	return lines
 }
@@ -153,24 +234,47 @@ func featureSteps(t *testing.T, path string) []string {
 
 func pasteConnectLine(t *testing.T, root, home, line, serverURL, kind string) string {
 	t.Helper()
-	if home == "" {
-		t.Fatal("fresh shell was not prepared")
-	}
-	rewritten := strings.ReplaceAll(line, "https://allagio.dev", serverURL)
-	if strings.Contains(rewritten, "allagio.dev") {
-		t.Fatalf("rewritten %s line still names prod: %s", kind, rewritten)
-	}
-	cmd := exec.Command("bash", "-c", rewritten)
-	cmd.Dir = home
-	cmd.Env = []string{
-		"HOME=" + home,
-		"PATH=" + filepath.Join(root, "scripts", "d194", "harness") + string(os.PathListSeparator) + os.Getenv("PATH"),
-		"TMPDIR=" + t.TempDir(),
-	}
-	out, err := cmd.CombinedOutput()
+	out, err := runConnectLine(t, root, home, line, serverURL)
 	t.Logf("%s paste:\n%s", kind, out)
 	if err != nil {
 		t.Fatalf("%s paste: %v\n%s", kind, err, out)
 	}
 	return string(out)
+}
+
+func runHarness(t *testing.T, root, home string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(filepath.Join(root, "scripts", "d194", "harness", args[0]), args[1:]...)
+	cmd.Dir = home
+	cmd.Env = connectEnv(t, root, home)
+	out, err := cmd.CombinedOutput()
+	t.Logf("%s:\n%s", strings.Join(args, " "), out)
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return string(out)
+}
+
+func runConnectLine(t *testing.T, root, home, line, serverURL string) ([]byte, error) {
+	t.Helper()
+	if home == "" {
+		t.Fatal("fresh shell was not prepared")
+	}
+	rewritten := strings.ReplaceAll(line, "https://allagio.dev", serverURL)
+	if strings.Contains(rewritten, "allagio.dev") {
+		t.Fatalf("rewritten line still names prod: %s", rewritten)
+	}
+	cmd := exec.Command("bash", "-c", rewritten)
+	cmd.Dir = home
+	cmd.Env = connectEnv(t, root, home)
+	return cmd.CombinedOutput()
+}
+
+func connectEnv(t *testing.T, root, home string) []string {
+	t.Helper()
+	return []string{
+		"HOME=" + home,
+		"PATH=" + filepath.Join(root, "scripts", "d194", "harness") + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"TMPDIR=" + t.TempDir(),
+	}
 }
