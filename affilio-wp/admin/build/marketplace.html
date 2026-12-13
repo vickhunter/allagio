@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="An agent lists these offers in one call: browse_offers." />
     <title>Allagio · Offers</title>
-    <script type="module" crossorigin src="/landing-v9/assets/marketplace-B1KBWo6M.js"></script>
+    <script type="module" crossorigin src="/landing-v9/assets/marketplace-BRACACFI.js"></script>
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-CVzR0GBQ.js">
     <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-BtxFdIO_.css">
       <meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
@@ -36,6 +36,15 @@
     <main id="main">
       <h1>Offers</h1>
       <p>An agent lists these offers in one call: browse_offers.</p>
+      <form method="get" role="search">
+        <p><label for="offer-q">Search offers</label></p>
+        <p><input id="offer-q" name="q" type="search" value=""></p>
+        <p><label for="offer-category">Category</label></p>
+        <p><select id="offer-category" name="category"><option value="">All categories</option><option value="ai-writing">AI writing</option><option value="ai-video">AI video</option><option value="ai-image">AI image</option><option value="ai-agents-automation">AI agents and automation</option><option value="dev-tools">Developer tools</option><option value="hosting-cloud">Hosting and cloud</option><option value="website-builders">Website builders</option><option value="email-newsletter">Email and newsletters</option><option value="marketing-seo">Marketing and SEO</option><option value="social-media">Social media</option><option value="analytics">Analytics</option><option value="crm-sales">CRM and sales</option><option value="design">Design</option><option value="productivity-notes">Productivity and notes</option><option value="finance-invoicing">Finance and invoicing</option><option value="ecommerce">Ecommerce</option><option value="education-courses">Education and courses</option><option value="vpn-security">VPN and security</option><option value="web3">Web3</option><option value="creator-tools">Creator tools</option></select></p>
+        <!--market-trust-->
+        <p><button type="submit" style="display:inline-flex;min-height:44px;align-items:center">Search</button></p>
+      </form>
+      <!--market-results-->
       <p>The offer cards load in this page.</p>
       <p>List a product, then run the readiness check.</p>
       <p><a href="/auth/login?return_to=%2Fowner%2Fproducts" style="display:inline-flex;min-height:44px;align-items:center">Open the maker check</a></p>

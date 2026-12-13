@@ -16,6 +16,7 @@ var (
 	ErrClickNotFound          = errors.New("click not found")
 	ErrConversionNotFound     = errors.New("conversion not found")
 	ErrRefundCurrencyMismatch = errors.New("refund currency does not match the sale")
+	ErrOfferNotFound          = errors.New("offer not found")
 )
 
 type MarketplaceOffer struct {
@@ -43,6 +44,7 @@ type MarketplaceOffer struct {
 	ApplyURL           string
 	PlacementScope     string
 	Category           string
+	MakerName          string
 }
 
 func (d *DB) ListMarketplaceOffers(ctx context.Context, siteID string) ([]MarketplaceOffer, error) {
@@ -57,9 +59,11 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        o.cookie_duration_days, o.refund_window_days, COALESCE(o.terms,''),
        o.program_id, c.tracking_code, c.status,
        o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
-       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,'')
+       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,''),
+       COALESCE(m.name,'')
 FROM offers o
 JOIN products p ON p.id = o.product_id
+LEFT JOIN makers m ON m.id = p.maker_id
 LEFT JOIN campaigns c ON c.offer_id = o.id AND c.site_id = $1
 WHERE o.status='listed'
   AND ($2 = '' OR o.listing_trust = $2)
@@ -68,6 +72,8 @@ WHERE o.status='listed'
        OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(o.terms,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(m.name,'') ILIKE $3 ESCAPE '\'
        OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
 ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
          COALESCE(o.category, ''),
@@ -86,7 +92,7 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
 			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
 			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
 			&m.ProgramID, &m.TrackingCode, &m.CampaignStatus,
-			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category); err != nil {
+			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category, &m.MakerName); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -142,9 +148,11 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        o.cookie_duration_days, o.refund_window_days, COALESCE(o.terms,''),
        o.program_id,
        o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
-       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,'')
+       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,''),
+       COALESCE(m.name,'')
 FROM offers o
 JOIN products p ON p.id = o.product_id
+LEFT JOIN makers m ON m.id = p.maker_id
 WHERE o.status='listed'
   AND ($2 = '' OR o.listing_trust = $2)
   AND ($8 = '' OR o.category = $8)
@@ -152,6 +160,8 @@ WHERE o.status='listed'
        OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(o.terms,'') ILIKE $3 ESCAPE '\'
+       OR COALESCE(m.name,'') ILIKE $3 ESCAPE '\'
        OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
   AND (
     NOT $4::bool
@@ -196,12 +206,40 @@ LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowC
 			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
 			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
 			&m.ProgramID,
-			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category); err != nil {
+			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category, &m.MakerName); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+// GetPublicOffer returns one listed offer for the public offer page.
+func (d *DB) GetPublicOffer(ctx context.Context, id string) (MarketplaceOffer, error) {
+	var m MarketplaceOffer
+	err := d.Pool.QueryRow(ctx, `
+SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_category,''),
+       COALESCE(p.keywords,'{}'), COALESCE(p.tags,'{}'),
+       o.commission_type, o.commission_value, o.commission_currency,
+       o.cookie_duration_days, o.refund_window_days, COALESCE(o.terms,''),
+       o.program_id,
+       o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
+       o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,''),
+       COALESCE(m.name,'')
+FROM offers o
+JOIN products p ON p.id = o.product_id
+LEFT JOIN makers m ON m.id = p.maker_id
+WHERE o.id = $1 AND o.status = 'listed'`, id).Scan(
+		&m.OfferID, &m.ProductName, &m.ProductTagline, &m.WebsiteURL, &m.PrimaryCategory,
+		&m.Keywords, &m.Tags,
+		&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
+		&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
+		&m.ProgramID,
+		&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category, &m.MakerName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MarketplaceOffer{}, ErrOfferNotFound
+	}
+	return m, err
 }
 
 func likePattern(q string) string {

@@ -132,6 +132,8 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/reference/", h.Reference)
 		public.GET("/marketplace", h.Marketplace)
 		public.GET("/marketplace/", h.Marketplace)
+		public.GET("/marketplace/:id", h.MarketplaceOffer)
+		public.GET("/marketplace/:id/", h.MarketplaceOffer)
 		public.GET("/reference.md", func(c *gin.Context) { h.serveMarkdownTwin(c, "reference.md") })
 		public.HEAD("/reference.md", func(c *gin.Context) { h.serveMarkdownTwin(c, "reference.md") })
 		public.GET("/home.md", func(c *gin.Context) { h.serveMarkdownTwin(c, "home.md") })
@@ -380,7 +382,11 @@ func (h *HostedHandler) Try(c *gin.Context) {
 	h.builtPage(c, "try")
 }
 func (h *HostedHandler) Reference(c *gin.Context)   { h.builtPage(c, "reference") }
-func (h *HostedHandler) Marketplace(c *gin.Context) { h.landing(c, "marketplace.html") }
+func (h *HostedHandler) Marketplace(c *gin.Context) { h.serveMarketplace(c, "") }
+
+func (h *HostedHandler) MarketplaceOffer(c *gin.Context) {
+	h.serveMarketplace(c, strings.TrimSpace(c.Param("id")))
+}
 
 // LEGAL_PAGES_APPROVED is true: the privacy and terms wording is approved, so
 // those pages index like every other public page. Keeping the flag lets a

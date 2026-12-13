@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Page } from '@/site/Page'
 import { signInHref, useSource } from '@/lib/source'
-import { appendOffers, continueOffers, fetchOfferPage, retryableOfferError, type OfferPageError } from '@/marketplace/catalog.mjs'
+import { appendOffers, continueOffers, fetchOffer, fetchOfferPage, retryableOfferError, type OfferPageError } from '@/marketplace/catalog.mjs'
+import { categories, categoryLabelOf } from '@/marketplace/categories.mjs'
 import {
-  agentLine, applyLabel, claimLabel, emptyLine, emptyNext, endLine, errorLine, errorNext,
-  filterAll, filterEmptyLine, filterJoined, filterPublic, filterVerified,
-  formatChecked, joinedLabel, joinedNote, lastCheckedLabel, limitErrorLine, loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel,
-  makerVerifyReturn, moreErrorLine, pageTitle, productPageLabel, programPageLabel, quotedFromLabel,
-  retryLabel, seeAllLabel, showingLine, trustFromSearch, unverifiedTag, verifiedLabel,
+  agentLine, agentTakeCall, allCategoriesLabel, applyLabel, backToOffers, categoryLabel, claimLabel,
+  clearFiltersHint, clearFiltersLabel, commissionLabel, commissionLine, cookieLabel, dayWindow,
+  emptyFilterCopy, emptyLine, emptyNext, endLine, errorLine, errorNext, filterAll, filterJoined,
+  filterPublic, filterVerified, formatChecked, howAgentHeading, howAgentNote, joinedLabel, joinedNote,
+  lastCheckedLabel, limitErrorLine, loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel,
+  makerHeading, makerVerifyReturn, moreErrorLine, offerHref, offerIdFromPath, offerMissing, offersHomeHref,
+  pageTitle, productPageLabel, programPageLabel, quoteHeading, quotedFromLabel, refundLabel, retryLabel,
+  searchButton, searchLabel, showingLine, termsHeading, trustFromSearch, unverifiedTag, verifiedLabel,
   type CatalogOffer, type ListingTrust,
 } from '@/marketplace/trust.mjs'
 
@@ -20,6 +24,15 @@ const filters: { trust: ListingTrust | null; label: string }[] = [
   { trust: 'joined', label: filterJoined },
   { trust: 'unverified', label: filterPublic },
 ]
+
+function readFilters() {
+  const params = new URLSearchParams(window.location.search)
+  return {
+    q: (params.get('q') || '').trim(),
+    category: (params.get('category') || '').trim(),
+    trust: trustFromSearch(window.location.search),
+  }
+}
 
 function filterHref(trust: ListingTrust | null) {
   const params = new URLSearchParams(window.location.search)
@@ -70,7 +83,9 @@ function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; sourc
   return (
     <div tabIndex={-1} data-offer-card data-offer-id={offer.id} data-trust={offer.listing_trust} className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-s1 p-5 text-t1">
       <div className="flex flex-col items-start gap-2">
-        <h2 className="font-display text-lg font-semibold tracking-tight">{offer.name}</h2>
+        <h2 className="font-display text-lg font-semibold tracking-tight">
+          <a data-offer-link href={offerHref(offer.id)} className="underline underline-offset-4">{offer.name}</a>
+        </h2>
         <TrustBadge trust={offer.listing_trust} />
       </div>
       {offer.tagline ? <p className="text-sm leading-relaxed text-t2">{offer.tagline}</p> : null}
@@ -103,11 +118,111 @@ function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; sourc
   )
 }
 
+function Fact({ label, value }: { label: string; value: string }) {
+  if (!value) return null
+  return <p className="text-sm leading-relaxed text-t1"><span className="font-semibold">{label}. </span>{value}</p>
+}
+
+function OfferPage({ id }: { id: string }) {
+  const source = useSource()
+  const [view, setView] = useState<View>('loading')
+  const [offer, setOffer] = useState<CatalogOffer | null>(null)
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    let gone = false
+    setView('loading')
+    fetchOffer(fetch, id)
+      .then((row) => {
+        if (gone) return
+        setOffer(row)
+        setView(row ? 'ready' : 'empty')
+      })
+      .catch(() => {
+        if (!gone) setView('error')
+      })
+    return () => { gone = true }
+  }, [id, tick])
+
+  const commission = offer ? commissionLine(offer) : ''
+  const cookie = offer ? dayWindow(offer.cookie_duration_days) : ''
+  const refund = offer ? dayWindow(offer.refund_window_days) : ''
+  const categoryName = offer ? categoryLabelOf(offer.category) : ''
+  const showTerms = Boolean(offer && (commission || cookie || refund || offer.terms))
+  const claimHref = offer ? signInHref(makerVerifyReturn(offer.id), source) : ''
+
+  return (
+    <Page page="marketplace">
+      <div className="mx-auto max-w-6xl px-5 pb-16 pt-6" data-offer-page style={{ minWidth: 0, maxWidth: '100%' }}>
+        <p><a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={offersHomeHref()}>{backToOffers}</a></p>
+        {view === 'loading' ? <p className="mt-4 text-t2" role="status">{loadingLine}</p> : null}
+        {view === 'error' ? (
+          <div className="mt-4 max-w-xl rounded-2xl border border-line bg-s1 p-5" role="alert">
+            <p>{errorLine}</p>
+            <p className="mt-2 text-sm leading-relaxed text-t2">{errorNext}</p>
+            <button type="button" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-moss px-4 font-semibold text-white" onClick={() => setTick((value) => value + 1)}>{retryLabel}</button>
+          </div>
+        ) : null}
+        {view === 'empty' ? (
+          <div className="mt-4 max-w-xl rounded-2xl border border-line bg-s1 p-5" role="status">
+            <p>{offerMissing}</p>
+            <p className="mt-3"><a className="keycap" href={offersHomeHref()}><span>{backToOffers}</span></a></p>
+          </div>
+        ) : null}
+        {view === 'ready' && offer ? (
+          <article className="mt-4 max-w-3xl">
+            <h1 className="h-display text-3xl sm:text-4xl">{offer.name}</h1>
+            <div className="mt-3"><TrustBadge trust={offer.listing_trust} /></div>
+            {offer.maker ? <p className="mt-4 text-base leading-relaxed text-t1"><span className="font-semibold">{makerHeading}. </span>{offer.maker}</p> : null}
+            {offer.tagline ? <p className="mt-2 max-w-3xl text-base leading-relaxed text-t2">{offer.tagline}</p> : null}
+            {categoryName ? <p className="mt-2 text-sm text-t2">{categoryName}</p> : null}
+            {showTerms ? (
+              <section className="mt-6" aria-labelledby="terms-h">
+                <h2 id="terms-h" className="font-display text-xl font-semibold">{termsHeading}</h2>
+                <div className="mt-2 flex flex-col gap-2">
+                  <Fact label={commissionLabel} value={commission} />
+                  <Fact label={cookieLabel} value={cookie} />
+                  <Fact label={refundLabel} value={refund} />
+                  {offer.terms ? <p className="text-sm leading-relaxed text-t1">{offer.terms}</p> : null}
+                </div>
+              </section>
+            ) : null}
+            {offer.quote ? (
+              <section className="mt-6" aria-labelledby="quote-h">
+                <h2 id="quote-h" className="font-display text-xl font-semibold">{quoteHeading}</h2>
+                <blockquote className="mt-2 rounded-md border border-line p-3">
+                  <p className="text-sm leading-relaxed text-t1">“{offer.quote}”</p>
+                  {offer.quote_href ? <a className="mt-1 inline-flex min-h-11 items-center text-sm text-t2 underline underline-offset-4" href={offer.quote_href}>{quotedFromLabel}</a> : null}
+                  {offer.quote_text ? <p className="mt-1 text-sm text-t2">{offer.quote_text}</p> : null}
+                </blockquote>
+              </section>
+            ) : null}
+            <section className="mt-6" aria-labelledby="agent-h">
+              <h2 id="agent-h" className="font-display text-xl font-semibold">{howAgentHeading}</h2>
+              <pre data-agent-call className="mt-2 overflow-x-auto rounded-xl border border-line bg-s1 p-4 font-mono text-[13px] leading-relaxed text-t1" style={{ maxWidth: '100%' }}>{agentTakeCall(offer.id)}</pre>
+              <p className="mt-2 text-sm leading-relaxed text-t2">{howAgentNote}</p>
+            </section>
+            {offer.listing_trust === 'unverified' && offer.apply_url ? (
+              <p className="mt-4"><a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={offer.apply_url}>{applyLabel}</a></p>
+            ) : null}
+            {offer.listing_trust === 'verified' && offer.website_url ? (
+              <p className="mt-4"><a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={offer.website_url}>{productPageLabel}</a></p>
+            ) : null}
+            {offer.listing_trust === 'unverified' ? (
+              <p className="mt-2"><a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={claimHref} data-claim="1">{claimLabel}</a></p>
+            ) : null}
+          </article>
+        ) : null}
+      </div>
+    </Page>
+  )
+}
+
 type More = { phase: 'idle' | 'loading' | 'error'; error: OfferPageError | null; retry: boolean; cursor: string | null }
 
 const idleMore: More = { phase: 'idle', error: null, retry: false, cursor: null }
 
-export function App() {
+function OfferList() {
   const source = useSource()
   const [view, setView] = useState<View>('loading')
   const [offers, setOffers] = useState<CatalogOffer[]>([])
@@ -115,7 +230,22 @@ export function App() {
   const [loadError, setLoadError] = useState<OfferPageError | null>(null)
   const [more, setMore] = useState<More>(idleMore)
   const [tick, setTick] = useState(0)
-  const requested = trustFromSearch(window.location.search)
+  const { q, category, trust: requested } = readFilters()
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
+      const target = event.target
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return
+      }
+      event.preventDefault()
+      document.getElementById('offer-search')?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     let gone = false
@@ -125,10 +255,12 @@ export function App() {
     fetchOfferPage()
       .then((page) => {
         if (gone) return
+        const active = readFilters()
+        const filtering = Boolean(active.q || active.category || active.trust)
         setOffers(page.offers)
         setNextCursor(page.nextCursor)
         setLoadError(null)
-        setView(page.offers.length || trustFromSearch(window.location.search) ? 'ready' : 'empty')
+        setView(page.offers.length || filtering ? 'ready' : 'empty')
       })
       .catch((error: OfferPageError) => {
         if (!gone) {
@@ -178,12 +310,30 @@ export function App() {
 
   const active = requested
   let primaryAssigned = false
+  const filtering = Boolean(q || category || requested)
 
   return (
     <Page page="marketplace">
-      <div className="mx-auto max-w-6xl px-5 pb-16 pt-6">
+      <div className="mx-auto max-w-6xl px-5 pb-16 pt-6" data-market style={{ minWidth: 0, maxWidth: '100%' }}>
         <h1 id="offers-h" className="h-display text-3xl sm:text-4xl">{pageTitle}</h1>
         <p data-agent-line className="mt-2 max-w-3xl text-base leading-relaxed text-t2">{agentLine}</p>
+        <form method="get" role="search" className="mt-4 grid gap-2 lg:grid-cols-3" data-offer-search>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-t1">
+            {searchLabel}
+            <input id="offer-search" name="q" type="search" defaultValue={q} className="min-h-11 rounded-xl border border-line bg-s0 px-3 font-normal text-t1" />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-t1">
+            {categoryLabel}
+            <select id="offer-category" name="category" defaultValue={category} className="min-h-11 rounded-xl border border-line bg-s0 px-3 font-normal text-t1">
+              <option value="">{allCategoriesLabel}</option>
+              {categories.map((item) => <option key={item.slug} value={item.slug}>{item.label}</option>)}
+            </select>
+          </label>
+          <div className="flex items-end">
+            {requested ? <input type="hidden" name="trust" value={requested} /> : null}
+            <button type="submit" className="keycap"><span>{searchButton}</span></button>
+          </div>
+        </form>
         <nav aria-label="Trust" className="mt-4 flex flex-nowrap gap-2 overflow-x-auto">
           {filters.map((filter) => {
             const current = active === filter.trust
@@ -208,10 +358,11 @@ export function App() {
             <a className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-moss px-4 font-semibold text-white" data-primary-action href={signInHref('/owner/products', source)}>{makerCheckLabel}</a>
           </div>
         ) : null}
-        {view === 'ready' && offers.length === 0 ? (
-          <div className="mt-4 max-w-xl" role="status">
-            <p>{filterEmptyLine}</p>
-            <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={filterHref(null)}>{seeAllLabel}</a>
+        {view === 'ready' && offers.length === 0 && filtering ? (
+          <div className="mt-4 max-w-xl rounded-2xl border border-line bg-s1 p-5" role="status" data-empty-filters>
+            <p>{emptyFilterCopy({ q, category, trust: requested })}</p>
+            <p className="mt-2 text-sm leading-relaxed text-t2">{clearFiltersHint}</p>
+            <p className="mt-3"><a className="keycap" href={window.location.pathname}><span>{clearFiltersLabel}</span></a></p>
           </div>
         ) : null}
         {view === 'ready' && offers.length > 0 ? (
@@ -243,4 +394,10 @@ export function App() {
       </div>
     </Page>
   )
+}
+
+export function App() {
+  const id = offerIdFromPath(window.location.pathname)
+  if (id) return <OfferPage id={id} />
+  return <OfferList />
 }
