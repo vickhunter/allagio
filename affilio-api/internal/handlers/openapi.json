@@ -1620,6 +1620,58 @@
         ]
       }
     },
+    "/orp/deals/{id}/outcomes": {
+      "get": {
+        "tags": ["ORP host"],
+        "summary": "Read current deal outcomes without waiting for the weekly report",
+        "description": "Either deal party may read this using its ORP bearer. The result gives deal_id, clicks by class, a test conversions count, and totals by currency (earned_minor and paid_test_minor). Test payouts are never settled.",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string"}}
+        ],
+        "security": [{"bearerAuth":[]}],
+        "responses": {
+          "200": {
+            "description": "Current deal totals",
+            "content": {"application/json":{"example":{"deal_id":"deal_example","clicks":{"human":1,"bot":0,"preview":0,"test":0},"conversions":1,"totals":[{"currency":"EUR","earned_minor":1200,"paid_test_minor":1200}]}}}
+          },
+          "401": {"description":"Missing or invalid ORP bearer"},
+          "404": {"description":"Deal not found for this party"}
+        }
+      }
+    },
+    "/v1/deals/{id}/conversions/simulate": {
+      "post": {
+        "tags": ["ORP host"],
+        "summary": "Record a test conversion and a non-settling test payout",
+        "description": "Test mode only. Use the maker key that owns the offer in X-API-Key, not a publisher key or ORP bearer. The amount and currency are the sale basis. The same client_id and basis are idempotent within one deal. See /docs/test-conversions.md.",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string"}}
+        ],
+        "security": [{"simulationMakerKey":[]}],
+        "requestBody": {
+          "required":true,
+          "content":{"application/json":{
+            "schema":{"type":"object","required":["client_id","amount_minor","currency"],"properties":{
+              "client_id":{"type":"string","minLength":1,"maxLength":128},
+              "amount_minor":{"type":"integer","format":"int64","minimum":1},
+              "currency":{"type":"string","pattern":"^[A-Z]{3}$"}
+            }},
+            "example":{"client_id":"example-order-1","amount_minor":6000,"currency":"EUR"}
+          }}
+        },
+        "responses": {
+          "200": {"description":"The same test payout on an idempotent repeat"},
+          "201": {
+            "description":"Conversion and test payout recorded; amount_minor is the commission",
+            "content": {"application/json":{"example":{"deal_id":"deal_example","client_id":"example-order-1","obligation":"commission","payout_id":"po_example","amount_minor":1200,"currency":"EUR","test":true}}}
+          },
+          "400": {"description":"Invalid conversion basis"},
+          "403": {"description":"Test mode disabled or no valid maker key"},
+          "404": {"description":"Deal not found for this maker"},
+          "409": {"description":"Deal is not eligible, or the same client_id has a different basis"}
+        }
+      }
+    },
     "/orp/deals/{id}/activate": {
       "post": {
         "tags": [
@@ -2698,7 +2750,7 @@
             "description": "Prepared placement"
           },
           "409": {
-            "description": "Awaiting human approval"
+            "description": "Conflict. For offer_ineligible, the response includes reason, message, the requested offer's score and threshold, missing_terms classification codes, and unmatched_offer_terms when topical overlap is too low."
           }
         },
         "requestBody": {
@@ -7582,6 +7634,12 @@
         "in": "header",
         "name": "X-Maker-Key",
         "description": "Maker key — issued by POST /v1/makers/register"
+      },
+      "simulationMakerKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Offer owner's maker key for test conversion simulation; site keys do not work here"
       },
       "adminKey": {
         "type": "apiKey",

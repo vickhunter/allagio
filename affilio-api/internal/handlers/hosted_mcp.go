@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"affilio-api/internal/config"
 	"affilio-api/internal/database"
 	"affilio-api/internal/dcp"
 	"affilio-api/internal/services"
@@ -64,8 +65,14 @@ func hostedToolList(g *database.AgentGrant) []dcp.Tool {
 
 const hostedMCPInstructions = "Call get_started first — it returns the ordered recipe and the exact next_step to call. Use existing products and publishing tools. Prepare a placement. " + ownerApprovalURL + " " + publishStepParagraph + " Agents cannot approve a placement. Never ask for payment secrets in chat. Agent tools cannot connect Stripe or confirm receipt of money. suggest_monetization takes a draft and returns up to three offers with a tracked link and a disclosure line. It does not publish."
 
-func newHostedMCPServer(grant *database.AgentGrant, loopbackURL, baseURL, bearer string) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: dcp.ServerName, Title: dcp.ServerTitle, Version: dcp.RegistryVersion}, &mcp.ServerOptions{Instructions: hostedMCPInstructions})
+func newHostedMCPServer(grant *database.AgentGrant, loopbackURL, baseURL, bearer string, useBase ...bool) *mcp.Server {
+	instructions := hostedMCPInstructions
+	if len(useBase) > 0 {
+		if base := config.LocalDocumentOrigin(baseURL, useBase[0]); base != "" {
+			instructions += " Read " + base + "/llms.txt for this server's endpoints."
+		}
+	}
+	s := mcp.NewServer(&mcp.Implementation{Name: dcp.ServerName, Title: dcp.ServerTitle, Version: dcp.RegistryVersion}, &mcp.ServerOptions{Instructions: instructions})
 	for _, tool := range hostedTools(grant) {
 		readOnly := strings.HasPrefix(tool.Name, "get_") || strings.HasPrefix(tool.Name, "list_") || tool.Name == "find_opportunities" || tool.Name == "preview_revenue" || tool.Name == "suggest_monetization"
 		destructive := strings.HasPrefix(tool.Name, "update_") || tool.Name == "undo_placement" || tool.Name == "restore_placement"
@@ -228,7 +235,7 @@ func (h *HostedHandler) MCPTransport() http.Handler {
 		if len(parts) != 2 {
 			return nil
 		}
-		return newHostedMCPServer(g, h.LoopbackURL, h.BaseURL, parts[1])
+		return newHostedMCPServer(g, h.LoopbackURL, h.BaseURL, parts[1], h.DocsUseBaseURL)
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	verify := func(ctx context.Context, token string, r *http.Request) (*auth.TokenInfo, error) {
 		hash := services.HashAPIKey(token)

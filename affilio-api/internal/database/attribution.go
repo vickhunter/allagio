@@ -341,7 +341,7 @@ const PlacementRedirectSQL = `SELECT pp.site_id::text, s.domain, s.demo, pp.post
        ))::text, o.program_id,
        (
          ` + PlacementClickSQL + `
-       )
+       ), COALESCE(pp.terms_snapshot->>'test', '') = 'true'
 FROM placement_proposals pp
 JOIN sites s ON s.id = pp.site_id
 JOIN offers o ON o.id = pp.offer_id
@@ -361,6 +361,7 @@ type PlacementRedirect struct {
 	CampaignID   string
 	ProgramID    *string
 	CountsAsLive bool
+	Test         bool
 }
 
 func (d *DB) LookupPlacementRedirect(ctx context.Context, placementID string) (PlacementRedirect, error) {
@@ -368,7 +369,7 @@ func (d *DB) LookupPlacementRedirect(ctx context.Context, placementID string) (P
 	var campaignID *string
 	err := d.Pool.QueryRow(ctx, PlacementRedirectSQL, placementID).Scan(
 		&out.SiteID, &out.SiteDomain, &out.Demo, &out.PostURL, &out.OfferListed, &out.LandingURL, &out.RefParam,
-		&campaignID, &out.ProgramID, &out.CountsAsLive)
+		&campaignID, &out.ProgramID, &out.CountsAsLive, &out.Test)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PlacementRedirect{}, nil
 	}

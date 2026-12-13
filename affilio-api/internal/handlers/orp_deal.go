@@ -22,6 +22,8 @@ const openTestDeals = 5
 func mountORPDeals(h *ORPHost, r gin.IRouter) {
 	r.GET("/orp/inbox", h.Inbox)
 	r.GET("/orp/deals/:id", h.Deal)
+	r.GET("/orp/deals/:id/outcomes", h.DealOutcomes)
+	r.POST("/v1/deals/:id/conversions/simulate", h.SimulateConversion)
 	r.POST("/orp/deals/:id/activate", h.Activate)
 	r.GET("/orp/proof/:id", h.Proof)
 	r.GET("/orp/proof/:id/test/:obligation", h.TestProof)

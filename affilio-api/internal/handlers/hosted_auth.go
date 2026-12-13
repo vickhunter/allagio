@@ -8,15 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"affilio-api/internal/chainpay"
+	"affilio-api/internal/config"
 	"affilio-api/internal/database"
 	"affilio-api/internal/middleware"
 	"affilio-api/internal/services"
@@ -25,20 +28,22 @@ import (
 )
 
 type HostedHandler struct {
-	DB              *database.DB
-	BaseURL         string
-	LoopbackURL     string
-	Login           services.OwnerLogin
-	Limiter         *IPRateLimiter
-	Payments        *MerchantConnectionsHandler
-	Page            *template.Template
-	AssetsPath      string
-	DownloadsPath   string
-	OperatorID      string
-	Assessments     *AssessmentsHandler
-	loginMu         sync.RWMutex
-	DemoCheckoutURL string
-	ClaimsCheck     string
+	DB                   *database.DB
+	BaseURL              string
+	LoopbackURL          string
+	Login                services.OwnerLogin
+	OwnerLoginConfigured bool
+	DocsUseBaseURL       bool
+	Limiter              *IPRateLimiter
+	Payments             *MerchantConnectionsHandler
+	Page                 *template.Template
+	AssetsPath           string
+	DownloadsPath        string
+	OperatorID           string
+	Assessments          *AssessmentsHandler
+	loginMu              sync.RWMutex
+	DemoCheckoutURL      string
+	ClaimsCheck          string
 	// PendingDiscovery and PendingDiscoverySet match AgentEntry. Production
 	// sets both from the environment so an unset CLAIMS_CHECK does not list
 	// waiting publisher spaces.
@@ -64,9 +69,10 @@ type HostedHandler struct {
 	Telegram *services.TelegramClient
 }
 
-func ValidatePublicURL(raw string) error {
+func ValidatePublicURL(raw string, docsUseBase ...bool) error {
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" && u.Path != "/" || u.Scheme != "https" && !(u.Scheme == "http" && loopbackHost(u.Hostname())) {
+	localDocs := len(docsUseBase) > 0 && config.LocalDocumentOrigin(raw, docsUseBase[0]) != ""
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" && u.Path != "/" || u.Scheme != "https" && !(u.Scheme == "http" && (loopbackHost(u.Hostname()) || localDocs)) {
 		return errors.New("PUBLIC_BASE_URL must be an HTTPS origin or an HTTP loopback origin")
 	}
 	return nil
@@ -165,6 +171,15 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	// Serve a cleaned /privacy or /terms here. Other routes keep a one-slash redirect.
 	r.RedirectTrailingSlash = false
 	r.NoRoute(func(c *gin.Context) { h.unmatched(c, r) })
+}
+
+// MountLocalEntry exposes the signed-out entry points without the hosted workspace.
+func (h *HostedHandler) MountLocalEntry(r *gin.Engine) {
+	public := r.Group("", h.headers)
+	for _, path := range []string{"/auth/login", "/owner", "/owner/", "/owner/connect-site", "/device"} {
+		public.GET(path, writeSignInNotSetUp)
+	}
+	h.mountDownloads(public)
 }
 
 func (h *HostedHandler) unmatched(c *gin.Context, r *gin.Engine) {
@@ -542,6 +557,30 @@ func (h *HostedHandler) ownerLogin() services.OwnerLogin {
 	return h.Login
 }
 
+func (h *HostedHandler) noOwnerLogin() bool {
+	return !h.OwnerLoginConfigured && h.ownerLogin() == nil
+}
+
+func writeSignInNotSetUp(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Vary", "Accept")
+	for _, entry := range strings.Split(c.GetHeader("Accept"), ",") {
+		mediaType, params, err := mime.ParseMediaType(strings.TrimSpace(entry))
+		if err != nil || mediaType != "text/html" {
+			continue
+		}
+		if q := params["q"]; q != "" {
+			quality, err := strconv.ParseFloat(q, 64)
+			if err != nil || !(quality > 0 && quality <= 1) {
+				continue
+			}
+		}
+		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Sign-in isn't set up on this copy</title></head><body><main><h1>Sign-in isn't set up on this copy</h1><p>Configure OIDC_ISSUER, OIDC_CLIENT_ID, and OIDC_CLIENT_SECRET to sign in. An agent can still join without sign-in via <code>POST /orp/join</code>.</p></main></body></html>`))
+		return
+	}
+	c.JSON(http.StatusServiceUnavailable, gin.H{"error": "sign-in is starting"})
+}
+
 // loginReturnPathAllowed is the return-path check LoginStart uses. A path is
 // allowed when it is /owner (including the owner sections), /oauth/authorize,
 // /device, /you, or /publishers/setup. An absolute URL, a host, or a fragment
@@ -603,7 +642,11 @@ func (h *HostedHandler) LoginStart(c *gin.Context) {
 	}
 	login := h.ownerLogin()
 	if login == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "sign-in is starting"})
+		if !h.OwnerLoginConfigured {
+			writeSignInNotSetUp(c)
+		} else {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "sign-in is starting"})
+		}
 		return
 	}
 	if err = h.DB.SaveLoginAttempt(c.Request.Context(), services.HashAPIKey(state), database.LoginAttempt{Nonce: nonce, Verifier: verifier, ReturnTo: returnTo}); err != nil {

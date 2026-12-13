@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +17,54 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+func TestLocalDownloads(t *testing.T) {
+	h := &HostedHandler{BaseURL: "http://127.0.0.1:8080", DownloadsPath: t.TempDir()}
+	r := gin.New()
+	h.Mount(r)
+	zipBody := releasePluginZip(t, nil)
+	var tgz bytes.Buffer
+	gz := gzip.NewWriter(&tgz)
+	tw := tar.NewWriter(gz)
+	if err := tw.WriteHeader(&tar.Header{Name: "package/package.json", Mode: 0644, Size: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write([]byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{installerArchive, legacyOfferRailsArchive, legacyInstallerArchive, pluginZipName, legacyPluginZipName, pluginZipOnDisk} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/downloads/"+name, nil))
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "DOWNLOADS_PATH") {
+			t.Fatalf("%s missing: %d %s", name, rec.Code, rec.Body.String())
+		}
+	}
+	for name, data := range map[string][]byte{installerArchive: tgz.Bytes(), pluginZipOnDisk: zipBody} {
+		if err := os.WriteFile(filepath.Join(h.DownloadsPath, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{installerArchive, legacyOfferRailsArchive, legacyInstallerArchive, pluginZipName, legacyPluginZipName, pluginZipOnDisk} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/downloads/"+name, nil))
+		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+			t.Fatalf("%s built: %d %d bytes", name, rec.Code, rec.Body.Len())
+		}
+		if strings.HasSuffix(name, ".tgz") {
+			if !bytes.Equal(rec.Body.Bytes(), tgz.Bytes()) {
+				t.Fatalf("%s did not serve the installer bytes", name)
+			}
+		} else if _, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len())); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()

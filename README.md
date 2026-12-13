@@ -75,6 +75,17 @@ docker compose up -d          # PostgreSQL on :5432
 go run ./cmd/server           # API on :8080
 ```
 
+To point agent instructions and discovery at your local server, run with
+`PUBLIC_BASE_URL=http://127.0.0.1:8080 ALLAGIO_DOCS_USE_BASE_URL=1`.
+This only opts in for loopback origins. To exercise local test conversions and
+catalog placement receipts, also set `ALLAGIO_TEST_DISCOVERY=1`.
+
+For local installer and plugin downloads, run `npm pack` in
+`packages/distributoor-setup` and run `scripts/package-wp-zip /path/to/downloads/affilio.zip`
+from the repository root. Put `allagio-0.1.0.tgz` in that directory and rename
+the versioned WordPress archive to `affilio.zip`. Point `DOWNLOADS_PATH` at the
+directory. Missing files return build instructions.
+
 Tests (needs the test Postgres on :5433):
 
 ```bash

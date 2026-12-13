@@ -79,7 +79,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	})
 	products := &ProductsHandler{DB: h.DB}
 	offers := &OffersHandler{DB: h.DB, ClaimsCheck: h.ClaimsCheck}
-	placements := &PlacementsHandler{DB: h.DB, RequireVerifiedConnection: true, Claims: claimsChecker(h.ClaimsCheck)}
+	placements := &PlacementsHandler{DB: h.DB, RequireVerifiedConnection: true, Claims: claimsChecker(h.ClaimsCheck), TestCatalogPlacements: h.PendingDiscovery}
 	payouts := &PayoutsHandler{DB: h.DB}
 	maker := api.Group("", h.requireMaker)
 	maker.GET("/products", products.List)
@@ -174,15 +174,17 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 			file := name
 			public.GET("/assets/"+file, func(c *gin.Context) { c.File(filepath.Join(h.AssetsPath, file)) })
 		}
-		public.GET("/downloads/"+installerArchive, h.serveInstaller)
-		public.GET("/downloads/"+legacyOfferRailsArchive, h.serveInstaller)
-		public.GET("/downloads/"+legacyInstallerArchive, h.serveInstaller)
-		public.GET("/downloads/"+pluginZipName, h.DownloadWordPress)
-		public.HEAD("/downloads/"+pluginZipName, h.DownloadWordPress)
-		public.GET("/downloads/"+legacyPluginZipName, h.DownloadWordPress)
-		public.HEAD("/downloads/"+legacyPluginZipName, h.DownloadWordPress)
-		public.GET("/downloads/"+pluginZipOnDisk, h.DownloadWordPress)
-		public.HEAD("/downloads/"+pluginZipOnDisk, h.DownloadWordPress)
+	}
+	h.mountDownloads(public)
+}
+
+func (h *HostedHandler) mountDownloads(public *gin.RouterGroup) {
+	for _, name := range []string{installerArchive, legacyOfferRailsArchive, legacyInstallerArchive} {
+		public.GET("/downloads/"+name, h.serveInstaller)
+	}
+	for _, name := range []string{pluginZipName, legacyPluginZipName, pluginZipOnDisk} {
+		public.GET("/downloads/"+name, h.DownloadWordPress)
+		public.HEAD("/downloads/"+name, h.DownloadWordPress)
 	}
 }
 
@@ -254,7 +256,7 @@ var sitemapPaths = []string{
 }
 
 func (h *HostedHandler) Sitemap(c *gin.Context) {
-	base := config.DocumentOrigin(h.BaseURL)
+	base := config.DocumentOrigin(h.BaseURL, h.DocsUseBaseURL)
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
 	b.WriteString("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
@@ -271,10 +273,14 @@ func (h *HostedHandler) Sitemap(c *gin.Context) {
 func (h *HostedHandler) serveInstaller(c *gin.Context) {
 	file, ok := h.installerPath()
 	if !ok {
-		c.Status(http.StatusServiceUnavailable)
+		missingDownload(c, "Run npm pack in packages/distributoor-setup and put allagio-0.1.0.tgz in DOWNLOADS_PATH.")
 		return
 	}
 	c.FileAttachment(file, filepath.Base(file))
+}
+
+func missingDownload(c *gin.Context, instructions string) {
+	writeMethodBody(c, http.StatusNotFound, "text/html; charset=utf-8", []byte(`<!doctype html><title>Download not built</title><h1>Download not built</h1><p>`+template.HTMLEscapeString(instructions)+`</p>`))
 }
 
 func landingMiss(path string) bool {
@@ -322,7 +328,11 @@ func (h *HostedHandler) serveMarkdownTwin(c *gin.Context, name string) {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	writeMethodBody(c, http.StatusOK, "text/markdown; charset=utf-8", []byte(config.ExpandPublicBase(string(body), h.BaseURL)))
+	text := config.ExpandPublicBase(string(body), h.BaseURL, h.DocsUseBaseURL)
+	if base := config.LocalDocumentOrigin(h.BaseURL, h.DocsUseBaseURL); base != "" && name == "reference.md" {
+		text = "API reference for this server: " + base + "/openapi.json\n\n" + text
+	}
+	writeMethodBody(c, http.StatusOK, "text/markdown; charset=utf-8", []byte(text))
 }
 
 // landingNotFoundFallback is the page served for an unknown address, and when
@@ -430,6 +440,9 @@ func (h *HostedHandler) builtPage(c *gin.Context, name string) {
 	if !LEGAL_PAGES_APPROVED && (name == "privacy" || name == "terms") {
 		c.Header("X-Robots-Tag", "noindex")
 	}
+	if config.LocalDocumentOrigin(h.BaseURL, h.DocsUseBaseURL) != "" {
+		body = []byte(config.ExpandPublicBase(string(body), h.BaseURL, true))
+	}
 	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
 }
 
@@ -505,6 +518,10 @@ func (h *HostedHandler) writeYouPlain(c *gin.Context) {
 
 func (h *HostedHandler) DownloadWordPress(c *gin.Context) {
 	payload, code := h.wordpressZip()
+	if code == http.StatusNotFound {
+		missingDownload(c, "From the repository root, run scripts/package-wp-zip with DOWNLOADS_PATH as its output directory, then rename the resulting affilio-<version>.zip to affilio.zip there.")
+		return
+	}
 	if code != http.StatusOK {
 		c.Status(code)
 		return
@@ -522,9 +539,12 @@ func (h *HostedHandler) DownloadWordPress(c *gin.Context) {
 
 func (h *HostedHandler) wordpressZip() ([]byte, int) {
 	if h.DownloadsPath == "" {
-		return nil, http.StatusServiceUnavailable
+		return nil, http.StatusNotFound
 	}
 	raw, err := os.ReadFile(filepath.Join(h.DownloadsPath, pluginZipOnDisk))
+	if os.IsNotExist(err) {
+		return nil, http.StatusNotFound
+	}
 	if err != nil {
 		return nil, http.StatusServiceUnavailable
 	}

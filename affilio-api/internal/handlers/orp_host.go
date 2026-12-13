@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"affilio-api/internal/chainpay"
+	"affilio-api/internal/config"
 	"affilio-api/internal/database"
 	"affilio-api/internal/orp"
 	"affilio-api/internal/services"
@@ -28,6 +29,7 @@ import (
 // live affiliate path. CLAIMS_CHECK is only reported.
 type ORPHost struct {
 	Entry          *AgentEntry
+	Hosted         *HostedHandler
 	SuggestLimiter *IPRateLimiter
 	MessageLimiter *IPRateLimiter
 	// ValidateLimiter caps POST /orp/validate per address. Nil skips the cap.
@@ -95,7 +97,13 @@ func (h *ORPHost) origin(c *gin.Context) (origin, dns string) {
 	if h.Entry != nil {
 		base = h.Entry.BaseURL
 	}
-	return orp.Origin(base, scheme, host)
+	origin, dns = orp.Origin(base, scheme, host)
+	if h.Entry != nil {
+		if local := config.LocalDocumentOrigin(base, h.Entry.DocsUseBaseURL); local != "" {
+			origin = local
+		}
+	}
+	return origin, dns
 }
 
 func (h *ORPHost) claimsMode() string {
@@ -108,11 +116,15 @@ func (h *ORPHost) claimsMode() string {
 // Discovery is GET /.well-known/orp.json. It requires no credential.
 func (h *ORPHost) Discovery(c *gin.Context) {
 	origin, dns := h.origin(c)
+	var keys []map[string]any
 	if h.Signer != nil {
-		writeORP(c, http.StatusOK, orp.DiscoveryDocument(origin, dns, h.claimsMode(), h.Signer.PublicJWK()), true)
-		return
+		keys = append(keys, h.Signer.PublicJWK())
 	}
-	writeORP(c, http.StatusOK, orp.DiscoveryDocument(origin, dns, h.claimsMode()), true)
+	doc := orp.DiscoveryDocument(origin, dns, h.claimsMode(), keys...)
+	if h.Entry != nil && config.LocalDocumentOrigin(h.Entry.BaseURL, h.Entry.DocsUseBaseURL) != "" {
+		doc["description"] = config.ExpandPublicBase(doc["description"].(string), origin, true)
+	}
+	writeORP(c, http.StatusOK, doc, true)
 }
 
 // Validate is POST /orp/validate. It checks one envelope with the protocol

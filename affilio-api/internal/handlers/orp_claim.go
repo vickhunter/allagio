@@ -45,6 +45,11 @@ func (h *ORPHost) PartyClaim(c *gin.Context) {
 // gets a sign-in link, the party's own owner a short-circuit, and any
 // other signed-in person a confirm form.
 func (h *ORPHost) ClaimPage(c *gin.Context) {
+	owner, signed := h.signedInOwner(c)
+	if !signed && h.Hosted != nil && h.Hosted.noOwnerLogin() {
+		writeSignInNotSetUp(c)
+		return
+	}
 	_, dns := h.origin(c)
 	code := c.Param("code")
 	if h.Entry == nil || h.Entry.DB == nil {
@@ -69,7 +74,6 @@ func (h *ORPHost) ClaimPage(c *gin.Context) {
 		return
 	}
 	party := orp.MemberParty(dns, state.OwnerID)
-	owner, signed := h.signedInOwner(c)
 	b.WriteString(`<h1>Claim `)
 	b.WriteString(template.HTMLEscapeString(party))
 	b.WriteString(`</h1>`)

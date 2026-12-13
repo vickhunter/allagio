@@ -193,6 +193,10 @@ func (h *RedirectsHandler) goPlacement(c *gin.Context, placementID string, req g
 		writeUnknownGoLink(c)
 		return
 	}
+	if link.Test {
+		c.String(http.StatusOK, "Test placement. No referral or payment is recorded.")
+		return
+	}
 	reader, _, _ := h.placementReader(c, link, req)
 	if !link.OfferListed || !httpsDestination(link.LandingURL) {
 		c.Redirect(http.StatusFound, h.postOrHome(link))

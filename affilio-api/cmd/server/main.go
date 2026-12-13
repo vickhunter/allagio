@@ -204,7 +204,7 @@ func main() {
 	r.POST("/api/preview", previewHandler.Preview)
 	r.GET("/api/preview/img", previewHandler.Image)
 	r.GET("/api/preview/default-offers", previewHandler.DefaultOffers)
-	r.GET("/.well-known/dcp.json", handlers.ServeDCPDiscovery(cfg.PublicBaseURL))
+	r.GET("/.well-known/dcp.json", handlers.ServeDCPDiscovery(cfg.PublicBaseURL, cfg.DocsUseBaseURL))
 	r.GET("/.well-known/mcp/server-card.json", handlers.ServeMCPServerCard(cfg.PublicBaseURL))
 	r.GET("/.well-known/allagio.json", handlers.ServeAllagioDiscovery(cfg.PublicBaseURL))
 	r.GET("/.well-known/agent-card.json", handlers.ServeAgentCard(cfg.PublicBaseURL))
@@ -265,7 +265,7 @@ func main() {
 	if cfg.ClaimsCheck == config.ClaimsReal {
 		claims = entry.PageClaimChecker{}
 	}
-	placements := &handlers.PlacementsHandler{DB: db, RequireVerifiedConnection: cfg.PublicBaseURL != "", Claims: claims}
+	placements := &handlers.PlacementsHandler{DB: db, RequireVerifiedConnection: cfg.PublicBaseURL != "", Claims: claims, TestCatalogPlacements: cfg.PendingDiscovery}
 	payouts := &handlers.PayoutsHandler{DB: db}
 	redirects := &handlers.RedirectsHandler{
 		DB:           db,
@@ -284,13 +284,15 @@ func main() {
 	var oauthResources []string
 	var hosted *handlers.HostedHandler
 	if cfg.PublicBaseURL != "" {
-		if err = handlers.ValidatePublicURL(cfg.PublicBaseURL); err != nil {
+		if err = handlers.ValidatePublicURL(cfg.PublicBaseURL, cfg.DocsUseBaseURL); err != nil {
 			log.Fatal(err)
 		}
 		cfg.PublicBaseURL = strings.TrimRight(cfg.PublicBaseURL, "/")
 		redirects.HomeURL = cfg.PublicBaseURL + "/"
 		assessments.Engine.PublicBaseURL = cfg.PublicBaseURL
 		hosted = &handlers.HostedHandler{DB: db, BaseURL: cfg.PublicBaseURL, LoopbackURL: "http://127.0.0.1:" + cfg.Port, Limiter: handlers.NewIPRateLimiter(240, time.Minute), Payments: &handlers.MerchantConnectionsHandler{DB: db, Cipher: connectionCipher, Verifier: &services.StripeAPI{}, BaseURL: cfg.PublicBaseURL}, AssetsPath: cfg.UIAssetsPath, DownloadsPath: cfg.DownloadsPath, OperatorID: cfg.OperatorOwnerID, Assessments: assessments, ClaimsCheck: cfg.ClaimsCheck, PendingDiscovery: cfg.PendingDiscovery, PendingDiscoverySet: true, TrustedProxies: cfg.TrustedProxies, Render: cfg.Render, TrustedPlatform: cfg.TrustedPlatform, Chain: chainVerifier(cfg)}
+		hosted.OwnerLoginConfigured = cfg.OIDCIssuer != "" && cfg.OIDCClientID != "" && cfg.OIDCClientSecret != ""
+		hosted.DocsUseBaseURL = cfg.DocsUseBaseURL
 		if err = hosted.LoadWorkspace(); err != nil {
 			log.Fatalf("workspace assets failed: %v", err)
 		}
@@ -298,6 +300,11 @@ func main() {
 		oauthResources = append(oauthResources, cfg.PublicBaseURL+"/mcp")
 	} else if resource, ok := loopbackMCPResource(cfg); ok {
 		oauthResources = append(oauthResources, resource)
+	}
+	claimHosted := hosted
+	if claimHosted == nil {
+		claimHosted = &handlers.HostedHandler{DownloadsPath: cfg.DownloadsPath}
+		claimHosted.MountLocalEntry(r)
 	}
 	launchMetrics := &handlers.LaunchMetrics{DB: db, AdminKey: cfg.AdminAPIKey}
 	if hosted != nil {
@@ -333,7 +340,7 @@ func main() {
 	v1.POST("/webhooks/:provider/:product_id", webhooks.Receive)
 	workerCtx, cancelWorker := context.WithCancel(ctx)
 	defer cancelWorker()
-	if hosted != nil {
+	if hosted != nil && hosted.OwnerLoginConfigured {
 		issuer, clientID, clientSecret, callback := cfg.OIDCIssuer, cfg.OIDCClientID, cfg.OIDCClientSecret, cfg.PublicBaseURL+"/auth/callback"
 		go handlers.DiscoverOwnerLogin(workerCtx, hosted, clientSecret, func() (services.OwnerLogin, error) {
 			return services.NewOIDCLogin(workerCtx, issuer, clientID, clientSecret, callback)
@@ -372,6 +379,7 @@ func main() {
 	agentEntry := &handlers.AgentEntry{
 		DB:                  db,
 		BaseURL:             strings.TrimRight(cfg.PublicBaseURL, "/"),
+		DocsUseBaseURL:      cfg.DocsUseBaseURL,
 		Claims:              claims,
 		AccountLimiter:      openSignup,
 		TokenLimiter:        openSignup,
@@ -409,6 +417,7 @@ func main() {
 	hostSigner := &orp.Signer{Kid: "host", Key: ed25519.NewKeyFromSeed(hostSeed[:])}
 	(&handlers.ORPHost{
 		Entry:           agentEntry,
+		Hosted:          claimHosted,
 		SuggestLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
 		MessageLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
 		ValidateLimiter: handlers.NewIPRateLimiter(30, time.Minute),

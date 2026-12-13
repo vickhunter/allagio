@@ -100,7 +100,7 @@ INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, item.OwnerID, item.Mess
 func (d *DB) ReleaseORPKeepPayouts(ctx context.Context, dealID, basis string, now time.Time) error {
 	_, err := d.Pool.Exec(ctx, `
 UPDATE orp_payouts SET hold_until=$3
-WHERE deal_id=$1 AND state='held'
+WHERE deal_id=$1 AND state='held' AND NOT is_test_conversion
   AND COALESCE(basis_obligation,'')=$2`, dealID, basis, now)
 	return err
 }
@@ -111,8 +111,7 @@ WHERE deal_id=$1 AND state='held'
 func (d *DB) ReverseORPKeepPayouts(ctx context.Context, dealID, basis string) error {
 	_, err := d.Pool.Exec(ctx, `
 UPDATE orp_payouts SET state='reversed'
-WHERE deal_id=$1 AND state IN ('held','payable')
+WHERE deal_id=$1 AND state IN ('held','payable') AND NOT is_test_conversion
   AND COALESCE(basis_obligation,'')=$2`, dealID, basis)
 	return err
 }
-
