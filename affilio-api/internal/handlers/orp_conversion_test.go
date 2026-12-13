@@ -66,7 +66,11 @@ func TestSimulatedORPConversions(t *testing.T) {
 					t.Fatalf("unauthorized simulate: %d %s", rec.Code, rec.Body)
 				}
 			}
-			key := map[string]string{"X-API-Key": makerKey}
+			rec, refused := postJSON(t, r, http.MethodPost, path, basis, map[string]string{"X-Maker-Key": otherKey})
+			if rec.Code != http.StatusForbidden || refused["offerer_party"] != maker {
+				t.Fatalf("wrong maker: %d %s", rec.Code, rec.Body)
+			}
+			key := map[string]string{"X-Maker-Key": makerKey}
 			entry.PendingDiscovery = false
 			rec, _ = postJSON(t, r, http.MethodPost, path+"?test=1", basis, key)
 			entry.PendingDiscovery = true
@@ -80,7 +84,7 @@ func TestSimulatedORPConversions(t *testing.T) {
 			if rec.Code != http.StatusCreated || result["test"] != true || result["obligation"] != "commission" || result["amount_minor"] != tc.want || result["currency"] != "EUR" || result["payout_id"] == "" {
 				t.Fatalf("simulate: %d %s", rec.Code, rec.Body)
 			}
-			rec, replay := postJSON(t, r, http.MethodPost, path, basis, key)
+			rec, replay := postJSON(t, r, http.MethodPost, path, basis, map[string]string{"X-API-Key": makerKey})
 			if rec.Code != http.StatusOK || replay["payout_id"] != result["payout_id"] || countRows(t, db, "SELECT count(*) FROM orp_payouts") != before+1 {
 				t.Fatalf("replay: %d %s", rec.Code, rec.Body)
 			}

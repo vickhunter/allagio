@@ -1,0 +1,59 @@
+package handlers
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"affilio-api/internal/database"
+)
+
+func TestAgentAccountJoinsExistingParty(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	t.Cleanup(cleanup)
+	entry := &AgentEntry{DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey}
+	r := mountORP(entry, &ORPHost{Entry: entry})
+	r.POST("/v1/offer-review/steps/:id/approve", (&OfferReviewHandler{DB: db}).ApproveStep)
+	for _, role := range []string{"maker", "publisher"} {
+		t.Run(role, func(t *testing.T) {
+			token, party := joinParty(t, r)
+			req := map[string]any{"role": role, "name": "Example Tools", "email": role + "@example.test"}
+			if role == "publisher" {
+				req["domain"] = "localhost:18960"
+				req["categories"] = []string{"software"}
+			}
+			rec, account := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", req, bearerHeader(token))
+			if rec.Code != http.StatusCreated || account["owner_id"] != ownerOfParty(party) || account["api_key"] == "" {
+				t.Fatalf("account: %d %s", rec.Code, rec.Body)
+			}
+			if role == "publisher" {
+				ownerID, siteID := ownerOfParty(party), account["site_id"].(string)
+				maker := map[string]any{"role": "maker", "name": "Example Tools", "email": "another@example.test"}
+				if err := db.SaveStepModes(context.Background(), ownerID, siteID, database.StepModes{SiteSignup: database.ModeOff}); err != nil {
+					t.Fatal(err)
+				}
+				rec, denied := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", maker, bearerHeader(token))
+				if rec.Code != http.StatusForbidden || denied["reason"] != "step_off" {
+					t.Fatalf("existing party signup policy: %d %v", rec.Code, denied["reason"])
+				}
+				if err := db.SaveStepModes(context.Background(), ownerID, siteID, database.StepModes{SiteSignup: database.ModeAsk}); err != nil {
+					t.Fatal(err)
+				}
+				rec, held := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", maker, bearerHeader(token))
+				if rec.Code != http.StatusAccepted || held["reason"] != "step_ask" {
+					t.Fatalf("signup approval hold: %d %s", rec.Code, rec.Body)
+				}
+				approved := approveStep(t, r, held["approval_id"].(string))
+				if result := approved["result"].(map[string]any); result["owner_id"] != ownerID || result["maker_id"] == "" {
+					t.Fatalf("approved account did not reuse join owner: %v", result["owner_id"])
+				}
+				return
+			}
+			req["email"] = "duplicate@example.test"
+			rec, duplicate := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", req, bearerHeader(token))
+			if rec.Code != http.StatusConflict || duplicate["reason"] != "account_exists" {
+				t.Fatalf("duplicate: %d %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}

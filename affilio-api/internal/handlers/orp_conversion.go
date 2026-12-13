@@ -22,10 +22,14 @@ const testConversionsDoc = `# ORP test conversions
 On a server configured for test mode, the maker that owns an active ORP deal's offer can send:
 
     POST {{PUBLIC_BASE_URL}}/v1/deals/{id}/conversions/simulate
-    X-API-Key: <maker key>
+    X-Maker-Key: <maker key>
     Content-Type: application/json
 
     {"client_id":"example-order-1","amount_minor":6000,"currency":"EUR"}
+
+Use the key from POST /v1/agent-accounts with role "maker". Send the join
+bearer from POST /orp/join or POST /v1/agent-tokens when creating the account
+to attach the maker key to that same ORP party. X-API-Key remains an alias.
 
 The amount and currency are the conversion basis, not the commission. A fixed
 commission uses its stated amount in that currency. A rate is applied in basis
@@ -40,6 +44,15 @@ ORP bearer (Authorization: Bearer). The current totals include clicks by class,
 test conversion count, and earned_minor and paid_test_minor per currency.
 paid_test_minor is a simulated total, not a settlement. Payout inbox records
 use the test rail and remain held without any release date.
+
+For local placement tests on the same server, create a publisher account
+with a domain such as 127.0.0.1:18960 or localhost:18960 (no scheme).
+Read the token with GET /v1/sites/{id}/verify and serve it at
+http://127.0.0.1:18960/.well-known/offer-rails.txt or in the home page's
+normal offer-rails-verification meta tag. Use the publisher's X-API-Key for that GET
+and for POST /v1/sites/{id}/verify. Loopback HTTP verification is only
+available in server test mode (ALLAGIO_TEST_DISCOVERY=1); the token must
+still match.
 `
 
 func (h *ORPHost) SimulateConversion(c *gin.Context) {
@@ -48,15 +61,14 @@ func (h *ORPHost) SimulateConversion(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	key := strings.TrimSpace(c.GetHeader("X-API-Key"))
+	key := strings.TrimSpace(c.GetHeader("X-Maker-Key"))
 	if key == "" {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Use the offer owner's maker key in X-API-Key."})
-		return
+		key = strings.TrimSpace(c.GetHeader("X-API-Key"))
 	}
 	db := h.Entry.DB
 	maker, err := db.GetMakerByAPIKeyHash(ctx, services.HashAPIKey(key))
 	if err != nil || maker == nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Use the offer owner's maker key in X-API-Key."})
+		c.JSON(http.StatusForbidden, gin.H{"error": "Use the offer owner's maker key in X-Maker-Key (X-API-Key is an alias)."})
 		return
 	}
 	_, dns := h.origin(c)
@@ -67,8 +79,12 @@ func (h *ORPHost) SimulateConversion(c *gin.Context) {
 	}
 	payer := h.conversionMaker(ctx, dns, deal)
 	makerOwner, _ := db.OwnerIDByMaker(ctx, maker.ID)
-	if !found || payer.owner == "" || payer.owner != makerOwner {
-		c.JSON(http.StatusNotFound, gin.H{"error": "No such deal for this maker."})
+	if !found {
+		c.JSON(http.StatusNotFound, gin.H{"error": "No such deal."})
+		return
+	}
+	if payer.owner == "" || payer.owner != makerOwner {
+		c.JSON(http.StatusForbidden, gin.H{"error": "This maker does not own the deal's offer.", "offerer_party": deal.OffererParty})
 		return
 	}
 	var basis database.ORPConversionBasis
