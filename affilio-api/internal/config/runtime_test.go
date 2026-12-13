@@ -50,6 +50,10 @@ func TestSecretRefusedAndLoadHasNoDevDefault(t *testing.T) {
 	if cfg.APIKeySecret != "" {
 		t.Fatalf("API_KEY_SECRET defaulted to %q", cfg.APIKeySecret)
 	}
+	if err := cfg.ValidateSecrets(); err == nil {
+		t.Fatal("an empty API_KEY_SECRET must be refused in tests too")
+	}
+	cfg.APIKeySecret = "test-only-secret-not-dev"
 	if err := cfg.ValidateSecrets(); err != nil {
 		t.Fatal(err)
 	}

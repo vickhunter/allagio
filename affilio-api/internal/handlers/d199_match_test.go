@@ -152,17 +152,17 @@ func TestUnsetClaimsCheckHidesPendingDiscovery(t *testing.T) {
 func TestPublisherSignupCategoriesAndName(t *testing.T) {
 	entry, r := d199Host(t, config.ClaimsOffLocal)
 	entry.PageFetch = func(_ context.Context, rawURL string) (string, bool) {
-		if strings.Contains(rawURL, "derived-d199.example") {
+		if strings.Contains(rawURL, "derived-d199.com") {
 			return `<html><head><title>Ignored</title><meta name="keywords" content="notes.writing, News!"></head></html>`, true
 		}
 		return "", false
 	}
 	rec, body := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
 		"role": "publisher", "name": "  <b>Notes</b>\u200b ", "email": "d199-derived@example.com",
-		"domain": "derived-d199.example",
+		"domain": "derived-d199.com",
 	}, nil)
 	cats, _ := body["categories"].([]any)
-	if rec.Code != http.StatusCreated || len(cats) != 3 || cats[0] != "ignored" || cats[1] != "notes.writing" || cats[2] != "news" {
+	if rec.Code != http.StatusCreated || len(cats) != 3 || cats[0] != "notes.writing" || cats[1] != "news" || cats[2] != "ignored" || body["categories_source"] != categoriesSourcePage {
 		t.Fatalf("derived %d %s", rec.Code, rec.Body.String())
 	}
 	var storedName string
