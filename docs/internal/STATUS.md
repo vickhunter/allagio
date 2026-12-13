@@ -10,6 +10,16 @@ Run the [D-201 scenario](../../scripts/d201/agent-free-value.feature) (local tes
 cd affilio-api && make test-db-up && AFFILIO_TEST_DATABASE_URL=postgresql://affilio:password@localhost:5433/affilio_test go test ./internal/handlers -run '^TestD201AgentGivenOnlyTheURL$' -count=1 -v
 ```
 
+### D-201 round 2 — discover the docs from the home URL
+
+Only the Go response for `/` advertises `/llms.txt` and `/skill.md` in the HTML head and a `noscript` block, using the docs' free-value paragraph. GET and HEAD advertise the alternate in `Link` and vary by `Accept`; clients that prefer Markdown receive the same document as `/llms.txt`. No landing assets or JavaScript-enabled page copy changed.
+
+Run the [URL-only discovery scenario](../../scripts/d201/agent-discovery.feature) from `affilio-api`: `go test ./internal/handlers -run '^TestD201AgentFindsDocsFromHome$' -count=1 -v`.
+
+### D-201 round 3 — first reply and robust home hints
+
+`/llms.txt` and `/skill.md` ask agents to open their first reply to the human with the quoted free-value paragraph. Home discovery inserts hints at actual HTML tags, including an attributed or uppercase body tag, without rewriting the landing file.
+
 ## D-200 — unconditional ORP self-deal protection
 
 The self-deal guard runs with production defaults. D-199 pending discovery stays independently opt-in. Shared owner or authenticated token lineage is a hard match: offer, accept, and activation return HTTP 409 `dev.allagio.self-deal`, and the payout store refuses mint, hold advancement, send, and manual or chain confirmation. A keyless join starts a new lineage; a new party minted with a live bearer inherits its lineage. For legacy rows with NULL lineage, the owner ID is the lineage, and any stored address or agent hashes are still compared.
@@ -38,6 +48,10 @@ A publisher who signs up with `POST /v1/agent-accounts` and then asks for a bear
 ## December 13 — publishers and makers find each other
 
 In test mode, a publisher an agent signs up with categories is visible on the next lookup. `POST /v1/agent-accounts` stores those categories as an unlisted ORP space in the same transaction as the site. `find_partners` (`POST /orp/suggest`), ORP discover `want=spaces`, and `GET /v1/directory/publishers` return that space with the locator removed. A maker standing offer that is still waiting on the owner is returned by the same match, labelled `pending owner approval`. Accepting that offer stays closed until the owner lists it, and the maker is not bound by a mandate. When claims check is real, waiting offers and spaces stay hidden and the publisher directory stays empty. A directed offer between two fresh keyless parties still goes proposed, then awaiting on accept, then active on approve. The owner id, the party, and the signup IP hash stay on the rows. Scenarios: [scripts/d199/find-each-other.feature](../../scripts/d199/find-each-other.feature). No landing change. No deploy.
+
+## December 13 — phone platform tabs
+
+Below 640px the homepage platform tabs wrap onto extra rows, so X through Podcast stay inside the phone width and the page does not scroll sideways at 360, 390, or 414. At 768 and 1440 the row stays one line. No copy change. No deploy.
 
 ## December 13 — marketplace browse
 

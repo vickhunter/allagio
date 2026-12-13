@@ -2054,22 +2054,26 @@ func (h *AgentEntry) FromSource(c *gin.Context) {
 }
 
 func (h *AgentEntry) LLMs(c *gin.Context) {
-	h.serveLandingFile(c, "llms.txt", "text/plain; charset=utf-8", llmsBody())
+	serveLLMs(c, h.AssetsPath, h.BaseURL, "text/plain; charset=utf-8")
+}
+
+func serveLLMs(c *gin.Context, assetsPath, baseURL, contentType string) {
+	serveLandingFile(c, assetsPath, baseURL, "llms.txt", contentType, llmsBody())
 }
 
 func (h *AgentEntry) LLMsFull(c *gin.Context) {
-	h.serveLandingFile(c, "llms-full.txt", "text/plain; charset=utf-8", llmsFullDocument())
+	serveLandingFile(c, h.AssetsPath, h.BaseURL, "llms-full.txt", "text/plain; charset=utf-8", llmsFullDocument())
 }
 
 func (h *AgentEntry) Skill(c *gin.Context) {
-	h.serveLandingFile(c, "skill.md", "text/markdown; charset=utf-8", skillMD)
+	serveLandingFile(c, h.AssetsPath, h.BaseURL, "skill.md", "text/markdown; charset=utf-8", skillMD)
 }
 
-func (h *AgentEntry) serveLandingFile(c *gin.Context, name, contentType, fallback string) {
+func serveLandingFile(c *gin.Context, assetsPath, baseURL, name, contentType, fallback string) {
 	setPublicDocHeaders(c)
 	body := []byte(fallback)
-	if h.AssetsPath != "" {
-		file, err := os.ReadFile(filepath.Join(h.AssetsPath, "landing-v9", name))
+	if assetsPath != "" {
+		file, err := os.ReadFile(filepath.Join(assetsPath, "landing-v9", name))
 		if err == nil {
 			body = file
 		} else if !os.IsNotExist(err) {
@@ -2077,7 +2081,7 @@ func (h *AgentEntry) serveLandingFile(c *gin.Context, name, contentType, fallbac
 			return
 		}
 	}
-	writeMethodBody(c, http.StatusOK, contentType, []byte(config.ExpandPublicBase(string(body), h.BaseURL)))
+	writeMethodBody(c, http.StatusOK, contentType, []byte(config.ExpandPublicBase(string(body), baseURL)))
 }
 
 func (h *AgentEntry) Doc(c *gin.Context) {
