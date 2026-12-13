@@ -27,11 +27,29 @@ function feeModule() {
   }
 }
 
+function marketplaceOfferPages() {
+  const send = (req: { url?: string }, _res: unknown, next: () => void) => {
+    const raw = req.url ?? ''
+    const path = raw.split('?')[0]
+    if (/^\/landing-v9\/marketplace\/[^/]+\/?$/.test(path)) {
+      const q = raw.includes('?') ? raw.slice(raw.indexOf('?')) : ''
+      req.url = '/landing-v9/marketplace/index.html' + q
+    }
+    next()
+  }
+  return {
+    name: 'marketplace-offer-pages',
+    configureServer(server: { middlewares: { use: (fn: typeof send) => void } }) {
+      server.middlewares.use(send)
+    },
+  }
+}
+
 // v9: home (C editorial) + two deep-dives served at /makers/ and /publishers/.
 // Assets are rooted at /landing-v9/ so they do not collide with /assets/*.
 export default defineConfig({
   base: '/landing-v9/',
-  plugins: [react(), tailwindcss(), feeModule()],
+  plugins: [react(), tailwindcss(), feeModule(), marketplaceOfferPages()],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: {
     target: 'es2022',

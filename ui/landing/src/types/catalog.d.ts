@@ -12,6 +12,17 @@ declare module '@/marketplace/trust.mjs' {
     commission_source_text: string
     apply_url: string | null
     website_url: string | null
+    category: string
+    maker: string
+    terms: string
+    commission_value: number
+    commission_type: string
+    commission_currency: string
+    cookie_duration_days: number
+    refund_window_days: number
+    quote: string
+    quote_href: string | null
+    quote_text: string
   }
   export const TRUSTS: readonly ListingTrust[]
   export const pageTitle: string
@@ -54,7 +65,40 @@ declare module '@/marketplace/trust.mjs' {
   export function offersUrl(search: string, cursor?: string | null): string
   export function formatChecked(value: string): string
   export function makerVerifyReturn(offerId: string): string
+  export function emptyFilterCopy(filters: { q?: string; category?: string; trust?: string | null }): string
+  export function commissionLine(offer: { commission_value?: number; commission_type?: string; commission_currency?: string }): string
+  export function dayWindow(days: number): string
+  export function agentTakeCall(id: string): string
+  export function offerIdFromPath(path: string): string
+  export function offerHref(id: string): string
+  export function offersHomeHref(): string
+  export const searchLabel: string
+  export const categoryLabel: string
+  export const allCategoriesLabel: string
+  export const searchButton: string
+  export const clearFiltersLabel: string
+  export const clearFiltersHint: string
+  export const noSearchMatch: string
+  export const noCategoryMatch: string
+  export const noVerified: string
+  export const noJoined: string
+  export const noFilterMatch: string
+  export const offerMissing: string
+  export const backToOffers: string
+  export const makerHeading: string
+  export const termsHeading: string
+  export const commissionLabel: string
+  export const cookieLabel: string
+  export const refundLabel: string
+  export const quoteHeading: string
+  export const howAgentHeading: string
+  export const howAgentNote: string
   export function renderedCopy(offers: CatalogOffer[]): string
+}
+
+declare module '@/marketplace/categories.mjs' {
+  export const categories: { slug: string; label: string }[]
+  export function categoryLabelOf(slug: string): string
 }
 
 declare module '@/marketplace/fixtures.mjs' {
@@ -82,4 +126,5 @@ declare module '@/marketplace/catalog.mjs' {
   export function continueOffers(fetchImpl: typeof fetch, search?: string, cursor?: string | null): Promise<OfferContinuation>
   export function appendOffers(current: CatalogOffer[], incoming: CatalogOffer[]): { offers: CatalogOffer[]; added: CatalogOffer[] }
   export function loadCatalog(fetchImpl?: typeof fetch, search?: string): Promise<CatalogOffer[]>
+  export function fetchOffer(fetchImpl: typeof fetch | undefined, id: string): Promise<CatalogOffer | null>
 }

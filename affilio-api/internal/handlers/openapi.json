@@ -7241,6 +7241,139 @@
         }
       }
     },
+    "/v1/offers/{id}": {
+      "get": {
+        "tags": [
+          "Marketplace & directory"
+        ],
+        "summary": "One listed offer",
+        "description": "No key needed. Returns one listed offer. A missing or unknown id is HTTP 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Offer id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The listed offer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offer": {
+                      "type": "object",
+                      "properties": {
+                        "offer_id": {
+                          "type": "string"
+                        },
+                        "product_name": {
+                          "type": "string"
+                        },
+                        "product_tagline": {
+                          "type": "string"
+                        },
+                        "maker_name": {
+                          "type": "string"
+                        },
+                        "website_url": {
+                          "type": "string"
+                        },
+                        "primary_category": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Taxonomy slug, or null when the row has none."
+                        },
+                        "keywords": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "commission_type": {
+                          "type": "string"
+                        },
+                        "commission_value": {
+                          "type": "number"
+                        },
+                        "commission_currency": {
+                          "type": "string"
+                        },
+                        "cookie_duration_days": {
+                          "type": "integer"
+                        },
+                        "refund_window_days": {
+                          "type": "integer"
+                        },
+                        "terms": {
+                          "type": "string"
+                        },
+                        "commission_text": {
+                          "type": "string"
+                        },
+                        "listing_trust": {
+                          "type": "string"
+                        },
+                        "source_url": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "offer": {
+                    "offer_id": "of_1",
+                    "product_name": "Acme Notes",
+                    "maker_name": "Acme",
+                    "product_tagline": "Notes that ship",
+                    "category": "productivity-notes",
+                    "commission_type": "percent",
+                    "commission_value": 20,
+                    "commission_text": "20% of the first payment.",
+                    "listing_trust": "unverified",
+                    "terms": "Paid when the invoice clears"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "That offer is not listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "That offer is not listed."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/orp/deals/{id}/certificate": {
       "get": {
         "tags": [
