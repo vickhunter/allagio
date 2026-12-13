@@ -48,13 +48,17 @@ func (h *ORPHost) notifyWaiting(c *gin.Context, effect database.ORPEffect) {
 	if party == "" {
 		return
 	}
-	_, dns := h.origin(c)
+	origin, dns := h.origin(c)
 	ownerID, ok := orp.OwnerFromParty(dns, party)
 	if !ok || ownerID == "" {
 		return
 	}
 	url, secret, err := h.Entry.DB.OwnerNotify(c.Request.Context(), ownerID)
 	if err == nil && url != "" && secret != "" {
+		delete(waiting, "prior_state")
+		if escalation, _ := waiting["escalation"].(string); escalation != "" {
+			waiting["owner_approval_url"] = orp.OwnerApproveURL(origin, escalation)
+		}
 		if payload, err := json.Marshal(map[string]any{
 			"type":    "deal.waiting",
 			"deal":    dealID,

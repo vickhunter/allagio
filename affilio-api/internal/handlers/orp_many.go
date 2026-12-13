@@ -60,7 +60,7 @@ func (h *ORPHost) offerFresh(c *gin.Context, dns string, msg orp.Message, hash, 
 	}
 	listed := mode == database.ModeAuto
 	if !listed {
-		origin := h.publicOrigin(dns)
+		origin, _ := h.origin(c)
 		body["waiting"] = waitingOn(msg.From, "list", []any{"step_ask", "claims_unchecked"}, origin, now)
 	}
 	doc := orp.ListedOffer(dns, msg.From, msg.ID, body, now)
@@ -79,6 +79,7 @@ func (h *ORPHost) offerFresh(c *gin.Context, dns string, msg orp.Message, hash, 
 		Offer: &database.ORPOffer{
 			ID: offerID, OwnerID: ownerID, Party: msg.From, Terms: termsRaw,
 			TermsHash: hashOfTerms, Limit: limit, CreatedAt: now.UTC(), Listed: listed,
+			Waiting: listingWaiting(body, orp.Version04),
 		},
 		Inbox: []database.ORPInboxItem{{OwnerID: ownerID, Message: docRaw}},
 	})
@@ -171,7 +172,7 @@ func (h *ORPHost) offerMany(c *gin.Context, dns string, msg orp.Message, hash, o
 		// That is the 0.3 list path: the offer waits, the offerer is not
 		// signed, and nothing is bound. Step negotiate signed nobody and
 		// left bound nil, which the NOT NULL column rejected.
-		h.holdMany(&deal, msg.From, "list", []any{"step_ask", "claims_unchecked"}, now)
+		h.holdMany(c, &deal, msg.From, "list", []any{"step_ask", "claims_unchecked"}, now)
 	}
 	h.insertMany(c, dns, msg, hash, deal, now)
 }
@@ -270,7 +271,7 @@ func (h *ORPHost) acceptFresh(c *gin.Context, dns string, msg orp.Message, hash,
 		h.signSeat(&deal, msg.From, now)
 		h.refreshMany(&deal, terms, now)
 	} else {
-		h.holdMany(&deal, msg.From, "accept", manyReasons(mode), now)
+		h.holdMany(c, &deal, msg.From, "accept", manyReasons(mode), now)
 	}
 	h.insertMany(c, dns, msg, hash, deal, now)
 }
@@ -311,7 +312,7 @@ func (h *ORPHost) acceptMany(c *gin.Context, dns string, msg orp.Message, hash, 
 		return
 	}
 	if mode == database.ModeAsk {
-		h.holdMany(&deal, msg.From, "accept", manyReasons(mode), now)
+		h.holdMany(c, &deal, msg.From, "accept", manyReasons(mode), now)
 	} else {
 		held, heldErr := h.askHeld(c, deal, msg.From)
 		if heldErr != nil {
@@ -467,7 +468,7 @@ func (h *ORPHost) ApprovePost(c *gin.Context) {
 		return
 	}
 	if !found {
-		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such deal for this sender."}, false)
+		h.approveListingAgent(c, dns, grant.OwnerID)
 		return
 	}
 	if len(deal.Parties) == 0 || string(deal.Parties) == "null" {
@@ -502,6 +503,10 @@ func (h *ORPHost) ApprovePost(c *gin.Context) {
 		writeOwnerApproval(c)
 		return
 	}
+	h.performManyApproval(c, dns, deal, party, waiting, "agent")
+}
+
+func (h *ORPHost) performManyApproval(c *gin.Context, dns string, deal database.ORPDeal, party string, waiting map[string]any, by string) {
 	state, obligations, err := pendingOutcome(deal)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
@@ -520,12 +525,15 @@ func (h *ORPHost) ApprovePost(c *gin.Context) {
 		return
 	}
 	step, _ := waiting["step"].(string)
-	h.noteApproval(&deal, party, step, "agent")
-	h.signSeat(&deal, party, now)
-	h.refreshMany(&deal, terms, now)
+	h.noteApproval(&deal, party, step, by)
+	deal.UpdatedAt = now.UTC()
+	if step == "accept" || step == "list" {
+		h.signSeat(&deal, party, now)
+		h.refreshMany(&deal, terms, now)
+	}
 	msg := orp.Message{ORP: orp.Version04, Type: "accept", ID: orp.NewMessageID(), From: party}
 	bodyHash := orp.ContentHash(map[string]any{"approve": c.Param("id")})
-	h.publishMany(c, dns, msg, bodyHash, deal, mustMany(deal), expectHash, expectAt)
+	h.publishManyUpdate(c, dns, msg, bodyHash, deal, mustMany(deal), expectHash, expectAt, c.Param("id"))
 }
 
 // Go redirects a tracked link and attributes the click by split.
@@ -773,11 +781,8 @@ func clearSignedWaiting(deal *database.ORPDeal) {
 	deal.Waiting = nil
 }
 
-func (h *ORPHost) holdMany(deal *database.ORPDeal, party, step string, reasons []any, now time.Time) {
-	origin := h.publicOrigin("")
-	if h.Entry != nil && h.Entry.BaseURL != "" {
-		origin, _ = orp.Origin(h.Entry.BaseURL, "https", "")
-	}
+func (h *ORPHost) holdMany(c *gin.Context, deal *database.ORPDeal, party, step string, reasons []any, now time.Time) {
+	origin, _ := h.origin(c)
 	waiting := waitingOn(party, step, reasons, origin, now)
 	raw, _ := json.Marshal(waiting)
 	deal.Waiting = raw
@@ -808,10 +813,21 @@ func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash s
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	writeORPBytes(c, saved.Status, saved.Reply)
+	h.writeSavedORP(c, saved)
 }
 
 func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, doc orp.Many, expectHash string, expectAt ...time.Time) {
+	at := deal.UpdatedAt
+	if len(expectAt) > 0 {
+		at = expectAt[0]
+	}
+	if expectHash == "" {
+		expectHash = deal.TermsHash
+	}
+	h.publishManyUpdate(c, dns, msg, hash, deal, doc, expectHash, at, "")
+}
+
+func (h *ORPHost) publishManyUpdate(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, doc orp.Many, expectHash string, at time.Time, escalation string) {
 	if msg.Type == "accept" || msg.Type == "seat" {
 		owners := make([]string, 0, len(doc.Seats))
 		for _, seat := range doc.Seats {
@@ -820,13 +836,6 @@ func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash 
 		if h.refuseSelfDeal(c, dns, msg, hash, owners...) {
 			return
 		}
-	}
-	at := deal.UpdatedAt
-	if len(expectAt) > 0 {
-		at = expectAt[0]
-	}
-	if expectHash == "" {
-		expectHash = deal.TermsHash
 	}
 	snap, err := h.manySnapshot(dns, msg.From, msg.ID, deal, h.now())
 	if err != nil {
@@ -839,10 +848,11 @@ func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash 
 		return
 	}
 	h.finishRaw(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
-		ManyUpdate:     &deal,
-		ManyExpectHash: expectHash,
-		ManyExpectAt:   at,
-		Inbox:          h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), h.now()),
+		ManyUpdate:       &deal,
+		ManyExpectHash:   expectHash,
+		ManyExpectAt:     at,
+		ExpectEscalation: escalation,
+		Inbox:            h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), h.now()),
 	})
 }
 

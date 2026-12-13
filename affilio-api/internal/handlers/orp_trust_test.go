@@ -317,7 +317,7 @@ func TestORPDisputeWithdrawOpenerOnly(t *testing.T) {
 	openDispute(t, r, makerToken, maker, dealID, "m_trust_wd_open")
 
 	strangerCode, _ := withdrawDispute(r, thirdToken, third, dealID, "m_trust_wd_stranger")
-	if strangerCode != http.StatusNotFound {
+	if strangerCode != http.StatusForbidden {
 		t.Fatalf("non-party withdraw %d", strangerCode)
 	}
 	spoofCode, spoofBody := withdrawDispute(r, thirdToken, publisher, dealID, "m_trust_wd_spoof")

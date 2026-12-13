@@ -50,3 +50,15 @@ func TestApprovalAccessLogRedactsEscalationID(t *testing.T) {
 		t.Fatalf("other path %q %v", got, ok)
 	}
 }
+
+func TestOwnerApprovalAccessLogRedactsEscalationID(t *testing.T) {
+	for _, suffix := range []string{"", "/approve", "/deny"} {
+		req := httptest.NewRequest(http.MethodGet, "/owner/approve/esc_example"+suffix+"?ref=example", nil)
+		req.Header.Set("Authorization", "Bearer example-bearer")
+		line := AccessLogFormatter(gin.LogFormatterParams{Request: req, Method: req.Method})
+		if !strings.Contains(line, "/owner/approve/[redacted]") ||
+			strings.Contains(line, "esc_example") || strings.Contains(line, "ref=example") || strings.Contains(line, "example-bearer") {
+			t.Errorf("log: %s", line)
+		}
+	}
+}

@@ -64,10 +64,19 @@ func (h *ORPHost) space(c *gin.Context, dns string, msg orp.Message, hash, owner
 		body["waiting"] = waitingOn(msg.From, "list", []any{"step_ask"}, origin, now)
 	}
 	doc := orp.SpaceReply(dns, msg.From, msg.ID, body, now)
-	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{
-		Space:     &database.ORPSpace{ID: spaceID, OwnerID: ownerID, Party: msg.From, Space: spaceRaw, Listed: listed},
+	effect := database.ORPEffect{
+		Space:     &database.ORPSpace{ID: spaceID, OwnerID: ownerID, Party: msg.From, Space: spaceRaw, Listed: listed, Waiting: listingWaiting(body, msg.ORP)},
 		UpdatedAt: now.UTC(),
-	})
+	}
+	if !listed {
+		raw, err := json.Marshal(doc)
+		if err != nil {
+			h.failOpen(c, dns, msg, internalProblem())
+			return
+		}
+		effect.Inbox = []database.ORPInboxItem{{OwnerID: ownerID, Message: raw}}
+	}
+	h.finish(c, msg, hash, http.StatusOK, doc, effect)
 }
 
 func (h *ORPHost) withdrawSpace(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {

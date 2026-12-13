@@ -1,3 +1,28 @@
+## D-203 — owner approval handoff and dispute exit
+
+ORP waiting responses and inbox messages include `ext["dev.allagio.owner-approval"].owner_approval_url`, an absolute URL built with the same public-origin policy as other ORP links. This uses the protocol's envelope extension point because its core waiting object is closed. The owner deals API exposes `owner_approval_url` for the waiting owner and on relevant events. The old `/orp/approve/<id>` links still work, including standing offer and space listings. The waiting party's agent can approve a listing there unless its owner opted into human approval for asks. ORP payout settlement uses the payout routes and does not produce a waiting escalation in this version.
+
+**D-205 data contract.** `GET /owner/approve/<id>` requires `Accept: application/json` and the waiting owner's session cookie. It returns:
+
+```json
+{
+  "escalation": {"id":"esc_example","state":"waiting","step":"accept","created_at":"2026-01-01T00:00:00Z","reasons":["step_ask"]},
+  "action": {"kind":"accept","label":"Accept deal","scope":null,"obligation":null},
+  "deal": {"id":"deal_example","state":"awaiting","terms_hash":"example"},
+  "parties": [{"id":"orp:example.test/p_example","role":"acceptor","name":"Example publisher","waiting":true,"terms":null}],
+  "terms": {"title":"Example offer"},
+  "csrf": "<session CSRF>",
+  "approve_url": "/owner/approve/esc_example/approve",
+  "deny_url": "/owner/approve/esc_example/deny"
+}
+```
+
+The terms field contains the stored terms (including test-mode money fields when present); parties use display names or role labels, not account email. Listings instead return `deal: null` and `listing: {id, kind, state}` with kind `offer` or `space`. Browser GETs without JSON Accept get 404 until D-205 supplies the page. The JSON routes are reserved ahead of the hosted/static fallback and their IDs are redacted from request logs.
+
+POST to the returned approve or deny path using the same cookie, `Content-Type: application/json`, a matching `Origin` and `X-CSRF-Token` (no JSON fields required). Success returns the updated ORP deal or listing message. Approve uses the same owner transition and approval evidence as the legacy flow. Denying an acceptance declines the deal; denying a held revoke or share restores the pre-hold state (active by default for older holds), without applying the requested action. Denied listings are unlisted and excluded from discovery. Decisions clear the escalation and commit the state plus inbox event together. Signed-out JSON requests return 401 with `reason: "sign_in"` and `sign_in: "/auth/login"`; wrong owners get 403, and unknown/resolved or expired IDs get a reason with 404 or 409.
+
+**Disputes.** The opener can send `type: "dispute", body: {action: "withdraw", dispute: "<id>"}` to restore the previous state (active, the only state from which a dispute can open). An unresolved dispute automatically returns to active on the next participant deal/inbox read or deal action after `disputeTimeout` (14 days from opening). Timeout records a host event, without awarding a remedy or finding either party at fault. Deal revoke and payout settlement remain blocked while disputed, and proceed through their normal rules once the dispute closes.
+
 ## D-200 — unconditional ORP self-deal protection
 
 The self-deal guard runs with production defaults. D-199 pending discovery stays independently opt-in. Shared owner or authenticated token lineage is a hard match: offer, accept, and activation return HTTP 409 `dev.allagio.self-deal`, and the payout store refuses mint, hold advancement, send, and manual or chain confirmation. A keyless join starts a new lineage; a new party minted with a live bearer inherits its lineage. For legacy rows with NULL lineage, the owner ID is the lineage, and any stored address or agent hashes are still compared.
