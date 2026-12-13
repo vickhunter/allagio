@@ -28,6 +28,7 @@ import (
 // live affiliate path. CLAIMS_CHECK is only reported.
 type ORPHost struct {
 	Entry          *AgentEntry
+	Hosted         *HostedHandler
 	SuggestLimiter *IPRateLimiter
 	MessageLimiter *IPRateLimiter
 	// ValidateLimiter caps POST /orp/validate per address. Nil skips the cap.

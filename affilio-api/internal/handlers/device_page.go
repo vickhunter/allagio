@@ -56,6 +56,10 @@ func splitDeviceProject(raw string) (scope, id string, ok bool) {
 func (h *HostedHandler) DevicePage(c *gin.Context) {
 	owner, err := h.currentOwner(c)
 	if err != nil {
+		if h.noOwnerLogin() {
+			writeSignInNotSetUp(c)
+			return
+		}
 		c.Redirect(http.StatusFound, "/auth/login?return_to="+url.QueryEscape(deviceReturnPath(c.Query("user_code"))))
 		return
 	}
