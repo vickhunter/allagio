@@ -173,6 +173,15 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	r.NoRoute(func(c *gin.Context) { h.unmatched(c, r) })
 }
 
+// MountLocalEntry exposes the signed-out entry points without the hosted workspace.
+func (h *HostedHandler) MountLocalEntry(r *gin.Engine) {
+	public := r.Group("", h.headers)
+	for _, path := range []string{"/auth/login", "/owner", "/owner/", "/owner/connect-site", "/device"} {
+		public.GET(path, writeSignInNotSetUp)
+	}
+	h.mountDownloads(public)
+}
+
 func (h *HostedHandler) unmatched(c *gin.Context, r *gin.Engine) {
 	requestPath := c.Request.URL.Path
 	if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {

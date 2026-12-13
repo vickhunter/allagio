@@ -55,3 +55,29 @@ func TestSignInProviderDiscoveryKeepsStartingResponse(t *testing.T) {
 		t.Fatalf("%d %v %s", got.Code, got.Header(), got.Body)
 	}
 }
+
+func TestBareServerEntryRoutes(t *testing.T) {
+	h := &HostedHandler{}
+	r := gin.New()
+	h.MountLocalEntry(r)
+	(&ORPHost{Hosted: h}).Mount(r)
+	for _, path := range []string{"/auth/login", "/owner/", "/device", "/owner/connect-site", "/claim/example", "/downloads/offer-rails.zip", "/downloads/allagio-0.1.0.tgz", "/downloads/affilio.zip"} {
+		for _, accept := range []string{"text/html", "application/json"} {
+			t.Run(path+"/"+accept, func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodGet, path, nil)
+				req.Header.Set("Accept", accept)
+				got := httptest.NewRecorder()
+				r.ServeHTTP(got, req)
+				status, media, body := http.StatusOK, "text/html", "Sign-in isn't set up on this copy"
+				if strings.HasPrefix(path, "/downloads/") {
+					status, body = http.StatusNotFound, "DOWNLOADS_PATH"
+				} else if accept == "application/json" {
+					status, media, body = http.StatusServiceUnavailable, "application/json", "sign-in is starting"
+				}
+				if got.Code != status || !strings.HasPrefix(got.Header().Get("Content-Type"), media) || !strings.Contains(got.Body.String(), body) {
+					t.Fatalf("%d %v %s", got.Code, got.Header(), got.Body)
+				}
+			})
+		}
+	}
+}

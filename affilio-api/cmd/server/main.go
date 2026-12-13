@@ -301,6 +301,11 @@ func main() {
 	} else if resource, ok := loopbackMCPResource(cfg); ok {
 		oauthResources = append(oauthResources, resource)
 	}
+	claimHosted := hosted
+	if claimHosted == nil {
+		claimHosted = &handlers.HostedHandler{DownloadsPath: cfg.DownloadsPath}
+		claimHosted.MountLocalEntry(r)
+	}
 	launchMetrics := &handlers.LaunchMetrics{DB: db, AdminKey: cfg.AdminAPIKey}
 	if hosted != nil {
 		launchMetrics.Owner = hosted.RequireOwnerSession
@@ -412,7 +417,7 @@ func main() {
 	hostSigner := &orp.Signer{Kid: "host", Key: ed25519.NewKeyFromSeed(hostSeed[:])}
 	(&handlers.ORPHost{
 		Entry:           agentEntry,
-		Hosted:          hosted,
+		Hosted:          claimHosted,
 		SuggestLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
 		MessageLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
 		ValidateLimiter: handlers.NewIPRateLimiter(30, time.Minute),

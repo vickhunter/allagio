@@ -175,6 +175,10 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 			public.GET("/assets/"+file, func(c *gin.Context) { c.File(filepath.Join(h.AssetsPath, file)) })
 		}
 	}
+	h.mountDownloads(public)
+}
+
+func (h *HostedHandler) mountDownloads(public *gin.RouterGroup) {
 	for _, name := range []string{installerArchive, legacyOfferRailsArchive, legacyInstallerArchive} {
 		public.GET("/downloads/"+name, h.serveInstaller)
 	}

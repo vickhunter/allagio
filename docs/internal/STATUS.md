@@ -18,7 +18,8 @@
   equality. The landing page and ORP schema identifiers are unchanged.
 - Browsers without an OIDC provider get a local sign-in help page; API clients
   still get JSON. Downloads serve existing artifacts from `DOWNLOADS_PATH`
-  or respond with a 404 explaining how to build them.
+  or respond with a 404 explaining how to build them. These entry points also
+  work with `PUBLIC_BASE_URL` unset, without mounting the hosted workspace.
 
 ## D-203 — owner approval handoff and dispute exit
 
