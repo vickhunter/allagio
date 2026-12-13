@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/preview"
 	"affilio-api/internal/services"
 
@@ -144,13 +145,13 @@ func (h *SitesHandler) Register(c *gin.Context) {
 		clientIP = "unknown"
 	}
 	if h.RegisterLimiter != nil && !h.RegisterLimiter.Allow(clientIP) {
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
+		middleware.SignupFailure(c, http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
 		return
 	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16384)
 	var req siteRegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -159,11 +160,11 @@ func (h *SitesHandler) Register(c *gin.Context) {
 	if siteURL := strings.TrimSpace(req.SiteURL); siteURL != "" {
 		derived, ok := domainFromSiteURL(siteURL)
 		if !ok {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "valid domain is required"})
+			writeSiteDomainRequired(c)
 			return
 		}
 		if strings.TrimSpace(req.Domain) != "" && normalizeDomain(req.Domain) != derived {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "valid domain is required"})
+			writeSiteDomainRequired(c)
 			return
 		}
 		req.Domain = derived
@@ -172,11 +173,11 @@ func (h *SitesHandler) Register(c *gin.Context) {
 		req.Domain = normalizeDomain(req.Domain)
 	}
 	if req.Domain == "" || !validDomain(req.Domain) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "valid domain is required"})
+		writeSiteDomainRequired(c)
 		return
 	}
 	if len(storedName) > 255 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "name too long"})
+		middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "name too long"})
 		return
 	}
 	if h.holdRegister(c, req) {
@@ -187,7 +188,7 @@ func (h *SitesHandler) Register(c *gin.Context) {
 	if apiKey != "" {
 		decoded, decodeErr := hex.DecodeString(apiKey)
 		if decodeErr != nil || len(decoded) != 32 || apiKey != strings.ToLower(apiKey) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "installation_key must be 32 random bytes encoded as lowercase hex"})
+			middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "installation_key must be 32 random bytes encoded as lowercase hex"})
 			return
 		}
 	} else {
@@ -207,7 +208,7 @@ func (h *SitesHandler) Register(c *gin.Context) {
 		siteID, err = h.DB.CreateSite(c.Request.Context(), keyHash, keyPrefix, req.Domain, storedName)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		c.JSON(http.StatusConflict, gin.H{"error": "installation is already connected to a different domain"})
+		middleware.SignupFailure(c, http.StatusConflict, gin.H{"error": "installation is already connected to a different domain"})
 		return
 	}
 	if err != nil {
@@ -317,6 +318,15 @@ func (h *SitesHandler) Delete(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "deleted", "site_id": siteID})
+}
+
+func writeSiteDomainRequired(c *gin.Context) {
+	body := gin.H{
+		"error": "valid domain is required",
+		"hint":  "For a real site, pass a public domain such as example.com, or an HTTP(S) site_url that matches it. To try Allagio in test mode without a site, POST /orp/join with {} instead.",
+	}
+	middleware.AddSignupGuidance(c, body, middleware.PublicDomainRequired)
+	c.JSON(http.StatusBadRequest, body)
 }
 
 func domainFromSiteURL(raw string) (string, bool) {

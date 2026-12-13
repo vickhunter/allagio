@@ -615,7 +615,7 @@ func (h *AgentEntry) GetSetup(c *gin.Context) {
 		ownerID = actor.Owner.ID
 	}
 	if ownerID == "" {
-		c.JSON(http.StatusNotFound, gin.H{"error": "owner not found"})
+		middleware.SignupFailure(c, http.StatusNotFound, gin.H{"error": "owner not found"})
 		return
 	}
 	role := c.Query("role")
@@ -681,7 +681,7 @@ type setupPrice struct {
 
 func (h *AgentEntry) PutSetup(c *gin.Context) {
 	if credentialPresented(c) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "setup is saved from a signed-in dashboard session"})
+		middleware.SignupFailure(c, http.StatusForbidden, gin.H{"error": "setup is saved from a signed-in dashboard session"})
 		return
 	}
 	owner, ok := h.sessionOwner(c)
@@ -2097,7 +2097,13 @@ func (h *AgentEntry) Doc(c *gin.Context) {
 
 func (h *AgentEntry) sessionOwner(c *gin.Context) (*database.Owner, bool) {
 	if h.Owner == nil {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "sign in required"})
+		body := gin.H{"error": "sign in required"}
+		if c.FullPath() == "/v1/setup/settings" {
+			middleware.SignupFailure(c, http.StatusUnauthorized, body)
+			c.Abort()
+		} else {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, body)
+		}
 		return nil, false
 	}
 	h.Owner(c)

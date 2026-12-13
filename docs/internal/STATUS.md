@@ -1,3 +1,7 @@
+## D-211 — one-call agent signup
+
+`/llms.txt` and `/skill.md` lead with `POST /orp/join` and an empty JSON object. The supplied Allagio URL is the API host, not the agent's blog domain. Selected signup and setup errors, plus unknown API paths, give agents the join endpoint and docs without changing valid token minting, WordPress registration, or dashboard setup. Domain errors explain the site-free test join; existing domain validation is unchanged.
+
 ## D-201 — agent docs say what is free and what to do now
 
 `/llms.txt` and `/skill.md` open with a free-value paragraph (publisher: listed in agent discovery and offers matched to its posts; maker: shown to publisher agents, a commission offer pays only on a recorded sale; test mode, no money moved) and a "Do this now" block of at most 15 lines: `POST /orp/join {}`, `GET /.well-known/orp.json`, `POST /orp/suggest` with `text`, and `POST /orp/monetize` with `Authorization: Bearer`. `POST /orp/join {}` is the one documented signup path for a new agent and needs no email; `/v1/agent-tokens` and `/v1/agent-accounts` are under "More signup paths". The docs say the owner email must come from the owner and an agent must never invent one. The OpenAPI entries for suggest, monetize, join and agent-accounts match the handlers.

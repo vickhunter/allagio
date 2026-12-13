@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/orp"
 	"affilio-api/internal/services"
 
@@ -41,12 +42,13 @@ func (h *AgentEntry) CreateAgentToken(c *gin.Context) {
 	}
 	ip := h.joinClientIP(c)
 	if h.TokenLimiter != nil && !h.TokenLimiter.Allow(ip) {
-		WriteMinuteLimit(c, TokenMintMinuteLimit)
+		c.Header("Retry-After", "60")
+		middleware.SignupFailure(c, http.StatusTooManyRequests, gin.H{"error": TokenMintMinuteLimit})
 		return
 	}
 	body, err := readJSONBody(c, 1024)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		return
 	}
 	name, ok := joinTokenName(c, body)
@@ -63,7 +65,7 @@ func (h *AgentEntry) CreateAgentToken(c *gin.Context) {
 		raw, issued, status, errText = h.mintJoinToken(c, name, nil)
 	}
 	if status != 0 {
-		c.JSON(status, gin.H{"error": errText})
+		middleware.SignupFailure(c, status, gin.H{"error": errText})
 		return
 	}
 	scheme := "http"
@@ -121,12 +123,12 @@ func (h *AgentEntry) ListAgentTokens(c *gin.Context) {
 func (h *AgentEntry) RevokeAgentToken(c *gin.Context) {
 	raw, ok := presentedBearer(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
+		middleware.SignupFailure(c, http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
 		return
 	}
 	id, err := h.DB.RevokeAgentJoinToken(c.Request.Context(), services.HashAPIKey(raw))
 	if errors.Is(err, pgx.ErrNoRows) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
+		middleware.SignupFailure(c, http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
 		return
 	}
 	if err != nil {
@@ -143,12 +145,12 @@ func (h *AgentEntry) RevokeAgentTokenByID(c *gin.Context) {
 		return
 	}
 	if !uuidPattern.MatchString(c.Param("id")) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "token not found"})
+		middleware.SignupFailure(c, http.StatusNotFound, gin.H{"error": "token not found"})
 		return
 	}
 	revoked, err := h.DB.RevokeAgentJoinTokenID(c.Request.Context(), grant.OwnerID, c.Param("id"))
 	if errors.Is(err, pgx.ErrNoRows) || !revoked {
-		c.JSON(http.StatusNotFound, gin.H{"error": "token not found"})
+		middleware.SignupFailure(c, http.StatusNotFound, gin.H{"error": "token not found"})
 		return
 	}
 	if err != nil {
@@ -263,12 +265,12 @@ func (h *AgentEntry) JoinGrant(c *gin.Context) (*database.AgentGrant, error) {
 func (h *AgentEntry) liveJoinGrant(c *gin.Context) (*database.AgentGrant, bool) {
 	raw, ok := presentedBearer(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
+		middleware.SignupFailure(c, http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
 		return nil, false
 	}
 	grant, err := h.DB.AgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired bearer token"})
+		middleware.SignupFailure(c, http.StatusUnauthorized, gin.H{"error": "invalid or expired bearer token"})
 		return nil, false
 	}
 	return grant, true
@@ -296,16 +298,16 @@ func joinTokenName(c *gin.Context, body []byte) (string, bool) {
 	}
 	var raw map[string]json.RawMessage
 	if decodeStrict(trimmed, &raw) != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		return "", false
 	}
 	if _, present := raw["role"]; present {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "role is not chosen here"})
+		middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "role is not chosen here"})
 		return "", false
 	}
 	for key := range raw {
 		if key != "name" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+			middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "invalid payload"})
 			return "", false
 		}
 	}
@@ -313,7 +315,7 @@ func joinTokenName(c *gin.Context, body []byte) (string, bool) {
 		Name string `json:"name"`
 	}
 	if decodeStrict(trimmed, &req) != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		return "", false
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -321,7 +323,7 @@ func joinTokenName(c *gin.Context, body []byte) (string, bool) {
 		return generatedAgentHandle(c)
 	}
 	if utf8.RuneCountInString(req.Name) > 80 || strings.ContainsAny(req.Name, "\r\n") {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		middleware.SignupFailure(c, http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		return "", false
 	}
 	return req.Name, true
@@ -431,7 +433,7 @@ func (h *AgentEntry) rejectSpoofedLoopbackMint(c *gin.Context) bool {
 	if c == nil || c.Request == nil || !spoofedLoopbackMint(h.ListenHost, c.Request.Host, c.Request.RemoteAddr) {
 		return false
 	}
-	c.JSON(http.StatusForbidden, gin.H{"error": "loopback host is not accepted from this client"})
+	middleware.SignupFailure(c, http.StatusForbidden, gin.H{"error": "loopback host is not accepted from this client"})
 	return true
 }
 

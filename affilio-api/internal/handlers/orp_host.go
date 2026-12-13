@@ -12,6 +12,7 @@ import (
 
 	"affilio-api/internal/chainpay"
 	"affilio-api/internal/database"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/orp"
 	"affilio-api/internal/services"
 
@@ -660,6 +661,15 @@ func (h *ORPHost) writeJoinProblem(c *gin.Context, status int, failures []orp.Jo
 	}
 	doc := orp.JoinProblemDocument(failures)
 	doc["status"] = status
+findDomainField:
+	for _, failure := range failures {
+		switch failure.Field {
+		case "/domain", "/site_url", "/website":
+			middleware.AddSignupGuidance(c, doc, middleware.PublicDomainRequired)
+			doc["hint"] = "POST /orp/join with {} to try Allagio in test mode; do not send a domain or site_url. For WordPress registration, pass your public domain such as example.com to POST /v1/sites/register."
+			break findDomainField
+		}
+	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
 		raw = []byte(`{"type":"https://allagio.dev/problems/join","title":"The join request is not valid.","status":500}`)

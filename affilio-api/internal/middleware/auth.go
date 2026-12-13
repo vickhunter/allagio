@@ -48,7 +48,7 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 			agentSiteID, agentErr := db.AgentSite(c.Request.Context(), keyHash)
 			if agentErr == nil {
 				if !agentRouteAllowed(c) {
-					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "agent key is not authorized for this action"})
+					abortAuthFailure(c, http.StatusForbidden, gin.H{"error": "agent key is not authorized for this action"})
 					return
 				}
 				c.Set("site_id", agentSiteID)
@@ -59,7 +59,7 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 			projectSiteID, projectErr := db.ProjectSiteKey(c.Request.Context(), keyHash)
 			if projectErr == nil {
 				if !projectRouteAllowed(c) {
-					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "project key is not authorized for this action"})
+					abortAuthFailure(c, http.StatusForbidden, gin.H{"error": "project key is not authorized for this action"})
 					return
 				}
 				c.Set("api_key_hash", keyHash)
@@ -71,7 +71,7 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 			account, accountErr := db.ActiveAccountKey(c.Request.Context(), keyHash)
 			if accountErr == nil {
 				if account.SiteID == "" {
-					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "this account has no publisher site"})
+					abortAuthFailure(c, http.StatusForbidden, gin.H{"error": "this account has no publisher site"})
 					return
 				}
 				c.Set("api_key_hash", keyHash)
@@ -93,7 +93,7 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 					Details:   map[string]interface{}{"reason": "invalid api key", "key_prefix": safePrefix(apiKey)},
 				})
 			}
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid api key"})
+			abortAuthFailure(c, http.StatusUnauthorized, gin.H{"error": "invalid api key"})
 			return
 		}
 		c.Set("api_key_hash", keyHash)
