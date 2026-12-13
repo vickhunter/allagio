@@ -60,7 +60,7 @@ async function assertHydratedHome(page) {
     for (const name of ['Makers', 'Publishers', 'Use cases', 'ORP deep dive']) {
         await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Set up your agent', exact: true })).toHaveAttribute('href', '/landing-v9/agents/');
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Set up your agent', exact: true })).toHaveAttribute('href', '/agents');
     await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await expect(page.locator('#hero')).toBeVisible();
     await expect(page.locator('#vision')).toBeVisible();
