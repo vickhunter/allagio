@@ -102,7 +102,7 @@ func landingEventAllowed(name string) bool {
 }
 
 func (h *HostedHandler) eventClientIP(c *gin.Context) string {
-	if ip := trustedClientIP(c, h.TrustedPlatform, h.Render, false, ""); ip != "" {
+	if ip := trustedClientIP(c, h.TrustedPlatform, h.Render, h.Railway, h.TrustedProxies); ip != "" {
 		return ip
 	}
 	return socketClientIP(c)

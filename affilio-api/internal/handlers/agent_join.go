@@ -404,7 +404,7 @@ func (h *AgentEntry) clientAddressHash(ip string) string {
 }
 
 func (h *AgentEntry) joinClientIP(c *gin.Context) string {
-	if ip, ok := loadModeAddress(c, h.LoadMode); ok {
+	if ip, ok := loadModeAddress(c, h.LoadMode && !h.Railway); ok {
 		return ip
 	}
 	if ip := h.trustedClientIP(c); ip != "" {

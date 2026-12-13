@@ -12,14 +12,14 @@ func (h *AgentEntry) trustedClientIP(c *gin.Context) string {
 }
 
 func trustedClientIP(c *gin.Context, trustedPlatform string, render, railway bool, trustedProxies string) string {
+	if railway && !railwayProxyAllowed(c.RemoteIP(), trustedProxies) {
+		return c.RemoteIP()
+	}
 	if header := strings.TrimSpace(trustedPlatform); header != "" {
 		if ip := rightmostForwardedIP(c.GetHeader(header)); ip != "" {
 			return ip
 		}
 	} else if railway {
-		if !railwayProxyAllowed(c.RemoteIP(), trustedProxies) {
-			return ""
-		}
 		// Railway's public HTTP edge overwrites both headers. Its documented
 		// client address is X-Real-IP; fall back to the rightmost XFF hop
 		// only if X-Real-IP is absent. Private/TCP paths don't get this cleanup.
@@ -40,22 +40,25 @@ func trustedClientIP(c *gin.Context, trustedPlatform string, render, railway boo
 
 func railwayProxyAllowed(remote, trustedProxies string) bool {
 	peer := net.ParseIP(remote)
-	hasProxies := false
+	if peer == nil {
+		return false
+	}
 	for _, item := range strings.Split(trustedProxies, ",") {
 		proxy := strings.TrimSpace(item)
 		if proxy == "" {
 			continue
 		}
-		hasProxies = true
-		if peer != nil && peer.Equal(net.ParseIP(proxy)) {
+		if peer.Equal(net.ParseIP(proxy)) {
 			return true
 		}
 		if _, network, err := net.ParseCIDR(proxy); err == nil && network.Contains(peer) {
 			return true
 		}
 	}
-	// Railway doesn't publish stable CIDRs for its HTTP edge.
-	return !hasProxies
+	// Railway publishes neither exclusive edge CIDRs nor an authenticated
+	// edge signal. Don't infer trust from RFC 6598 or loopback. An unlisted
+	// edge may collapse clients into one bucket and cause review holds.
+	return false
 }
 
 func rightmostHeaderIP(c *gin.Context, name string) string {

@@ -244,7 +244,7 @@ func TestClientIP_SpoofedLeftmostXFFIgnored(t *testing.T) {
 		{"edge-replaces-client-headers", edgePeer, clientIP, "198.51.100.2, 203.0.113.2", clientIP, true},
 		{"xff-fallback", edgePeer, "", "198.51.100.1, " + clientIP, clientIP, true},
 		{"xff-fallback-other-spoof", edgePeer, "", "198.51.100.2, " + clientIP, clientIP, true},
-		{"untrusted-peer", "198.51.100.3:1234", clientIP, clientIP, "198.51.100.3", false},
+		{"untrusted-peer", "198.51.100.3:1234", clientIP, clientIP, "198.51.100.3", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			edge := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -358,7 +358,7 @@ func TestSelfDeal_RailwayProdDefaultsNeverPaid(t *testing.T) {
 	t.Setenv("RAILWAY_PROJECT_ID", "")
 	t.Setenv("RENDER", "")
 	t.Setenv("TRUSTED_PLATFORM", "")
-	t.Setenv("TRUSTED_PROXIES", "")
+	t.Setenv("TRUSTED_PROXIES", "127.0.0.1,::1")
 	cfg := selfDealProdDefaults(t)
 	if !cfg.Railway || cfg.Render || cfg.TrustedPlatform != "" {
 		t.Fatal("expected auto-detected Railway without a dedicated IP header")
