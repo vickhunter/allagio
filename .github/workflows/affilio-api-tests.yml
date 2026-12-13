@@ -12,6 +12,8 @@ on:
       - "affilio-wp/admin/build/package*.json"
       - "affilio-wp/e2e/workspace.mjs"
       - "Dockerfile.mvp"
+      - "ui/landing/src/agents/connect-lines.mjs"
+      - "scripts/d194/**"
       - ".github/workflows/affilio-api-tests.yml"
   pull_request:
     paths:
@@ -23,6 +25,8 @@ on:
       - "affilio-wp/admin/build/package*.json"
       - "affilio-wp/e2e/workspace.mjs"
       - "Dockerfile.mvp"
+      - "ui/landing/src/agents/connect-lines.mjs"
+      - "scripts/d194/**"
       - ".github/workflows/affilio-api-tests.yml"
 
 jobs:
@@ -66,12 +70,12 @@ jobs:
       - name: Create isolated migration database
         run: PGPASSWORD=password psql -h localhost -U affilio -d postgres -c 'CREATE DATABASE affilio_migration_test'
 
-      - name: Run CI tests
-        run: make ci-test
-
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Run CI tests
+        run: make ci-test
 
       - name: Build landing illustration
         working-directory: affilio-wp/admin/build
