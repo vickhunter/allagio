@@ -43,7 +43,7 @@ func TestSelfHostedDocumentOrigins(t *testing.T) {
 		"/sitemap.xml":          "bae4ad1e80cc3dacf9c21c75cee4efda0be56f086d5a9402443222e55f44b1b0",
 		"/orp/spec":             "3a5464d7ac68efba7a6ca0ab03299724325b72654be979337e14b3aa708902f1",
 		"/.well-known/orp.json": "267ce9bb01d5daf31d5972a428f5d8bf06ad25b11f57b03de5964d1ceca570ec",
-		"/openapi.json":         "f568a4645dea2c2dd92a1991423f6d6d0ad17ea75d9a524e2c0cd8e615e5d82c",
+		"/openapi.json":         "edd103ffa4b0870270f240ef6c4da7de80fb93a149afb04c26efbadd5529d1f8",
 	}
 	for _, path := range []string{"/llms.txt", "/llms-full.txt", "/skill.md", "/reference.md", "/reference/", "/sitemap.xml", "/orp/spec", "/.well-known/orp.json", "/.well-known/allagio.json", "/.well-known/dcp.json", "/.well-known/agent-card.json", "/.well-known/mcp/server-card.json", "/openapi.json"} {
 		off, got := body(local, path, false), body(local, path, true)

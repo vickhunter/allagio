@@ -4,13 +4,18 @@
   `POST /orp/join` or `POST /v1/agent-tokens` to attach the maker or publisher
   site to that same ORP party. Without a bearer, account creation still makes
   a new agent-only owner. Adding the same role twice returns `account_exists`
-  without rotating the original key.
+  without rotating the original key. A join bearer for a human-owned party
+  returns `409 human_owner`; create the account from the signed-in owner's dashboard.
 - Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
   A different maker gets a refusal naming the offering ORP party, not an email
   or private owner field.
 - The admin importer and `seed-catalog` set product category, tagline and keywords
   for mapped catalog rows from the public taxonomy. Re-import refreshes those
   fields. Offer trust and commission-quote rules are unchanged.
+- A placement naming an otherwise eligible offer can proceed when it meets
+  the relevance threshold, even if it ranks outside the top five. A
+  below-threshold refusal includes up to five alternatives from the same
+  search. Unnamed opportunity search still returns at most five.
 - On a server in test mode (`ALLAGIO_TEST_DISCOVERY=1`), register a publisher
   domain such as `127.0.0.1:18960` or `localhost:18960`, without a scheme.
   Read the token with `GET /v1/sites/{id}/verify` and serve it over loopback HTTP
@@ -18,6 +23,11 @@
   tag. Use the publisher's `X-API-Key` for the GET and
   `POST /v1/sites/{id}/verify`. The token must match; outside test mode the
   existing public HTTPS verification and private-address block still apply.
+- For a local placement waiting on approval, record the owner's review with
+  `POST /v1/offer-review/placements/{id}/approve` and the local operator's
+  `X-Admin-Key`, then commit and report the receipt using the publisher key.
+  A signed-in owner can instead use **Approve this exact placement** in
+  the owner dashboard.
 - No migration.
 
 ## D-204 — local agent walk

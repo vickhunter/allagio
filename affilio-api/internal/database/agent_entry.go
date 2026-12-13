@@ -319,6 +319,7 @@ type AgentAccount struct {
 }
 
 var ErrAgentAccountExists = errors.New("the join owner already has this role")
+var ErrAgentAccountHumanOwner = errors.New("the join owner is signed in by a person")
 
 func (d *DB) CreateAgentOnlyAccount(ctx context.Context, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string) (AgentAccount, error) {
 	return d.createAgentOnlyAccount(ctx, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", nil, "", ORPClientIdentity{})
@@ -360,11 +361,14 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 			return AgentAccount{}, err
 		}
 	} else {
-		var hasSite, hasMaker bool
-		err = tx.QueryRow(ctx, `SELECT site_id IS NOT NULL, maker_id IS NOT NULL
-FROM owners WHERE id=$1 AND agent_only AND NOT human_login FOR UPDATE`, joinOwner).Scan(&hasSite, &hasMaker)
+		var hasSite, hasMaker, humanOwner bool
+		err = tx.QueryRow(ctx, `SELECT site_id IS NOT NULL, maker_id IS NOT NULL, NOT agent_only OR human_login
+FROM owners WHERE id=$1 FOR UPDATE`, joinOwner).Scan(&hasSite, &hasMaker, &humanOwner)
 		if err != nil {
 			return AgentAccount{}, err
+		}
+		if humanOwner {
+			return AgentAccount{}, ErrAgentAccountHumanOwner
 		}
 		if (role == "publisher" && hasSite) || (role == "maker" && hasMaker) {
 			return AgentAccount{}, ErrAgentAccountExists

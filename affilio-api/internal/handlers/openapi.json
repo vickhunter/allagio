@@ -819,7 +819,7 @@
             "description": "role, name, and email are required. A publisher also needs a domain. categories must be lowercase topics."
           },
           "409": {
-            "description": "account_exists: the ORP party already has an account for that role"
+            "description": "account_exists: the ORP party already has an account for that role. human_owner: create the account from the signed-in owner's dashboard."
           },
           "429": {
             "description": "Rate limit exceeded. Eight signups a minute from one address, shared with POST /v1/agent-tokens."
@@ -2749,12 +2749,13 @@
           "Placements"
         ],
         "summary": "Prepare a placement (waits on the publish-step mode)",
+        "description": "A named offer that is eligible and meets the relevance threshold can be prepared even if it is outside the five ranked opportunities.",
         "responses": {
           "200": {
             "description": "Prepared placement"
           },
           "409": {
-            "description": "Conflict. For offer_ineligible, the response includes reason, message, the requested offer's score and threshold, missing_terms classification codes, and unmatched_offer_terms when topical overlap is too low."
+            "description": "Conflict. For offer_ineligible, the response includes reason, message, the requested offer's score and threshold, and missing_terms classification codes. If topical overlap is too low, it also includes unmatched_offer_terms when available and suggested, an array of up to five ranked alternatives (offer_id, product_name, score)."
           }
         },
         "requestBody": {

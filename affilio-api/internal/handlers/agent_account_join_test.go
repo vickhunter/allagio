@@ -8,6 +8,33 @@ import (
 	"affilio-api/internal/database"
 )
 
+func TestAgentAccountRejectsHumanJoinOwner(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	t.Cleanup(cleanup)
+	entry := &AgentEntry{DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey}
+	r := mountORP(entry, &ORPHost{Entry: entry})
+	for _, tc := range []struct {
+		name                  string
+		agentOnly, humanLogin bool
+	}{
+		{"human_login", true, true},
+		{"not_agent_only", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			token, party := joinParty(t, r)
+			if _, err := db.Pool.Exec(context.Background(), `UPDATE owners SET agent_only=$2, human_login=$3 WHERE id=$1`, ownerOfParty(party), tc.agentOnly, tc.humanLogin); err != nil {
+				t.Fatal(err)
+			}
+			rec, body := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
+				"role": "maker", "name": "Example Tools", "email": tc.name + "@example.test",
+			}, bearerHeader(token))
+			if rec.Code != http.StatusConflict || body["reason"] != "human_owner" || body["message"] == "" {
+				t.Fatalf("human-owned join: status=%d reason=%v", rec.Code, body["reason"])
+			}
+		})
+	}
+}
+
 func TestAgentAccountJoinsExistingParty(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	t.Cleanup(cleanup)

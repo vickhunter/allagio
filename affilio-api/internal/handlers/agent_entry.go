@@ -530,7 +530,11 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		return
 	}
 	var joinOwner string
-	grant, joinErr := h.JoinGrant(c)
+	var grant *database.AgentGrant
+	joinErr := errNoBearer
+	if raw, ok := presentedBearer(c); ok {
+		grant, joinErr = h.DB.AgentAccountJoinToken(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
+	}
 	switch {
 	case joinErr == nil:
 		if (req.Role == "maker" && grant.MakerID != "") || (req.Role == "publisher" && grant.SiteID != "") {
@@ -538,6 +542,9 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 			return
 		}
 		joinOwner = grant.OwnerID
+	case errors.Is(joinErr, database.ErrAgentAccountHumanOwner):
+		writeAgentAccountHumanOwner(c)
+		return
 	case errors.Is(joinErr, errNoBearer), errors.Is(joinErr, pgx.ErrNoRows):
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
@@ -616,6 +623,10 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		writeAgentAccountExists(c)
 		return
 	}
+	if errors.Is(err, database.ErrAgentAccountHumanOwner) {
+		writeAgentAccountHumanOwner(c)
+		return
+	}
 	if isUniqueViolation(err) {
 		writeNamedConflict(c, "account_exists")
 		return
@@ -650,6 +661,10 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 
 func writeAgentAccountExists(c *gin.Context) {
 	c.JSON(http.StatusConflict, gin.H{"reason": "account_exists", "message": "This ORP party already has an account for that role."})
+}
+
+func writeAgentAccountHumanOwner(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"reason": "human_owner", "message": "This party is signed in by a person; create the account from the dashboard."})
 }
 
 // notifyAccountRegistered fires the account.registered event when an agent
