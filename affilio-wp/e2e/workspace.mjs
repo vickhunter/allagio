@@ -193,6 +193,10 @@ async function journey() {
     await builder.setViewportSize(mobile);
     await noHorizontalOverflow(builder);
     await screenshot(builder, 'home-mobile-390x844');
+    await builder.goto(fixture.base + '/?dealsFixture=1');
+    await expect(builder.getByText('TEST data', { exact: true })).toBeVisible();
+    await noHorizontalOverflow(builder);
+    await screenshot(builder, 'home-mobile-deals-fixture-390x844');
     await builder.setViewportSize(desktop);
     await builder.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(builder.locator('#hero[data-outcome-hero] [data-outcome-label]')).toHaveCount(1);
@@ -272,6 +276,9 @@ async function journey() {
     const publisher = await owner(fixture.publisher);
     await publisher.goto(fixture.base + '/owner/settings');
     await assertWorkspaceChrome(publisher);
+    await expect(publisher.getByText('Publisher account connected for publisher.example.com.', { exact: false })).toBeVisible();
+    await expect(publisher.getByRole('heading', { name: 'Connected publisher site', exact: true })).toBeVisible();
+    await expect(publisher.getByText('publisher.example.com', { exact: true })).toBeVisible();
     await publisher.getByLabel('Payment contact instructions').fill('Contact https://publisher.example.com/contact');
     await publisher.getByRole('button', { name: 'Save instructions' }).click();
     await expect(publisher.locator('#workspace-feedback')).toContainText('Payment instructions saved');
@@ -281,7 +288,13 @@ async function journey() {
     await expect(publisher.getByRole('heading', { name: 'Find a relevant offer', exact: true })).toBeVisible();
     await publisher.getByLabel('Published article URL').fill('https://publisher.example.com/tutorial');
     await publisher.getByLabel('What is this article about?').fill('InboxPilot email inbox productivity tutorial for developers.');
+    let opportunityPayload = null;
+    await publisher.route('**/owner/api/opportunities', async route => {
+        opportunityPayload = route.request().postDataJSON();
+        await route.continue();
+    });
     await publisher.getByRole('button', { name: 'Find opportunities' }).click();
+    expect(opportunityPayload).toEqual({ context: 'InboxPilot email inbox productivity tutorial for developers.', surface_url: 'https://publisher.example.com/tutorial' });
     await expect(publisher.getByRole('heading', { name: 'InboxPilot' })).toBeVisible();
     await publisher.getByLabel('Recommendation copy').fill('Consider InboxPilot for organizing an email inbox.');
     await publisher.getByRole('button', { name: 'Prepare for owner review' }).click();
