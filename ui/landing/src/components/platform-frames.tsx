@@ -762,7 +762,7 @@ export function XCardSkeleton() {
   )
 }
 
-export function XPostCard({ card, showLabelledOffer = true }: { card: PastedCard; showLabelledOffer?: boolean }) {
+export function XPostCard({ card, showLabelledOffer = true, decorative = false }: { card: PastedCard; showLabelledOffer?: boolean; decorative?: boolean }) {
   const { lang, t } = useLocale()
   const wire = t.preview.wire
   const chrome = exampleCopy(lang)
@@ -773,7 +773,7 @@ export function XPostCard({ card, showLabelledOffer = true }: { card: PastedCard
   const stamp = formatXTime(x?.createdAt ?? null)
   const icon = 'h-[18px] w-[18px]'
   return (
-    <div data-channel-card="x" data-layout="x" data-pasted-card data-x-card className="x-native min-w-0">
+    <div {...(decorative ? { 'data-decorative-card': true } : { 'data-channel-card': 'x', 'data-layout': 'x', 'data-pasted-card': true, 'data-x-card': true })} className="x-native min-w-0">
       <p data-x-preview-label className="mb-2 text-[13px] leading-5 text-t2">{chrome.previewCaption}</p>
       <article className="rounded-2xl border border-line bg-s0 px-4 py-3">
         <div className="flex items-start gap-3">

@@ -1,15 +1,23 @@
 import { joinCommand, mcpConfig, pagePath, tokenEnvironmentNote } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
 
-export const painLine = 'Agents close marketing deals for you.'
-export const laneLine = 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.'
-export const peaceLine = 'Nothing publishes without your approval · Test mode · No money moves'
-export const shortLine = 'Agents find and close marketing deals inside approval rules you control.'
-export const heroH1 = painLine
-export const heroSupport = laneLine
+export const outcomeHeadline = 'Paste a post. See the sponsor that fits. Nothing goes live without your yes.'
+export const painLine = outcomeHeadline
+export const heroH1 = outcomeHeadline
+export const outcomeSubline = 'Works with Claude Code, Cursor CLI and MCP-compatible agents. Test mode, no money moves.'
+export const laneLine = outcomeSubline
+export const heroSupport = outcomeSubline
+export const testModeMark = 'Test mode · No money moves'
+export const peaceLine = testModeMark
+export const shortLine = 'The card shows a labelled Sponsored placement. You decide what goes live.'
+export const trustBefore = 'Offers come from '
+export const trustLinkLabel = 'public program pages'
+export const trustHref = '/marketplace'
+export const trustAfter = '. Every placement is labelled Sponsored. Nothing is published without your approval.'
+export const heroSampleLabel = 'Example sponsor card from public program info'
 export const agentBlockHeading = 'Connect your agent'
 export const testedClientsLine = 'Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.'
-export const compatibilityLine = 'Works with Claude Code, Cursor CLI, and MCP-compatible agents.'
+export const compatibilityLine = outcomeSubline
 export const testedClientsLink = 'Claude Code and the Cursor CLI'
 export const testedClientsHref = '/docs/mcp.md'
 const testedClientsAt = testedClientsLine.indexOf(testedClientsLink)
