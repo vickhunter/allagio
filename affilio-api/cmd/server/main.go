@@ -378,6 +378,8 @@ func main() {
 		AddressKey:          addressKey,
 		ListenHost:          cfg.Host,
 		Render:              cfg.Render,
+		Railway:             cfg.Railway,
+		TrustedProxies:      cfg.TrustedProxies,
 		TrustedPlatform:     cfg.TrustedPlatform,
 		LoadMode:            cfg.LoadMode,
 		DeviceLimiter:       handlers.NewIPRateLimiter(30, time.Minute),

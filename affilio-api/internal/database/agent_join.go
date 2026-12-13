@@ -82,7 +82,7 @@ func reserveOpenSignup(ctx context.Context, tx pgx.Tx, ipHash string) error {
 // CreateAgentJoinToken inserts an agent-only owner with no site and no maker,
 // and one hashed bearer token. The caller supplies the token hash. partyKey is
 // an optional public JWK bound to the party for sig verification.
-func (d *DB) CreateAgentJoinToken(ctx context.Context, tokenHash, prefix, ipHash, resource, name, subject, email string, partyKey map[string]any) (AgentJoinIssued, error) {
+func (d *DB) CreateAgentJoinToken(ctx context.Context, tokenHash, prefix, ipHash, resource, name, subject, email string, partyKey map[string]any, origin ...ORPClientIdentity) (AgentJoinIssued, error) {
 	if err := d.PruneClientAddressHashes(ctx); err != nil {
 		return AgentJoinIssued{}, err
 	}
@@ -98,6 +98,9 @@ func (d *DB) CreateAgentJoinToken(ctx context.Context, tokenHash, prefix, ipHash
 	err = tx.QueryRow(ctx, `INSERT INTO owners(issuer, subject, email, name, source, agent_only, human_login)
 VALUES('https://offer-rails.agent', $1, $2, $3, 'mcp', true, false) RETURNING id::text`, subject, email, name).Scan(&out.OwnerID)
 	if err != nil {
+		return AgentJoinIssued{}, err
+	}
+	if err = recordJoinIdentity(ctx, tx, out.OwnerID, origin); err != nil {
 		return AgentJoinIssued{}, err
 	}
 	secs := int(AgentJoinTTL.Seconds())
@@ -123,7 +126,7 @@ RETURNING id::text, scope, expires_at`, tokenHash, prefix, out.OwnerID, agentJoi
 // IssueAgentJoinTokenForOwner mints a join bearer for an account that already
 // exists. The party id stays orp:<host>/<owner id>, which is the party a
 // publisher space was stored under at signup. A new owner is not created.
-func (d *DB) IssueAgentJoinTokenForOwner(ctx context.Context, ownerID, tokenHash, prefix, ipHash, resource string, partyKey map[string]any) (AgentJoinIssued, error) {
+func (d *DB) IssueAgentJoinTokenForOwner(ctx context.Context, ownerID, tokenHash, prefix, ipHash, resource string, partyKey map[string]any, origin ...ORPClientIdentity) (AgentJoinIssued, error) {
 	if err := d.PruneClientAddressHashes(ctx); err != nil {
 		return AgentJoinIssued{}, err
 	}
@@ -140,6 +143,9 @@ func (d *DB) IssueAgentJoinTokenForOwner(ctx context.Context, ownerID, tokenHash
 	if err != nil {
 		return AgentJoinIssued{}, err
 	}
+	if err = recordJoinIdentity(ctx, tx, out.OwnerID, origin); err != nil {
+		return AgentJoinIssued{}, err
+	}
 	secs := int(AgentJoinTTL.Seconds())
 	err = tx.QueryRow(ctx, `INSERT INTO agent_join_tokens(token_hash, token_prefix, owner_id, scope, resource, expires_at, creator_ip_hash)
 VALUES($1, $2, $3, $4, $5, NOW() + ($6 * INTERVAL '1 second'), $7)
@@ -153,6 +159,14 @@ RETURNING id::text, scope, expires_at`, tokenHash, prefix, out.OwnerID, agentJoi
 		}
 	}
 	return out, tx.Commit(ctx)
+}
+
+func recordJoinIdentity(ctx context.Context, tx pgx.Tx, ownerID string, origin []ORPClientIdentity) error {
+	var identity ORPClientIdentity
+	if len(origin) != 0 {
+		identity = origin[0]
+	}
+	return saveORPIdentity(ctx, tx, ownerID, identity)
 }
 
 func insertFirstPartyKey(ctx context.Context, tx pgx.Tx, ownerID string, partyKey map[string]any) error {

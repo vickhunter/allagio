@@ -95,7 +95,7 @@ func TestORPTestDealProof(t *testing.T) {
 	selfRec, selfBody := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("accept", "m_d092c_self01", maker, map[string]any{
 		"offer": offerID, "terms_hash": termsHash,
 	}), bearerHeader(makerToken))
-	if selfRec.Code != http.StatusForbidden || selfBody["body"].(map[string]any)["code"] != "forbidden" {
+	if selfRec.Code != http.StatusConflict || selfBody["body"].(map[string]any)["code"] != "dev.allagio.self-deal" {
 		t.Fatalf("self accept %d %s", selfRec.Code, selfRec.Body.String())
 	}
 

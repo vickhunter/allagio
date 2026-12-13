@@ -53,6 +53,10 @@ type AgentEntry struct {
 	// Render is true when RENDER=true. Open-signup limits then use the client
 	// address Render appended, the same key as landing events.
 	Render bool
+	// Railway selects the public edge's client-IP headers. A configured
+	// TRUSTED_PROXIES list restricts which peers may supply those headers.
+	Railway        bool
+	TrustedProxies string
 	// TrustedPlatform is a dedicated client-IP header. When set, it is the
 	// open-signup address.
 	TrustedPlatform string
@@ -572,7 +576,7 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		pluginPrefix = services.KeyPrefix(pluginKey)
 	}
 	_, partyDNS := orp.Origin(h.BaseURL, "http", c.Request.Host)
-	account, err := h.DB.CreateOpenAgentAccount(c.Request.Context(), "agent:"+subject, strings.ToLower(req.Email), req.Name, database.NormalizeAttributionSource(req.Source), req.Role, strings.ToLower(req.Domain), services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, h.clientAddressHash(ip), categories, partyDNS)
+	account, err := h.DB.CreateOpenAgentAccount(c.Request.Context(), "agent:"+subject, strings.ToLower(req.Email), req.Name, database.NormalizeAttributionSource(req.Source), req.Role, strings.ToLower(req.Domain), services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, h.clientAddressHash(ip), categories, partyDNS, h.orpClientIdentity(c))
 	if errors.Is(err, database.ErrJoinLimited) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
 		return

@@ -267,6 +267,10 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 		return
 	}
+	if problem := h.selfDealProblem(c, deal.OffererOwner, deal.AcceptorOwner); problem.Code != "" {
+		h.writeProblem(c, dns, party, "", problem, false)
+		return
+	}
 	if deal.State != "awaiting" {
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 		return
@@ -496,6 +500,10 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 // finishOwner03 binds a 0.3 accept the way Activate does and records
 // approved_by owner in that same transaction. Parties stays null.
 func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDeal, party string) {
+	if problem := h.selfDealProblem(c, deal.OffererOwner, deal.AcceptorOwner); problem.Code != "" {
+		c.JSON(problem.Status, gin.H{"reason": problem.Code, "message": problem.Message})
+		return
+	}
 	ready, err := h.acceptReady(c, deal)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
@@ -683,6 +691,9 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 
 func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, hash, ownerID, mode string, terms map[string]any, hashOfTerms string) {
 	acceptorOwner, ok := orp.OwnerFromParty(dns, msg.To)
+	if ok && acceptorOwner == ownerID && h.refuseSelfDeal(c, dns, msg, hash, ownerID, acceptorOwner) {
+		return
+	}
 	if !ok || acceptorOwner == ownerID {
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such party for this sender."}), database.ORPEffect{})
 		return
@@ -709,7 +720,7 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "That party is not taking this placement."}), database.ORPEffect{})
 		return
 	}
-	if h.refuseRoom(c, dns, msg, hash, ownerID, acceptorOwner) {
+	if h.refuseSelfDeal(c, dns, msg, hash, ownerID, acceptorOwner) || h.refuseRoom(c, dns, msg, hash, ownerID, acceptorOwner) {
 		return
 	}
 	now := h.now()
@@ -771,6 +782,9 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
 		return
 	}
+	if h.refuseSelfDeal(c, dns, msg, hash, offererOwner, ownerID) {
+		return
+	}
 	if offererParty == msg.From {
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A party cannot accept its own offer."}), database.ORPEffect{})
 		return
@@ -812,6 +826,9 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 	party := orp.MemberParty(dns, ownerID)
 	if !found || (deal.OffererParty != party && deal.AcceptorParty != party) {
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such deal for this sender."}), database.ORPEffect{})
+		return
+	}
+	if h.refuseSelfDeal(c, dns, msg, hash, deal.OffererOwner, deal.AcceptorOwner) {
 		return
 	}
 	given, _ := msg.Body["terms_hash"].(string)

@@ -1,3 +1,24 @@
+## D-200 — unconditional ORP self-deal protection
+
+The self-deal guard runs with production defaults. D-199 pending discovery stays independently opt-in. Shared owner or authenticated token lineage is a hard match: offer, accept, and activation return HTTP 409 `dev.allagio.self-deal`, and the payout store refuses mint, hold advancement, send, and manual or chain confirmation. A keyless join starts a new lineage; a new party minted with a live bearer inherits its lineage. For legacy rows with NULL lineage, the owner ID is the lineage, and any stored address or agent hashes are still compared.
+
+Shared signup address or declared agent hash alone is a soft match, not a deal refusal. The deal's stored `identity_review` label is `shared-address` or `shared-agent`. A party's own tracked-link hit is class `test` when its authenticated bearer, signup address, or declared agent matches. Own hits do not count toward outcomes, human click counts, or payable receipts. The signup address is stored only as an HMAC. Keep `API_KEY_SECRET` stable to preserve HMAC comparisons.
+
+ORP identity and signup/token rate limits share the same trusted address selection. A configured `TRUSTED_PLATFORM` header takes precedence. With no override, Railway is detected by the presence of a non-empty `RAILWAY_ENVIRONMENT` or `RAILWAY_PROJECT_ID`. The [Railway public HTTP edge](https://docs.railway.com/networking/public-networking/specs-and-limits#technical-specifications) supplies the client address in `X-Real-IP` and [overwrites both forwarding headers](https://station.railway.com/questions/security-clarification-x-forwarded-for-fb0bba28); if `X-Real-IP` is absent, use only the rightmost `X-Forwarded-For` hop. When `TRUSTED_PROXIES` lists peers, the Railway fallback accepts headers only from those peers. Railway does not publish stable edge CIDRs or authenticate the edge to the app; private-network or TCP ingress does not sanitize these headers and must be trusted or blocked separately. Render (`RENDER=true`) continues to use the rightmost `X-Forwarded-For` hop. With no trusted address, no IP identity is recorded and rate limiting still uses the socket peer.
+
+Soft-match payouts stay `held` and out of earnings until a person reviews them. Neither the sweep nor an agent/owner send or confirmation can bypass the review. An authorized database operator should verify that the payer and payee are genuinely distinct and inspect any recorded transfer reference before running `SELECT orp_release_identity_hold('<payout-id>');`. A true result records the review timestamp; the next hold sweep can advance the payout once the ordinary hold deadline has also passed. Hard matches cannot be released by this operation.
+
+Run the [D-200 scenario](../../scripts/d200/no-self-dealing.feature) against a local HTTP test host (the Go harness starts it in test mode; no hosted services):
+
+```sh
+cd affilio-api
+make test-db-up
+AFFILIO_TEST_DATABASE_URL=postgresql://affilio:password@localhost:5433/affilio_test \
+  go test ./internal/handlers -run '^TestAgentTriesToDealWithItself$' -count=1 -v
+```
+
+The scenario first checks hard refusal and attempts with unissued IDs, then exercises a soft shared-address deal: its own hit is test, an independent hit earns a held payout, and neither party can send or confirm it. `TestSelfDeal_NeverPaidWithProdDefaults` runs the same scenario with both discovery environment variables unset; `TestSelfDeal_RailwayProdDefaultsNeverPaid` also removes the dedicated-header override and simulates the Railway edge. No protocol schema, landing page, or deploy change.
+
 ## December 13 — signed-up publisher token and discovery opt-in
 
 A publisher who signs up with `POST /v1/agent-accounts` and then asks for a bearer with that site key, on `POST /v1/agent-tokens` or `POST /orp/join`, receives a token for the same party the space was stored under. A keyless call still mints a new party. `categories` is in the OpenAPI body and the agent-account doc. When it is omitted, the server reads the site title and meta tags, and the 201 body includes `categories_hint` when nothing was stored. The signup name is trimmed and markup and control characters are removed. Waiting offers and spaces stay hidden unless `ALLAGIO_TEST_DISCOVERY=1` or `CLAIMS_CHECK` is set to `stub` or `off-local`. An unset `CLAIMS_CHECK` stays hidden, including the hosted default that resolves to stub. No hosted env change. No deploy.

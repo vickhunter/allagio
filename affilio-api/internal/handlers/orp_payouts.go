@@ -104,7 +104,7 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 				payout.HoldUntil = &until
 				payout.State = "held"
 			}
-			created, err := h.Entry.DB.MintORPPayout(ctx, payout)
+			payout, created, err := h.Entry.DB.MintORPPayout(ctx, payout)
 			if err != nil {
 				log.Printf("orp payout mint: %v", err)
 				continue
