@@ -57,8 +57,8 @@ function developmentAssetAlias() {
   }
 }
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/landing-assets/' : '/landing-v9/',
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/landing-assets/' : '/landing-v9/',
   plugins: [react(), tailwindcss(), feeModule(), developmentAssetAlias(), marketplaceOfferPages()],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: {
