@@ -35,11 +35,11 @@ func TestSelfHostedDocumentOrigins(t *testing.T) {
 		return rec.Body.String()
 	}
 	golden := map[string]string{
-		"/llms.txt":             "775b01e84b6a2d50741a3184d75d4ca7f0c99f644260fb719c71ff5f1541e621",
-		"/llms-full.txt":        "f8b82882333afaa58eff5b835b49ab69cbf3029ff03033821c4cb52cd965a116",
-		"/skill.md":             "dbab6159ead57bdd63fbcc56b634fcb4d108e9010febedb51a9899a1f0211720",
-		"/reference.md":         "a886a1d103ff05f27eb520efaaee36f822a50894e04c69aefe57b783633ac3e0",
-		"/reference/":           "68aa73bb11a6771f5da785f287f54636f378e0684d3953b7d1c97ce9b1ae19ef",
+		"/llms.txt":             "d8cf57b9d1892d4a6e62dde2e07e0d36c3f1b9ffc377f342dbab71bb146ebe0f",
+		"/llms-full.txt":        "05ae7f3fcaa29816cd91ac8890621df359fff20422338ff4530c4c1ef0923d18",
+		"/skill.md":             "252ee95dd605e0059e35836ac3bccc5d1de6669663755f6931b5dd39fc32b14f",
+		"/reference.md":         "fb614e08c9a666ddc7a512f95c6a295fe817f572ea16a16227c791c97e825c73",
+		"/reference/":           "cff51323093f6ac7ff5c5e3169cc70cc54cd35fe052afbe86ee23ba76460ceba",
 		"/sitemap.xml":          "bae4ad1e80cc3dacf9c21c75cee4efda0be56f086d5a9402443222e55f44b1b0",
 		"/orp/spec":             "3a5464d7ac68efba7a6ca0ab03299724325b72654be979337e14b3aa708902f1",
 		"/.well-known/orp.json": "267ce9bb01d5daf31d5972a428f5d8bf06ad25b11f57b03de5964d1ceca570ec",

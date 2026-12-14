@@ -3,6 +3,7 @@ package handlers
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -146,16 +147,17 @@ func TestYouAppIntroMatchesPublishStep(t *testing.T) {
 	if !strings.Contains(app, intro) || strings.Contains(app, "starts on the first one") {
 		t.Fatal("you app intro does not match the approval-rule framing")
 	}
-	matches, err := filepath.Glob(filepath.Join(root, "affilio-wp/admin/build/landing-v9/assets/you-*.js"))
-	if err != nil || len(matches) != 1 {
-		t.Fatalf("you bundle: %v %v", matches, err)
+	html := readRepo(t, root, "affilio-wp/admin/build/you.html")
+	bundle := regexp.MustCompile(`src="/landing-assets/(assets/you-[^"]+\.js)"`).FindStringSubmatch(html)
+	if len(bundle) != 2 {
+		t.Fatal("you page does not link its hashed bundle")
 	}
-	built, err := os.ReadFile(matches[0])
+	built, err := os.ReadFile(filepath.Join(root, "affilio-wp/admin/build/landing-v9", bundle[1]))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(built), intro) || strings.Contains(string(built), "starts on the first one") {
-		t.Fatalf("%s intro does not match the approval-rule framing", filepath.Base(matches[0]))
+		t.Fatalf("%s intro does not match the approval-rule framing", bundle[1])
 	}
 }
 

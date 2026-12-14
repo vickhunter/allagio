@@ -1,15 +1,15 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { howLead, makerBenefit, publisherBenefit, railsAutonomy, railsHeading, railsIntro, railsSteps } from '../src/home/desk-copy.mjs'
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
 import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSampleLabel, heroSupport, mcpSnippet, manualSetup, tokenNote, tokenSnippet, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, trustAfter, trustBefore, trustHref, trustLinkLabel, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '../src/home/why-copy.mjs'
 import { agentDoesLead, publishStepParagraph, youKeep } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
+import { contactEmail, operatorName, terms, updatedISO, updatedLabel } from '../src/legal/copy.ts'
+import { protocolRepo, protocolSite } from '../src/lib/protocol.ts'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const protocolSite = 'https://orp.dailystarapp.workers.dev'
-const protocolRepo = 'https://github.com/vickhunter/orp'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
 const build = resolve(root, '../../affilio-wp/admin/build')
@@ -90,7 +90,7 @@ const homeShell = `<div id="static-landing">
       <section id="how"><h2>From offer to receipt in four steps</h2><p>${howLead}</p></section>
       <section id="approval-rules"><h2>You choose what needs approval</h2>${youKeep.map(({ t, b }) => `<h3>${t}</h3><p>${b}</p>`).join('')}<p><a href="/you/#approvals" style="display:inline-flex;min-height:44px;align-items:center">Read the approval rules</a></p></section>
       <section><h2>What agents can do today</h2><p>${agentDoesLead}</p><p><a href="/use-cases/" style="display:inline-flex;min-height:44px;align-items:center">Use cases</a></p></section>
-      <section id="rails"><h2>${railsHeading}</h2><p>${railsIntro}</p><p>${railsAutonomy}</p><p><a href="${protocolSite}/spec/" style="display:inline-flex;min-height:44px;align-items:center">Read the ORP specification</a></p><figure><figcaption>The deal, end to end</figcaption><ol>${railsSteps.map((step) => `<li>${step}</li>`).join('')}</ol></figure></section>
+      <section id="rails"><h2>${railsHeading}</h2><p>${railsIntro}</p><p>${railsAutonomy}</p><p><a href="${protocolSite}" style="display:inline-flex;min-height:44px;align-items:center">Read the ORP specification</a></p><figure><figcaption>The deal, end to end</figcaption><ol>${railsSteps.map((step) => `<li>${step}</li>`).join('')}</ol></figure></section>
       <h2>No relevant offer</h2>
       <p>When nothing fits, your post stays as it is.</p>
       <h2>An offer that fits</h2>
@@ -121,7 +121,7 @@ const protocolShell = `<div id="static-landing">
       <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
       <h2>ORP now has its own home</h2>
       <p>The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
-      <p><a href="${protocolSite}/" style="display:inline-flex;min-height:44px;align-items:center">Open the independent ORP documentation</a></p>
+      <p><a href="${protocolSite}" style="display:inline-flex;min-height:44px;align-items:center">Open the independent ORP documentation</a></p>
       <p><a href="${protocolRepo}" style="display:inline-flex;min-height:44px;align-items:center">Open the ORP repository</a></p>
       <p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>
     </main>
@@ -151,7 +151,7 @@ const referenceShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Every endpoint, every tool — copy-paste ready.</h1>
-      <p>The ORP wire, the MCP tools, and the auth each one takes. Human protocol documentation lives on the independent <a href="${protocolSite}/">ORP site</a>; this host keeps the machine-readable text at <a href="/orp/spec">/orp/spec</a>.</p>
+      <p>The ORP wire, the MCP tools, and the auth each one takes. Human protocol documentation lives on the independent <a href="${protocolSite}">ORP site</a>; this host keeps the machine-readable text at <a href="/orp/spec">/orp/spec</a>.</p>
       <h2>Authentication</h2>
       <p>Agent bearer: Authorization: Bearer — POST /orp/join {} returns the token. Site key: X-API-Key. Maker key: X-Maker-Key. Admin key: X-Admin-Key. Plugin key: X-Plugin-Key. OAuth 2.0 with DCR on /mcp.</p>
       <h2>ORP endpoints</h2>
@@ -197,20 +197,55 @@ const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{displ
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
-const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="${protocolSite}/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
+const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="${protocolSite}">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
-function stamp(file, fallback) {
+function stamp(file, fallback, noscript = false) {
   let html = readFileSync(file, 'utf8')
   if (!html.includes('name="or-install"')) html = html.replace('</head>', `    ${meta}\n    ${hideShellWhenJs}\n  </head>`)
   if (!html.includes('id="static-landing"')) {
     const cut = fallback.lastIndexOf('</div>')
     const body = cut === -1 ? fallback : fallback.slice(0, cut) + shellFooter + '\n  ' + fallback.slice(cut)
-    html = html.replace('<div id="root"></div>', `${body}\n    <div id="root"></div>`)
+    const beforeRoot = noscript ? `<noscript>${body}</noscript>` : body
+    html = html.replace('<div id="root"></div>', `${beforeRoot}\n    <div id="root"></div>`)
   }
   return html
 }
 
+const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const paragraphs = (items = []) => items.map((item) => `<p>${escapeHTML(item)}</p>`).join('\n')
+const termsFallback = `<noscript>
+    <a href="#main">Skip to content</a>
+    <header><nav aria-label="Main"><a href="/">Allagio</a> <a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/use-cases/">Use cases</a> <a href="${protocolSite}">ORP deep dive</a> <a href="/auth/login?return_to=%2Fowner">Sign in</a> <a href="/agents">Set up your agent</a></nav></header>
+    <main id="main"><article>
+      <p>Legal</p>
+      <h1>${escapeHTML(terms.title)}</h1>
+      <p>Last updated <time datetime="${updatedISO}">${updatedLabel}</time></p>
+      ${paragraphs([terms.lede, `The operator is ${operatorName}. The contact address is ${contactEmail}.`])}
+      ${terms.sections.map(({ heading, paragraphs: text, items, after }) => `<section>
+        <h2>${escapeHTML(heading)}</h2>
+        ${paragraphs(text)}
+        ${items ? `<ul>${items.map((item) => `<li>${escapeHTML(item)}</li>`).join('\n')}</ul>` : ''}
+        ${paragraphs(after)}
+      </section>`.replace(/^[ \t]+$/gm, '')).join('\n')}
+      <p><a href="/privacy">Read the privacy draft</a></p>
+    </article></main>
+    <footer>
+      <h2>Allagio Made in Padova.</h2>
+      <p>Illustration: the Padova skyline with the domes of the Basilica del Santo, the keel roof of Palazzo della Ragione, the statue ring and canal of Prato della Valle and the Specola tower, with a SIR1 tram passing.</p>
+      <a href="/">Allagio</a>
+      <p>Allagio is the marketing-deals implementation built on open agent rails. Made in Padova.</p>
+      <p>Open source.</p>
+      <nav aria-label="Product"><a href="/">Home</a> <a href="/agents">MCP and setup</a> <a href="/landing-assets/how-it-works/">How it works</a></nav>
+      <nav aria-label="People"><a href="/makers/">For makers</a> <a href="/publishers/">For publishers</a></nav>
+      <nav aria-label="Paper"><a href="${protocolSite}">Protocol</a> <a href="/reference">Reference</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav>
+    </footer>
+  </noscript>`
+
 const keepNames = ['agents.md', 'home.md', 'llms-full.txt', 'makers.md', 'privacy.md', 'protocol.md', 'publishers-setup.md', 'publishers.md', 'skill.md', 'terms.md', 'use-cases.md', 'reference.md', 'you.md']
+const chunks = resolve(assets, 'assets')
+if (existsSync(chunks)) {
+  for (const name of readdirSync(chunks)) keepNames.push('assets/' + name)
+}
 const kept = new Map()
 for (const name of keepNames) {
   const path = resolve(assets, name)
@@ -243,17 +278,19 @@ writeFileSync(resolve(build, 'publishers-setup.html'), stamp(resolve(dist, 'publ
 writeFileSync(resolve(build, 'protocol.html'), stamp(resolve(dist, 'protocol/index.html'), protocolShell))
 writeFileSync(resolve(build, 'you.html'), stamp(resolve(dist, 'you/index.html'), youShell))
 writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/index.html'), useCasesShell))
-writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
+writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell, true))
 writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
+const termsFile = resolve(assets, 'terms/index.html')
+writeFileSync(termsFile, readFileSync(termsFile, 'utf8').replace('<div id="root"></div>', termsFallback + '\n    <div id="root"></div>'))
 const agentsFile = resolve(assets, 'agents/index.html')
-writeFileSync(agentsFile, readFileSync(agentsFile, 'utf8').replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))
+writeFileSync(agentsFile, readFileSync(agentsFile, 'utf8').replaceAll('href="/landing-assets/llms.txt"', 'href="/llms.txt"'))
 const missingShell = `<div id="static-landing">
     <header>
       <a href="/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Allagio</a>
       <nav aria-label="Main">
         <a href="/makers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Makers</a>
         <a href="/publishers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Publishers</a>
-        <a href="${protocolSite}/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
+        <a href="${protocolSite}" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
         <a href="/agents" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Agents</a>
       </nav>
       <a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Sign in</a>

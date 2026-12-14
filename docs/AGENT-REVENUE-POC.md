@@ -91,7 +91,7 @@ Payment modes stay separate in balances, history, maker totals and payout batche
 
 Balance fields: `pending`, `cleared_unpaid`, `reserved`, `payment_reported`, `paid`, plus `currency` and `mode`. `mark-paid` requires a payment reference but only records the operator's payment report. `paid` appears after the publisher owner confirms receipt. This confirmation is a recorded owner assertion, not independent bank verification. No endpoint transfers money.
 
-The proposed maker-paid 10% fee on publisher commission is frozen in proposal terms for review. Automated fee invoicing/collection is not implemented. Direct merchant payout, funding enforcement, disputes, provider reconciliation and independent bank evidence are required before a commercial launch. No escrow or payout guarantee is offered by this code.
+The historical proof of concept included a proposed maker-paid fee in its review terms. Allagio takes no fee; its API reports a zero fee even for old placements. Direct merchant payout, funding enforcement, disputes, provider reconciliation and independent bank evidence are required before a commercial launch. No escrow or payout guarantee is offered by this code.
 
 ## Migration and verification
 

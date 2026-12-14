@@ -23,7 +23,7 @@ test('setup copy stays the public join line and the navigation target is the age
     'Read tools/list on /mcp.',
   ])
   assert.equal(setupHref, pagePath)
-  assert.equal(setupHref, '/landing-v9/agents/')
+  assert.equal(setupHref, '/agents')
   assert.equal(setupLabel, 'Set up your agent')
   assert.match(promptLine, new RegExp(joinPrompt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   assert.equal(pathCaption.includes('No token is issued'), true)

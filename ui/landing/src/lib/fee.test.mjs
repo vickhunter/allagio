@@ -42,7 +42,7 @@ test('home, makers, and the how-it-works figure do not type the maker figure', (
   assert.match(makers, /example\.maker/)
   assert.match(makers, /example\.fee/)
   assert.match(home, /example\.maker/)
-  assert.match(figure, /\/landing-v9\/fee\.mjs/)
+  assert.match(figure, /\/landing-assets\/fee\.mjs/)
   assert.match(figure, /notebookSplit/)
   assert.equal(figure.includes('price * (1 - OFFER.rate)'), false)
 })

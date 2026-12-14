@@ -113,7 +113,7 @@ test('blank terms stay hidden and the offer path is the id', () => {
   assert.match(staticShell, /method="get"/)
   assert.match(staticShell, /name="q"/)
   assert.match(staticShell, /name="category"/)
-  assert.match(staticShell, /<!--market-results-->/)
+  assert.match(staticShell, /\{\{\.MarketResults\}\}/)
   const feature = readFileSync(resolve(root, '../../scripts/d206/marketplace-browse.feature'), 'utf8')
   assert.match(feature, /Scenario: visitor finds a dev-tools offer by search/)
   assert.match(feature, /Scenario: visitor opens an offer page/)

@@ -23,8 +23,8 @@ function startLanding() {
       res.end(landingHtml());
       return;
     }
-    if (url.startsWith('/landing-v9/')) {
-      const file = path.join(build, url);
+    if (/^\/landing-(?:assets|v9)\//.test(url)) {
+      const file = path.join(build, url.replace(/^\/landing-assets\//, '/landing-v9/'));
       if (!file.startsWith(build) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404);
         res.end('missing');

@@ -17,7 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const marketResultsMarker = "<!--market-results-->"
+const marketResultsMarker = "{{.MarketResults}}"
 
 func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 	name := "marketplace.html"
@@ -26,19 +26,21 @@ func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 		h.writeLandingUnavailable(c, name)
 		return
 	}
-	body, err := executeLandingTemplate(name, src, h.landingView())
+	view := h.landingView()
+	status := http.StatusOK
+	q, category, trust := strings.TrimSpace(c.Query("q")), strings.TrimSpace(c.Query("category")), marketTrust(c.Query("trust"))
+	if strings.Contains(string(src), marketResultsMarker) {
+		block, code := h.marketBlock(c, offerID)
+		status = code
+		view["MarketResults"] = template.HTML(block)
+		view["MarketTrust"] = trust
+	}
+	body, err := executeLandingTemplate(name, src, view)
 	if err != nil {
 		h.writeLandingUnavailable(c, name)
 		return
 	}
-	html := string(body)
-	status := http.StatusOK
-	if strings.Contains(html, marketResultsMarker) {
-		block, code := h.marketBlock(c, offerID)
-		status = code
-		html = strings.Replace(html, marketResultsMarker, block, 1)
-		html = applyMarketQuery(html, strings.TrimSpace(c.Query("q")), strings.TrimSpace(c.Query("category")), marketTrust(c.Query("trust")))
-	}
+	html := applyMarketQuery(string(body), q, category)
 	c.Data(status, "text/html; charset=utf-8", stampLandingLinks([]byte(html), landingSourceFrom(c)))
 }
 
@@ -108,7 +110,7 @@ func marketTrust(raw string) string {
 	}
 }
 
-func applyMarketQuery(html, q, category, trust string) string {
+func applyMarketQuery(html, q, category string) string {
 	html = strings.Replace(html,
 		`id="offer-q" name="q" type="search" value=""`,
 		`id="offer-q" name="q" type="search" value="`+template.HTMLEscapeString(q)+`"`,
@@ -117,11 +119,7 @@ func applyMarketQuery(html, q, category, trust string) string {
 		needle := `<option value="` + category + `">`
 		html = strings.Replace(html, needle, `<option value="`+category+`" selected>`, 1)
 	}
-	hidden := ""
-	if trust == "verified" || trust == "joined" || trust == "unverified" {
-		hidden = `<input type="hidden" name="trust" value="` + trust + `">`
-	}
-	return strings.Replace(html, "<!--market-trust-->", hidden, 1)
+	return html
 }
 
 func marketEmptyCopy(q, category, trust string) string {
@@ -143,19 +141,75 @@ func marketListHTML(offers []database.MarketplaceOffer, q, category, trust, next
 	filtering := q != "" || category != "" || trust != ""
 	if len(offers) == 0 {
 		if !filtering {
-			return ""
+			return `<p role="status">No offers are listed yet.</p>`
 		}
 		return `<div data-empty-filters role="status"><p>` + marketEmptyCopy(q, category, trust) + `</p><p>Clear the filters to see every offer.</p><p><a href="/marketplace/">Clear filters</a></p></div>`
 	}
 	var b strings.Builder
 	b.WriteString(`<ul data-market-server="1">`)
 	for _, offer := range offers {
-		fmt.Fprintf(&b, `<li><a href="/marketplace/%s">%s</a></li>`, url.PathEscape(offer.OfferID), template.HTMLEscapeString(offer.ProductName))
+		b.WriteString(marketListCard(offer))
 	}
 	b.WriteString(`</ul>`)
 	if next != "" {
-		fmt.Fprintf(&b, `<p><a href="%s">Next page</a></p>`, template.HTMLEscapeString(next))
+		fmt.Fprintf(&b, `<p><a href="%s">Load more</a></p>`, template.HTMLEscapeString(next))
 	}
+	return b.String()
+}
+
+func marketListCard(offer database.MarketplaceOffer) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `<li><h2><a href="/marketplace/%s">%s</a></h2>`, url.PathEscape(offer.OfferID), template.HTMLEscapeString(offer.ProductName))
+	paragraph := func(value string) {
+		if value = strings.TrimSpace(value); value != "" {
+			fmt.Fprintf(&b, "<p>%s</p>", template.HTMLEscapeString(value))
+		}
+	}
+	link := func(raw, label string) {
+		u, err := url.Parse(raw)
+		if err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil {
+			fmt.Fprintf(&b, `<p><a href="%s">%s</a></p>`, template.HTMLEscapeString(u.String()), label)
+		}
+	}
+	switch offer.ListingTrust {
+	case "verified":
+		paragraph("Verified")
+	case "joined":
+		paragraph("Affiliate link on file")
+	default:
+		paragraph("Listed by Allagio from public program info. Not a partner of Allagio.")
+	}
+	paragraph(offer.ProductTagline)
+	paragraph(offer.MakerName)
+	switch offer.ListingTrust {
+	case "joined":
+		paragraph("Not open for publisher placement yet.")
+	case "unverified":
+		link(offer.SourceURL, "Program page")
+		if quote := strings.TrimSpace(offer.CommissionText); quote != "" {
+			b.WriteString("<blockquote>")
+			paragraph("“" + quote + "”")
+			if strings.HasPrefix(offer.CommissionSource, "https://") {
+				link(offer.CommissionSource, "Quoted from the program page")
+			} else if source := strings.TrimSpace(offer.CommissionSource); !strings.HasPrefix(strings.ToLower(source), "javascript:") && !strings.HasPrefix(strings.ToLower(source), "data:") {
+				paragraph(source)
+			}
+			b.WriteString("</blockquote>")
+		}
+	}
+	if offer.LastChecked != nil {
+		checked := offer.LastChecked.UTC()
+		fmt.Fprintf(&b, `<p>Last checked <time datetime="%s">%s</time></p>`, checked.Format("2006-01-02"), checked.Format("2 Jan 2006"))
+	}
+	switch offer.ListingTrust {
+	case "verified":
+		link(offer.WebsiteURL, "Product page")
+	case "unverified":
+		link(offer.ApplyURL, "Apply on their page")
+		claim := "/auth/login?return_to=" + url.QueryEscape("/owner/products?claim_offer="+url.QueryEscape(offer.OfferID))
+		fmt.Fprintf(&b, `<p><a href="%s">Is this yours? Claim it</a></p>`, claim)
+	}
+	b.WriteString("</li>")
 	return b.String()
 }
 

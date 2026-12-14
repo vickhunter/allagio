@@ -64,13 +64,13 @@ func referenceBundleRel(t *testing.T, root string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const marker = `src="/landing-v9/assets/reference-`
+	const marker = `src="/landing-assets/assets/reference-`
 	html := string(raw)
 	start := strings.Index(html, marker)
 	if start < 0 {
 		t.Fatal("built reference page has no reference bundle script")
 	}
-	rest := html[start+len(`src="/landing-v9/`):]
+	rest := html[start+len(`src="/landing-assets/`):]
 	end := strings.Index(rest, `"`)
 	if end < 0 || !strings.HasPrefix(rest, "assets/reference-") || !strings.HasSuffix(rest[:end], ".js") {
 		t.Fatal("built reference page script src is not the reference bundle")

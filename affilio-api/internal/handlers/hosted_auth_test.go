@@ -59,6 +59,8 @@ func hostedTestServer(t *testing.T, db *database.DB) (*HostedHandler, *gin.Engin
 	site.POST("/placements/:id/receipt", p.RecordReceipt)
 	site.POST("/placements/:id/revoke", p.Revoke)
 	site.GET("/payouts/balance", (&PayoutsHandler{DB: db}).Balance)
+	site.GET("/marketplace/offers", (&MarketplaceHandler{DB: db}).ListOffers)
+	site.POST("/marketplace/offers/:id/join", (&MarketplaceHandler{DB: db}).JoinOffer)
 	site.POST("/payouts/:id/confirm-received", (&PayoutsHandler{DB: db}).ConfirmReceived)
 	maker := r.Group("/v1/maker", middleware.MakerKeyAuth(db, h.resource()))
 	maker.GET("/products", (&ProductsHandler{DB: db}).List)
@@ -311,6 +313,36 @@ func (b bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return b.base.RoundTrip(cloned)
 }
 
+func TestPythonUrllibReachesAppAuthentication(t *testing.T) {
+	h, r, _ := hostedTestServer(t, nil)
+	for _, route := range []struct{ method, path string }{
+		{"GET", "/v1/marketplace/offers"},
+		{"POST", "/v1/marketplace/offers/11111111-1111-1111-1111-111111111111/join"},
+		{"GET", "/v1/placements"},
+		{"POST", "/mcp"},
+	} {
+		t.Run(route.path, func(t *testing.T) {
+			req := httptest.NewRequest(route.method, route.path, strings.NewReader("{}"))
+			req.Header.Set("User-Agent", "Python-urllib/3.11")
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("expected app 401, got %d: %s", rec.Code, rec.Body)
+			}
+			if !strings.HasPrefix(route.path, "/v1/marketplace/") {
+				return
+			}
+			var body map[string]string
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if body["error"] != "missing api key" || !strings.Contains(body["next_step"], "POST /v1/sites/register") || !strings.Contains(body["next_step"], "X-API-Key") || body["docs_url"] != h.BaseURL+"/docs" {
+				t.Fatalf("missing marketplace registration guidance: %v", body)
+			}
+		})
+	}
+}
+
 func TestHostedPublisherApprovalAndRealHTTPMCPClient(t *testing.T) {
 	db, _, siteKey, offerID, _ := testPaidCampaign(t)
 	h, r, server := hostedTestServer(t, db)
@@ -375,6 +407,35 @@ func TestHostedPublisherApprovalAndRealHTTPMCPClient(t *testing.T) {
 	prepared := call("prepare_placement", map[string]any{"offer_id": offerID, "surface_url": "https://publisher.example.com/tutorial", "context": "InboxPilot email inbox productivity tutorial", "copy": "Consider InboxPilot for organizing an email inbox."}, false)
 	p := prepared["placement"].(map[string]any)
 	id := p["id"].(string)
+	assertNoFee := func(terms map[string]any) {
+		t.Helper()
+		if fee := terms["service_fee_percent_of_commission"]; fee != float64(0) {
+			t.Fatalf("fee = %v, want 0", fee)
+		}
+	}
+	assertNoFee(p["terms"].(map[string]any))
+	if _, err = db.Pool.Exec(ctx, `UPDATE placement_proposals SET terms_snapshot=jsonb_set(terms_snapshot, '{service_fee_percent_of_commission}', '10') WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	readLegacyPlacement := func() map[string]any {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/v1/placements", nil)
+		req.Header.Set("X-API-Key", siteKey)
+		r.ServeHTTP(rec, req)
+		var body struct{ Placements []map[string]any }
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 200 {
+			t.Fatalf("legacy placement list: %d %s (%v)", rec.Code, rec.Body, err)
+		}
+		for _, placement := range body.Placements {
+			if placement["id"] == id {
+				return placement
+			}
+		}
+		t.Fatal("legacy placement missing from list")
+		return nil
+	}
+	assertNoFee(readLegacyPlacement()["terms"].(map[string]any))
 	if prepared["owner_approval_url"] != h.BaseURL+"/owner/placements/"+id {
 		t.Fatal("missing owner review URL")
 	}
@@ -414,9 +475,22 @@ func TestHostedPublisherApprovalAndRealHTTPMCPClient(t *testing.T) {
 	if !strings.Contains(review.Body.String(), "Destination: "+p["terms"].(map[string]any)["landing_url"].(string)) {
 		t.Fatal("owner review omitted the approved destination")
 	}
+	if !strings.Contains(review.Body.String(), "No Allagio fee.") || strings.Contains(review.Body.String(), "Service fee:") {
+		t.Fatalf("unexpected owner fee summary: %s", review.Body)
+	}
 	committed := call("commit_placement", map[string]any{"placement_id": id}, false)
 	if committed["placement"].(map[string]any)["status"] != "committed" {
 		t.Fatal("approved placement not committed")
+	}
+	committedPlacement := committed["placement"].(map[string]any)
+	assertNoFee(committedPlacement["receipt"].(map[string]any)["terms"].(map[string]any))
+	if _, err = db.Pool.Exec(ctx, `UPDATE placement_proposals SET receipt=jsonb_set(receipt, '{terms,service_fee_percent_of_commission}', '10') WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	assertNoFee(readLegacyPlacement()["receipt"].(map[string]any)["terms"].(map[string]any))
+	var storedFee, storedReceiptFee int
+	if err = db.Pool.QueryRow(ctx, `SELECT (terms_snapshot->>'service_fee_percent_of_commission')::int, (receipt->'terms'->>'service_fee_percent_of_commission')::int FROM placement_proposals WHERE id=$1`, id).Scan(&storedFee, &storedReceiptFee); err != nil || storedFee != 10 || storedReceiptFee != 10 {
+		t.Fatalf("legacy fee fields must remain unchanged, got %d / %d (%v)", storedFee, storedReceiptFee, err)
 	}
 	grants, err := db.OwnerGrants(ctx, o.ID)
 	if err != nil || len(grants) != 1 {

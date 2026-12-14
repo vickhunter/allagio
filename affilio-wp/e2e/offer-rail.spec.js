@@ -220,8 +220,8 @@ async function handle(req, res) {
     const titles = { '/owner/products': 'Products & offers', '/owner': 'Your distribution workspace', '/owner/review': 'Offer review', '/owner/settings': 'Setup & agents' };
     return send(res, 200, shell(titles[pathname], '<div id="workspace-app"></div>', true), 'text/html; charset=utf-8');
   }
-  if (pathname.startsWith('/landing-v9/')) {
-    const file = path.join(build, pathname);
+  if (/^\/landing-(?:assets|v9)\//.test(pathname)) {
+    const file = path.join(build, pathname.replace(/^\/landing-assets\//, '/landing-v9/'));
     if (!file.startsWith(build) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return send(res, 404, 'missing');
     const type = file.endsWith('.css') ? 'text/css; charset=utf-8' : file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript; charset=utf-8';
     return send(res, 200, fs.readFileSync(file), type);

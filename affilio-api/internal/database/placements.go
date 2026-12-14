@@ -60,12 +60,15 @@ type Placement struct {
 	PostTitle     string          `json:"-"`
 }
 
-const placementColumns = `id,site_id,offer_id,surface_url,context,copy,disclosure,reason,terms_snapshot,status,expires_at,receipt,removed_at,COALESCE(approved_by_kind,''),COALESCE(policy_version,0),COALESCE(matched_rule,''),auto_paused`
+const placementColumns = `id,site_id,offer_id,surface_url,context,copy,disclosure,reason,
+ jsonb_set(terms_snapshot,'{service_fee_percent_of_commission}','0',false),status,expires_at,
+ jsonb_set(receipt,'{terms,service_fee_percent_of_commission}','0',false),
+ removed_at,COALESCE(approved_by_kind,''),COALESCE(policy_version,0),COALESCE(matched_rule,''),auto_paused`
 const placementTermsSQL = `jsonb_build_object('product_id',o.product_id,'commission_type',o.commission_type,
  'commission_value_minor',(o.commission_value*100)::bigint,'currency',o.commission_currency,
  'cookie_duration_days',o.cookie_duration_days,'refund_window_days',o.refund_window_days,
  'landing_url',o.landing_url,'ref_param',o.ref_param,'terms',COALESCE(o.terms,''),
- 'payment_mode',CASE WHEN pc.product_id IS NULL THEN 'none' WHEN pc.live_mode THEN 'live' ELSE 'test' END,'payout_method','direct_merchant','service_fee_percent_of_commission',10,'scope','first_paid_checkout')`
+ 'payment_mode',CASE WHEN pc.product_id IS NULL THEN 'none' WHEN pc.live_mode THEN 'live' ELSE 'test' END,'payout_method','direct_merchant','service_fee_percent_of_commission',0,'scope','first_paid_checkout')`
 
 // A listed percentage or flat offer is placeable when its product has no payment
 // provider, or when a Stripe product has an enabled connection in the offer currency.

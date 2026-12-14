@@ -8,6 +8,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const banned = /\bads?\b|fully automatic|\bpilot\b|\brevolutionary\b|best-converting|open[\s-]?source/gi
 
 function openSourceLineAllowed(path, line) {
+  if (path === join(root, 'public', 'llms.txt') && line === 'Allagio is free and open source and takes no fee on any deal; commissions shown are paid by the maker to the publisher.') return true
   return path.includes(`${join('src', 'i18n')}${path.includes('\\') ? '\\' : '/'}`) && /licenseLine:\s*['"]Open source\./.test(line)
 }
 

@@ -24,7 +24,7 @@ export function JoinForm({ role, cta = 'Sign in', id = 'join', note }: { role?: 
           ) : (
             <p className="text-[13px] text-t2">The npm package is not published yet. The install command appears when this host has the installer archive. Sign in to register a product meanwhile.</p>
           )}
-          <a href={withSource('/landing-v9/agents/', source)} data-track="secondary_click" data-track-to="agents" className="inline-flex min-h-11 min-w-11 items-center font-semibold underline underline-offset-4 hover:no-underline">MCP and setup</a>
+          <a href={withSource('/agents', source)} data-track="secondary_click" data-track-to="agents" className="inline-flex min-h-11 min-w-11 items-center font-semibold underline underline-offset-4 hover:no-underline">MCP and setup</a>
           {plugin ? (
             <a className="inline-flex min-h-11 min-w-11 items-center font-semibold underline underline-offset-4" href="/downloads/offer-rails.zip" data-track="zip_download">Download WordPress plugin</a>
           ) : (
