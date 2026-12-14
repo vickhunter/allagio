@@ -737,7 +737,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("protocol.html", release.ASSETS)
         self.assertIn("protocol.html", release.TEMPLATE_ASSETS)
 
-        def archive(package):
+        def archive(package, skill_prefix="allagio"):
             output = io.BytesIO()
             with tarfile.open(fileobj=output, mode="w:gz") as packed:
                 def add(name, data):
@@ -748,8 +748,8 @@ class ReleaseTests(unittest.TestCase):
                 add("package/package.json", json.dumps(package))
                 add("package/bin/setup.mjs", "#!/usr/bin/env node\n")
                 add("package/lib/setup.mjs", "export {}\n")
-                for skill in release.SKILLS:
-                    add(skill, "# skill\n")
+                for skill in ("onboard", "instrument", "launch", "revenue"):
+                    add(f"package/skills/{skill_prefix}-{skill}/SKILL.md", "# skill\n")
             return output.getvalue()
 
         bins = {
@@ -759,7 +759,10 @@ class ReleaseTests(unittest.TestCase):
             "distributoor": "bin/setup.mjs",
             "distributoor-setup": "bin/setup.mjs",
         }
-        release.validate_installer(archive({"name": "allagio", "version": "0.1.0", "bin": bins}))
+        package = {"name": "allagio", "version": "0.1.0", "bin": bins}
+        release.validate_installer(archive(package))
+        with self.assertRaisesRegex(release.ReleaseError, "Installer is missing its command or skills"):
+            release.validate_installer(archive(package, "distributoor"))
         old_name = archive({"name": "offer-rails", "version": "0.1.0", "bin": bins})
         with self.assertRaisesRegex(release.ReleaseError, "Installer package metadata"):
             release.validate_installer(old_name)

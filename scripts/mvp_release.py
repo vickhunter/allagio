@@ -79,7 +79,7 @@ PHP_ENQUEUE = re.compile(
     r"""wp_enqueue_(?:script|style)\s*\(\s*(?:(['"])[^'"]+\1|\$[A-Za-z_][A-Za-z0-9_]*)\s*,\s*"""
     r"""(?:AFFILIO_PLUGIN_URL\s*\.\s*|plugins_url\s*\(\s*)?(['"])([^'"]+)\2"""
 )
-SKILLS = {f"package/skills/distributoor-{name}/SKILL.md" for name in ("onboard", "instrument", "launch", "revenue")}
+SKILLS = {f"package/skills/allagio-{name}/SKILL.md" for name in ("onboard", "instrument", "launch", "revenue")}
 MAX_DOWNLOAD = 20 * 1024 * 1024
 
 
