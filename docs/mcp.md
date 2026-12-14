@@ -30,6 +30,41 @@ If a desktop client is already running, restart it after the export so it can re
 
 A request without the bearer is HTTP 401. Revoke the token with `POST /v1/agent-tokens/revoke` using the same bearer.
 
+## Tool reference
+
+The hosted MCP server lists its live tools with `tools/list`. This table follows the Tools section of `/llms-full.txt` on the same host.
+
+| Tool | Purpose |
+| --- | --- |
+| `preview_revenue` | Up to five offers for some text before you have an account; writes nothing. |
+| `preview_page` | Coming soon. Not on the hosted MCP server yet. |
+| `find_opportunities` | Up to five offers for article text with a site key, or no_match when the fit is weak. |
+| `prepare_placement` | Proposes an offer and article copy; waits for a person unless publishing is set to auto. |
+| `list_agent_tasks` | Resumes work: shows proposals still in review and approved ones ready to commit. |
+| `get_placement` | Reads one owned proposal, its terms, its approval state and its receipt. |
+| `commit_placement` | Commits an unexpired, approved proposal and returns the link and text; does not publish. |
+| `record_placement_receipt` | Records the approved copy, disclosure and tracked link after the publisher publishes. |
+| `undo_placement` | Revokes a placement in the same request. |
+| `restore_placement` | Returns a sign-in link only; does not restore the placement. |
+| `get_digest` | Coming soon. Not on the hosted MCP server yet. |
+| `get_balance` | Reads the publisher balance. |
+| `get_payout_history` | Reads this site's payouts and recent commission entries. |
+| `get_started` | Returns the ordered maker recipe, the steps already done and the next tool to call. |
+| `register_maker` | Creates a maker account from an email and returns maker_id and api_key. |
+| `register_product` | Adds a product with a name and a live website URL. |
+| `list_products` | Lists this maker's products and whether each one is ready. |
+| `get_product` | Reads one product by id. |
+| `update_product` | Changes the fields sent to register_product. |
+| `run_assessment` | Checks a product's live pages before an offer can be submitted, with fix hints. |
+| `list_assessments` | Reads a product's stored readiness checks, newest first. |
+| `create_offer` | Drafts an offer with a percentage or flat commission on the first paid checkout. |
+| `list_offers` | Lists this maker's offers and the review reason while one is in review. |
+| `list_listings` | Reads this maker's offer cards and the review reason while one is in review. |
+| `get_offer` | Reads one offer by id. |
+| `update_offer` | Changes a draft offer's terms, or pauses or retires an offer. |
+| `submit_offer` | Sends a draft offer once the product is ready. |
+| `get_earnings` | Reads clicks, sales, refunds and commission for each offer. |
+
 ## Tested clients
 
 

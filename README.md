@@ -55,7 +55,7 @@ The plugin installs skills only. To use them with the hosted service, [connect A
 
 Example prompt (test mode only):
 
-> /allagio:allagio-revenue Use the Allagio connection at https://allagio.dev in test mode only. Find relevant sponsorship opportunities for my article about writing a weekly developer newsletter and summarize them. Stop if test mode isn't available. Do not prepare or commit a placement, publish anything, or move money.
+> /allagio:allagio-onboard Read https://allagio.dev/llms.txt and summarize how to connect Allagio in test mode. Do not prepare or commit a placement, publish anything, or move money.
 
 ## Start here (for agents)
 
