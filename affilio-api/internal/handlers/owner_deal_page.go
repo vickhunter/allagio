@@ -6,8 +6,6 @@ import (
 	"html"
 	"strconv"
 	"strings"
-
-	"affilio-api/internal/database"
 )
 
 func humanDealMissing() string {
@@ -19,7 +17,7 @@ func humanDealMissing() string {
 </section>`)
 }
 
-func humanDealPage(view ownerDeal, obligations json.RawMessage, conversions int64, totals []database.ORPOutcomeTotals) string {
+func humanDealPage(view ownerDealDetail, obligations json.RawMessage) string {
 	title := view.Title
 	if title == "" {
 		title = "Your deal"
@@ -37,7 +35,7 @@ func humanDealPage(view ownerDeal, obligations json.RawMessage, conversions int6
 		body.WriteString(`<p class="mode"><span class="pill">Test mode</span></p>`)
 	}
 	body.WriteString(`<h2>Who</h2>`)
-	body.WriteString(partyBlock(view))
+	body.WriteString(partyBlock(view.ownerDeal))
 	body.WriteString(`<h2>State</h2><p data-deal-state>`)
 	body.WriteString(html.EscapeString(stateWords(view.State)))
 	body.WriteString(`</p>`)
@@ -51,7 +49,7 @@ func humanDealPage(view ownerDeal, obligations json.RawMessage, conversions int6
 	body.WriteString(`<h2>Receipt</h2>`)
 	body.WriteString(receiptBlock(view.Tracking))
 	body.WriteString(`<h2>Payout</h2>`)
-	body.WriteString(payoutBlock(view, conversions, totals))
+	body.WriteString(payoutBlock(view))
 	if view.ID != "" {
 		fmt.Fprintf(&body, `<p class="id-line"><code>%s</code><button type="button" class="copy-id" data-copy="%s">Copy</button></p>`, html.EscapeString(view.ID), html.EscapeString(view.ID))
 	}
@@ -388,7 +386,7 @@ func moneyWords(minor int64, currency string) string {
 	return fmt.Sprintf("%s%d.%02d %s", sign, minor/100, minor%100, code)
 }
 
-func payoutBlock(view ownerDeal, conversions int64, totals []database.ORPOutcomeTotals) string {
+func payoutBlock(view ownerDealDetail) string {
 	if view.Payout.State == "none" && !termsHavePay(view.Terms) {
 		return `<p data-payout>No payout for this kind of deal.</p>`
 	}
@@ -406,16 +404,17 @@ func payoutBlock(view ownerDeal, conversions int64, totals []database.ORPOutcome
 	if view.Payout.Mode == "live" {
 		b.WriteString(`<p data-payout-mode>Live.</p>`)
 	}
-	if conversions == 1 {
+	if view.Conversions == 1 {
 		b.WriteString(`<p data-conversions>1 conversion.</p>`)
 	} else {
-		fmt.Fprintf(&b, `<p data-conversions>%d conversions.</p>`, conversions)
+		fmt.Fprintf(&b, `<p data-conversions>%d conversions.</p>`, view.Conversions)
 	}
-	if len(totals) == 0 {
+	amounts := view.earnedAmounts()
+	if len(amounts) == 0 {
 		b.WriteString(`<p data-earned>Nothing earned yet.</p>`)
 	} else {
-		for _, total := range totals {
-			fmt.Fprintf(&b, `<p data-earned>Earned %s.</p>`, html.EscapeString(moneyWords(total.EarnedMinor, total.Currency)))
+		for _, amount := range amounts {
+			fmt.Fprintf(&b, `<p data-earned>Earned %s.</p>`, html.EscapeString(moneyWords(amount.AmountMinor, amount.Currency)))
 		}
 	}
 	return b.String()
