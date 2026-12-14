@@ -36,7 +36,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: 'La vista previa no se cargó.', next: 'Prueba el mismo enlace otra vez.' },
       },
       mismatchMessage: 'Este enlace corresponde a la pestaña {tab}.',
-      mismatchNext: 'Cambia a {tab} y pégalo allí.',
+      mismatchNext: 'Cambia a la pestaña {tab}.',
     },
   }),
   fr: buildPreviewCopy({
@@ -74,7 +74,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: 'L’aperçu ne s’est pas chargé.', next: 'Réessayez avec le même lien.' },
       },
       mismatchMessage: 'Ce lien correspond à l’onglet {tab}.',
-      mismatchNext: 'Passez à {tab} et collez-le là-bas.',
+      mismatchNext: 'Passez à l’onglet {tab}.',
     },
   }),
   hi: buildPreviewCopy({
@@ -112,7 +112,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: 'पूर्वावलोकन लोड नहीं हुआ।', next: 'वही लिंक फिर से आज़माएँ।' },
       },
       mismatchMessage: 'यह लिंक {tab} टैब के लिए है।',
-      mismatchNext: '{tab} पर जाएँ और उसे वहाँ चिपकाएँ।',
+      mismatchNext: '{tab} टैब पर जाएँ।',
     },
   }),
   zh: buildPreviewCopy({
@@ -150,7 +150,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: '预览没有加载成功。', next: '再次尝试同一个链接。' },
       },
       mismatchMessage: '这个链接适合“{tab}”标签页。',
-      mismatchNext: '切换到“{tab}”并在那里粘贴。',
+      mismatchNext: '切换到“{tab}”标签页。',
     },
   }),
 }

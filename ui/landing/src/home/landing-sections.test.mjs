@@ -31,6 +31,24 @@ test('landing sections stay anchored, labelled, and numerically coherent', { tim
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce', colorScheme: 'light', deviceScaleFactor: 1 })
       const page = await context.newPage()
       await page.goto(base, { waitUntil: 'networkidle' })
+      await page.getByRole('button', { name: /Connect your agent/ }).click()
+      const popover = page.locator('.dropdown__popover').first()
+      await popover.waitFor()
+      const popoverStyle = await popover.evaluate((node) => {
+        const style = getComputedStyle(node)
+        return { backgroundColor: style.backgroundColor, boxShadow: style.boxShadow }
+      })
+      assert.notEqual(popoverStyle.backgroundColor, 'rgba(0, 0, 0, 0)', `${viewport.name} transparent connect menu`)
+      assert.notEqual(popoverStyle.boxShadow, 'none', `${viewport.name} connect menu missing elevation`)
+      await page.keyboard.press('Escape')
+      await popover.waitFor({ state: 'hidden' })
+
+      const clientsBox = await page.locator('#clients-h').boundingBox()
+      assert.ok(clientsBox, `${viewport.name} missing clients heading`)
+      assert.ok(clientsBox.x >= 15, `${viewport.name} clients heading touches left edge at ${clientsBox.x}`)
+      assert.ok(clientsBox.x + clientsBox.width <= viewport.width - 15, `${viewport.name} clients heading touches right edge`)
+      assert.equal(await page.locator('[data-border-beam]').count(), 0, `${viewport.name} reduced-motion border beam rendered`)
+
       await page.getByRole('link', { name: 'See how it works', exact: true }).click()
       await page.waitForTimeout(250)
       const clearance = await page.evaluate(() => {

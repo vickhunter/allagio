@@ -164,6 +164,27 @@ const referenceShell = `<div id="static-landing">
     </main>
   </div>`
 
+
+const agentsShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      <h1>Connect your agent to Allagio.</h1>
+      <p>Connect your agent to the Allagio MCP server to find offers and prepare a placement for review.</p>
+      <p>${compatibilityLine}</p>
+      <h2>1. Create a 24-hour agent token.</h2>
+      <pre>${tokenSnippet}</pre>
+      <h2>2. Add the server to your MCP client.</h2>
+      <pre>${mcpSnippet}</pre>
+      <p>${tokenNote}</p>
+      <h2>Give your agent this line to start</h2>
+      <p>${joinLead}</p>
+      <p>${joinPrompt}</p>
+      ${staticSetupSteps()}
+      <p>${noSignIn}</p>
+      <p><a href="/llms.txt" style="display:inline-flex;min-height:44px;align-items:center">llms.txt</a></p>
+    </main>
+  </div>`
+
 const setupShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
@@ -246,7 +267,7 @@ writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/i
 writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
 writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
 const agentsFile = resolve(assets, 'agents/index.html')
-writeFileSync(agentsFile, readFileSync(agentsFile, 'utf8').replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))
+writeFileSync(agentsFile, stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))
 const missingShell = `<div id="static-landing">
     <header>
       <a href="/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Allagio</a>

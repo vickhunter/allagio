@@ -207,6 +207,10 @@ async function journey() {
     await fallbackPage.goto(fixture.base + '/');
     await assertStaticHome(fallbackPage);
     await noHorizontalOverflow(fallbackPage);
+    await fallbackPage.goto(fixture.base + '/landing-v9/agents/');
+    await expect(fallbackPage.getByRole('heading', { name: 'Connect your agent to Allagio.', exact: true })).toBeVisible();
+    await expect(fallbackPage.getByText('POST /v1/agent-tokens with {}.', { exact: true })).toBeVisible();
+    await noHorizontalOverflow(fallbackPage);
     const noGPUContext = await browser.newContext({ viewport: desktop });
     contexts.push(noGPUContext);
     await noGPUContext.addInitScript(() => {

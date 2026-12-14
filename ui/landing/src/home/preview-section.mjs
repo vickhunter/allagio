@@ -85,7 +85,7 @@ export const previewWireCopy = {
   fallbackBlurb: fallbackBlurbCopy,
   errors: previewIssueCopy,
   mismatchMessage: 'This link fits the {tab} tab.',
-  mismatchNext: 'Switch to {tab} and paste it there.',
+  mismatchNext: 'Switch to {tab}.',
   tabs: {
     x: 'X',
     youtube: 'YouTube',

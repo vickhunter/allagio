@@ -1,10 +1,25 @@
 package preview
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"unicode/utf8"
 )
+
+func TestBotChallengeInterstitialIsUnreadable(t *testing.T) {
+	raw := `<html><head><title>One moment, please…</title></head><body><main><p>Please wait while your request is being verified…</p></main></body></html>`
+	if _, err := pageFromHTML(raw); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("pageFromHTML anti-bot interstitial error = %v, want %v", err, ErrUnreadable)
+	}
+}
+
+func TestArticleMentioningVerificationIsReadable(t *testing.T) {
+	raw := `<html><head><title>How request verification works</title><meta property="og:type" content="article"></head><body><article><p>Please wait while your request is being verified is a bad loading message. This article explains better copy for public pages and gives enough detail to stand as real article text.</p></article></body></html>`
+	if _, err := pageFromHTML(raw); err != nil {
+		t.Fatalf("pageFromHTML article error = %v", err)
+	}
+}
 
 func TestBlogPreviewTextMetaPreference(t *testing.T) {
 	tests := []struct {
