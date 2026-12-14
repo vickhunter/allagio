@@ -166,8 +166,8 @@ const referenceShell = `<div id="static-landing">
 
 
 const agentsShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
-    <main id="main">
+    <a class="skip" href="#static-main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="static-main">
       <h1>Connect your agent to Allagio.</h1>
       <p>Connect your agent to the Allagio MCP server to find offers and prepare a placement for review.</p>
       <p>${compatibilityLine}</p>

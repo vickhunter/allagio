@@ -201,6 +201,13 @@ async function journey() {
     await builder.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(builder.locator('#hero [data-primary-action]')).toHaveCount(1);
     await expect(builder.locator('#hero [data-primary-action]')).toBeVisible();
+    await builder.goto(fixture.base + '/landing-v9/agents/');
+    const skip = builder.locator('#root a.skip');
+    await skip.focus();
+    await expect(skip).toBeFocused();
+    await builder.keyboard.press('Enter');
+    await expect.poll(() => builder.evaluate(() => window.location.hash)).toBe('#main');
+    await expect(builder.locator('#root main#main')).toBeVisible();
     const fallbackContext = await browser.newContext({ javaScriptEnabled: false, viewport: mobile });
     contexts.push(fallbackContext);
     const fallbackPage = await fallbackContext.newPage();
@@ -210,6 +217,7 @@ async function journey() {
     await fallbackPage.goto(fixture.base + '/landing-v9/agents/');
     await expect(fallbackPage.getByRole('heading', { name: 'Connect your agent to Allagio.', exact: true })).toBeVisible();
     await expect(fallbackPage.getByText('POST /v1/agent-tokens with {}.', { exact: true })).toBeVisible();
+    await expect(fallbackPage.locator('#static-landing a.skip')).toHaveAttribute('href', '#static-main');
     await noHorizontalOverflow(fallbackPage);
     const noGPUContext = await browser.newContext({ viewport: desktop });
     contexts.push(noGPUContext);
