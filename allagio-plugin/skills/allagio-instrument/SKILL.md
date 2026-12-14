@@ -1,5 +1,5 @@
 ---
-name: distributoor-instrument
+name: allagio-instrument
 description: Wire Allagio attribution into a product - the ref-capture snippet, passing the click id into Stripe / Lemon Squeezy / Polar checkout, and registering conversion webhooks. Use when a maker needs attribution set up, the ref_param_survives check fails, or conversions are arriving unattributed.
 ---
 

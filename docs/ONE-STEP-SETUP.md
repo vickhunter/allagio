@@ -18,9 +18,10 @@ project MCP configuration and discoverable skills. Cursor still needs the user
 to open its agent and invoke the skill; its full desktop journey remains a pilot
 check. Non-interactive runs install files without starting another agent.
 
-The skill detects the actual checkout, reuses products on retries, preserves
+The [`allagio-onboard` skill](../allagio-plugin/skills/allagio-onboard/SKILL.md)
+detects the actual checkout, reuses products on retries, preserves
 metadata, runs project checks and reassesses the deployed site. The owner supplies
-commission terms and connects Stripe in the owner form. Its report separates
+commission terms and connects Stripe in the owner form. Its `allagio-setup-report.md` separates
 installation, readiness, verified payment configuration, a Stripe-delivered test
 sale/refund and listing. No real builder checkout has been instrumented by our
 installer verification.

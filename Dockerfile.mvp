@@ -2,7 +2,7 @@ FROM node:20-alpine AS releases
 RUN apk add --no-cache zip
 WORKDIR /source
 COPY packages/distributoor-setup ./packages/distributoor-setup
-COPY distributoor-plugin/skills ./distributoor-plugin/skills
+COPY allagio-plugin/skills ./allagio-plugin/skills
 ARG PACKAGE_NAME=allagio
 ARG INSTALLER_TGZ=allagio-0.1.0.tgz
 RUN mkdir /release && cd packages/distributoor-setup && npm pack --pack-destination /release \

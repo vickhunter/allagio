@@ -1,3 +1,7 @@
+## D-223 — Allagio Claude Code skills
+
+The four shipped skills use Allagio names and install via the repository's Claude Code marketplace. Rerunning the project installer migrates unmodified older skills and preserves custom edits. No deploy.
+
 ## December 13 — phone platform tabs
 
 Below 640px the homepage platform tabs wrap onto extra rows, so X through Podcast stay inside the phone width and the page does not scroll sideways at 360, 390, or 414. At 768 and 1440 the row stays one line. No copy change. No deploy.

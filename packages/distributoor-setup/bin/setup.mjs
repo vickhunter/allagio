@@ -31,18 +31,18 @@ try {
     console.log(`Installed ${paths.length} skills for ${client}. Source files and secrets have not been uploaded by this installer.`);
     if (values.offline || values['install-only'] || !process.stdin.isTTY) {
       console.log('Agent setup installed. Product integration and paid conversion verification are still pending.');
-      if (client === 'codex') console.log(`Launch: codex -c 'mcp_servers.${mcpConnectionName}={url=${JSON.stringify(resource)}}' 'Use distributoor-onboard to set up this product.'`);
-      else console.log(`In your agent, connect ${resource} with maker access and ask: Use distributoor-onboard to set up this product.`);
+      if (client === 'codex') console.log(`Launch: codex -c 'mcp_servers.${mcpConnectionName}={url=${JSON.stringify(resource)}}' 'Use allagio-onboard to set up this product.'`);
+      else console.log(`In your agent, connect ${resource} with maker access and ask: Use allagio-onboard to set up this product.`);
       if (values.offline) console.log('Offline preparation only: the hosted connection has not been verified.');
     } else if (client === 'codex') {
       const configuration = codexConfig(resource);
       console.log('Sign in once and allow maker access. Your existing Codex account powers the integration.');
       await run('codex', [...configuration, 'mcp', 'login', mcpConnectionName, '--scopes', 'maker', '--oauth-client-registration', 'dcr', '--oauth-resource', resource], root);
-      await run('codex', [...configuration, 'Use distributoor-onboard to set up this product. Continue through detection, registration, attribution wiring, tests and assessment; report any remaining owner action.'], root);
+      await run('codex', [...configuration, 'Use allagio-onboard to set up this product. Continue through detection, registration, attribution wiring, tests and assessment; report any remaining owner action.'], root);
     } else if (client === 'claude' && await available('claude')) {
-      await run('claude', ['Use distributoor-onboard to set up this product. Connect the Allagio MCP server with maker access, then perform integration and verification.'], root);
+      await run('claude', ['Use allagio-onboard to set up this product. Connect the Allagio MCP server with maker access, then perform integration and verification.'], root);
     } else {
-      console.log(`Open ${client === 'cursor' ? 'Cursor' : 'your coding agent'} and ask: Use distributoor-onboard to set up this product. Your agent handles the remaining integration using ${resource}.`);
+      console.log(`Open ${client === 'cursor' ? 'Cursor' : 'your coding agent'} and ask: Use allagio-onboard to set up this product. Your agent handles the remaining integration using ${resource}.`);
     }
   }
 } catch (error) {
