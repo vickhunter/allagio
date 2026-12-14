@@ -400,9 +400,24 @@ func (h *AgentEntry) GetStepApproval(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "approval unavailable"})
 		return
 	}
-	if (row.OwnerID != "" && row.OwnerID != ownerID) || (row.OwnerID == "" && row.SiteID != "" && row.SiteID != siteID) {
+	gateActor := (row.OwnerID != "" && row.OwnerID == ownerID) ||
+		(row.OwnerID == "" && (row.SiteID == "" || row.SiteID == siteID))
+	var requester string
+	if row.Step == database.StepSiteSignup {
+		var signup struct {
+			Kind      string `json:"kind"`
+			JoinOwner string `json:"join_owner_id"`
+		}
+		if json.Unmarshal(row.Payload, &signup) == nil && signup.Kind == "agent_account" {
+			requester = signup.JoinOwner
+		}
+	}
+	if !gateActor && (requester == "" || requester != ownerID) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "approval not found"})
 		return
+	}
+	if requester != "" && requester != ownerID {
+		row.Result = nil
 	}
 	c.JSON(http.StatusOK, approvalView(row))
 }

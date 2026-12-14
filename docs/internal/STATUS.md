@@ -8,6 +8,10 @@
   returns `409 human_owner`; create the account from the signed-in owner's dashboard.
   A supplied invalid or expired join bearer returns `401` instead of creating
   another owner.
+  If signup waits for review, the requesting party can poll
+  `GET /v1/step-approvals/{id}` with its join bearer to receive the approved
+  account credentials. A different party whose signup policy caused the hold
+  can read the approval status but not those credentials.
 - Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
   A different maker gets a refusal naming the offering ORP party, not an email
   or private owner field.
