@@ -374,6 +374,10 @@ FROM owners WHERE id=$1 FOR UPDATE`, joinOwner).Scan(&hasSite, &hasMaker, &human
 			return AgentAccount{}, ErrAgentAccountExists
 		}
 		out.OwnerID = joinOwner
+		if _, err = tx.Exec(ctx, `UPDATE owners SET email=$2
+WHERE id=$1 AND email LIKE 'join-%@agents.invalid'`, out.OwnerID, email); err != nil {
+			return AgentAccount{}, err
+		}
 	}
 	if err = saveORPIdentity(ctx, tx, out.OwnerID, identity); err != nil {
 		return AgentAccount{}, err

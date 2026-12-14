@@ -14,6 +14,9 @@
   can read the approval status but not those credentials.
   An approved publisher signup retains its topics and starts with the same
   unlisted ORP space as a direct signup when topics are available.
+  Signup replaces the join placeholder with the supplied contact email so
+  the owner can receive the standard digest. An existing real email stays
+  unchanged.
 - Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
   A different maker gets a refusal naming the offering ORP party, not an email
   or private owner field.
