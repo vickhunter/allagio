@@ -5646,7 +5646,6 @@
           "Owner (OIDC session)"
         ],
         "summary": "One owner deal",
-        "description": "The deal includes payout, an integer conversions count, and earned as {amount_minor, currency} for a single currency. Earned is null if there are no earnings or if multiple currencies are present. For multiple currencies, earned_by_currency contains a money object for each currency.",
         "responses": {
           "200": {
             "description": "One owner deal",
