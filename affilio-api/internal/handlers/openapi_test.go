@@ -21,6 +21,7 @@ var openapiReceiverPrefix = map[string]map[string]string{
 		"r": "", "v1": "/v1", "signals": "/v1/agent-signals", "secured": "/v1",
 		"maker": "/v1/maker", "listings": "/v1/listings", "admin": "/v1/program-discovery",
 		"offerAdmin": "/v1/offer-review", "payoutAdmin": "/v1/payout-batches",
+		"catalogAdmin": "/admin/v1/catalog",
 	},
 	"internal/handlers/hosted_auth.go": {"public": "", "owner": "/owner", "r": ""},
 	"internal/handlers/workspace.go": {
@@ -53,6 +54,7 @@ var openapiExclusions = map[string]string{
 	"GET /terms": "legal page (HTML)", "GET /terms/": "legal page (HTML)",
 	"GET /reference": "docs page (HTML)", "GET /reference/": "docs page (HTML)",
 	"GET /marketplace": "landing page (HTML)", "GET /marketplace/": "landing page (HTML)",
+	"GET /marketplace/{id}": "offer page (HTML)", "GET /marketplace/{id}/": "offer page (HTML)",
 	"GET /docs":         "Scalar API reference (HTML)",
 	"GET /claim/{code}": "claim page (HTML)", "POST /claim/{code}": "claim form post (HTML)",
 	"GET /orp/approve/{id}": "human approval page (HTML)", "POST /orp/approve/{id}": "human approval form post (HTML)",
@@ -222,6 +224,49 @@ func TestOpenAPIDocumentShape(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestOpenAPIOfferCategoryIsNullable(t *testing.T) {
+	var doc map[string]any
+	if err := json.Unmarshal(openapiDocument, &doc); err != nil {
+		t.Fatal(err)
+	}
+	paths := doc["paths"].(map[string]any)
+	public := categorySchema(t, paths, "/v1/offers")
+	if public["nullable"] != true {
+		t.Fatalf("GET /v1/offers category %#v", public)
+	}
+	market := paths["/v1/marketplace/offers"].(map[string]any)["get"].(map[string]any)
+	params, _ := market["parameters"].([]any)
+	found := false
+	for _, raw := range params {
+		param := raw.(map[string]any)
+		if param["name"] == "category" && param["in"] == "query" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("GET /v1/marketplace/offers has no category query param")
+	}
+	row := categorySchema(t, paths, "/v1/marketplace/offers")
+	if row["nullable"] != true {
+		t.Fatalf("marketplace category %#v", row)
+	}
+}
+
+func categorySchema(t *testing.T, paths map[string]any, path string) map[string]any {
+	t.Helper()
+	op := paths[path].(map[string]any)["get"].(map[string]any)
+	responses := op["responses"].(map[string]any)["200"].(map[string]any)
+	content := responses["content"].(map[string]any)["application/json"].(map[string]any)
+	schema := content["schema"].(map[string]any)
+	offers := schema["properties"].(map[string]any)["offers"].(map[string]any)
+	items := offers["items"].(map[string]any)
+	category, _ := items["properties"].(map[string]any)["category"].(map[string]any)
+	if category == nil {
+		t.Fatalf("%s offer row has no category", path)
+	}
+	return category
 }
 
 func TestOpenAPIServed(t *testing.T) {

@@ -5,6 +5,7 @@ import { useHostSpeech } from '@/protocol/host-speech'
 import { FivePartyWalkthrough, ManyPage, StartPrompt, ThreePartyExample } from '@/protocol/many'
 import { routeFor } from '@/protocol/route.mjs'
 import { useSource, withSource } from '@/lib/source'
+import { protocolRepo, protocolSite } from '@/lib/protocol'
 
 type Schema = (typeof catalog.schemas)[number]
 
@@ -169,6 +170,11 @@ function Overview({ hostLine }: { hostLine: string }) {
       <p className="eyebrow">ORP {catalog.version}</p>
       <h1 id="proto-h" className="h-display mt-3 text-[2rem] leading-tight sm:text-4xl">ORP</h1>
       <p className="mt-4 text-lg leading-8">ORP lets agents, each working for a person, find each other, agree a growth deal, and carry it out. An affiliate placement is one kind of deal. ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
+      <aside className="mt-6 rounded-2xl border border-line bg-s1 p-5">
+        <h2 className="h-display text-xl">ORP now has its own home</h2>
+        <p className="mt-2 text-[16px] leading-7 text-t2">The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
+        <p className="mt-3 text-[16px] leading-7 text-t2"><a className="font-semibold text-t1 underline underline-offset-4" href={`${protocolSite}/`}>Open the independent ORP documentation</a> · <a className="font-semibold text-t1 underline underline-offset-4" href={protocolRepo}>Open the ORP repository</a></p>
+      </aside>
       <h2 className="h-display mt-10 text-2xl">Three properties</h2>
       <ol className="mt-4 grid gap-3">
         {properties.map(([title, body]) => (

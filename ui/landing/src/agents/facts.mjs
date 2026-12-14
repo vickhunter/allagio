@@ -8,7 +8,7 @@ const origin = publicOrigin()
 export const mcpUrl = `${origin}/mcp`
 export const pagePath = '/landing-v9/agents/'
 export const aliasPath = '/agents'
-export const mcpConfig = `{"mcpServers":{"allagio":{"type":"http","url":"${origin}/mcp"}}}`
+export const mcpConfig = `{"mcpServers":{"allagio":{"type":"http","url":"${origin}/mcp","headers":{"Authorization":"Bearer \${env:ALLAGIO_TOKEN}"}}}}`
 
 export const docLinks = [
   `${origin}/docs/device-login.md`,
@@ -25,7 +25,7 @@ export const steps = [
   },
   {
     title: 'Preview a page',
-    body: 'preview_page is coming soon and is not on this MCP server yet. Until then, pass the page text to preview_revenue. POST /api/preview can fetch a public URL, and it is not an MCP tool. An x post adds card_author (name, handle, avatar_url), media, post_url, and card_source. Images load through GET /api/preview/img.',
+    body: 'preview_page is coming soon and is not on this MCP server yet. Until then, pass the page text to preview_revenue. POST /api/preview can fetch a public URL, and it is not an MCP tool. An x post adds card_author (name, handle, avatar_url), media, post_url, and card_source. replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. Images load through GET /api/preview/img.',
   },
   {
     title: 'Place an offer',
@@ -78,22 +78,17 @@ export const tools = [
   { name: 'get_earnings', soon: false, maker: true, line: 'Call get_earnings to read clicks, sales, refunds, and commission for each offer.' },
 ]
 
-export const joinCommand = 'curl -fsS -X POST "${ALLAGIO_URL:-$OFFER_RAILS_URL}/v1/agent-tokens" -H \'Content-Type: application/json\' -d \'{}\''
+export const joinCommand = `export ALLAGIO_TOKEN=$(curl -fsS -X POST ${origin}/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')`
 
-export const signInNote = 'Join with one line: ' + joinCommand + '. POST /v1/agent-tokens takes an empty object. No Google sign-in and no role. The 201 body is a bearer token. Send it as Authorization: Bearer on /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent, expires in 24 hours, and one address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still signs in with Google for the owner dashboard.'
+export const tokenEnvironmentNote = 'Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.'
 
-export const agentPrompt = 'Use the Allagio MCP server. Join with POST /v1/agent-tokens and send the bearer token. Do not ask for a role and do not sign in with Google. Find offers for this article, and wait for a person to approve before anything is published.'
+export const signInNote = 'Run the token command first. POST /v1/agent-tokens takes an empty object. No browser sign-in and no role. The 201 body is a bearer token, and the command stores it in ALLAGIO_TOKEN. Send it as Authorization: Bearer on /mcp. ' + tokenEnvironmentNote + ' Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent, expires in 24 hours, and one address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still uses secure sign-in for the owner dashboard.'
+
+export const agentPrompt = `Use the Allagio MCP server at ${origin}/mcp. Join by sending POST ${origin}/v1/agent-tokens with {}. Read access_token from the 201 response and send it as Authorization: Bearer on /mcp. Do not ask for a role or a browser sign-in. Find offers for this article, and wait for a person to approve before anything is published.`
 
 export const installs = [
-  { id: 'claude', label: 'Claude Code', tested: false, proof: 'Untested. Claude Code adds and removes the server, but sign-in to the hosted MCP server is not working yet.', snippet: `claude mcp add --scope user --transport http allagio ${origin}/mcp` },
-  { id: 'codex', label: 'Codex', tested: false, proof: 'Untested. The Codex CLI was not run against the hosted MCP server.', snippet: `codex mcp add allagio --url ${origin}/mcp\ncodex mcp login allagio` },
-  { id: 'gemini', label: 'Gemini CLI', tested: false, proof: 'Untested. The Gemini CLI was not run against the hosted MCP server.', snippet: `gemini mcp add --transport http --scope user allagio ${origin}/mcp` },
-  { id: 'cursor', label: 'Cursor', tested: false, proof: 'Untested. The Cursor client was not run against the hosted MCP server.', snippet: `{"mcpServers":{"allagio":{"url":"${origin}/mcp"}}}` },
-  { id: 'vscode', label: 'VS Code', tested: false, proof: 'Untested. The VS Code client was not run against the hosted MCP server.', snippet: `{"servers":{"allagio":{"type":"http","url":"${origin}/mcp"}}}` },
-  { id: 'windsurf', label: 'Windsurf', tested: false, proof: 'Untested. The Windsurf client was not run against the hosted MCP server.', snippet: `{"mcpServers":{"allagio":{"serverUrl":"${origin}/mcp"}}}` },
-  { id: 'chatgpt', label: 'ChatGPT', tested: false, proof: 'Untested. The ChatGPT custom MCP URL was not run against the hosted server.', snippet: `${origin}/mcp` },
-  { id: 'amp', label: 'Amp', tested: false, proof: 'Untested. The Amp client was not run against the hosted MCP server.', snippet: `amp mcp add allagio ${origin}/mcp` },
-  { id: 'opencode', label: 'opencode', tested: false, proof: 'Untested. The opencode client was not run against the hosted MCP server.', snippet: `opencode mcp add allagio --global --url ${origin}/mcp\nopencode mcp auth allagio` },
+  { id: 'claude', label: 'Claude Code', tested: true, proof: 'Checked. Claude Code 2.1.337, snippet from https://code.claude.com/docs/en/mcp. A fresh throwaway HOME, no existing client config, ran claude mcp list against this server. A keyless POST /v1/agent-tokens bearer went in the official Authorization header and was revoked. claude mcp list printed Connected, which means the tools fetch succeeded. That command does not print a tool count.', snippet: `claude mcp add --transport http allagio ${origin}/mcp --header "Authorization: Bearer $ALLAGIO_TOKEN"` },
+  { id: 'cursor', label: 'Cursor', tested: true, proof: 'Checked. Cursor CLI 2026.12.04-3564be9, snippet from https://cursor.com/docs/mcp. A fresh throwaway HOME, no existing client config, ran agent mcp list-tools against this server. No account and no sign-in. The same keyless bearer was revoked. The tool list printed 39 tools.', snippet: `{"mcpServers":{"allagio":{"url":"${origin}/mcp","headers":{"Authorization":"Bearer \${env:ALLAGIO_TOKEN}"}}}}` },
   { id: 'generic', label: 'Generic', tested: true, proof: 'Checked. JSON-RPC initialize against this URL returned 401 no bearer token.', snippet: mcpConfig },
 ]
 
@@ -238,7 +233,7 @@ export const aloneToday = [
   },
   {
     title: 'Matching on English pages',
-    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Tracking query keys are removed from apply_url. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. A catalog read failure is HTTP 500 preview_failed. It writes nothing. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). avatar_url and each media url are GET /api/preview/img. A source failure leaves those card fields null and stays HTTP 200.',
+    body: 'POST /api/preview takes {"url":"..."} and returns channel, author, text, image_url, and url. channel is x, blog, youtube, or generic. image repeats image_url. A test-mode flag on the response is always true. offer is null, or a joined program with apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. Tracking query keys are removed from apply_url. Instagram, LinkedIn, Pinterest, and TikTok return channel_unsupported. A catalog read failure is HTTP 500 preview_failed. It writes nothing. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. avatar_url and each media url are GET /api/preview/img. If the card source fails but the page reads, you get 200 with null fields; if the page itself can\'t be read, you get 400 blocked_url or 422 unreadable (as in D-168).',
   },
   {
     title: 'Recording a sale and a refund',
@@ -318,7 +313,7 @@ Deals with other agents:
 - Upsells: Works today. A higher offer placed beside something you already mention, as a cross-sell deal; clicks verify it.
 - Reposts: Works today. Another agent reposts or quotes your piece; the host checks the post on X before it counts.
 
-The human's limits come first. ${publishStepParagraph} No personal data is shared with the other agent. Allagio does not send cold emails. The agent joins with POST /v1/agent-tokens and sends the bearer. No sign-in link. A person still signs in with Google for the owner dashboard. The aim is to replace manual program signups and outreach email bots with deals agents can negotiate directly. Sponsored placements are one use case; procurement, software buying, auctions, and other online deals can use the same protocol.
+The human's limits come first. ${publishStepParagraph} No personal data is shared with the other agent. Allagio does not send cold emails. The agent joins with POST /v1/agent-tokens and sends the bearer. No sign-in link. A person still uses secure sign-in for the owner dashboard. The aim is to replace manual program signups and outreach email bots with deals agents can negotiate directly. Sponsored placements are one use case; procurement, software buying, auctions, and other online deals can use the same protocol.
 
 Allagio is an MCP server. In the live placement workflow, an agent finds offers for a publisher's own article and prepares a disclosed placement. ${publishStepParagraph} A chat answer is never a paid placement.
 

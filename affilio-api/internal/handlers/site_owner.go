@@ -43,6 +43,10 @@ func (h *HostedHandler) StartSiteConnection(c *gin.Context) {
 
 func (h *HostedHandler) ReviewSiteConnection(c *gin.Context) {
 	token := c.Query("token")
+	if token == "" {
+		h.render(c, "Connect your WordPress site", "The secure connection link is created inside WordPress.", template.HTML(`<section><h2>Start inside WordPress</h2><p>Open the Allagio Distribution screen in your WordPress admin and choose the publisher connection action. That creates a one-time secure link back here.</p><p><a href="/downloads/offer-rails.zip">Download the WordPress plugin</a></p><p><a href="/owner">Open your workspace</a></p></section>`))
+		return
+	}
 	_, domain, err := h.DB.SiteOwnerConnection(c.Request.Context(), services.HashAPIKey(token))
 	if len(token) != 43 || err != nil {
 		c.Status(410)

@@ -5,11 +5,13 @@ on:
     paths:
       - "docs/protocol/**"
       - "tools/orp-conformance/**"
+      - "examples/orp-host-min/**"
       - ".github/workflows/orp-protocol.yml"
   pull_request:
     paths:
       - "docs/protocol/**"
       - "tools/orp-conformance/**"
+      - "examples/orp-host-min/**"
       - ".github/workflows/orp-protocol.yml"
 
 jobs:
@@ -27,3 +29,26 @@ jobs:
         run: npm ci && npm test
       - name: Reference host through the conformance command
         run: npx --yes ./tools/orp-conformance --local --level L3
+
+  afternoon-host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/protocol/package-lock.json
+      - name: Install protocol dependencies
+        working-directory: docs/protocol
+        run: npm ci
+      - name: Conformance L0 and L1 against the afternoon host
+        run: |
+          node examples/orp-host-min/host.mjs > /tmp/orp-host.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf http://127.0.0.1:8787/.well-known/orp.json && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8787/.well-known/orp.json
+          npx --yes ./tools/orp-conformance http://127.0.0.1:8787 --level L0
+          npx --yes ./tools/orp-conformance http://127.0.0.1:8787 --level L1

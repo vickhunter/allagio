@@ -8,8 +8,8 @@ import { chromium } from 'playwright-core'
 import AxeBuilder from '@axe-core/playwright'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const artifacts = '/opt/cursor/artifacts'
-const chrome = ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => existsSync(path))
+const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
+const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 const fableUrl = 'https://x.com/VictorMotricala/status/2120200364754432397'
 const fableText = '1,000 Claude Fable 5.2 agents formalized Fermat\'s Last Theorem in Lean in 30 hours.'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')
@@ -419,8 +419,8 @@ test('verified post', { timeout: 180_000 }, async () => {
     assert.equal(await card.locator('[data-x-token="hash"]').innerText(), '#Lean')
     assert.equal(await card.locator('[data-x-token="mention"]').evaluate((node) => node.tagName), 'SPAN')
     assert.equal(await card.locator('[data-x-metric="replies"] .sr-only').innerText(), '12 replies')
-    assert.equal(await card.locator('[data-x-metric="reposts"] [aria-hidden="true"]').last().innerText(), '1.2K')
     assert.equal(await card.locator('[data-x-metric="likes"] [aria-hidden="true"]').last().innerText(), '3.4M')
+    assert.equal(await card.locator('[data-x-metric="reposts"], [data-x-metric="views"]').count(), 0)
     assert.equal(await card.locator(`a[href="https://apply.example/field"]`).count(), 1)
     assert.equal(await card.locator('[data-x-preview-label]').innerText(), 'Preview on Allagio')
     assert.equal(await card.innerText().then((text) => text.includes('𝕏')), false)
@@ -443,16 +443,13 @@ test('unverified post', { timeout: 180_000 }, async () => {
   }
 })
 
-test('metrics null shows icons only', { timeout: 180_000 }, async () => {
+test('null metrics stay hidden', { timeout: 180_000 }, async () => {
   const { context, page } = await openWidth(390)
   try {
     const card = await pasteX(page, 'https://x.com/VictorMotricala/status/null-metrics')
-    const row = card.locator('[data-x-actions]')
-    await row.waitFor()
-    assert.equal(await row.locator('[data-x-metric]').count(), 4)
-    assert.equal(/\d/.test(await row.innerText()), false)
+    await card.getByText('@VictorMotricala').waitFor()
+    assert.equal(await card.locator('[data-x-actions], [data-x-metric]').count(), 0)
     assert.equal(await card.locator('time').count(), 0)
-    await imagesLoaded(page)
     await axeClean(page)
   } finally {
     await context.close()

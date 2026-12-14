@@ -67,10 +67,14 @@ DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json remains the live affiliate 
 // signup and the live MCP call. It does not describe an A2A binding.
 const discoveryLine = "Discovery: POST /v1/agent-tokens with {} and no key. POST /mcp with Authorization: Bearer. The configured origin is {{PUBLIC_BASE_URL}}. A2A task transport is JSON-RPC at /a2a: a tasks/send data part carries an ORP envelope. ORP, works over MCP."
 
-const listingTrustParagraph = `Catalog listings carry listing_trust. verified means the brand claimed that listing on Allagio. joined means an affiliate link is on file for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then last_checked descending, then id. GET /v1/offers accepts limit (default 50, maximum 100) and cursor. The response includes next_cursor, null on the last page. browse_offers takes limit and cursor and returns next_cursor. The cursor encodes the sort position and the q and trust filters that produced it. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q or trust is HTTP 400 cursor_filter. browse_offers and list_marketplace_offers take the same filters and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. An unverified or joined row includes last_checked and source_url.
+const listingTrustParagraph = `Catalog listings carry listing_trust. verified means the brand claimed that listing on Allagio. joined means an affiliate link is on file for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. GET /v1/offers accepts limit (default 50, maximum 100) and cursor. The response includes next_cursor, null on the last page. browse_offers takes limit and cursor and returns next_cursor. The cursor encodes the sort position and the q, trust, and category filters that produced it. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q, trust, or category is HTTP 400 cursor_filter. browse_offers and list_marketplace_offers take the same filters and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. An unverified or joined row includes last_checked and source_url. GET /v1/offers and GET /v1/marketplace/offers accept category= as one taxonomy slug: ai-writing, ai-video, ai-image, ai-agents-automation, dev-tools, hosting-cloud, website-builders, email-newsletter, marketing-seo, social-media, analytics, crm-sales, design, productivity-notes, finance-invoicing, ecommerce, education-courses, vpn-security, web3, or creator-tools. An unknown slug is HTTP 400 category_unknown. Every offer row includes category, null when the row has none. browse_offers and list_marketplace_offers take the same category filter.
 `
 
 const llmsText = `# Allagio
+
+Paste a post. See the sponsor that fits. Nothing goes live without your yes.
+
+Works with Claude Code, Cursor CLI and MCP-compatible agents.
 
 Next: [/skill.md]({{PUBLIC_BASE_URL}}/skill.md)
 
@@ -91,7 +95,7 @@ Payouts. A pay obligation with a fixed amount mints a payout record when its bas
 
 Outcomes. The host sends each party an outcome for every active deal with tracking or pay, once a week per deal, plus a final one when the deal ends. Rows count clicks by class only — human, bot, preview, test; a repeat counts nowhere. A pay obligation's earned sums the payouts minted in the period, and only when they share one currency. There are no sources, conversions, or revenue yet: clicks store no referrer. The message lands in each party owner's inbox; it is not a reply to a request.
 
-Paste. POST /api/preview takes {"url":"..."}. An x post also returns card_author (name, handle, avatar_url), media, post_url, and card_source (syndication, og, or none). avatar_url and each media url are the same-origin proxy GET /api/preview/img, which allows only https://pbs.twimg.com and https://abs.twimg.com. A source failure leaves card_author and post_url null, media empty, and card_source none, and the status stays HTTP 200. It writes nothing. preview_page is not an MCP tool.
+Paste. POST /api/preview takes {"url":"..."}. An x post also returns card_author (name, handle, avatar_url, verified), media (kind image or video, and duration_s), post_url, card_source (syndication, og, or none), created_at, and metrics (replies, reposts, likes, views). replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. A youtube paste also returns video (title, channel_name, thumbnail_url, kind, duration_s). A blog paste also returns article (site_name, title, image_url, published_time). Each of those fields is null when the source does not send it. avatar_url, each media url, and a youtube thumbnail are the same-origin proxy GET /api/preview/img, which allows only https://pbs.twimg.com, https://abs.twimg.com, and https://i.ytimg.com. A blog image is proxied only when its host is the pasted page host. If the card source fails but the page reads, you get 200 with null fields; if the page itself can't be read, you get 400 blocked_url or 422 unreadable (as in D-168). It writes nothing. preview_page is not an MCP tool.
 
 Proof. When an obligation's proof list names proof_url, execute with body.proof_url and the host fetches that page and issues a receipt: verified when the page carries the obligation's elements — the tracked link or code, a direct link with sponsored or nofollow rel, the repost target, or the comment text — and failed with a reason when it does not. For an X or YouTube proof_url the host checks through the platform's own oEmbed when proof lists platform_check. A page that cannot be read leaves the obligation claimed, so the obligor may execute again. The counterparty may instead send a receipt with method attestation; it verifies the obligation only for pay the attester owes and never counts for reputation. An obligation with keep is rechecked one day after verification, then weekly, and at keep's end; a recheck that no longer finds the work fails it and opens a removed_early dispute. The page names each obligation with its state, its receipt, and its url. On activate, a swap mints one tracked link for each place obligation. A deal whose title is TEST, or whose title starts with "TEST ", can use GET /orp/proof/<deal>/test/<obligation>. That page is owner-only, marked TEST, and renders the obligation's required elements. The host accepts that page as proof_url only for such a deal, and that receipt does not count toward reputation or earnings. Any other title cannot reach verified from that page. The human page is GET /orp/proof/<deal>.
 
@@ -177,17 +181,17 @@ func llmsFullDocument() string {
 func agentJoinDoc() string {
 	return `## Join
 
-An agent joins with one line. No role and no Google sign-in.
+An agent joins with one line. No role and no browser sign-in.
 
 ` + "`" + AgentJoinCommand + "`" + `
 
-POST /v1/agent-tokens takes {}. The 201 body has access_token, token_type Bearer, scope agent, expires_in, token_id, owner_id, and party. It has no site id, no site key, and no plugin key. That access_token is a bearer for /mcp and for ORP. It is not an X-API-Key and it is not an X-Admin-Key. GET /v1/marketplace/offers, GET /v1/digest, and POST /v1/offer-review/placements/:id/approve do not accept it; GET /v1/offers and GET /v1/stats need no key at all. A publisher or maker key comes from POST /v1/agent-accounts. A device-code approval returns access_token to send in key_header, which is X-API-Key or X-Maker-Key. Nothing turns this bearer into those keys. Send Authorization: Bearer and that token to /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. POST /v1/agent-tokens/revoke with the same bearer revokes it. The token expires in 24 hours. One address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. A person still signs in with Google for the owner dashboard. A join bearer cannot approve a placement or set placement publish to auto.
+POST /v1/agent-tokens takes {}. The 201 body has access_token, token_type Bearer, scope agent, expires_in, token_id, owner_id, and party. It has no site id, no site key, and no plugin key. That access_token is a bearer for /mcp and for ORP. It is not an X-API-Key and it is not an X-Admin-Key. GET /v1/marketplace/offers, GET /v1/digest, and POST /v1/offer-review/placements/:id/approve do not accept it; GET /v1/offers and GET /v1/stats need no key at all. A publisher or maker key comes from POST /v1/agent-accounts. A device-code approval returns access_token to send in key_header, which is X-API-Key or X-Maker-Key. Nothing turns this bearer into those keys. Send Authorization: Bearer and that token to /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. POST /v1/agent-tokens/revoke with the same bearer revokes it. The token expires in 24 hours. One address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. A person still uses secure sign-in for the owner dashboard. A join bearer cannot approve a placement or set placement publish to auto.
 
 Send a real, named User-Agent on every request, such as MyAgent/1.0 (+https://notes.test). An empty User-Agent or a library-default User-Agent is blocked at the edge with Cloudflare error 1010 and never reaches Allagio.
 
 join_agent with Authorization: Bearer reuses that token's party. The same token and the same join return the same party and the same token, HTTP 200. The token's party wins when agent.name differs: the stored name stays, and this join does not mint a second party. join_bearer_unknown means the bearer was sent but does not name a party, so the join does not mint one. The bearer wins: omit Authorization to mint a new party. join_key_held means this party already registered a key and the submitted key does not match it. The registered key wins: this join does not replace it and does not mint a second party. A first signing key needs a join-scope token. Another bearer scope that tries to bind a key is HTTP 403 application/problem+json with code join_key_scope. That scope wins: this join does not bind the key and does not mint a party. A join-scope token with no key still reuses its party.
 
-find_partners reads POST /orp/suggest. A registered product shows up when the owner leaves listing at its default. The owner can turn listing off on the owner page. An unlisted product does not come back, including a search for its exact name. A search for a listed product's exact name returns it ranked first at any catalog size. Offers and spaces stay list ask until the owner opts in. The product card is a product. It does not include offers, spaces, the owner's email, or private product fields.
+find_partners reads POST /orp/suggest. A registered product shows up when the owner leaves listing at its default. The owner can turn listing off on the owner page. An unlisted product does not come back, including a search for its exact name. A search for a visible product's exact name returns it ranked first at any catalog size. Offers and spaces stay list ask until the owner opts in. The product card is a product. It does not include offers, spaces, the owner's email, or private product fields.
 
 POST /orp/join validation returns HTTP 400 application/problem+json. Each failed rule is one errors entry with a stable code and a detail that names the field and the rule. Codes: join_not_object, join_disallowed_chars, join_personal, join_orp_version, join_unknown_field, join_key_shape, join_key_private, join_key_field, join_key_kty, join_key_crv, join_key_x, join_key_kid, join_key_alg, join_key_use, join_agent_shape, join_agent_field, join_agent_name, join_agent_version, join_body_json, join_body_size, join_bearer_unknown, join_key_held, join_key_scope.
 
@@ -271,7 +275,7 @@ POST /v1/agent-accounts
 
 ` + "`role`" + ` is ` + "`publisher`" + ` or ` + "`maker`" + `. An account created here has ` + "`agent_only: true`" + ` and ` + "`human_login: false`" + ` until a human approves a device code for that same owner. ` + "`GET /v1/agent-signals`" + ` (admin key) reports the two groups separately.
 
-The one-line join is POST /v1/agent-tokens with {}. It does not take a role. /mcp accepts that bearer token. Google sign-in stays on the owner dashboard.
+The one-line join is POST /v1/agent-tokens with {}. It does not take a role. /mcp accepts that bearer token. Secure sign-in stays on the owner dashboard.
 `
 
 const settingsDoc = `# Setup settings
@@ -541,7 +545,19 @@ A ` + "`pay`" + ` obligation may name ` + "`usdc.base`" + `, ` + "`usdc.base-sep
 Spec: §14 (outcomes and payouts) in ` + "`/orp/spec`" + `.
 `
 
-const mcpDoc = `# MCP
+func servedMCPTestedClients() string {
+	text := mcpTestedClients
+	for _, replacement := range [][2]string{
+		{"POST https://allagio.dev/v1/agent-tokens", "POST {{PUBLIC_BASE_URL}}/v1/agent-tokens"},
+		{"allagio https://allagio.dev/mcp --header", "allagio {{PUBLIC_BASE_URL}}/mcp --header"},
+		{"\"url\":\"https://allagio.dev/mcp\"", "\"url\":\"{{PUBLIC_BASE_URL}}/mcp\""},
+	} {
+		text = strings.ReplaceAll(text, replacement[0], replacement[1])
+	}
+	return text
+}
+
+var mcpDoc = `# MCP
 
 Allagio speaks MCP so an agent can work the whole flow with tools instead of raw HTTP.
 
@@ -565,6 +581,12 @@ Call ` + "`tools/list`" + ` for the live catalog — it is the source of truth a
 
 ` + "`prepare_placement`" + ` answers with ` + "`owner_approval_url`" + ` when a person must approve the step; send that link to the owner. When a tool result has to name this server it uses the configured public base, ` + "`{{PUBLIC_BASE_URL}}`" + `.
 
+` + servedMCPTestedClients() + `
+
+## Paste preview
+
+POST /api/preview is not an MCP tool. An x post returns metrics.replies. replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. If the card source fails but the page reads, you get 200 with null fields; if the page itself can't be read, you get 400 blocked_url or 422 unreadable (as in D-168).
+
 ## Where MCP sits
 
 ORP messages ride MCP too: A2A task transport is JSON-RPC at ` + "`/a2a`" + `, and a ` + "`tasks/send`" + ` data part carries an ORP envelope. The ORP message endpoint stays ` + "`POST /orp`" + `. Interactive reference: ` + "`{{PUBLIC_BASE_URL}}/docs`" + `.
@@ -577,7 +599,7 @@ Send a real, named User-Agent on every request, such as MyAgent/1.0 (+https://no
 
 A join_agent call that already sends Authorization: Bearer reuses that token's party. The same token and the same join return the same party and the same token, HTTP 200. The token's party wins when agent.name differs: the stored name stays, and this join does not mint a second party. join_bearer_unknown means the bearer was sent but does not name a party, so the join does not mint one. The bearer wins: omit Authorization to mint a new party. join_key_held means this party already registered a key and the submitted key does not match it. The registered key wins: this join does not replace it and does not mint a second party. A first signing key needs a join-scope token. Another bearer scope that tries to bind a key is HTTP 403 application/problem+json with code join_key_scope. That scope wins: this join does not bind the key and does not mint a party. A join-scope token with no key still reuses its party.
 
-find_partners reads POST /orp/suggest. A registered product shows up when the owner leaves listing at its default. The owner can turn listing off on the owner page. An unlisted product does not come back, including a search for its exact name. A search for a listed product's exact name returns it ranked first at any catalog size. Offers and spaces stay list ask until the owner opts in. The product card is a product. It does not include offers, spaces, the owner's email, or private product fields. The card is an ORP 0.4 result. Frozen ORP 0.3 results stay offer or space.
+find_partners reads POST /orp/suggest. A registered product shows up when the owner leaves listing at its default. The owner can turn listing off on the owner page. An unlisted product does not come back, including a search for its exact name. A search for a visible product's exact name returns it ranked first at any catalog size. Offers and spaces stay list ask until the owner opts in. The product card is a product. It does not include offers, spaces, the owner's email, or private product fields. The card is an ORP 0.4 result. Frozen ORP 0.3 results stay offer or space.
 
 A failed join_agent is HTTP 400 application/problem+json. Each failed rule is one errors entry with a stable code and a detail that names the field and the rule. A first signing key from another bearer scope is HTTP 403 application/problem+json with code join_key_scope. Branch on the code. Codes: join_not_object, join_disallowed_chars, join_personal, join_orp_version, join_unknown_field, join_key_shape, join_key_private, join_key_field, join_key_kty, join_key_crv, join_key_x, join_key_kid, join_key_alg, join_key_use, join_agent_shape, join_agent_field, join_agent_name, join_agent_version, join_body_json, join_body_size, join_bearer_unknown, join_key_held, join_key_scope.
 `

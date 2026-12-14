@@ -35,7 +35,7 @@ const check = createElement('svg', { viewBox: '0 0 16 16', width: 14, height: 14
 // line=false keeps the copy control and drops the printed payload. The homepage
 // shows that payload in Setup details instead of the hero. Label props let the
 // caller translate the chrome; the English literals stay the defaults.
-export function JoinPrompt({ line = true, copyLabel = 'Copy setup prompt', copiedLabel = 'Copied', copiedStatus = 'Copied.' } = {}) {
+export function JoinPrompt({ line = true, copyLabel = 'Copy setup prompt', copiedLabel = 'Copied', copiedStatus = 'Copied.', showMarks = true } = {}) {
   const [copied, setCopied] = useState(false)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -57,7 +57,7 @@ export function JoinPrompt({ line = true, copyLabel = 'Copy setup prompt', copie
   },
     copied
       ? check
-      : createElement('span', { 'aria-hidden': true, className: 'flex items-center gap-1' }, ...marks),
+      : (showMarks ? createElement('span', { 'aria-hidden': true, className: 'flex items-center gap-1' }, ...marks) : null),
     copied ? copiedLabel : copyLabel)
   const wrapped = createElement('span', { className: copied ? 'relative inline-flex overflow-hidden rounded-[10px]' : 'cta-beam relative inline-flex overflow-hidden rounded-[10px]' },
     button)

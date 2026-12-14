@@ -1,5 +1,6 @@
 import { Page } from '@/site/Page'
 import { withSource, useSource } from '@/lib/source'
+import { protocolSite } from '@/lib/protocol'
 import { useState } from 'react'
 
 function CopyBlock({ children }: { children: string }) {
@@ -11,7 +12,7 @@ function CopyBlock({ children }: { children: string }) {
     })
   }
   return (
-    <div className="group/code relative mt-3">
+    <div className="group/code relative mt-3 ref-code">
       <pre className={codeBlock}><code>{children}</code></pre>
       <button
         type="button"
@@ -33,7 +34,7 @@ const tdClass = 'border-b border-line py-2 pr-4 align-top text-t2'
 const monoTd = `${tdClass} font-mono text-[13px]`
 
 const authRows = [
-  ['Agent bearer', 'Authorization: Bearer <token>', '/orp/*, /mcp, /v1/mcp', 'POST /orp/join {} returns the token'],
+  ['Agent bearer', 'Authorization: Bearer <token>', '/orp/* except /orp/validate and the public GET /orp/spec, /gaps, /schemas, /examples, /mcp, /v1/mcp', 'POST /orp/join {} returns the token'],
   ['Site key', 'X-API-Key', '/v1 publisher routes', 'WordPress plugin issues it on connect'],
   ['Maker key', 'X-Maker-Key', '/v1 maker routes', 'POST /v1/makers/register'],
   ['Admin key', 'X-Admin-Key', '/v1 admin routes', 'Operator-held env secret'],
@@ -140,7 +141,7 @@ const statusRows = [
 export function App() {
   const source = useSource()
   const table = (heads: string[], rows: string[][]) => (
-    <div className="mt-4 overflow-x-auto">
+    <div className="ref-table mt-4 overflow-x-auto">
       <table className={tableClass}>
         <thead><tr>{heads.map((h) => <th key={h} className={thClass}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>{r.map((cell, j) => <td key={j} className={j === 0 ? monoTd : tdClass}>{cell}</td>)}</tr>)}</tbody>
@@ -149,10 +150,18 @@ export function App() {
   )
   return (
     <Page page="reference">
+      <style>{`
+        .ref-grid, .ref-grid > *, .ref-code { min-width: 0; max-width: 100%; }
+        .ref-code pre, .ref-grid pre { max-width: 100%; overflow-x: auto; }
+        .ref-table { min-width: 0; max-width: 100%; overflow-x: auto; }
+        .ref-table table { width: max-content; min-width: 100%; }
+        .ref-table th, .ref-table td { overflow-wrap: normal; word-break: normal; }
+        .ref-table th { white-space: nowrap; }
+      `}</style>
       <section aria-labelledby="ref-h" className="mx-auto max-w-6xl px-5 pb-4 pt-10 md:pt-16">
         <p className="eyebrow">Reference</p>
         <h1 id="ref-h" className="h-display mt-4 max-w-3xl text-[42px] sm:text-6xl">Every endpoint, every tool — copy-paste ready.</h1>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-t2">The ORP wire, the MCP tools, and the auth each one takes. Everything below runs on the live host; spec-only items are marked. The full protocol text lives at <a className={linkClass} href="/protocol/">/protocol</a> and machine-readable at <a className={linkClass} href="/orp/spec">/orp/spec</a>.</p>
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-t2">The ORP wire, the MCP tools, and the auth each one takes. Everything below runs on the live host; spec-only items are marked. Human protocol documentation lives on the independent <a className={linkClass} href={`${protocolSite}/`}>ORP site</a>; this host keeps the machine-readable text at <a className={linkClass} href="/orp/spec">/orp/spec</a>.</p>
       </section>
 
       <div className="mx-auto max-w-6xl px-5 pb-16">
@@ -168,7 +177,7 @@ export function App() {
 
         <section aria-labelledby="ex-h" className="scroll-mt-32 border-t border-line py-10">
           <h2 id="ex-h" className="h-display text-2xl sm:text-3xl">Request / response</h2>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="ref-grid mt-6 grid gap-6 lg:grid-cols-2">
             {examples.map((e) => (
               <div key={e.title}>
                 <h3 className="font-semibold text-t1">{e.title}</h3>

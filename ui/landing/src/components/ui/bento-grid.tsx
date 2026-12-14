@@ -74,7 +74,7 @@ const BentoCard = ({
           variant="link"
           asChild
           size="sm"
-          className="pointer-events-auto p-0"
+          className="pointer-events-auto min-h-11 p-0"
         >
           <a href={href}>
             {cta}
@@ -93,7 +93,7 @@ const BentoCard = ({
         variant="link"
         asChild
         size="sm"
-        className="pointer-events-auto p-0"
+        className="pointer-events-auto min-h-11 p-0"
       >
         <a href={href}>
           {cta}

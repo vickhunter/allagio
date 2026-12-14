@@ -1,0 +1,8 @@
+source: https://www.ynab.com/referral-program
+fetched: 2026-12-11
+
+quote:
+You’ll both earn a free month of YNAB when friends subscribe. There’s no limit to the months you can give and earn. We’ll keep track as friends sign up and subscribe, so it’s easy to watch your impact (and your free time) multiply!
+
+quote_2:
+YNAB subscribers can access their unique link on all platforms. Look for the gift icon!

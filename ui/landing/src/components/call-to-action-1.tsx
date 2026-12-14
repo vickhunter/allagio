@@ -32,7 +32,7 @@ export function CallToAction({ source }: { source: string }) {
                 <a
                   href={signIn}
                   data-track="join_submit"
-                  data-track-cta="Sign in with Google"
+                  data-track-cta="Sign in"
                   className={cn(
                     buttonVariants({ size: "lg", variant: "outline" }),
                     "group rounded-full px-6"

@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
 // Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Marketing deals, closed by agents.';
+const approvedH1 = 'Paste a post. See the sponsor that fits. Nothing goes live without your yes.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
@@ -29,7 +29,26 @@ async function screenshot(page, name) {
     await page.screenshot({ path: join(fixture.screenshots, name + '.png') });
 }
 async function noHorizontalOverflow(page) {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const metrics = await page.evaluate(() => {
+        const width = window.innerWidth;
+        const offenders = [];
+        for (const el of document.querySelectorAll('body *')) {
+            const rect = el.getBoundingClientRect();
+            if ((rect.right > width + 1 || rect.left < -1) && rect.width > 1) {
+                const chain = [];
+                let parent = el.parentElement;
+                while (parent && chain.length < 7) {
+                    const style = getComputedStyle(parent);
+                    chain.push([parent.tagName, parent.id, String(parent.className).slice(0, 70), style.overflowX, style.display, Math.round(parent.getBoundingClientRect().width)]);
+                    parent = parent.parentElement;
+                }
+                offenders.push({ tag: el.tagName, id: el.id, cls: String(el.className).slice(0, 100), text: (el.textContent || '').trim().slice(0, 70), left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), chain });
+            }
+        }
+        return { width, scrollWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, offenders: offenders.slice(0, 12) };
+    });
+    if (metrics.scrollWidth > metrics.width) console.log('horizontal-overflow', JSON.stringify(metrics));
+    expect(metrics.scrollWidth <= metrics.width).toBe(true);
 }
 async function assertApprovedHeading(page) {
     await expect(page.getByRole('heading', { level: 1, name: approvedH1, exact: true })).toBeVisible();
@@ -53,7 +72,12 @@ async function assertHydratedHome(page) {
     await expect(page.getByRole('heading', { name: 'Fees, privacy, and reversals', exact: true })).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'Setup details' })).toBeVisible();
     await expect(page.locator('details a[href="/llms.txt"]')).toHaveCount(1);
-    await expect(page.locator('#hero [data-slot="dither"]')).toHaveCount(1);
+    const hero = page.locator('#hero[data-outcome-hero]');
+    await expect(hero).toBeVisible();
+    await expect(hero.locator('[data-primary-action]')).toHaveAttribute('href', '/try');
+    await expect(hero.locator('[data-test-mode]')).toHaveText('Test mode · No money moves');
+    await expect(hero.locator('[data-outcome-label]')).toHaveText('Example sponsor card from public program info');
+    await expect(hero.locator('[data-hero-trust] a')).toHaveAttribute('href', '/marketplace');
 }
 const joinLine = 'Join with POST /v1/agent-tokens and send the bearer.';
 async function copyJoinLine(page) {
@@ -62,13 +86,13 @@ async function copyJoinLine(page) {
     await expect(prompt.getByRole('status')).toHaveText('Copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(joinLine);
 }
-async function revealGoogleSignIn(page) {
-    const link = page.getByRole('link', { name: 'Sign in with Google', exact: true });
+async function revealSignIn(page) {
+    const link = page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true });
     await expect(link).toBeVisible();
 }
 async function assertStaticHome(page) {
     await assertApprovedHeading(page);
-    await expect(page.getByRole('link', { name: 'Sign in with Google', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await expect(page.locator('#hero')).toBeVisible();
     await expect(page.locator('#how')).toBeVisible();
     await expect(page.locator('#publishers')).toBeVisible();
@@ -110,7 +134,7 @@ async function expectAssertionFailure(check, needles) {
     } catch (error) {
         caught = error;
     }
-    const message = String(caught && (caught.message || caught) || '');
+    const message = String(caught && (caught.message || caught) || '').replaceAll("\\'", "'");
     if (!caught || needles.some(needle => !message.includes(needle))) {
         throw new Error('negative regression: shared assertion did not fail when required content was removed\n' + message);
     }
@@ -129,7 +153,7 @@ async function proveMissingContent() {
         await fulfillStripped(route, withoutApprovedHeading);
     });
     await headingPage.goto(fixture.base + '/');
-    await expect(headingPage.getByRole('link', { name: 'Sign in with Google', exact: true }).first()).toBeVisible();
+    await expect(headingPage.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
     await expect(headingPage.locator('#how')).toBeVisible();
     await expectAssertionFailure(() => assertApprovedHeading(headingPage), ['toBeVisible', approvedH1, 'element(s) not found']);
 
@@ -161,19 +185,22 @@ async function journey() {
     await screenshot(builder, 'home-desktop-1440x900');
     await noHorizontalOverflow(builder);
     await builder.emulateMedia({ reducedMotion: 'reduce' });
-    // Reduced motion only has to keep the non-animated fallback readable;
-    // the canvas itself may already be suspended by the browser.
-    await expect(builder.locator('[data-hero-bg="fallback"]')).toBeVisible();
-    await revealGoogleSignIn(builder);
+    // The outcome hero is a static paper gradient. Reduced motion keeps the
+    // headline and the primary action readable; there is no shader canvas.
+    await expect(builder.locator('#hero-h')).toBeVisible();
+    await expect(builder.locator('#hero[data-outcome-hero] [data-primary-action]')).toBeVisible();
+    await revealSignIn(builder);
     await builder.setViewportSize(mobile);
     await noHorizontalOverflow(builder);
     await screenshot(builder, 'home-mobile-390x844');
+    await builder.goto(fixture.base + '/?dealsFixture=1');
+    await expect(builder.getByText('TEST data', { exact: true })).toBeVisible();
+    await noHorizontalOverflow(builder);
+    await screenshot(builder, 'home-mobile-deals-fixture-390x844');
     await builder.setViewportSize(desktop);
     await builder.emulateMedia({ reducedMotion: 'no-preference' });
-    // WebGL is optional in CI browsers; the Dither component intentionally
-    // falls back to its CSS dot layer when WebGL2 is unavailable.
-    await expect(builder.locator('#hero [data-slot="dither"]')).toHaveCount(1);
-    await expect(builder.locator('#hero [data-slot="dither"]')).toBeVisible();
+    await expect(builder.locator('#hero[data-outcome-hero] [data-outcome-label]')).toHaveCount(1);
+    await expect(builder.locator('#hero[data-outcome-hero] [data-outcome-label]')).toBeVisible();
     const fallbackContext = await browser.newContext({ javaScriptEnabled: false, viewport: mobile });
     contexts.push(fallbackContext);
     const fallbackPage = await fallbackContext.newPage();
@@ -189,7 +216,7 @@ async function journey() {
     noGPUPage.on('pageerror', error => errors.push(error.message));
     await noGPUPage.goto(fixture.base + '/');
     await assertHydratedHome(noGPUPage);
-    await revealGoogleSignIn(noGPUPage);
+    await revealSignIn(noGPUPage);
     await builder.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await builder.goto(fixture.base + '/owner/settings');
     await assertWorkspaceChrome(builder);
@@ -249,6 +276,9 @@ async function journey() {
     const publisher = await owner(fixture.publisher);
     await publisher.goto(fixture.base + '/owner/settings');
     await assertWorkspaceChrome(publisher);
+    await expect(publisher.getByText('Publisher account connected for publisher.example.com.', { exact: false })).toBeVisible();
+    await expect(publisher.getByRole('heading', { name: 'Connected publisher site', exact: true })).toBeVisible();
+    await expect(publisher.getByText('publisher.example.com', { exact: true })).toBeVisible();
     await publisher.getByLabel('Payment contact instructions').fill('Contact https://publisher.example.com/contact');
     await publisher.getByRole('button', { name: 'Save instructions' }).click();
     await expect(publisher.locator('#workspace-feedback')).toContainText('Payment instructions saved');
@@ -258,7 +288,13 @@ async function journey() {
     await expect(publisher.getByRole('heading', { name: 'Find a relevant offer', exact: true })).toBeVisible();
     await publisher.getByLabel('Published article URL').fill('https://publisher.example.com/tutorial');
     await publisher.getByLabel('What is this article about?').fill('InboxPilot email inbox productivity tutorial for developers.');
+    let opportunityPayload = null;
+    await publisher.route('**/owner/api/opportunities', async route => {
+        opportunityPayload = route.request().postDataJSON();
+        await route.continue();
+    });
     await publisher.getByRole('button', { name: 'Find opportunities' }).click();
+    expect(opportunityPayload).toEqual({ context: 'InboxPilot email inbox productivity tutorial for developers.', surface_url: 'https://publisher.example.com/tutorial' });
     await expect(publisher.getByRole('heading', { name: 'InboxPilot' })).toBeVisible();
     await publisher.getByLabel('Recommendation copy').fill('Consider InboxPilot for organizing an email inbox.');
     await publisher.getByRole('button', { name: 'Prepare for owner review' }).click();

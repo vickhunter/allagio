@@ -11,8 +11,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('setup copy stays the public join line and the navigation target is the agents page', () => {
   assert.equal(joinPrompt, 'Join with POST /v1/agent-tokens and send the bearer.')
-  assert.equal(heroH1, 'Marketing deals, closed by agents.')
-  assert.match(heroSupport, /Allagio.*agent-to-agent marketing platform built on the Open Rails Protocol.*your approval/)
+  assert.equal(heroH1, 'Paste a post. See the sponsor that fits. Nothing goes live without your yes.')
+  assert.equal(heroSupport, 'Works with Claude Code, Cursor CLI and MCP-compatible agents.')
   assert.equal(manualSetup, 'Setup is manual. You send the bearer yourself.')
   assert.equal(comingLine, 'Offer suggestions while you write: Works today.')
   assert.equal(noSignIn, 'No sign-in link.')
@@ -60,7 +60,7 @@ test('the no-JS home shell keeps both setup destinations and the public prompt',
   assert.match(stamp, /return_to=%2Fowner%3Fsetup%3Dmaker/)
   assert.match(stamp, /href="\/owner\/settings"/)
   assert.match(stamp, /setupHref/)
-  for (const line of [heroH1, heroSupport, manualSetup, setupLabel, tryLabel, joinLead, joinPrompt, comingLine, pathCaption, ...setupSteps, noSignIn]) {
+  for (const line of [heroH1, heroSupport, manualSetup, tryLabel, joinLead, joinPrompt, comingLine, pathCaption, ...setupSteps, noSignIn]) {
     assert.equal(md.includes(line), true, `home.md dropped ${line}`)
   }
 })

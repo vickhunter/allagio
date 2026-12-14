@@ -2,9 +2,9 @@
 
 Printed and chat cards for two campaign tags. Each card carries the same lines:
 
-I post every day and nobody pays me for it. I don't have a week to chase sponsors.
+Paste a post. See the sponsor that fits. Nothing goes live without your yes.
 
-Nothing goes live until you say yes. Test mode, no money moves.
+Test mode · No money moves
 
 Paste a public post. See what your agent would offer.
 

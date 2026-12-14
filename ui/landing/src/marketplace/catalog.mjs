@@ -1,4 +1,4 @@
-import { adaptOffers, offersUrl, sortOffers, trustFromSearch } from './trust.mjs'
+import { adaptOffer, adaptOffers, offersUrl, sortOffers, trustFromSearch } from './trust.mjs'
 
 let devRows = null
 
@@ -32,6 +32,10 @@ function queryOf(search) {
   return (new URLSearchParams(searchOf(search)).get('q') || '').trim()
 }
 
+function categoryOf(search) {
+  return (new URLSearchParams(searchOf(search)).get('category') || '').trim()
+}
+
 export function pageLimit(search) {
   const raw = new URLSearchParams(searchOf(search)).get('limit')
   if (raw == null || raw.trim() === '') return 50
@@ -48,15 +52,21 @@ export function catalogFromRows(rows, search) {
   return offers.filter((offer) => offer.listing_trust === trust)
 }
 
+function offerHaystack(offer) {
+  return [offer.name, offer.tagline, offer.maker, offer.terms, offer.quote].join('\n').toLowerCase()
+}
+
 function filteredRows(rows, search) {
   const q = queryOf(search).toLowerCase()
-  return catalogFromRows(rows, search).filter((offer) => !q || offer.name.toLowerCase().includes(q))
+  const category = categoryOf(search)
+  return catalogFromRows(rows, search).filter((offer) => (!q || offerHaystack(offer).includes(q)) && (!category || offer.category === category))
 }
 
 export function fixtureCursor(search, id) {
   return 'fix:' + encodeURIComponent(JSON.stringify({
     trust: trustFromSearch(searchOf(search)) || '',
     q: queryOf(search),
+    category: categoryOf(search),
     id,
   }))
 }
@@ -75,8 +85,8 @@ function readFixtureCursor(cursor, search) {
     throw new OfferPageError('cursor_invalid', 'cursor is not valid', 400)
   }
   const trust = trustFromSearch(searchOf(search)) || ''
-  if ((payload.trust || '') !== trust || (payload.q || '') !== queryOf(search)) {
-    throw new OfferPageError('cursor_filter', 'cursor does not match the q or trust filter', 400)
+  if ((payload.trust || '') !== trust || (payload.q || '') !== queryOf(search) || (payload.category || '') !== categoryOf(search)) {
+    throw new OfferPageError('cursor_filter', 'cursor does not match the q, trust, or category filter', 400)
   }
   return payload.id
 }
@@ -165,4 +175,24 @@ export function appendOffers(current, incoming) {
 export async function loadCatalog(fetchImpl = fetch, search) {
   const page = await fetchOfferPage(fetchImpl, search, null)
   return page.offers
+}
+
+export async function fetchOffer(fetchImpl = fetch, id) {
+  let res
+  try {
+    res = await fetchImpl('/v1/offers/' + encodeURIComponent(id))
+  } catch {
+    throw new OfferPageError('network', 'The offer could not load.', 0)
+  }
+  let body = null
+  try {
+    body = await res.json()
+  } catch {
+    body = null
+  }
+  if (res.status === 404) return null
+  if (!res.ok) throw new OfferPageError('server', 'The offer could not load.', res.status)
+  const offer = adaptOffer(body && body.offer)
+  if (!offer) throw new OfferPageError('json', 'The offer could not load.', res.status)
+  return offer
 }

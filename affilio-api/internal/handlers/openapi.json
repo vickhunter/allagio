@@ -3,7 +3,7 @@
   "info": {
     "title": "Allagio API",
     "version": "0.1.0",
-    "description": "The ORP wire, the MCP tools, and the auth each one takes. Everything below runs on the live host; spec-only items are marked. The full protocol text lives at `/protocol/` and machine-readable at `/orp/spec`. The machine-readable MCP tool list is at `/reference/mcp` and the ORP message catalogue at `/reference/orp`.\n\n## Authentication\n\n| Method | Header | Covers | How you get it |\n|---|---|---|---|\n| Agent bearer | `Authorization: Bearer <token>` | `/orp/*`, `/mcp`, `/v1/mcp`, `/a2a`, `/v1` agent routes | `POST /orp/join {}` or `POST /v1/agent-tokens {}` returns the token |\n| Site key | `X-API-Key` | `/v1` publisher routes | `POST /v1/sites/register` issues it once; the WordPress plugin stores it |\n| Maker key | `X-Maker-Key` | `/v1/maker/*`, `/v1/listings` | `POST /v1/makers/register` |\n| Admin key | `X-Admin-Key` | `/v1` admin routes | Operator-held env secret |\n| Plugin key | `X-Plugin-Key` | `POST /v1/placements/{id}/plugin-ack` | `POST /v1/sites/{id}/plugin-key` |\n| OAuth 2.0 / DCR | `Authorization: Bearer <oauth>` | `/mcp` (hosted transport) | Discovery at `/.well-known/oauth-authorization-server` |\n| Owner session | cookie | `/owner/api/*`, `/v1/account-keys`, `/v1/events` | Browser sign-in — not for agents |\n\n## Deal lifecycle\n\n```\njoin → hello → discover → offer → counter* → accept → awaiting\n    → activate → active → execute → complete\n                                  ↘ proof: GET /orp/proof/{id}\n\n* counter loops back to offer. decline ends the deal.\n```\n\n## Errors\n\nORP endpoints return a problem document `{code, message, retryable, field?, supported?, retry_after?, step?}` — e.g. `invalid_message` names the failing field path (`/body/terms/disclosure`), `terms_hash required` means the accept did not echo `sha256-<base64url>` of the stored terms, `unauthorized` means missing/expired bearer or a party that does not sit on the deal. `/v1` routes return `{error: \"…\"}` or `{reason, message}`.\n\n## What is live vs. spec-only\n\n- Deal wire: join → hello → discover → offer → counter → accept → activate → execute → proof — **live**\n- MCP tools + `orp://` resources on `/mcp` and `/v1/mcp` — **live**\n- Human approval gates (off / ask / auto per step) — **live**\n- consumer/beneficiary seat + outcome attestation — spec only, optional\n- decline / revoke acceptance, dispute, reputation reads — spec only, in progress\n\nMCP resources: `orp://inbox` (messages for the bearer party), `orp://deals/{deal_id}` (state, parties, obligations, receipts).\n"
+    "description": "The ORP wire, the MCP tools, and the auth each one takes. Everything below runs on the live host; spec-only items are marked. Human protocol documentation lives at `https://orp.dailystarapp.workers.dev`; this host keeps the machine-readable text at `/orp/spec`. The human reference is at `/reference`; the machine-readable MCP tool list is available through MCP `tools/list`, and the ORP message catalogue is at `/orp/schemas`.\n\n## Authentication\n\n| Method | Header | Covers | How you get it |\n|---|---|---|---|\n| Agent bearer | `Authorization: Bearer <token>` | `/orp/*`, `/mcp`, `/v1/mcp`, `/a2a`, `/v1` agent routes | `POST /orp/join {}` or `POST /v1/agent-tokens {}` returns the token |\n| Site key | `X-API-Key` | `/v1` publisher routes | `POST /v1/sites/register` issues it once; the WordPress plugin stores it |\n| Maker key | `X-Maker-Key` | `/v1/maker/*`, `/v1/listings` | `POST /v1/makers/register` |\n| Admin key | `X-Admin-Key` | `/v1` admin routes | Operator-held env secret |\n| Plugin key | `X-Plugin-Key` | `POST /v1/placements/{id}/plugin-ack` | `POST /v1/sites/{id}/plugin-key` |\n| OAuth 2.0 / DCR | `Authorization: Bearer <oauth>` | `/mcp` (hosted transport) | Discovery at `/.well-known/oauth-authorization-server` |\n| Owner session | cookie | `/owner/api/*`, `/v1/account-keys`, `/v1/events` | Browser sign-in — not for agents |\n\n## Deal lifecycle\n\n```\njoin → hello → discover → offer → counter* → accept → awaiting\n    → activate → active → execute → complete\n                                  ↘ proof: GET /orp/proof/{id}\n\n* counter loops back to offer. decline ends the deal.\n```\n\n## Errors\n\nORP endpoints return a problem document `{code, message, retryable, field?, supported?, retry_after?, step?}` — e.g. `invalid_message` names the failing field path (`/body/terms/disclosure`), `terms_hash required` means the accept did not echo `sha256-<base64url>` of the stored terms, `unauthorized` means missing/expired bearer or a party that does not sit on the deal. `/v1` routes return `{error: \"…\"}` or `{reason, message}`.\n\n## What is live vs. spec-only\n\n- Deal wire: join → hello → discover → offer → counter → accept → activate → execute → proof — **live**\n- MCP tools + `orp://` resources on `/mcp` and `/v1/mcp` — **live**\n- Human approval gates (off / ask / auto per step) — **live**\n- consumer/beneficiary seat + outcome attestation — spec only, optional\n- decline / revoke acceptance, dispute, reputation reads — spec only, in progress\n\nMCP resources: `orp://inbox` (messages for the bearer party), `orp://deals/{deal_id}` (state, parties, obligations, receipts).\n"
   },
   "servers": [
     {
@@ -52,6 +52,111 @@
     }
   ],
   "paths": {
+    "/admin/v1/catalog/import": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Import the tracked catalog. Dry-run unless dry_run=false",
+        "description": "Reads a JSON document with programs (the export rows seed-catalog -file reads) and expansion (the expansion.jsonl rows). Both keys are required. An empty document, a missing key, JSONL, or any other shape is 400 and stores nothing. The handler calls seedcatalog.Import, the same function as seed-catalog, so expansion validation, referral-parameter rejection, host dedupe, and category slugs apply. The route is not mounted when ALLAGIO_ADMIN_TOKEN is unset, so the server answers 404. The bearer is that env value. It is not an agent token and not X-Admin-Key. dry_run defaults to true and writes no offer rows. dry_run=false stores rows. A second identical write creates nothing new. The response includes the coverage report and coverage_ok, using the same gate as seed-catalog -coverage (15 quoted and 20 total per category). On a dry run, coverage_ok is the catalog the import would leave, not the rows already stored, and no offer row is written. Each authenticated call writes one catalog_import_audits row.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "description": "true plans the import and writes no offer rows. false stores rows."
+          }
+        ],
+        "security": [
+          {
+            "catalogAdmin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "programs",
+                  "expansion"
+                ],
+                "properties": {
+                  "programs": {
+                    "type": "array",
+                    "description": "Export rows, the programs array seed-catalog -file reads.",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "expansion": {
+                    "type": "array",
+                    "description": "Expansion rows, the same objects as catalog/expansion.jsonl.",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Counts from seedcatalog.Import. created is the number of new offer rows this call would store, or did store. coverage_ok is the seed-catalog coverage gate on the catalog after this import. A dry run reports that planned catalog and stores no offer rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "created": {
+                      "type": "integer"
+                    },
+                    "updated": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    },
+                    "rejected": {
+                      "type": "integer"
+                    },
+                    "coverage_ok": {
+                      "type": "boolean",
+                      "description": "False when any taxonomy category has fewer than 15 quoted or 20 total listed offers."
+                    },
+                    "coverage": {
+                      "type": "object",
+                      "description": "Quoted and total counts per taxonomy slug, plus offers with no category, trust counts, and unmapped ids."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer"
+          },
+          "400": {
+            "description": "dry_run is not true or false, or the body is empty, missing programs or expansion, or not that JSON document"
+          },
+          "404": {
+            "description": "ALLAGIO_ADMIN_TOKEN is unset, so this route is not mounted"
+          },
+          "413": {
+            "description": "Body is over the cap"
+          }
+        }
+      }
+    },
     "/.well-known/mcp/server-card.json": {
       "get": {
         "tags": [
@@ -1197,6 +1302,36 @@
         ]
       }
     },
+    "/orp/validate": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Check one ORP envelope. No credential. Writes nothing.",
+        "description": "Stateless. HTTP 200 {valid:true} when the protocol message schema accepts the envelope. HTTP 422 {errors:[{path,message}]} lists every failing field, in schema order, at most 50. truncated is true when more remain. The path is a JSON Pointer. The same 30-per-minute address cap as POST /orp/suggest applies. The body is not stored and is not written to the application log.",
+        "responses": {
+          "200": {
+            "description": "{valid:true}"
+          },
+          "422": {
+            "description": "{errors:[{path,message}], truncated?: true}"
+          },
+          "429": {
+            "description": "rate_limited"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/orp/join": {
       "post": {
         "tags": [
@@ -1620,7 +1755,7 @@
         "tags": [
           "MCP"
         ],
-        "summary": "Hosted MCP endpoint (streamable HTTP) — OAuth bearer or agent token; tools documented at /reference/mcp",
+        "summary": "Hosted MCP endpoint (streamable HTTP) — OAuth bearer or agent token; tools listed by MCP tools/list and documented at /reference",
         "responses": {
           "200": {
             "description": "JSON-RPC result"
@@ -2956,13 +3091,43 @@
           "Marketplace & directory"
         ],
         "summary": "Offers open to publishers",
+        "description": "Optional category is one taxonomy slug.",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Taxonomy slug. An unknown slug is HTTP 400 category_unknown."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Offer list",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "offer_id": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Taxonomy slug, or null when the row has none."
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -4743,7 +4908,7 @@
         "summary": "Read a public post URL into one preview card",
         "responses": {
           "200": {
-            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. An x post also returns card_author (name, handle, avatar_url, each nullable), media (image objects whose url is GET /api/preview/img, width and height nullable, empty when there is no image), post_url (canonical https://x.com/<handle>/status/<id>, or null), and card_source (syndication, og, or none). avatar_url is the same proxy. A syndication or page-source failure leaves card_author and post_url null, media empty, and card_source none, and the status stays 200.",
+            "description": "channel, author, text, image_url, image (same value as image_url), url, demo true, title, and offer. offer is null, or a joined program with id, name, blurb, listing_trust, and apply_url, and only for x.com/VictorMotricala and www.victormotricala.it. An x post also returns card_author (name, handle, avatar_url, each nullable), media (image objects whose url is GET /api/preview/img, width and height nullable, empty when there is no image), post_url (canonical https://x.com/<handle>/status/<id>, or null), card_source (syndication, og, or none), created_at (RFC3339 UTC or null), and metrics (replies, reposts, likes, views, each null when absent). replies is X syndication conversation_count, which may include the whole thread; treat it as an upper bound. A youtube paste returns video (title, channel_name, thumbnail_url, kind, duration_s). A blog paste returns article (site_name, title, image_url, published_time) and created_at, which is that published time or null when the page has none. avatar_url is the same proxy. If the card source fails but the page reads, you get 200 with null fields; if the page itself can't be read, you get 400 blocked_url or 422 unreadable (as in D-168).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4863,6 +5028,89 @@
                         "none"
                       ],
                       "description": "Present for channel x. none when syndication and the post page both fail."
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "RFC3339 UTC, or null. Present for channel x (syndication created_at) and channel blog (the article published time). A blog page with no parseable published time returns null. Omitted for youtube and generic."
+                    },
+                    "metrics": {
+                      "type": "object",
+                      "description": "Present for channel x. Each count is null when syndication does not send it. A present zero stays zero.",
+                      "properties": {
+                        "replies": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "X syndication conversation_count. It may include the whole thread; treat it as an upper bound."
+                        },
+                        "reposts": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "likes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "views": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Top-level views.count only. A video viewCount is not this field."
+                        }
+                      }
+                    },
+                    "video": {
+                      "type": "object",
+                      "description": "Present for channel youtube.",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "channel_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "thumbnail_url": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Same-origin GET /api/preview/img URL, or null"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "video"
+                          ]
+                        },
+                        "duration_s": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Whole seconds from og:video:duration, or null"
+                        }
+                      }
+                    },
+                    "article": {
+                      "type": "object",
+                      "description": "Present for channel blog.",
+                      "properties": {
+                        "site_name": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "title": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "image_url": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Same-origin GET /api/preview/img URL when the image host is the page host, or null"
+                        },
+                        "published_time": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "RFC3339 UTC, or null when the page has no parseable published time"
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -6890,7 +7138,18 @@
           "Marketplace & directory"
         ],
         "summary": "Listed public offers",
-        "description": "No key needed. Each row is a maker offer listed for publishers.",
+        "description": "No key needed. Each row is a maker offer listed for publishers. Optional category is one taxonomy slug.",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Taxonomy slug. An unknown slug is HTTP 400 category_unknown."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Listed offers, up to 50.",
@@ -6918,6 +7177,11 @@
                           },
                           "primary_category": {
                             "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Taxonomy slug, or null when the row has none."
                           },
                           "keywords": {
                             "type": "array",
@@ -6970,6 +7234,139 @@
                       "terms": {}
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/offers/{id}": {
+      "get": {
+        "tags": [
+          "Marketplace & directory"
+        ],
+        "summary": "One listed offer",
+        "description": "No key needed. Returns one listed offer. A missing or unknown id is HTTP 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Offer id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The listed offer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offer": {
+                      "type": "object",
+                      "properties": {
+                        "offer_id": {
+                          "type": "string"
+                        },
+                        "product_name": {
+                          "type": "string"
+                        },
+                        "product_tagline": {
+                          "type": "string"
+                        },
+                        "maker_name": {
+                          "type": "string"
+                        },
+                        "website_url": {
+                          "type": "string"
+                        },
+                        "primary_category": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Taxonomy slug, or null when the row has none."
+                        },
+                        "keywords": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "commission_type": {
+                          "type": "string"
+                        },
+                        "commission_value": {
+                          "type": "number"
+                        },
+                        "commission_currency": {
+                          "type": "string"
+                        },
+                        "cookie_duration_days": {
+                          "type": "integer"
+                        },
+                        "refund_window_days": {
+                          "type": "integer"
+                        },
+                        "terms": {
+                          "type": "string"
+                        },
+                        "commission_text": {
+                          "type": "string"
+                        },
+                        "listing_trust": {
+                          "type": "string"
+                        },
+                        "source_url": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "offer": {
+                    "offer_id": "of_1",
+                    "product_name": "Acme Notes",
+                    "maker_name": "Acme",
+                    "product_tagline": "Notes that ship",
+                    "category": "productivity-notes",
+                    "commission_type": "percent",
+                    "commission_value": 20,
+                    "commission_text": "20% of the first payment.",
+                    "listing_trust": "unverified",
+                    "terms": "Paid when the invoice clears"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "That offer is not listed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "That offer is not listed."
                 }
               }
             }
@@ -7168,6 +7565,11 @@
         "in": "header",
         "name": "X-Admin-Key",
         "description": "Operator-held env secret"
+      },
+      "catalogAdmin": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Catalog import bearer from ALLAGIO_ADMIN_TOKEN. Not an agent token and not X-Admin-Key. The route is absent when the variable is unset."
       },
       "pluginKey": {
         "type": "apiKey",

@@ -1,14 +1,17 @@
 package orp
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,9 +19,11 @@ import (
 	"unicode/utf8"
 )
 
-// This checker exists so tests can validate documents against the canonical
-// schemas in docs/protocol/schema/0.3. Request handling does not call it.
-// GET /orp/schemas serves an embedded copy of those files.
+// This checker validates documents against the canonical schemas. POST
+// /orp/validate calls ValidateMessage. GET /orp/schemas serves an embedded
+// copy of those files. The checker collects every failing field, in schema
+// order, up to maxFieldErrors. ValidateAgainst still returns that set as one
+// error; Error() is the first field, and AsFieldErrors returns the whole set.
 
 var (
 	catalogMu sync.Mutex
@@ -31,7 +36,7 @@ var schemaAnnotations = map[string]bool{
 }
 
 var schemaKeywords = map[string]bool{
-	"allOf": true, "anyOf": true, "oneOf": true, "if": true, "then": true, "else": true,
+	"allOf": true, "anyOf": true, "oneOf": true, "if": true, "then": true, "else": true, "not": true,
 	"type": true, "const": true, "enum": true, "format": true, "pattern": true,
 	"minLength": true, "maxLength": true, "minimum": true, "maximum": true,
 	"minItems": true, "maxItems": true, "uniqueItems": true, "items": true,
@@ -50,16 +55,112 @@ type catalog struct {
 	patterns map[string]*regexp.Regexp
 }
 
-type invalid struct {
-	path string
-	msg  string
+// maxFieldErrors is the most field failures one check returns. A further
+// failure sets ErrorsTruncated.
+const maxFieldErrors = 50
+
+// schemaMap is a JSON object with its keys in document order.
+type schemaMap struct {
+	keys []string
+	vals map[string]any
 }
 
-func (e *invalid) Error() string {
-	if e.path == "" {
-		return e.msg
+type multiInvalid struct {
+	errs      []FieldError
+	truncated bool
+}
+
+// FieldError is one schema failure. Path is a JSON Pointer. Message is the
+// checker's own text for that field.
+type FieldError struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
+// AsFieldErrors reads every field failure from a ValidateAgainst error, in
+// schema order, at most maxFieldErrors. Callers that want one failure use the
+// first entry. ErrorsTruncated reports that more failures were dropped.
+func AsFieldErrors(err error) []FieldError {
+	var many *multiInvalid
+	if errors.As(err, &many) {
+		out := make([]FieldError, len(many.errs))
+		copy(out, many.errs)
+		return out
 	}
-	return e.path + ": " + e.msg
+	if err == nil {
+		return nil
+	}
+	return []FieldError{{Path: "/", Message: err.Error()}}
+}
+
+// ErrorsTruncated reports that ValidateAgainst stopped after maxFieldErrors
+// and at least one further field failed.
+func ErrorsTruncated(err error) bool {
+	var many *multiInvalid
+	return errors.As(err, &many) && many.truncated
+}
+
+func (m *multiInvalid) Error() string {
+	if len(m.errs) == 0 {
+		return "invalid"
+	}
+	e := m.errs[0]
+	if e.Path == "" || e.Path == "/" {
+		return e.Message
+	}
+	return e.Path + ": " + e.Message
+}
+
+func (m *multiInvalid) add(path, msg string) {
+	if path == "" {
+		path = "/"
+	}
+	for _, e := range m.errs {
+		if e.Path == path && e.Message == msg {
+			return
+		}
+	}
+	if len(m.errs) >= maxFieldErrors {
+		m.truncated = true
+		return
+	}
+	m.errs = append(m.errs, FieldError{Path: path, Message: msg})
+}
+
+func fieldErr(path, msg string) *multiInvalid {
+	m := &multiInvalid{}
+	m.add(path, msg)
+	return m
+}
+
+func mergeErr(a, b error) error {
+	if b == nil {
+		return a
+	}
+	if !isInvalid(b) {
+		return b
+	}
+	if a != nil && !isInvalid(a) {
+		return a
+	}
+	var mb *multiInvalid
+	errors.As(b, &mb)
+	if a == nil {
+		return mb
+	}
+	var ma *multiInvalid
+	errors.As(a, &ma)
+	for _, e := range mb.errs {
+		ma.add(e.Path, e.Message)
+	}
+	if mb.truncated {
+		ma.truncated = true
+	}
+	return ma
+}
+
+func hardErr(err error) bool {
+	return err != nil && !isInvalid(err)
 }
 
 // ValidateAgainst checks instance against a schema file under schema/0.3.
@@ -81,6 +182,73 @@ func ValidateAgainst(schemaFile string, instance any) error {
 		return fmt.Errorf("schema not loaded: %s", abs)
 	}
 	return cat.check(abs, doc.root, instance, "")
+}
+
+var (
+	schemaOnce sync.Once
+	schemaDir  string
+	schemaErr  error
+)
+
+// ValidateMessage checks one ORP envelope with the embedded message schema.
+// orp "0.4" uses the 0.4 message schema. Every other value uses 0.3, which
+// then reports the version field itself when it is not 0.3.
+func ValidateMessage(instance any) error {
+	root, err := messageSchemaDir()
+	if err != nil {
+		return err
+	}
+	version := "0.3"
+	if obj, ok := instance.(map[string]any); ok {
+		if v, _ := obj["orp"].(string); v == "0.4" {
+			version = "0.4"
+		}
+	}
+	return ValidateAgainst(filepath.Join(root, version, "message.schema.json"), instance)
+}
+
+// messageSchemaDir lays the embedded schemas out as schema/0.3 and schema/0.4
+// once, so the existing file loader can resolve $ref. The copy is not a
+// database write.
+func messageSchemaDir() (string, error) {
+	schemaOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "orp-schemas-")
+		if err != nil {
+			schemaErr = err
+			return
+		}
+		err = fs.WalkDir(publicBundle, "bundled/schemas", func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel := strings.TrimPrefix(path, "bundled/schemas")
+			rel = strings.TrimPrefix(rel, "/")
+			if rel == "" {
+				return nil
+			}
+			dest := filepath.Join(dir, "0.3", rel)
+			if rel == "0.4" || strings.HasPrefix(rel, "0.4/") {
+				dest = filepath.Join(dir, rel)
+			}
+			if entry.IsDir() {
+				return os.MkdirAll(dest, 0o755)
+			}
+			raw, err := publicBundle.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(dest, raw, 0o644)
+		})
+		if err != nil {
+			schemaErr = err
+			return
+		}
+		schemaDir = dir
+	})
+	return schemaDir, schemaErr
 }
 
 func schemaRoot(file string) (string, error) {
@@ -133,8 +301,8 @@ func walkSchemaDir(cat *catalog, root string) error {
 		if err != nil {
 			return err
 		}
-		var node any
-		if err := json.Unmarshal(raw, &node); err != nil {
+		node, err := decodeSchema(raw)
+		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
 		abs, err := filepath.Abs(path)
@@ -143,8 +311,8 @@ func walkSchemaDir(cat *catalog, root string) error {
 		}
 		doc := &schemaDoc{path: abs, root: node}
 		cat.byPath[abs] = doc
-		if obj, ok := node.(map[string]any); ok {
-			if id, ok := obj["$id"].(string); ok && id != "" {
+		if obj, ok := node.(schemaMap); ok {
+			if id, ok := obj.vals["$id"].(string); ok && id != "" {
 				cat.byID[id] = doc
 			}
 		}
@@ -158,37 +326,42 @@ func (cat *catalog) check(file string, schema any, instance any, path string) er
 		if s {
 			return nil
 		}
-		return &invalid{path: path, msg: "schema is false"}
-	case map[string]any:
+		return fieldErr(path, "schema is false")
+	case schemaMap:
 		return cat.checkMap(file, s, instance, path)
+	case map[string]any:
+		return cat.checkMap(file, schemaMapFrom(s), instance, path)
 	default:
 		return fmt.Errorf("schema at %s is %T", path, schema)
 	}
 }
 
-func (cat *catalog) checkMap(file string, schema map[string]any, instance any, path string) error {
-	for key := range schema {
+func (cat *catalog) checkMap(file string, schema schemaMap, instance any, path string) error {
+	for _, key := range schema.keys {
 		if schemaAnnotations[key] || schemaKeywords[key] {
 			continue
 		}
 		return fmt.Errorf("unknown keyword %q in %s", key, file)
 	}
-	if ref, ok := schema["$ref"].(string); ok {
+	var acc error
+	if ref, ok := schema.vals["$ref"].(string); ok {
 		targetFile, target, err := cat.resolve(file, ref)
 		if err != nil {
 			return err
 		}
-		if err := cat.check(targetFile, target, instance, path); err != nil {
-			return err
+		acc = mergeErr(acc, cat.check(targetFile, target, instance, path))
+		if hardErr(acc) {
+			return acc
 		}
 	}
-	if err := cat.checkType(schema, instance, path); err != nil {
-		return err
+	acc = mergeErr(acc, cat.checkType(schema, instance, path))
+	if hardErr(acc) {
+		return acc
 	}
-	if value, ok := schema["const"]; ok && !sameValue(instance, value) {
-		return &invalid{path: path, msg: "const mismatch"}
+	if value, ok := schema.vals["const"]; ok && !sameValue(instance, value) {
+		acc = mergeErr(acc, fieldErr(path, "const mismatch"))
 	}
-	if raw, ok := schema["enum"]; ok {
+	if raw, ok := schema.vals["enum"]; ok {
 		items, _ := raw.([]any)
 		matched := false
 		for _, item := range items {
@@ -198,29 +371,34 @@ func (cat *catalog) checkMap(file string, schema map[string]any, instance any, p
 			}
 		}
 		if !matched {
-			return &invalid{path: path, msg: "not in enum"}
+			acc = mergeErr(acc, fieldErr(path, "not in enum"))
 		}
 	}
-	if err := cat.checkString(schema, instance, path); err != nil {
-		return err
+	acc = mergeErr(acc, cat.checkString(schema, instance, path))
+	if hardErr(acc) {
+		return acc
 	}
-	if err := cat.checkNumber(schema, instance, path); err != nil {
-		return err
+	acc = mergeErr(acc, cat.checkNumber(schema, instance, path))
+	if hardErr(acc) {
+		return acc
 	}
-	if err := cat.checkArray(file, schema, instance, path); err != nil {
-		return err
+	acc = mergeErr(acc, cat.checkArray(file, schema, instance, path))
+	if hardErr(acc) {
+		return acc
 	}
-	if err := cat.checkObject(file, schema, instance, path); err != nil {
-		return err
+	acc = mergeErr(acc, cat.checkObject(file, schema, instance, path))
+	if hardErr(acc) {
+		return acc
 	}
-	if raw, ok := schema["allOf"].([]any); ok {
+	if raw, ok := schema.vals["allOf"].([]any); ok {
 		for _, sub := range raw {
-			if err := cat.check(file, sub, instance, path); err != nil {
-				return err
+			acc = mergeErr(acc, cat.check(file, sub, instance, path))
+			if hardErr(acc) {
+				return acc
 			}
 		}
 	}
-	if raw, ok := schema["anyOf"].([]any); ok {
+	if raw, ok := schema.vals["anyOf"].([]any); ok {
 		var first error
 		matched := false
 		for _, sub := range raw {
@@ -229,7 +407,7 @@ func (cat *catalog) checkMap(file string, schema map[string]any, instance any, p
 				matched = true
 				break
 			}
-			if !isInvalid(err) {
+			if hardErr(err) {
 				return err
 			}
 			if first == nil {
@@ -237,10 +415,10 @@ func (cat *catalog) checkMap(file string, schema map[string]any, instance any, p
 			}
 		}
 		if !matched {
-			return &invalid{path: path, msg: "no anyOf matched (" + first.Error() + ")"}
+			acc = mergeErr(acc, fieldErr(path, "no anyOf matched ("+first.Error()+")"))
 		}
 	}
-	if raw, ok := schema["oneOf"].([]any); ok {
+	if raw, ok := schema.vals["oneOf"].([]any); ok {
 		matched := 0
 		var first error
 		for _, sub := range raw {
@@ -249,7 +427,7 @@ func (cat *catalog) checkMap(file string, schema map[string]any, instance any, p
 				matched++
 				continue
 			}
-			if !isInvalid(err) {
+			if hardErr(err) {
 				return err
 			}
 			if first == nil {
@@ -261,30 +439,40 @@ func (cat *catalog) checkMap(file string, schema map[string]any, instance any, p
 			if first != nil {
 				detail = " (" + first.Error() + ")"
 			}
-			return &invalid{path: path, msg: fmt.Sprintf("oneOf matched %d%s", matched, detail)}
+			acc = mergeErr(acc, fieldErr(path, fmt.Sprintf("oneOf matched %d%s", matched, detail)))
 		}
 	}
-	if ifSchema, ok := schema["if"]; ok {
+	if ifSchema, ok := schema.vals["if"]; ok {
 		err := cat.check(file, ifSchema, instance, path)
 		if err == nil {
-			if thenSchema, ok := schema["then"]; ok {
-				if err := cat.check(file, thenSchema, instance, path); err != nil {
-					return err
+			if thenSchema, ok := schema.vals["then"]; ok {
+				acc = mergeErr(acc, cat.check(file, thenSchema, instance, path))
+				if hardErr(acc) {
+					return acc
 				}
 			}
-		} else if !isInvalid(err) {
+		} else if hardErr(err) {
 			return err
-		} else if elseSchema, ok := schema["else"]; ok {
-			if err := cat.check(file, elseSchema, instance, path); err != nil {
-				return err
+		} else if elseSchema, ok := schema.vals["else"]; ok {
+			acc = mergeErr(acc, cat.check(file, elseSchema, instance, path))
+			if hardErr(acc) {
+				return acc
 			}
 		}
 	}
-	return nil
+	if notSchema, ok := schema.vals["not"]; ok {
+		err := cat.check(file, notSchema, instance, path)
+		if err == nil {
+			acc = mergeErr(acc, fieldErr(path, "must not match"))
+		} else if hardErr(err) {
+			return err
+		}
+	}
+	return acc
 }
 
-func (cat *catalog) checkType(schema map[string]any, instance any, path string) error {
-	raw, ok := schema["type"]
+func (cat *catalog) checkType(schema schemaMap, instance any, path string) error {
+	raw, ok := schema.vals["type"]
 	if !ok {
 		return nil
 	}
@@ -308,7 +496,7 @@ func (cat *catalog) checkType(schema map[string]any, instance any, path string) 
 			return nil
 		}
 	}
-	return &invalid{path: path, msg: "type is not " + strings.Join(types, "|")}
+	return fieldErr(path, "type is not "+strings.Join(types, "|"))
 }
 
 func typeOK(typ string, instance any) bool {
@@ -361,56 +549,57 @@ func asFloat(value any) (float64, bool) {
 	}
 }
 
-func (cat *catalog) checkString(schema map[string]any, instance any, path string) error {
-	_, stringRule := schema["minLength"]
-	_, stringRule2 := schema["maxLength"]
-	_, stringRule3 := schema["pattern"]
-	_, stringRule4 := schema["format"]
+func (cat *catalog) checkString(schema schemaMap, instance any, path string) error {
+	_, stringRule := schema.vals["minLength"]
+	_, stringRule2 := schema.vals["maxLength"]
+	_, stringRule3 := schema.vals["pattern"]
+	_, stringRule4 := schema.vals["format"]
 	if !stringRule && !stringRule2 && !stringRule3 && !stringRule4 {
 		return nil
 	}
 	text, ok := instance.(string)
 	if !ok {
-		return &invalid{path: path, msg: "expected a string"}
+		return fieldErr(path, "expected a string")
 	}
+	var acc error
 	count := utf8.RuneCountInString(text)
-	if raw, ok := schema["minLength"]; ok {
+	if raw, ok := schema.vals["minLength"]; ok {
 		n, _ := asFloat(raw)
 		if count < int(n) {
-			return &invalid{path: path, msg: "shorter than minLength"}
+			acc = mergeErr(acc, fieldErr(path, "shorter than minLength"))
 		}
 	}
-	if raw, ok := schema["maxLength"]; ok {
+	if raw, ok := schema.vals["maxLength"]; ok {
 		n, _ := asFloat(raw)
 		if count > int(n) {
-			return &invalid{path: path, msg: "longer than maxLength"}
+			acc = mergeErr(acc, fieldErr(path, "longer than maxLength"))
 		}
 	}
-	if expr, ok := schema["pattern"].(string); ok {
+	if expr, ok := schema.vals["pattern"].(string); ok {
 		match, err := cat.matcher(expr)
 		if err != nil {
 			return err
 		}
 		if !match(text) {
-			return &invalid{path: path, msg: "pattern mismatch"}
+			acc = mergeErr(acc, fieldErr(path, "pattern mismatch"))
 		}
 	}
-	if format, ok := schema["format"].(string); ok {
+	if format, ok := schema.vals["format"].(string); ok {
 		switch format {
 		case "date-time":
 			if _, err := time.Parse(time.RFC3339Nano, text); err != nil {
-				return &invalid{path: path, msg: "not a date-time"}
+				acc = mergeErr(acc, fieldErr(path, "not a date-time"))
 			}
 		case "uri":
 			parsed, err := url.Parse(text)
 			if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-				return &invalid{path: path, msg: "not a uri"}
+				acc = mergeErr(acc, fieldErr(path, "not a uri"))
 			}
 		default:
 			return fmt.Errorf("unknown format %s", format)
 		}
 	}
-	return nil
+	return acc
 }
 
 func (cat *catalog) matcher(expr string) (func(string) bool, error) {
@@ -431,143 +620,161 @@ func (cat *catalog) matcher(expr string) (func(string) bool, error) {
 	return re.MatchString, nil
 }
 
-func (cat *catalog) checkNumber(schema map[string]any, instance any, path string) error {
-	_, hasMin := schema["minimum"]
-	_, hasMax := schema["maximum"]
+func (cat *catalog) checkNumber(schema schemaMap, instance any, path string) error {
+	_, hasMin := schema.vals["minimum"]
+	_, hasMax := schema.vals["maximum"]
 	if !hasMin && !hasMax {
 		return nil
 	}
 	n, ok := asFloat(instance)
 	if !ok {
-		return &invalid{path: path, msg: "expected a number"}
+		return fieldErr(path, "expected a number")
 	}
-	if raw, ok := schema["minimum"]; ok {
+	var acc error
+	if raw, ok := schema.vals["minimum"]; ok {
 		bound, _ := asFloat(raw)
 		if n < bound {
-			return &invalid{path: path, msg: "below minimum"}
+			acc = mergeErr(acc, fieldErr(path, "below minimum"))
 		}
 	}
-	if raw, ok := schema["maximum"]; ok {
+	if raw, ok := schema.vals["maximum"]; ok {
 		bound, _ := asFloat(raw)
 		if n > bound {
-			return &invalid{path: path, msg: "above maximum"}
+			acc = mergeErr(acc, fieldErr(path, "above maximum"))
 		}
 	}
-	return nil
+	return acc
 }
 
-func (cat *catalog) checkArray(file string, schema map[string]any, instance any, path string) error {
-	_, hasMin := schema["minItems"]
-	_, hasMax := schema["maxItems"]
-	_, hasUnique := schema["uniqueItems"]
-	_, hasItems := schema["items"]
+func (cat *catalog) checkArray(file string, schema schemaMap, instance any, path string) error {
+	_, hasMin := schema.vals["minItems"]
+	_, hasMax := schema.vals["maxItems"]
+	_, hasUnique := schema.vals["uniqueItems"]
+	_, hasItems := schema.vals["items"]
 	if !hasMin && !hasMax && !hasUnique && !hasItems {
 		return nil
 	}
 	items, ok := instance.([]any)
 	if !ok {
-		return &invalid{path: path, msg: "expected an array"}
+		return fieldErr(path, "expected an array")
 	}
-	if raw, ok := schema["minItems"]; ok {
+	var acc error
+	if raw, ok := schema.vals["minItems"]; ok {
 		n, _ := asFloat(raw)
 		if len(items) < int(n) {
-			return &invalid{path: path, msg: "fewer than minItems"}
+			acc = mergeErr(acc, fieldErr(path, "fewer than minItems"))
 		}
 	}
-	if raw, ok := schema["maxItems"]; ok {
+	if raw, ok := schema.vals["maxItems"]; ok {
 		n, _ := asFloat(raw)
 		if len(items) > int(n) {
-			return &invalid{path: path, msg: "more than maxItems"}
+			acc = mergeErr(acc, fieldErr(path, "more than maxItems"))
 		}
 	}
-	if unique, _ := schema["uniqueItems"].(bool); unique {
+	if unique, _ := schema.vals["uniqueItems"].(bool); unique {
 		for i := 0; i < len(items); i++ {
 			for j := i + 1; j < len(items); j++ {
 				if sameValue(items[i], items[j]) {
-					return &invalid{path: path, msg: "items are not unique"}
+					acc = mergeErr(acc, fieldErr(path, "items are not unique"))
+					break
 				}
 			}
 		}
 	}
-	if itemSchema, ok := schema["items"]; ok {
+	if itemSchema, ok := schema.vals["items"]; ok {
 		for i, item := range items {
-			if err := cat.check(file, itemSchema, item, path+"/"+strconv.Itoa(i)); err != nil {
-				return err
+			acc = mergeErr(acc, cat.check(file, itemSchema, item, path+"/"+strconv.Itoa(i)))
+			if hardErr(acc) {
+				return acc
 			}
 		}
 	}
-	return nil
+	return acc
 }
 
-func (cat *catalog) checkObject(file string, schema map[string]any, instance any, path string) error {
-	_, hasReq := schema["required"]
-	_, hasProps := schema["properties"]
-	_, hasAdd := schema["additionalProperties"]
-	_, hasNames := schema["propertyNames"]
-	_, hasMin := schema["minProperties"]
-	_, hasMax := schema["maxProperties"]
+func (cat *catalog) checkObject(file string, schema schemaMap, instance any, path string) error {
+	_, hasReq := schema.vals["required"]
+	_, hasProps := schema.vals["properties"]
+	_, hasAdd := schema.vals["additionalProperties"]
+	_, hasNames := schema.vals["propertyNames"]
+	_, hasMin := schema.vals["minProperties"]
+	_, hasMax := schema.vals["maxProperties"]
 	if !hasReq && !hasProps && !hasAdd && !hasNames && !hasMin && !hasMax {
 		return nil
 	}
 	obj, ok := instance.(map[string]any)
 	if !ok {
-		return &invalid{path: path, msg: "expected an object"}
+		return fieldErr(path, "expected an object")
 	}
-	if raw, ok := schema["minProperties"]; ok {
+	var acc error
+	if raw, ok := schema.vals["minProperties"]; ok {
 		n, _ := asFloat(raw)
 		if len(obj) < int(n) {
-			return &invalid{path: path, msg: "fewer than minProperties"}
+			acc = mergeErr(acc, fieldErr(path, "fewer than minProperties"))
 		}
 	}
-	if raw, ok := schema["maxProperties"]; ok {
+	if raw, ok := schema.vals["maxProperties"]; ok {
 		n, _ := asFloat(raw)
 		if len(obj) > int(n) {
-			return &invalid{path: path, msg: "more than maxProperties"}
+			acc = mergeErr(acc, fieldErr(path, "more than maxProperties"))
 		}
 	}
-	props, _ := schema["properties"].(map[string]any)
-	if raw, ok := schema["required"].([]any); ok {
+	props := schemaMapFrom(schema.vals["properties"])
+	if raw, ok := schema.vals["required"].([]any); ok {
 		for _, item := range raw {
 			name, _ := item.(string)
 			if _, present := obj[name]; !present {
-				return &invalid{path: joinPointer(path, name), msg: "required"}
+				acc = mergeErr(acc, fieldErr(joinPointer(path, name), "required"))
 			}
 		}
 	}
-	for name, sub := range props {
+	for _, name := range props.keys {
 		value, present := obj[name]
 		if !present {
 			continue
 		}
-		if err := cat.check(file, sub, value, joinPointer(path, name)); err != nil {
-			return err
+		acc = mergeErr(acc, cat.check(file, props.vals[name], value, joinPointer(path, name)))
+		if hardErr(acc) {
+			return acc
 		}
 	}
-	if add, ok := schema["additionalProperties"]; ok {
-		for name, value := range obj {
-			if _, known := props[name]; known {
+	if add, ok := schema.vals["additionalProperties"]; ok {
+		extra := make([]string, 0)
+		for name := range obj {
+			if _, known := props.vals[name]; known {
 				continue
 			}
+			extra = append(extra, name)
+		}
+		sort.Strings(extra)
+		for _, name := range extra {
 			switch rule := add.(type) {
 			case bool:
 				if !rule {
-					return &invalid{path: joinPointer(path, name), msg: "additional property"}
+					acc = mergeErr(acc, fieldErr(joinPointer(path, name), "additional property"))
 				}
 			default:
-				if err := cat.check(file, rule, value, joinPointer(path, name)); err != nil {
-					return err
+				acc = mergeErr(acc, cat.check(file, rule, obj[name], joinPointer(path, name)))
+				if hardErr(acc) {
+					return acc
 				}
 			}
 		}
 	}
-	if names, ok := schema["propertyNames"]; ok {
+	if names, ok := schema.vals["propertyNames"]; ok {
+		ordered := make([]string, 0, len(obj))
 		for name := range obj {
-			if err := cat.check(file, names, name, joinPointer(path, name)); err != nil {
-				return err
+			ordered = append(ordered, name)
+		}
+		sort.Strings(ordered)
+		for _, name := range ordered {
+			acc = mergeErr(acc, cat.check(file, names, name, joinPointer(path, name)))
+			if hardErr(acc) {
+				return acc
 			}
 		}
 	}
-	return nil
+	return acc
 }
 
 func (cat *catalog) resolve(baseFile, ref string) (string, any, error) {
@@ -611,6 +818,12 @@ func walkPointer(node any, frag string) (any, error) {
 		token := strings.ReplaceAll(raw, "~1", "/")
 		token = strings.ReplaceAll(token, "~0", "~")
 		switch cur := node.(type) {
+		case schemaMap:
+			next, ok := cur.vals[token]
+			if !ok {
+				return nil, fmt.Errorf("missing %s", token)
+			}
+			node = next
 		case map[string]any:
 			next, ok := cur[token]
 			if !ok {
@@ -646,8 +859,90 @@ func sameValue(a, b any) bool {
 }
 
 func isInvalid(err error) bool {
-	var target *invalid
+	var target *multiInvalid
 	return errors.As(err, &target)
+}
+
+func schemaMapFrom(v any) schemaMap {
+	switch s := v.(type) {
+	case schemaMap:
+		return s
+	case map[string]any:
+		keys := make([]string, 0, len(s))
+		for key := range s {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		return schemaMap{keys: keys, vals: s}
+	default:
+		return schemaMap{vals: map[string]any{}}
+	}
+}
+
+func decodeSchema(raw []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	value, err := readSchema(dec)
+	if err != nil {
+		return nil, err
+	}
+	if dec.More() {
+		return nil, errors.New("trailing schema json")
+	}
+	return value, nil
+}
+
+func readSchema(dec *json.Decoder) (any, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	delim, ok := tok.(json.Delim)
+	if !ok {
+		if n, ok := tok.(json.Number); ok {
+			f, err := n.Float64()
+			if err != nil {
+				return nil, err
+			}
+			return f, nil
+		}
+		return tok, nil
+	}
+	if delim == '{' {
+		obj := schemaMap{vals: map[string]any{}}
+		for dec.More() {
+			keyTok, err := dec.Token()
+			if err != nil {
+				return nil, err
+			}
+			key, ok := keyTok.(string)
+			if !ok {
+				return nil, fmt.Errorf("schema key %T", keyTok)
+			}
+			val, err := readSchema(dec)
+			if err != nil {
+				return nil, err
+			}
+			obj.keys = append(obj.keys, key)
+			obj.vals[key] = val
+		}
+		if _, err := dec.Token(); err != nil {
+			return nil, err
+		}
+		return obj, nil
+	}
+	arr := []any{}
+	for dec.More() {
+		val, err := readSchema(dec)
+		if err != nil {
+			return nil, err
+		}
+		arr = append(arr, val)
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	return arr, nil
 }
 
 // isoDuration accepts the ORP duration pattern. Go's RE2 cannot compile the

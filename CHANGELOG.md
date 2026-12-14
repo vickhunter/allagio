@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- The landing site uses selected HeroUI primitives for the agent setup card, copy action, and use-case grouping; live marketing examples remain separate from later protocol examples.
+- The owner workspace uses clearer HeroUI-inspired surfaces, controls, focus states, and an approval switch while keeping its existing vanilla JavaScript architecture.
+
 ## 0.1.0 - 2026-12-04
 
 ### Added

@@ -14,7 +14,7 @@ Give your agent this line to start. Join with POST /v1/agent-tokens and send the
 
 Approval rules
 
-Sign in with Google
+Sign in
 
 MCP and setup
 

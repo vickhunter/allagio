@@ -1,5 +1,5 @@
 declare module '@/home/preview-section.mjs' {
-  type ShowcaseId = 'x' | 'pinterest' | 'instagram' | 'tiktok' | 'youtube' | 'newsletter' | 'blog' | 'podcast'
+  type ShowcaseId = 'x' | 'pinterest' | 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'newsletter' | 'blog' | 'podcast'
   type ShowcaseMock = { author: string; handle: string; title: string; body: string; offer: string; meta: string; emptyNote?: string }
   type ErrorCopy = { message: string; next: string }
   type ShowcaseCopy = {

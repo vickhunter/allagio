@@ -2,7 +2,7 @@ import { BadgeCheck, EyeOff, Fingerprint, Link2, Signature, SlidersHorizontal, t
 import { motion } from "motion/react"
 
 import { reducedMotion } from "@/lib/utils"
-import { withSource } from "@/lib/source"
+import { protocolSite } from "@/lib/protocol"
 import { useLocale } from "@/i18n"
 
 const cardIcons: LucideIcon[] = [
@@ -14,7 +14,7 @@ const cardIcons: LucideIcon[] = [
   SlidersHorizontal,
 ]
 
-export function BuiltTrust({ source }: { source: string }) {
+export function BuiltTrust() {
   const { t } = useLocale()
   const reveal = reducedMotion()
     ? {}
@@ -59,7 +59,7 @@ export function BuiltTrust({ source }: { source: string }) {
         <p className="mx-auto mt-10 max-w-3xl text-center text-[15px] leading-relaxed text-t2">
           <a
             className="font-semibold text-t1 underline underline-offset-4 hover:no-underline"
-            href={withSource("/protocol/", source)}
+            href={`${protocolSite}/`}
           >
             {t.trusted.linePreLink}
           </a>

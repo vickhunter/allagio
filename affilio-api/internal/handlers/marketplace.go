@@ -29,8 +29,12 @@ func (h *MarketplaceHandler) ListOffers(c *gin.Context) {
 	if !ok {
 		return
 	}
+	category, ok := categoryFilter(c)
+	if !ok {
+		return
+	}
 	siteID := siteIDFrom(c)
-	offers, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), siteID, c.Query("q"), trust)
+	offers, err := h.DB.SearchMarketplaceOffers(c.Request.Context(), siteID, c.Query("q"), trust, category)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load offers"})
 		return

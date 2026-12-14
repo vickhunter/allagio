@@ -9,9 +9,22 @@ import (
 	"sort"
 	"strings"
 
+	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
+
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// catalogDB is the pool or a transaction. A transaction's Begin is a
+// savepoint, so the per-row upsert can keep its own begin and commit
+// inside the import transaction.
+type catalogDB interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}
 
 const catalogMakerEmail = "catalog@agents.invalid"
 
@@ -31,6 +44,8 @@ type Report struct {
 	Create, Update, Skip, Claims int
 	ByStatus                     map[string]int
 	ByTrust                      map[string]int
+	// Unmapped lists export program ids that have no taxonomy slug.
+	Unmapped []string
 }
 
 // Text is the command output. write false prefixes dry-run.
@@ -47,8 +62,22 @@ func (r Report) Text(write bool) string {
 	fmt.Fprintf(&b, "create=%d update=%d skip=%d claims=%d\n", r.Create, r.Update, r.Skip, r.Claims)
 	writeCounts(&b, "status", r.ByStatus)
 	writeCounts(&b, "trust", r.ByTrust)
+	for _, id := range r.Unmapped {
+		fmt.Fprintf(&b, "unmapped %s\n", id)
+	}
 	b.WriteString("claims counts rows stored with empty commission_text and commission_source set; those rows are included in create or update\n")
 	return b.String()
+}
+
+// Rejected counts expansion rows the parser or the category check refused.
+func (r Report) Rejected() int {
+	n := 0
+	for _, action := range r.Actions {
+		if action.Kind == "reject" {
+			n++
+		}
+	}
+	return n
 }
 
 func writeCounts(b *strings.Builder, label string, counts map[string]int) {
@@ -62,21 +91,89 @@ func writeCounts(b *strings.Builder, label string, counts map[string]int) {
 	}
 }
 
+// ApplySources imports the export and expansion rows. categories maps an
+// export program id to a taxonomy slug. A nil map leaves every category
+// empty and reports nothing as unmapped. Expansion rows whose brand domain
+// is already on an export row are skipped. write false only reads.
+func ApplySources(ctx context.Context, db *database.DB, export, expansion []Program, categories map[string]string, write bool) (Report, error) {
+	return applySources(ctx, db.Pool, export, expansion, categories, write)
+}
+
+func applySources(ctx context.Context, q catalogDB, export, expansion []Program, categories map[string]string, write bool) (Report, error) {
+	stored, extra := prepareImport(export, expansion, categories)
+	report, err := applyOn(ctx, q, stored, write)
+	if err != nil {
+		return report, err
+	}
+	report.Actions = append(extra.Actions, report.Actions...)
+	report.Skip += extra.Skip
+	report.Unmapped = extra.Unmapped
+	return report, nil
+}
+
+// prepareImport assigns taxonomy slugs and drops expansion rows that repeat
+// an export brand host. The host comes from brand_domain, then fonte, then
+// apply_url, with a leading www. removed. Rejected expansion rows are not
+// included; the parser reports those before this runs.
+func prepareImport(export, expansion []Program, categories map[string]string) ([]Program, Report) {
+	extra := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
+	domains := map[string]struct{}{}
+	stored := make([]Program, 0, len(export)+len(expansion))
+	for _, p := range export {
+		if h := CatalogHost(p); h != "" {
+			domains[h] = struct{}{}
+		}
+		if categories != nil && !blocked(p) {
+			slug := categories[strings.TrimSpace(p.ID)]
+			if catalogtax.Known(slug) {
+				p.Taxonomy = slug
+			} else {
+				extra.Unmapped = append(extra.Unmapped, strings.TrimSpace(p.ID))
+			}
+		}
+		stored = append(stored, p)
+	}
+	for _, p := range expansion {
+		if h := CatalogHost(p); h != "" {
+			if _, taken := domains[h]; taken {
+				extra.Actions = append(extra.Actions, Action{ID: p.ID, Kind: "skip", Detail: "brand domain already in the export"})
+				extra.Skip++
+				continue
+			}
+		}
+		if !catalogtax.Known(p.Taxonomy) {
+			extra.Actions = append(extra.Actions, Action{ID: p.ID, Kind: "reject", Detail: "category"})
+			continue
+		}
+		stored = append(stored, p)
+	}
+	return stored, extra
+}
+
+func blocked(p Program) bool {
+	_, _, blocked := blockReason(p)
+	return blocked
+}
+
 // Apply plans every program. write false only reads. A second write creates
 // no new offer rows: seed_program_id is the key. A claims mismatch stores the
 // row with the commission text withheld.
 func Apply(ctx context.Context, db *database.DB, programs []Program, write bool) (Report, error) {
+	return applyOn(ctx, db.Pool, programs, write)
+}
+
+func applyOn(ctx context.Context, q catalogDB, programs []Program, write bool) (Report, error) {
 	report := Report{ByStatus: map[string]int{}, ByTrust: map[string]int{}}
 	var makerID string
 	if write {
-		id, err := ensureCatalogMaker(ctx, db)
+		id, err := ensureCatalogMaker(ctx, q)
 		if err != nil {
 			return report, err
 		}
 		makerID = id
 	}
 	for _, p := range programs {
-		action, err := planOne(ctx, db, makerID, p, write)
+		action, err := planOne(ctx, q, makerID, p, write)
 		if err != nil {
 			return report, err
 		}
@@ -104,7 +201,7 @@ func Apply(ctx context.Context, db *database.DB, programs []Program, write bool)
 	return report, nil
 }
 
-func planOne(ctx context.Context, db *database.DB, makerID string, p Program, write bool) (Action, error) {
+func planOne(ctx context.Context, q catalogDB, makerID string, p Program, write bool) (Action, error) {
 	if kind, detail, blocked := blockReason(p); blocked {
 		id := strings.TrimSpace(p.ID)
 		if id == "" {
@@ -113,7 +210,7 @@ func planOne(ctx context.Context, db *database.DB, makerID string, p Program, wr
 		return Action{ID: id, Kind: kind, Detail: detail}, nil
 	}
 	id := strings.TrimSpace(p.ID)
-	exists, err := seedExists(ctx, db, id)
+	exists, err := seedExists(ctx, q, id)
 	if err != nil {
 		return Action{}, err
 	}
@@ -124,7 +221,7 @@ func planOne(ctx context.Context, db *database.DB, makerID string, p Program, wr
 	trust := ListingTrust(p)
 	_, _, withheld := CommissionStored(p)
 	if write {
-		if err := upsert(ctx, db, makerID, p); err != nil {
+		if err := upsert(ctx, q, makerID, p); err != nil {
 			return Action{}, err
 		}
 	}
@@ -135,9 +232,9 @@ func planOne(ctx context.Context, db *database.DB, makerID string, p Program, wr
 	return Action{ID: id, Kind: kind, Detail: detail, Withheld: withheld}, nil
 }
 
-func seedExists(ctx context.Context, db *database.DB, programID string) (bool, error) {
+func seedExists(ctx context.Context, q catalogDB, programID string) (bool, error) {
 	var one int
-	err := db.Pool.QueryRow(ctx, `SELECT 1 FROM offers WHERE seed_program_id=$1`, programID).Scan(&one)
+	err := q.QueryRow(ctx, `SELECT 1 FROM offers WHERE seed_program_id=$1`, programID).Scan(&one)
 	if err == pgx.ErrNoRows {
 		return false, nil
 	}
@@ -147,9 +244,9 @@ func seedExists(ctx context.Context, db *database.DB, programID string) (bool, e
 	return true, nil
 }
 
-func ensureCatalogMaker(ctx context.Context, db *database.DB) (string, error) {
+func ensureCatalogMaker(ctx context.Context, q catalogDB) (string, error) {
 	var id string
-	err := db.Pool.QueryRow(ctx, `SELECT id FROM makers WHERE email=$1`, catalogMakerEmail).Scan(&id)
+	err := q.QueryRow(ctx, `SELECT id FROM makers WHERE email=$1`, catalogMakerEmail).Scan(&id)
 	if err == nil {
 		return id, nil
 	}
@@ -162,14 +259,14 @@ func ensureCatalogMaker(ctx context.Context, db *database.DB) (string, error) {
 	}
 	sum := sha256.Sum256(buf)
 	hash := hex.EncodeToString(sum[:])
-	err = db.Pool.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 INSERT INTO makers (api_key_hash, api_key_prefix, email, name)
 VALUES ($1,$2,$3,$4)
 RETURNING id`, hash, "seed", catalogMakerEmail, "Allagio catalog").Scan(&id)
 	return id, err
 }
 
-func upsert(ctx context.Context, db *database.DB, makerID string, p Program) error {
+func upsert(ctx context.Context, q catalogDB, makerID string, p Program) error {
 	quote, fonte, withheld := CommissionStored(p)
 	text := ""
 	if quote != "" && fonte != "" {
@@ -202,7 +299,7 @@ func upsert(ctx context.Context, db *database.DB, makerID string, p Program) err
 		cookie = 0
 	}
 
-	tx, err := db.Pool.Begin(ctx)
+	tx, err := q.Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -223,9 +320,9 @@ INSERT INTO offers (
     product_id, status, commission_type, commission_value, commission_unit, commission_currency,
     cookie_duration_days, refund_window_days, landing_url, ref_param, terms,
     seed_program_id, listing_trust, source_url, commission_text, commission_source, last_checked,
-    apply_url, referral_link, placement_scope)
-VALUES ($1,'listed','quoted',0,'','USD',$2,0,$3,'via',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-			productID, cookie, landing, text, strings.TrimSpace(p.ID), trust, website, quote, fonte, checked, landing, referral, scope)
+    apply_url, referral_link, placement_scope, category)
+VALUES ($1,'listed','quoted',0,'','USD',$2,0,$3,'via',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''))`,
+			productID, cookie, landing, text, strings.TrimSpace(p.ID), trust, website, quote, fonte, checked, landing, referral, scope, p.Taxonomy)
 		if err != nil {
 			return err
 		}
@@ -250,8 +347,8 @@ WHERE id=$1`, productID, name, website, category, keywords)
 UPDATE offers
 SET status='listed', cookie_duration_days=$2, landing_url=$3, terms=$4,
     listing_trust=$5, source_url=$6, commission_text=$7, commission_source=$8, last_checked=$9,
-    apply_url=$10, referral_link=$11, placement_scope=$12, updated_at=NOW()
-WHERE id=$1`, offerID, cookie, landing, text, trust, website, quote, fonte, checked, landing, referral, scope)
+    apply_url=$10, referral_link=$11, placement_scope=$12, category=NULLIF($13,''), updated_at=NOW()
+WHERE id=$1`, offerID, cookie, landing, text, trust, website, quote, fonte, checked, landing, referral, scope, p.Taxonomy)
 	if err != nil {
 		return err
 	}

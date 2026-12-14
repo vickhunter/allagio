@@ -3,7 +3,7 @@ import { signInHref, useOfferConfig, useSource, withSource } from '@/lib/source'
 
 type Role = 'maker' | 'publisher'
 
-export function JoinForm({ role, cta = 'Sign in with Google', id = 'join', note }: { role?: Role; cta?: string; id?: string; note?: string }) {
+export function JoinForm({ role, cta = 'Sign in', id = 'join', note }: { role?: Role; cta?: string; id?: string; note?: string }) {
   const source = useSource()
   const { install, plugin } = useOfferConfig()
   const href = signInHref(role === 'publisher' ? '/publishers/setup' : role === 'maker' ? '/owner?setup=maker' : '/owner', source)

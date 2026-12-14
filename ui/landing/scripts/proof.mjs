@@ -291,7 +291,7 @@ async function assertAgents(browser, origin, width, summary, outDir) {
   const llmsType = llms.headers.get('content-type') || ''
   const llmsBody = await llms.text()
   if (llms.status !== 200 || !llmsType.includes('text/plain')) throw new Error('llms ' + llms.status + ' ' + llmsType)
-  for (const needle of ['https://offer-rails.onrender.com/mcp', 'find_opportunities', 'preview_page', 'get_digest', 'register_product', 'get_earnings', 'list_listings', '/landing-v9/agents/', 'POST /v1/agent-accounts', 'What an agent can do alone today', 'The browser step needs a human sign-in', 'POST /v1/maker/sales', 'POST /v1/maker/refunds', 'Placing an offer needs approval for now', 'POST /v1/agent-tokens', 'No Google sign-in and no role', 'curl -fsS -X POST "$OFFER_RAILS_URL/v1/agent-tokens"', 'claude mcp add --scope user --transport http offer-rails', '"serverUrl":"https://offer-rails.onrender.com/mcp"', '## Tell your agent', '## Ordered agent steps', '/docs/modes.md', 'Publisher request:', 'urn:ietf:params:oauth:grant-type:device_code', 'Join returns tracked_link /v1/go/<tracking_code>', '422 claims_from_offer', '10 to 2000 characters', '409 receipt_mismatch', 'Refunds take no click_id', 'sign-in to the hosted MCP server is not working yet']) {
+  for (const needle of ['https://offer-rails.onrender.com/mcp', 'find_opportunities', 'preview_page', 'get_digest', 'register_product', 'get_earnings', 'list_listings', '/landing-v9/agents/', 'POST /v1/agent-accounts', 'What an agent can do alone today', 'The browser step needs a human sign-in', 'POST /v1/maker/sales', 'POST /v1/maker/refunds', 'Placing an offer needs approval for now', 'POST /v1/agent-tokens', 'No Google sign-in and no role', 'curl -fsS -X POST "$OFFER_RAILS_URL/v1/agent-tokens"', 'claude mcp add --transport http allagio', 'Bearer ${env:ALLAGIO_TOKEN}', '## Tell your agent', '## Ordered agent steps', '/docs/modes.md', 'Publisher request:', 'urn:ietf:params:oauth:grant-type:device_code', 'Join returns tracked_link /v1/go/<tracking_code>', '422 claims_from_offer', '10 to 2000 characters', '409 receipt_mismatch', 'Refunds take no click_id', 'https://code.claude.com/docs/en/mcp']) {
     if (!llmsBody.includes(needle)) throw new Error('llms missing ' + needle)
   }
   if (!/GET \/device/.test(llmsBody)) throw new Error('llms does not name GET /device')
@@ -349,10 +349,8 @@ async function assertAgents(browser, origin, width, summary, outDir) {
   writeFileSync(join(outDir, `axe-agents-${width}.json`), JSON.stringify({ violations: serious }, null, 2))
   const tabLabels = []
   for (const spec of [
-    { name: 'Cursor', untested: true },
-    { name: 'Claude Code', untested: true },
-    { name: 'VS Code', untested: true },
-    { name: 'Windsurf', untested: true },
+    { name: 'Claude Code', untested: false },
+    { name: 'Cursor', untested: false },
     { name: 'Generic', untested: false },
   ]) {
     const tab = page.getByRole('tab', { name: spec.name })
@@ -403,14 +401,14 @@ async function assertAgents(browser, origin, width, summary, outDir) {
   if (!genericPanel.includes('401 no bearer token') || genericPanel.includes('Untested')) throw new Error('agents-' + width + ' generic panel ' + genericPanel)
   await page.getByRole('tab', { name: 'Claude Code' }).click()
   const claudePanel = await page.locator('#install-panel-claude').innerText()
-  if (!claudePanel.startsWith('Untested. Claude Code adds and removes the server, but sign-in to the hosted MCP server is not working yet.') || claudePanel.includes('Needs authentication') || claudePanel.includes('Tested: add and remove')) throw new Error('agents-' + width + ' claude panel ' + claudePanel)
+  if (!claudePanel.startsWith('Checked. Claude Code 2.1.337') || !claudePanel.includes('https://code.claude.com/docs/en/mcp') || claudePanel.includes('Needs authentication') || claudePanel.includes('Tested: add and remove')) throw new Error('agents-' + width + ' claude panel ' + claudePanel)
   const pageText = await page.evaluate(() => document.body.textContent || '')
   for (const needle of ['Join returns tracked_link /v1/go/<tracking_code>', 'surface_url must be on the domain you signed up with', '422 claims_from_offer', '10 to 2000 characters', '409 receipt_mismatch', 'Refunds take no click_id', 'amount_refunded_minor or full:true', 'No Google sign-in and no role', 'POST /v1/agent-tokens']) {
     if (!pageText.includes(needle)) throw new Error('agents-' + width + ' missing ' + needle)
   }
-  await page.getByRole('tab', { name: 'Windsurf' }).click()
-  const windsurfPanel = await page.locator('#install-panel-windsurf').innerText()
-  if (!windsurfPanel.startsWith('Untested.')) throw new Error('agents-' + width + ' windsurf panel ' + windsurfPanel)
+  await page.getByRole('tab', { name: 'Cursor' }).click()
+  const cursorPanel = await page.locator('#install-panel-cursor').innerText()
+  if (!cursorPanel.includes('https://cursor.com/docs/mcp') || !cursorPanel.includes('39 tools')) throw new Error('agents-' + width + ' cursor panel ' + cursorPanel)
   await page.locator('#on-this-page a[href="#tell"]').click()
   const covered = await page.evaluate(() => {
     const overlaps = (a, b) => a.bottom > b.top + 1 && a.right > b.left + 1 && a.left < b.right - 1 && a.top < b.bottom - 1

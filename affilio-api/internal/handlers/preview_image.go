@@ -21,7 +21,7 @@ func (h *PreviewHandler) Image(c *gin.Context) {
 		writePreviewError(c, http.StatusTooManyRequests, "rate_limited", "too many previews", "")
 		return
 	}
-	body, ctype, err := h.Fetch.FetchAllowlistedImage(c.Request.Context(), c.Query("u"))
+	body, ctype, err := h.Fetch.FetchPreviewImage(c.Request.Context(), c.Query("u"), c.Query("page"))
 	if err != nil {
 		switch {
 		case errors.Is(err, preview.ErrBlocked):

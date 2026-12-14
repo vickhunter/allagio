@@ -63,10 +63,25 @@ func (c *imageCache) set(key string, body []byte, ctype string, now time.Time) {
 	c.items[key] = imageCacheEntry{body: append([]byte(nil), body...), ctype: ctype, expires: now.Add(imageCacheTTL)}
 }
 
-// FetchAllowlistedImage downloads one https image from pbs.twimg.com or
-// abs.twimg.com. Redirects that leave that allowlist are refused. The body
-// is at most 2 MiB and the content type must be an image other than SVG.
-// Successful responses are cached. The URL is not logged.
+// FetchPreviewImage downloads one preview image. A static allowlist host
+// (pbs.twimg.com, abs.twimg.com, i.ytimg.com) needs no page. Any other https
+// image is fetched only when pageURL is an https page on that same host.
+// Redirects that leave the allowed host are refused. The body is at most
+// 2 MiB and the content type must be an image other than SVG.
+func (f Fetcher) FetchPreviewImage(ctx context.Context, rawURL, pageURL string) ([]byte, string, error) {
+	if _, err := allowlistedImage(rawURL); err == nil {
+		return f.FetchAllowlistedImage(ctx, rawURL)
+	}
+	if !sameHostImageURL(rawURL, pageURL) {
+		return nil, "", ErrImageHost
+	}
+	return f.fetchSameHostImage(ctx, rawURL)
+}
+
+// FetchAllowlistedImage downloads one https image from pbs.twimg.com,
+// abs.twimg.com, or i.ytimg.com. Redirects that leave that allowlist are
+// refused. The body is at most 2 MiB and the content type must be an image
+// other than SVG. Successful responses are cached. The URL is not logged.
 func (f Fetcher) FetchAllowlistedImage(ctx context.Context, rawURL string) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
@@ -163,6 +178,82 @@ func (f Fetcher) getAllowlisted(ctx context.Context, pins *pinSet, rawURL string
 	return body, media, nil
 }
 
+func (f Fetcher) fetchSameHostImage(ctx context.Context, rawURL string) ([]byte, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	parsed, err := allowlistedOrSameHost(rawURL)
+	if err != nil {
+		return nil, "", err
+	}
+	host := canonicalImageHost(parsed.Hostname())
+	key := parsed.String()
+	if body, ctype, ok := liveImageCache.get(key, time.Now()); ok {
+		return body, ctype, nil
+	}
+	pins := &pinSet{hosts: map[string]net.IP{}}
+	if err = f.admit(ctx, pins, parsed.String()); err != nil {
+		return nil, "", err
+	}
+	client := f.client(pins)
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= maxRedirects+1 {
+			return ErrFetch
+		}
+		if !strings.EqualFold(req.URL.Scheme, "https") || canonicalImageHost(req.URL.Hostname()) != host {
+			return ErrImageHost
+		}
+		return f.admit(req.Context(), pins, req.URL.String())
+	}
+	defer client.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
+	if err != nil {
+		return nil, "", ErrInvalidURL
+	}
+	req.Header.Set("User-Agent", "Allagio-Preview/1.0")
+	req.Header.Set("Accept", "image/jpeg,image/png,image/webp,image/gif")
+	resp, err := client.Do(req)
+	if err != nil {
+		if resp != nil && resp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 512))
+			resp.Body.Close()
+		}
+		if errors.Is(err, ErrImageHost) || errors.Is(err, ErrBlocked) || errors.Is(err, ErrInvalidURL) {
+			return nil, "", err
+		}
+		return nil, "", ErrFetch
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || !imageContent(resp.Header.Get("Content-Type")) {
+		return nil, "", ErrFetch
+	}
+	if resp.ContentLength > maxBody {
+		return nil, "", ErrFetch
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil || len(body) > maxBody || len(body) == 0 {
+		return nil, "", ErrFetch
+	}
+	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil {
+		return nil, "", ErrFetch
+	}
+	liveImageCache.set(key, body, media, time.Now())
+	return body, media, nil
+}
+
+func allowlistedOrSameHost(raw string) (*url.URL, error) {
+	parsed, err := parseFetchURL(strings.TrimSpace(raw))
+	if err != nil || !strings.EqualFold(parsed.Scheme, "https") {
+		return nil, ErrImageHost
+	}
+	host := canonicalImageHost(parsed.Hostname())
+	if host == "" || ipLiteralHost(host) || localhostImageName(host) {
+		return nil, ErrImageHost
+	}
+	parsed.Fragment = ""
+	return parsed, nil
+}
+
 func (f Fetcher) imageClient(pins *pinSet) *http.Client {
 	client := f.client(pins)
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
@@ -201,14 +292,15 @@ func allowlistedImageURL(raw string) bool {
 	return err == nil
 }
 
-// AllowlistedImageURL reports an https image on pbs.twimg.com or abs.twimg.com.
+// AllowlistedImageURL reports an https image on pbs.twimg.com, abs.twimg.com,
+// or i.ytimg.com.
 func AllowlistedImageURL(raw string) bool {
 	return allowlistedImageURL(raw)
 }
 
 func allowlistedImageHost(host string) bool {
 	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
-	return host == "pbs.twimg.com" || host == "abs.twimg.com"
+	return host == "pbs.twimg.com" || host == "abs.twimg.com" || host == "i.ytimg.com"
 }
 
 func imageContent(header string) bool {

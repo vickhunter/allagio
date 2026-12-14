@@ -5,7 +5,8 @@
 //   commission_text, commission_source, apply_url.
 // The server never sends an empty listing_trust. A missing, blank, or unknown
 // value still renders as unverified. Optional trust= is sent on the request.
-// The server orders verified, then joined, then unverified, then last_checked
+// The server orders verified, then joined, then unverified, then by category,
+// then a quoted commission before terms on application, then last_checked
 // descending (nulls last), then offer id ascending. This adapter keeps that
 // order. trust=verified with no verified rows is an empty list. Pages carry
 // next_cursor; the client does not re-sort a live response.
@@ -15,6 +16,8 @@
 // (POST /owner/api/products/:id/assess, MCP run_assessment). claim_offer is
 // carried on that return path and is ignored by the products page today.
 // After a claim, this UI shows verified only when the feed says so.
+
+import { categories } from './categories.mjs'
 
 const CONTROL = /[\u0000-\u001F\u007F]/
 
@@ -45,6 +48,27 @@ export const claimLabel = 'Is this yours? Claim it'
 export const productPageLabel = 'Product page'
 export const filterEmptyLine = 'Nothing in this list.'
 export const seeAllLabel = 'See every offer'
+export const searchLabel = 'Search offers'
+export const categoryLabel = 'Category'
+export const allCategoriesLabel = 'All categories'
+export const searchButton = 'Search'
+export const clearFiltersLabel = 'Clear filters'
+export const clearFiltersHint = 'Clear the filters to see every offer.'
+export const noSearchMatch = 'No offers match this search.'
+export const noCategoryMatch = 'No offers in this category.'
+export const noVerified = 'No verified offers.'
+export const noJoined = 'No joined offers.'
+export const noFilterMatch = 'No offers match these filters.'
+export const offerMissing = 'That offer is not listed.'
+export const backToOffers = 'All offers'
+export const makerHeading = 'Maker'
+export const termsHeading = 'Terms'
+export const commissionLabel = 'Commission'
+export const cookieLabel = 'Cookie window'
+export const refundLabel = 'Refund window'
+export const quoteHeading = 'Quote'
+export const howAgentHeading = 'How an agent takes this'
+export const howAgentNote = 'browse_offers lists this offer. join_offer takes it for a publisher site.'
 export const loadMoreLabel = 'Load more'
 export const loadingMoreLabel = 'Loading more offers.'
 export const moreErrorLine = 'The next page could not load.'
@@ -60,11 +84,24 @@ export function endLine(count) {
   return `That's all ${n} ${n === 1 ? 'offer' : 'offers'}.`
 }
 
+function categoryOptions() {
+  return categories.map((item) => `<option value="${item.slug}">${item.label}</option>`).join('')
+}
+
 export const staticShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>${pageTitle}</h1>
       <p>${agentLine}</p>
+      <form method="get" role="search">
+        <p><label for="offer-q">${searchLabel}</label></p>
+        <p><input id="offer-q" name="q" type="search" value=""></p>
+        <p><label for="offer-category">${categoryLabel}</label></p>
+        <p><select id="offer-category" name="category"><option value="">${allCategoriesLabel}</option>${categoryOptions()}</select></p>
+        <!--market-trust-->
+        <p><button type="submit" style="display:inline-flex;min-height:44px;align-items:center">${searchButton}</button></p>
+      </form>
+      <!--market-results-->
       <p>The offer cards load in this page.</p>
       <p>${emptyNext}</p>
       <p><a href="/auth/login?return_to=%2Fowner%2Fproducts" style="display:inline-flex;min-height:44px;align-items:center">${makerCheckLabel}</a></p>
@@ -95,6 +132,18 @@ function cleanText(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+function cleanAmount(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n <= 0) return 0
+  return n
+}
+
+function cleanDays(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n <= 0) return 0
+  return Math.trunc(n)
+}
+
 export function adaptOffer(raw) {
   if (!raw || typeof raw !== 'object') return null
   const id = cleanText(raw.offer_id)
@@ -107,6 +156,8 @@ export function adaptOffer(raw) {
     name,
     tagline: cleanText(raw.product_tagline),
     listing_trust: trust,
+    category: cleanText(raw.category),
+    terms_rank: cleanText(raw.commission_text).toLowerCase() === 'terms on application' ? 1 : 0,
     last_checked: cleanText(raw.last_checked),
     source_url: trust === 'unverified' ? httpsUrl(raw.source_url) : null,
     commission_text: trust === 'unverified' ? cleanText(raw.commission_text) : '',
@@ -114,6 +165,16 @@ export function adaptOffer(raw) {
     commission_source_text: trust === 'unverified' ? source.text : '',
     apply_url: trust === 'unverified' ? httpsUrl(raw.apply_url) : null,
     website_url: trust === 'verified' ? httpsUrl(raw.website_url) : null,
+    maker: cleanText(raw.maker_name),
+    terms: cleanText(raw.terms),
+    commission_value: cleanAmount(raw.commission_value),
+    commission_type: cleanText(raw.commission_type),
+    commission_currency: cleanText(raw.commission_currency),
+    cookie_duration_days: cleanDays(raw.cookie_duration_days),
+    refund_window_days: cleanDays(raw.refund_window_days),
+    quote: cleanText(raw.commission_text),
+    quote_href: source.href,
+    quote_text: source.text,
   }
 }
 
@@ -133,6 +194,10 @@ export function sortOffers(offers) {
   return offers.slice().sort((a, b) => {
     const tier = TRUSTS.indexOf(a.listing_trust) - TRUSTS.indexOf(b.listing_trust)
     if (tier !== 0) return tier
+    const category = (a.category || '').localeCompare(b.category || '')
+    if (category !== 0) return category
+    const terms = (a.terms_rank || 0) - (b.terms_rank || 0)
+    if (terms !== 0) return terms
     const checked = checkedTime(b) - checkedTime(a)
     if (checked !== 0) return checked
     if (a.id < b.id) return -1
@@ -151,9 +216,11 @@ export function offersUrl(search, cursor) {
   const source = new URLSearchParams(search || '')
   const trust = trustFromSearch(search)
   const q = (source.get('q') || '').trim()
+  const category = (source.get('category') || '').trim()
   const limit = source.get('limit')
   if (q) params.set('q', q)
   if (trust) params.set('trust', trust)
+  if (category) params.set('category', category)
   if (limit != null && limit.trim() !== '') params.set('limit', limit.trim())
   if (cursor) params.set('cursor', cursor)
   const query = params.toString()
@@ -171,12 +238,73 @@ export function makerVerifyReturn(offerId) {
   return '/owner/products?claim_offer=' + encodeURIComponent(offerId)
 }
 
+export function emptyFilterCopy({ q, category, trust }) {
+  if (q) return noSearchMatch
+  if (category) return noCategoryMatch
+  if (trust === 'verified') return noVerified
+  if (trust === 'joined') return noJoined
+  return noFilterMatch
+}
+
+export function commissionLine(offer) {
+  const value = Number(offer && offer.commission_value)
+  if (!Number.isFinite(value) || value <= 0) return ''
+  const shown = Number.isInteger(value) ? String(value) : String(value)
+  if (offer.commission_type === 'percentage') return `${shown}%`
+  const currency = cleanText(offer.commission_currency)
+  return currency ? `${currency} ${shown}` : shown
+}
+
+export function dayWindow(days) {
+  const n = Number(days)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  return `${Math.trunc(n)} days`
+}
+
+export function agentTakeCall(id) {
+  return `join_offer\n{"offer_id":${JSON.stringify(id)}}`
+}
+
+export function offerIdFromPath(path) {
+  const clean = String(path || '').split('?')[0].split('#')[0].replace(/\/+$/, '')
+  const parts = clean.split('/').filter(Boolean)
+  const at = parts.lastIndexOf('marketplace')
+  if (at < 0 || at !== parts.length - 2) return ''
+  let id = parts[at + 1]
+  try {
+    id = decodeURIComponent(id)
+  } catch {
+    return ''
+  }
+  if (!id || id === 'index.html') return ''
+  return id
+}
+
+export function offerHref(id) {
+  const safe = encodeURIComponent(id)
+  if (typeof window !== 'undefined' && window.location.pathname.includes('/landing-v9/marketplace')) {
+    return `/landing-v9/marketplace/${safe}`
+  }
+  return `/marketplace/${safe}`
+}
+
+export function offersHomeHref() {
+  if (typeof window !== 'undefined' && window.location.pathname.includes('/landing-v9/marketplace')) {
+    return '/landing-v9/marketplace/'
+  }
+  return '/marketplace/'
+}
+
 export function renderedCopy(offers) {
   const lines = [
     pageTitle, agentLine, filterAll, filterVerified, filterJoined, filterPublic,
     loadingLine, errorLine, errorNext, retryLabel, emptyLine, emptyNext, makerCheckLabel,
     verifiedLabel, joinedLabel, unverifiedTag, joinedNote, programPageLabel, quotedFromLabel,
     lastCheckedLabel, applyLabel, claimLabel, productPageLabel, filterEmptyLine, seeAllLabel,
+    searchLabel, categoryLabel, allCategoriesLabel, searchButton, clearFiltersLabel, clearFiltersHint,
+    noSearchMatch, noCategoryMatch, noVerified, noJoined, noFilterMatch, offerMissing, backToOffers,
+    makerHeading, termsHeading, commissionLabel, cookieLabel, refundLabel, quoteHeading,
+    howAgentHeading, howAgentNote,
     loadMoreLabel, loadingMoreLabel, moreErrorLine, limitErrorLine, showingLine(100), endLine(100),
     staticShell,
   ]

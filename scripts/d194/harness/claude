@@ -1,0 +1,189 @@
+#!/bin/bash
+# CI stand-in for the Claude Code CLI. Local scope is the default and is
+# visible only in the directory where the server was added. User scope is
+# stored in ~/.claude.json and is visible from every directory.
+# https://code.claude.com/docs/en/mcp
+# It does not dial the network. The pasted line's own curl performs tools/list.
+set -euo pipefail
+
+if [[ "${1:-}" != "mcp" ]]; then
+  echo "claude harness: expected mcp" >&2
+  exit 1
+fi
+
+config="$HOME/.claude.json"
+cwd=$(pwd -P)
+
+case "${2:-}" in
+  remove)
+    shift 2
+    scope="local"
+    name=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --scope)
+          scope="${2:-}"
+          shift 2
+          ;;
+        *)
+          if [[ -n "$name" ]]; then
+            echo "claude harness: unexpected $1" >&2
+            exit 1
+          fi
+          name="$1"
+          shift
+          ;;
+      esac
+    done
+    if [[ "$name" != "allagio" || ( "$scope" != "user" && "$scope" != "local" ) ]]; then
+      echo "claude harness: remove allagio" >&2
+      exit 1
+    fi
+    python3 - "$config" "$cwd" remove "$scope" "" "" << 'PY'
+import json, os, sys
+path, cwd, op, scope, url, bearer = sys.argv[1:7]
+data = {}
+if os.path.exists(path):
+    data = json.load(open(path, encoding="utf-8"))
+if scope == "user":
+    servers = data.get("mcpServers") or {}
+    if "allagio" not in servers:
+        sys.stderr.write("No MCP server named allagio\n")
+        sys.exit(1)
+    del servers["allagio"]
+    data["mcpServers"] = servers
+else:
+    projects = data.get("projects") or {}
+    servers = (projects.get(cwd) or {}).get("mcpServers") or {}
+    if "allagio" not in servers:
+        sys.stderr.write("No MCP server named allagio\n")
+        sys.exit(1)
+    del servers["allagio"]
+    projects.setdefault(cwd, {})["mcpServers"] = servers
+    data["projects"] = projects
+json.dump(data, open(path, "w", encoding="utf-8"))
+print("Removed allagio")
+PY
+    ;;
+  add)
+    shift 2
+    transport=""
+    name=""
+    url=""
+    header=""
+    scope="local"
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --transport)
+          transport="${2:-}"
+          shift 2
+          ;;
+        --header)
+          header="${2:-}"
+          shift 2
+          ;;
+        --scope)
+          scope="${2:-}"
+          shift 2
+          ;;
+        *)
+          if [[ -z "$name" ]]; then
+            name="$1"
+          elif [[ -z "$url" ]]; then
+            url="$1"
+          else
+            echo "claude harness: unexpected $1" >&2
+            exit 1
+          fi
+          shift
+          ;;
+      esac
+    done
+    if [[ "$transport" != "http" || "$name" != "allagio" || -z "$url" ]]; then
+      echo "claude harness: want --transport http allagio <url>" >&2
+      exit 1
+    fi
+    if [[ "$scope" != "user" && "$scope" != "local" ]]; then
+      echo "claude harness: scope must be user or local" >&2
+      exit 1
+    fi
+    case "$header" in
+      "Authorization: Bearer "*) ;;
+      *)
+        echo "claude harness: missing bearer header" >&2
+        exit 1
+        ;;
+    esac
+    token="${header#Authorization: Bearer }"
+    if [[ -z "$token" || "$token" == *'$'* ]]; then
+      echo "claude harness: bearer was not expanded" >&2
+      exit 1
+    fi
+    host=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).hostname or "")' "$url")
+    case "$host" in
+      127.0.0.1 | localhost) ;;
+      *)
+        echo "claude harness: refusing non-local host" >&2
+        exit 1
+        ;;
+    esac
+    python3 - "$config" "$cwd" add "$scope" "$url" "$token" << 'PY'
+import json, os, sys
+path, cwd, op, scope, url, token = sys.argv[1:7]
+data = {}
+if os.path.exists(path):
+    data = json.load(open(path, encoding="utf-8"))
+entry = {"type": "http", "url": url, "headers": {"Authorization": "Bearer " + token}}
+if scope == "user":
+    servers = data.get("mcpServers")
+    if not isinstance(servers, dict):
+        servers = {}
+    if "allagio" in servers:
+        sys.stderr.write("MCP server allagio already exists in user config\n")
+        sys.exit(1)
+    servers["allagio"] = entry
+    data["mcpServers"] = servers
+else:
+    projects = data.get("projects")
+    if not isinstance(projects, dict):
+        projects = {}
+    project = projects.get(cwd)
+    if not isinstance(project, dict):
+        project = {}
+    servers = project.get("mcpServers")
+    if not isinstance(servers, dict):
+        servers = {}
+    if "allagio" in servers:
+        sys.stderr.write("MCP server allagio already exists in local config\n")
+        sys.exit(1)
+    servers["allagio"] = entry
+    project["mcpServers"] = servers
+    projects[cwd] = project
+    data["projects"] = projects
+os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+json.dump(data, open(path, "w", encoding="utf-8"))
+print("Added allagio")
+PY
+    ;;
+  list)
+    python3 - "$config" "$cwd" list local "" "" << 'PY'
+import json, os, sys
+path, cwd = sys.argv[1], sys.argv[2]
+data = {}
+if os.path.exists(path):
+    data = json.load(open(path, encoding="utf-8"))
+user = (data.get("mcpServers") or {}).get("allagio") if isinstance(data.get("mcpServers"), dict) else None
+projects = data.get("projects") if isinstance(data.get("projects"), dict) else {}
+project = projects.get(cwd) if isinstance(projects.get(cwd), dict) else {}
+local = (project.get("mcpServers") or {}).get("allagio") if isinstance(project.get("mcpServers"), dict) else None
+if not user and not local:
+    sys.stderr.write("No MCP servers configured\n")
+    sys.exit(1)
+print("allagio: Connected")
+PY
+    ;;
+  *)
+    echo "claude harness: unsupported mcp ${2:-}" >&2
+    exit 1
+    ;;
+esac

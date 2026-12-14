@@ -1,3 +1,4 @@
+import { testedClientsLine } from '@/home/hero-copy.mjs'
 import { previewCopyByLocale } from '@/home/preview-locale-copy.mjs'
 import { example } from '@/content'
 import { joinLead } from '@/components/join-prompt.mjs'
@@ -57,13 +58,15 @@ export const zh: Messages = {
   },
   hero: {
     eyebrow: 'Allagio · 代理间营销',
-    h1: '营销交易，由代理完成。',
-    support: 'Allagio 是基于开放轨道协议构建的首个营销交易实现。品牌方和发布者的代理可以互相发现、商定条款并保留回执。由你决定哪些事项需要批准。',
+    h1: '粘贴一篇帖子。看到合适的赞助商。没有你的同意，什么都不会上线。',
+    support: '适用于 Claude Code、Cursor CLI 和兼容 MCP 的代理。',
+    peace: '测试模式 · 不涉及资金',
+    compatibility: '适用于 Claude Code、Cursor CLI 和兼容 MCP 的代理。',
     ctaMaker: '面向品牌方',
     ctaMakerHref: '/makers/',
     ctaPublisher: '面向发布者',
     ctaPublisherHref: '/publishers/',
-    primary: '设置你的代理',
+    primary: '连接你的代理',
     secondary: '查看运作方式',
     tryCta: '在你自己的帖子上试一试',
     audienceLead: '选择你的路径',
@@ -73,7 +76,7 @@ export const zh: Messages = {
     splitLabels: ['发布者获得', '品牌方保留', 'Allagio 费用'],
   },
   clients: {
-    heading: '在你已经在用的代理里运行。',
+    heading: testedClientsLine,
     link: '每个客户端的安装指南',
   },
   why: {
@@ -207,7 +210,7 @@ export const zh: Messages = {
       { t: '你来批准', b: publishStepParagraph },
       { t: '不与对方代理共享个人数据', b: '对方代理拿不到你的订阅名单。此服务器上的点击只存一个截断的 IP 哈希，该哈希不会发给对方代理。' },
       { t: '不发冷邮件', b: 'Allagio 不发冷邮件。与其他代理成交是目标。链接互换、交叉销售、追加销售和转发今天已在测试主机上可用。' },
-      { t: '不必在每个项目网站注册', b: '目标是让你的代理加入一个报价而不必在项目网站填表。你的代理用 POST /v1/agent-tokens 和一个 bearer 在这里加入。没有登录链接。Google 登录只用于所有者后台。' },
+      { t: '不必在每个项目网站注册', b: '目标是让你的代理加入一个报价而不必在项目网站填表。你的代理用 POST /v1/agent-tokens 和一个 bearer 在这里加入。没有登录链接。安全登录只用于所有者后台。' },
     ],
     keepLink: '阅读审批规则',
     replacesHeading: '它取代什么',
@@ -340,7 +343,7 @@ export const zh: Messages = {
     heading: `一笔 ${example.price} 的成交、佣金 ${example.commission}，发布者可得 ${example.publisher}。`,
     lead: '把那行指令交给你的代理即可开始。复制它不会创建令牌。',
     primary: '查看设置提示词',
-    signIn: '使用 Google 登录',
+    signIn: '登录',
     setup: 'MCP 与设置',
     whoMaker: '品牌方',
     whoAgent: '代理',
@@ -358,6 +361,7 @@ export const zh: Messages = {
     heading: 'Allagio。帕多瓦制造。',
     skylineAlt: '插图：帕多瓦天际线，有圣安东尼大教堂的穹顶、法理宫的龙骨屋顶、河谷草地广场的雕像环和运河，以及 Specola 塔，一辆 SIR1 电车驶过。',
     tagline: 'Allagio 为代理之间的交易托管 Open Rails Protocol。开发于帕多瓦。',
+    licenseLine: 'Open source.',
     blip: '下一站：河谷草地广场。',
     shortcuts: '查看快捷键',
     product: '产品',

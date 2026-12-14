@@ -142,6 +142,7 @@ export class ReferenceHost {
     this.claims = options.claims || 'real';
     this.withPolicies = options.policies !== false;
     this.storePath = options.storePath || '';
+    this.port = options.port ?? 0;
     this.businessShift = 0;
     this.inboxSeq = 0;
     this.pages = new Set();
@@ -264,7 +265,7 @@ export class ReferenceHost {
         }
       });
     });
-    await new Promise((resolve) => this.server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => this.server.listen(this.port, '127.0.0.1', resolve));
     const { port } = this.server.address();
     this.origin = `http://127.0.0.1:${port}`;
     return this.origin;

@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-08",
+  "endpoint": "https://allagio.dev/mcp",
+  "auth": "POST /v1/agent-tokens with {} then POST /v1/agent-tokens/revoke. No write tool. No account. No sign-in.",
+  "clients": [
+    {
+      "name": "Claude Code",
+      "version": "2.1.337",
+      "snippet_url": "https://code.claude.com/docs/en/mcp",
+      "snippet": "claude mcp add --transport http allagio https://allagio.dev/mcp --header \"Authorization: Bearer your-token\"",
+      "result": "tools/list succeeded",
+      "tool_count": null,
+      "tool_count_note": "claude mcp list printed Connected. The official status table says Connected means the tools fetch succeeded, and Connected · tools fetch failed is the miss. The command does not print a count.",
+      "setup": "fresh throwaway HOME, no existing client config"
+    },
+    {
+      "name": "Cursor",
+      "version": "2026.12.04-3564be9",
+      "snippet_url": "https://cursor.com/docs/mcp",
+      "snippet": "{\"mcpServers\":{\"allagio\":{\"url\":\"https://allagio.dev/mcp\",\"headers\":{\"Authorization\":\"Bearer ${env:ALLAGIO_TOKEN}\"}}}}",
+      "result": "tools/list succeeded",
+      "tool_count": 39,
+      "tool_count_note": "agent mcp list-tools allagio printed 39 tools. No Cursor login.",
+      "setup": "fresh throwaway HOME, no existing client config"
+    },
+    {
+      "name": "Grok Build",
+      "version": "2026.12.04-3564be9",
+      "snippet_url": "https://docs.grok.com/build/features/mcp-servers",
+      "snippet": "grok mcp add --transport http allagio https://allagio.dev/mcp --header \"Authorization: Bearer ${API_TOKEN}\"",
+      "result": "untested",
+      "reason": "the official grok command is not in the installed binary; only agent ran, which is the Cursor CLI",
+      "tool_count": null,
+      "tool_count_note": "grok mcp add never ran. The official grok command is not in the installed binary; only agent ran, which is the Cursor CLI.",
+      "setup": "fresh throwaway HOME, no existing client config"
+    },
+    {
+      "name": "Codex",
+      "version": "0.174.0",
+      "snippet_url": "https://learn.chatgpt.com/docs/extend/mcp",
+      "snippet": "codex mcp add allagio --url https://allagio.dev/mcp --bearer-token-env-var ALLAGIO_TOKEN",
+      "result": "untested",
+      "reason": "codex mcp add writes the official HTTP config without an account. No Codex command lists tools until a session starts, and codex exec calls the OpenAI Responses API before any tool list. That session did not print tools. No account was created and no sign-in was performed.",
+      "tool_count": null,
+      "setup": "fresh throwaway HOME, no existing client config"
+    }
+  ]
+}

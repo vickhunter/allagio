@@ -1,0 +1,82 @@
+{
+  "ai-writing": {
+    "quoted": 15,
+    "total": 20
+  },
+  "ai-video": {
+    "quoted": 15,
+    "total": 20
+  },
+  "ai-image": {
+    "quoted": 15,
+    "total": 20
+  },
+  "ai-agents-automation": {
+    "quoted": 15,
+    "total": 20
+  },
+  "dev-tools": {
+    "quoted": 15,
+    "total": 20
+  },
+  "hosting-cloud": {
+    "quoted": 15,
+    "total": 20
+  },
+  "website-builders": {
+    "quoted": 15,
+    "total": 20
+  },
+  "email-newsletter": {
+    "quoted": 15,
+    "total": 20
+  },
+  "marketing-seo": {
+    "quoted": 15,
+    "total": 20
+  },
+  "social-media": {
+    "quoted": 15,
+    "total": 20
+  },
+  "analytics": {
+    "quoted": 15,
+    "total": 20
+  },
+  "crm-sales": {
+    "quoted": 15,
+    "total": 20
+  },
+  "design": {
+    "quoted": 15,
+    "total": 19
+  },
+  "productivity-notes": {
+    "quoted": 15,
+    "total": 20
+  },
+  "finance-invoicing": {
+    "quoted": 15,
+    "total": 20
+  },
+  "ecommerce": {
+    "quoted": 15,
+    "total": 20
+  },
+  "education-courses": {
+    "quoted": 15,
+    "total": 20
+  },
+  "vpn-security": {
+    "quoted": 15,
+    "total": 20
+  },
+  "web3": {
+    "quoted": 14,
+    "total": 20
+  },
+  "creator-tools": {
+    "quoted": 15,
+    "total": 20
+  }
+}

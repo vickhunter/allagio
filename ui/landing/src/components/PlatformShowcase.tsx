@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay } from 'lucide-react'
+import { AtSign, Camera, FileText, Mail, Mic, Music2, Pin, SquarePlay, ThumbsUp } from 'lucide-react'
 
 import { DefaultFeed } from '@/components/DefaultFeed'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,7 @@ const tabIcons: Record<ShowcaseId, typeof AtSign> = {
   x: AtSign,
   pinterest: Pin,
   instagram: Camera,
+  facebook: ThumbsUp,
   tiktok: Music2,
   youtube: SquarePlay,
   newsletter: Mail,
@@ -27,8 +28,8 @@ const tabIcons: Record<ShowcaseId, typeof AtSign> = {
 function SlotPanel() {
   const { t } = useLocale()
   return (
-    <div data-slot-panel className="rounded-2xl border border-line bg-s1 p-6">
-      <p className="text-[15px] leading-relaxed text-t1">{t.showcase.slotNote}</p>
+    <div data-slot-panel className="flex justify-center lg:col-span-2">
+      <p className="w-fit rounded-full border border-line bg-s1 px-4 py-2 text-center text-sm font-semibold text-t1">{t.showcase.slotNote}</p>
     </div>
   )
 }
@@ -97,11 +98,12 @@ export function PlatformShowcase() {
 
   return (
     <div>
+      <style>{`@media (max-width:639px){#post-preview [role="tablist"]{flex-wrap:wrap;overflow-x:visible}}`}</style>
       <div
         role="tablist"
         aria-label={t.showcase.tabsLabel}
         onKeyDown={handleKeyDown}
-        className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {platforms.map((item, i) => {
           const Icon = tabIcons[item.id]
@@ -146,8 +148,8 @@ export function PlatformShowcase() {
               : drawnCard
                 ? drawnCard.channel === 'x'
                   ? <XPostCard card={drawnCard} />
-                  : <PastedPreviewCard card={drawnCard} />
-                : <ExamplePreview />}
+                  : <PastedPreviewCard card={drawnCard} surface={platform.id} />
+                : <ExamplePreview surface={platform.id} />}
           </div>
           <SlotPanel />
         </div>

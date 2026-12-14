@@ -30,7 +30,10 @@ type ORPHost struct {
 	Entry          *AgentEntry
 	SuggestLimiter *IPRateLimiter
 	MessageLimiter *IPRateLimiter
-	Now            func() time.Time
+	// ValidateLimiter caps POST /orp/validate per address. Nil skips the cap.
+	// Production uses the same 30-per-minute window as suggest.
+	ValidateLimiter *IPRateLimiter
+	Now             func() time.Time
 	// FetchPage fetches a public page for space marker verification. Nil uses
 	// the SSRF-guarded readiness fetcher.
 	FetchPage func(ctx context.Context, rawURL string) (body string, ok bool)
@@ -52,6 +55,7 @@ type ORPHost struct {
 func (h *ORPHost) Mount(r gin.IRouter) {
 	r.GET("/.well-known/orp.json", h.Discovery)
 	r.POST("/orp", h.Envelope)
+	r.POST("/orp/validate", h.Validate)
 	r.POST("/orp/suggest", h.Suggest)
 	r.POST(MonetizationSuggestPath, h.Monetize)
 	r.POST("/orp/join", h.Join)
@@ -109,6 +113,49 @@ func (h *ORPHost) Discovery(c *gin.Context) {
 		return
 	}
 	writeORP(c, http.StatusOK, orp.DiscoveryDocument(origin, dns, h.claimsMode()), true)
+}
+
+// Validate is POST /orp/validate. It checks one envelope with the protocol
+// schema checker and returns. It does not authenticate, and it does not
+// write a row or log the body.
+func (h *ORPHost) Validate(c *gin.Context) {
+	if h.ValidateLimiter != nil && !h.ValidateLimiter.Allow(h.clientIP(c)) {
+		_, dns := h.origin(c)
+		h.writeProblem(c, dns, "", "", rateLimited("Too many validate calls from this address."), false)
+		return
+	}
+	body, problem, ok := readORPBody(c)
+	if !ok {
+		writeValidateErrors(c, []orp.FieldError{{Path: "/", Message: problem.Message}}, false)
+		return
+	}
+	value, problem, ok := orp.DecodeJSON(body)
+	if !ok {
+		path := "/"
+		if problem.Field != "" {
+			path = problem.Field
+		}
+		writeValidateErrors(c, []orp.FieldError{{Path: path, Message: problem.Message}}, false)
+		return
+	}
+	if err := orp.ValidateMessage(value); err != nil {
+		writeValidateErrors(c, orp.AsFieldErrors(err), orp.ErrorsTruncated(err))
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"valid": true})
+}
+
+func writeValidateErrors(c *gin.Context, errors []orp.FieldError, truncated bool) {
+	if errors == nil {
+		errors = []orp.FieldError{}
+	}
+	body := gin.H{"errors": errors}
+	if truncated {
+		body["truncated"] = true
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusUnprocessableEntity, body)
 }
 
 // Suggest is POST /orp/suggest. One call returns pitches and, when join is

@@ -7,6 +7,6 @@ export const approvalModes = [
   { id: 'checks', name: 'Approve anything that passes the checks', note: 'Until automatic checks are available, this still waits for a person.' },
 ]
 
-export const signInStory = 'Agents join with no sign-in. People sign in with Google for the dashboard.'
+export const signInStory = 'Agents join with no sign-in. People use secure sign-in for the dashboard.'
 
-export const personSignsInBecause = 'A person signs in with Google so the dashboard can save the site and the approval mode. Agents join with no sign-in.'
+export const personSignsInBecause = 'A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.'

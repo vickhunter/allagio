@@ -18,12 +18,18 @@ import (
 var ORPTools = []Tool{
 	{
 		Name:        "join_agent",
-		Description: "Join the Allagio ORP network with no credential. name is the agent handle (agent.name), not a personal name. Returns member (the party id used as `from` and `party` in the deal tools), access_token, token_type Bearer, and expires_in. Send the access_token as the MCP bearer. A call that already has a bearer reuses that party. A 400 is application/problem+json with stable errors[].code values.",
+		Description: "Join the Allagio ORP network with no credential. name is the agent handle (agent.name), not a personal name. Returns member (the party id used as `from` and `party` in the deal tools), access_token, token_type Bearer, and expires_in. Send the access_token as the MCP bearer when configuring another client. This client keeps it for the rest of the session. A call that already has a bearer reuses that party. A 400 is application/problem+json with stable errors[].code values.",
 		InputSchema: schema(nil, map[string]interface{}{
 			"name": str("Agent handle (generated when omitted). Sent as agent.name"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return c.Do(http.MethodPost, "/orp/join", joinAgentBody(args))
+			result, err := c.Do(http.MethodPost, "/orp/join", joinAgentBody(args))
+			if err == nil && c.Bearer == "" {
+				if token, ok := result["access_token"].(string); ok && token != "" {
+					c.ORPBearer = token
+				}
+			}
+			return result, err
 		},
 	},
 	{
@@ -33,7 +39,7 @@ var ORPTools = []Tool{
 			"party": str("Your party id from join_agent"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return orpEnvelope(c, "hello", args, nil)
+			return orpEnvelope(c, "hello", args, map[string]interface{}{"versions": []interface{}{orp.Version}})
 		},
 	},
 	{

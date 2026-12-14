@@ -8,6 +8,8 @@ Install the plugin
 
 Connect your site
 
+Sign in securely. Then open the plugin’s Distribution screen in WordPress; it creates the one-time secure link that connects the site.
+
 Choose the approval mode
 
 Optional: preview what an offer would look like
@@ -16,7 +18,7 @@ To do
 
 Download the plugin
 
-A person signs in with Google so the dashboard can save the site and the approval mode. Agents join with no sign-in.
+A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.
 
 I'm not on WordPress. Agent only for now. This page does not mint a link.
 

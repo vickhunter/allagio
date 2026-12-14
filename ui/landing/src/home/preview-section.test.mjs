@@ -106,6 +106,9 @@ test('unsupported social hosts use exact registrable domains or dot suffixes', (
   assert.equal(unsupportedSocialHost('linkedin.com.evil.test'), false)
   assert.equal(unsupportedSocialHost('www.linkedin.com'), true)
   assert.equal(unsupportedSocialHost('m.tiktok.com'), true)
+  assert.equal(unsupportedSocialHost('m.facebook.com'), true)
+  assert.equal(unsupportedSocialHost('www.fb.watch'), true)
+  assert.equal(unsupportedSocialHost('notfacebook.com'), false)
   assert.equal(unsupportedSocialHost('www.pinterest.co.uk'), true)
   assert.equal(unsupportedSocialHost('pinterest.ph'), true)
   assert.equal(unsupportedSocialHost('pinterest.ru'), true)
@@ -121,6 +124,8 @@ test('the pasted URL platform is detected before the selected tab', () => {
     ['x', 'https://journal.test/post', 'mismatch', 'page'],
     ['instagram', 'https://x.com/someone/status/1', 'mismatch', 'x'],
     ['x', 'https://www.instagram.com/p/1', 'unsupported', 'unsupported'],
+    ['blog', 'https://www.facebook.com/user/posts/1', 'unsupported', 'unsupported'],
+    ['facebook', 'https://x.com/someone/status/1', 'mismatch', 'x'],
     ['newsletter', 'https://journal.test/post', 'ok', 'page'],
     ['blog', 'https://journal.test/post', 'ok', 'page'],
     ['podcast', 'https://journal.test/post', 'ok', 'page'],
@@ -200,7 +205,7 @@ test('localized preview and showcase copy does not fall back to English', () => 
     previewWireCopy.mismatchNext,
     ...Object.values(previewWireCopy.errors).flatMap((copy) => [copy.message, copy.next]),
   ]
-  const brands = new Set(['X', 'Pinterest', 'Instagram', 'TikTok', 'YouTube'])
+  const brands = new Set(['X', 'Pinterest', 'Instagram', 'Facebook', 'TikTok', 'YouTube'])
   for (const locale of ['es', 'fr', 'hi', 'zh']) {
     const copy = previewCopyByLocale[locale]
     assert.equal(copy.pastePlaceholder === 'Paste a public post link', false, `${locale} placeholder`)

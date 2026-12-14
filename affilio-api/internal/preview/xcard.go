@@ -22,27 +22,36 @@ const (
 
 // XAuthor is the public author of an X post. AvatarURL is the upstream
 // https image, before the handler rewrites it to the same-origin proxy.
+// Verified is nil when the syndication user object sends neither verified
+// nor is_blue_verified.
 type XAuthor struct {
 	Name      string
 	Handle    string
 	AvatarURL string
+	Verified  *bool
 }
 
 // XImage is one public image on an X post. Width and Height are zero when
-// the source did not send them.
+// the source did not send them. Kind is image or video. DurationS is nil
+// when the source sends no positive duration.
 type XImage struct {
-	URL    string
-	Width  int
-	Height int
+	URL       string
+	Width     int
+	Height    int
+	Kind      string
+	DurationS *int
 }
 
 // XCard is the extra X preview. Source is syndication, og, or none.
 // A source failure is Source none with no author and no images.
+// CreatedAt is UTC RFC3339, or empty when the source sends no timestamp.
 type XCard struct {
-	Author  *XAuthor
-	Images  []XImage
-	PostURL string
-	Source  string
+	Author    *XAuthor
+	Images    []XImage
+	PostURL   string
+	Source    string
+	CreatedAt string
+	Metrics   XMetrics
 }
 
 func (c XCard) absoluteImage() string {
@@ -107,18 +116,26 @@ func (f Fetcher) cardFromOG(ctx context.Context, pageURL *url.URL, id string) (X
 		card.PostURL = canonicalPostURL(handle, id)
 	}
 	if image != "" {
-		card.Images = []XImage{{URL: image}}
+		card.Images = []XImage{{URL: image, Kind: "image"}}
 	}
 	return card, true
 }
 
 func parseSyndication(id string, body []byte) (XCard, bool) {
 	var doc struct {
-		Type string `json:"__typename"`
-		User struct {
-			Name   string `json:"name"`
-			Screen string `json:"screen_name"`
-			Avatar string `json:"profile_image_url_https"`
+		Type      string          `json:"__typename"`
+		CreatedAt string          `json:"created_at"`
+		Replies   json.RawMessage `json:"reply_count"`
+		Thread    json.RawMessage `json:"conversation_count"`
+		Reposts   json.RawMessage `json:"retweet_count"`
+		Likes     json.RawMessage `json:"favorite_count"`
+		Views     json.RawMessage `json:"views"`
+		User      struct {
+			Name     string `json:"name"`
+			Screen   string `json:"screen_name"`
+			Avatar   string `json:"profile_image_url_https"`
+			Verified *bool  `json:"verified"`
+			Blue     *bool  `json:"is_blue_verified"`
 		} `json:"user"`
 		Photos []struct {
 			URL    string `json:"url"`
@@ -126,7 +143,8 @@ func parseSyndication(id string, body []byte) (XCard, bool) {
 			Height int    `json:"height"`
 		} `json:"photos"`
 		Video struct {
-			Poster string `json:"poster"`
+			Poster     string `json:"poster"`
+			DurationMs int    `json:"durationMs"`
 		} `json:"video"`
 		Media []struct {
 			Type   string `json:"type"`
@@ -135,6 +153,9 @@ func parseSyndication(id string, body []byte) (XCard, bool) {
 				Width  int `json:"width"`
 				Height int `json:"height"`
 			} `json:"original_info"`
+			Video struct {
+				DurationMs int `json:"duration_millis"`
+			} `json:"video_info"`
 		} `json:"mediaDetails"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil {
@@ -147,17 +168,34 @@ func parseSyndication(id string, body []byte) (XCard, bool) {
 	if handle == "" {
 		return XCard{}, false
 	}
-	author := &XAuthor{Name: cleanLine(doc.User.Name), Handle: handle}
+	author := &XAuthor{Name: cleanLine(doc.User.Name), Handle: handle, Verified: verifiedFlag(doc.User.Verified, doc.User.Blue)}
 	if allowlistedImageURL(doc.User.Avatar) {
 		author.AvatarURL = doc.User.Avatar
 	}
+	created, _ := isoTimestamp(doc.CreatedAt)
 	card := XCard{
-		Author:  author,
-		PostURL: canonicalPostURL(handle, id),
-		Source:  cardSourceSyndication,
+		Author:    author,
+		PostURL:   canonicalPostURL(handle, id),
+		Source:    cardSourceSyndication,
+		CreatedAt: created,
+		Metrics: XMetrics{
+			Replies: firstInt(doc.Thread, doc.Replies),
+			Reposts: intFromRaw(doc.Reposts),
+			Likes:   intFromRaw(doc.Likes),
+			Views:   viewsCount(doc.Views),
+		},
+	}
+	duration := secondsFromMillis(doc.Video.DurationMs)
+	if duration == nil {
+		for _, item := range doc.Media {
+			if item.Video.DurationMs > 0 {
+				duration = secondsFromMillis(item.Video.DurationMs)
+				break
+			}
+		}
 	}
 	seen := map[string]struct{}{}
-	add := func(raw string, width, height int) {
+	add := func(raw, kind string, width, height int, length *int) {
 		raw = strings.TrimSpace(raw)
 		if !allowlistedImageURL(raw) {
 			return
@@ -166,10 +204,14 @@ func parseSyndication(id string, body []byte) (XCard, bool) {
 			return
 		}
 		seen[raw] = struct{}{}
-		card.Images = append(card.Images, XImage{URL: raw, Width: width, Height: height})
+		if kind != "video" {
+			kind = "image"
+			length = nil
+		}
+		card.Images = append(card.Images, XImage{URL: raw, Width: width, Height: height, Kind: kind, DurationS: length})
 	}
 	for _, photo := range doc.Photos {
-		add(photo.URL, photo.Width, photo.Height)
+		add(photo.URL, "image", photo.Width, photo.Height, nil)
 	}
 	if len(card.Images) == 0 && doc.Video.Poster != "" {
 		width, height := 0, 0
@@ -179,12 +221,20 @@ func parseSyndication(id string, body []byte) (XCard, bool) {
 				break
 			}
 		}
-		add(doc.Video.Poster, width, height)
+		add(doc.Video.Poster, "video", width, height, duration)
 	}
 	if len(card.Images) == 0 {
 		for _, item := range doc.Media {
-			if item.Type == "photo" || item.Type == "video" || item.Type == "animated_gif" {
-				add(item.URL, item.Origin.Width, item.Origin.Height)
+			kind := "image"
+			if item.Type == "video" || item.Type == "animated_gif" {
+				kind = "video"
+			}
+			if item.Type == "photo" || kind == "video" {
+				length := duration
+				if kind != "video" {
+					length = nil
+				}
+				add(item.URL, kind, item.Origin.Width, item.Origin.Height, length)
 			}
 		}
 	}

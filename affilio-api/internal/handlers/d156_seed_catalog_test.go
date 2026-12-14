@@ -447,7 +447,9 @@ func TestMigration069ExistingMakerOfferIsVerified(t *testing.T) {
 func publicOfferRouter(db *database.DB) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/v1/offers", (&AgentEntry{DB: db}).PublicOffers)
+	entry := &AgentEntry{DB: db}
+	r.GET("/v1/offers", entry.PublicOffers)
+	r.GET("/v1/offers/:id", entry.PublicOffer)
 	return r
 }
 

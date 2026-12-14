@@ -1,6 +1,31 @@
 declare module '@/home/hero-copy.mjs' {
+  export const outcomeHeadline: string
+  export const painLine: string
+  export const laneLine: string
+  export const outcomeSubline: string
+  export const outcomeDescription: string
+  export const testModeMark: string
+  export const peaceLine: string
+  export const shortLine: string
   export const heroH1: string
   export const heroSupport: string
+  export const trustBefore: string
+  export const trustLinkLabel: string
+  export const trustHref: string
+  export const trustAfter: string
+  export const heroSampleLabel: string
+  export const agentBlockHeading: string
+  export const testedClientsLink: string
+  export const testedClientsBefore: string
+  export const testedClientsAfter: string
+  export const testedClientsLine: string
+  export const compatibilityLine: string
+  export const testedClientsHref: string
+  export const tokenSnippet: string
+  export const tokenNote: string
+  export const mcpSnippet: string
+  export const copyTokenLabel: string
+  export const copyConfigLabel: string
   export const ctaMakerLabel: string
   export const ctaMakerHref: string
   export const ctaPublisherLabel: string

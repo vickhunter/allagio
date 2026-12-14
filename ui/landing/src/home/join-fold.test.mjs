@@ -6,11 +6,12 @@ import test from 'node:test'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { joinPrompt } from '../components/join-prompt.mjs'
+import { heroH1, tryHref } from './hero-copy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
 
-test('the home first screen connects the agent with a setup link and the public copy control', { timeout: 60_000 }, async () => {
+test('the home first screen offers try on your own post and keeps setup below the fold', { timeout: 60_000 }, async () => {
   assert.ok(chrome, 'chrome is required to measure the fold')
   const server = await createServer({
     root,
@@ -33,17 +34,21 @@ test('the home first screen connects the agent with a setup link and the public 
       const page = await context.newPage()
       await page.goto(base, { waitUntil: 'networkidle' })
       const hero = page.locator('#hero')
-      assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).count(), 1)
-      assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).count(), 1)
+      assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).count(), 0)
+      assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).count(), 0)
       assert.equal(await page.getByRole('link', { name: 'I run a site' }).count(), 0)
       const heading = page.getByRole('heading', { level: 1 })
       const headingBox = await heading.boundingBox()
-      assert.equal(await heading.innerText(), 'Marketing deals, closed by agents.')
+      assert.equal(await heading.innerText(), heroH1)
       assert.ok(headingBox && headingBox.y + headingBox.height < viewport.height)
-      const setup = page.getByRole('link', { name: 'Set up your agent', exact: true }).first()
-      const setupBox = await setup.boundingBox()
-      assert.ok(setupBox && setupBox.y + setupBox.height < viewport.height, `${viewport.width} setup link`)
-      assert.equal(await setup.getAttribute('href'), '/landing-v9/agents/')
+      const tryLink = hero.getByRole('link', { name: 'Try it on your own post', exact: true })
+      const tryBox = await tryLink.boundingBox()
+      assert.equal(await tryLink.getAttribute('href'), tryHref)
+      assert.ok(tryBox && tryBox.y + tryBox.height < viewport.height, `${viewport.width} try button`)
+      assert.ok(tryBox.height >= 44, `${viewport.width} try target height`)
+      const connect = page.locator('[data-connection-card]').getByRole('button', { name: /Connect your agent/ })
+      const connectBox = await connect.boundingBox()
+      assert.ok(connectBox && connectBox.y >= viewport.height, `${viewport.width} connect stays below the fold`)
       // The copy control lives in the Connection card below the fold now.
       const copy = page.getByRole('button', { name: 'Copy setup prompt', exact: true })
       assert.equal(await copy.count(), 1)
