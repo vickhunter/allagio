@@ -14,6 +14,13 @@ func TestBotChallengeInterstitialIsUnreadable(t *testing.T) {
 	}
 }
 
+func TestBotChallengeHeadingAndMessageIsUnreadable(t *testing.T) {
+	raw := `<html><head><title>One moment, please…</title></head><body><main><h1>One moment, please…</h1><p>Please wait while your request is being verified…</p></main></body></html>`
+	if _, err := pageFromHTML(raw); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("pageFromHTML anti-bot interstitial error = %v, want %v", err, ErrUnreadable)
+	}
+}
+
 func TestArticleMentioningVerificationIsReadable(t *testing.T) {
 	raw := `<html><head><title>How request verification works</title><meta property="og:type" content="article"></head><body><article><p>Please wait while your request is being verified is a bad loading message. This article explains better copy for public pages and gives enough detail to stand as real article text.</p></article></body></html>`
 	if _, err := pageFromHTML(raw); err != nil {

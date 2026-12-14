@@ -1443,7 +1443,7 @@ func botChallenge(text string) bool {
 		"verify you are human",
 		"checking your browser",
 	} {
-		if strings.HasPrefix(challengeText, phrase) {
+		if strings.Contains(challengeText, phrase) {
 			return true
 		}
 	}
