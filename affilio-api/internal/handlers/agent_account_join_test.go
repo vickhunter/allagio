@@ -4,9 +4,35 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/services"
 )
+
+func TestAgentAccountRejectsInvalidJoinBearer(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	t.Cleanup(cleanup)
+	entry := &AgentEntry{DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey}
+	r := mountORP(entry, &ORPHost{Entry: entry})
+	token, _ := joinParty(t, r)
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE agent_join_tokens SET expires_at=$2 WHERE token_hash=$1`, services.HashAPIKey(token), time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for name, auth := range map[string]string{"expired": "Bearer " + token, "unknown": "Bearer synthetic-unknown", "malformed": "Bearer"} {
+		t.Run(name, func(t *testing.T) {
+			rec, _ := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", map[string]any{
+				"role": "maker", "name": "Example Tools", "email": name + "@example.test",
+			}, map[string]string{"Authorization": auth})
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("status=%d, want 401", rec.Code)
+			}
+		})
+	}
+	if got := countRows(t, db, "SELECT count(*) FROM owners"); got != 1 {
+		t.Errorf("owner count=%d, want only the original join owner", got)
+	}
+}
 
 func TestAgentAccountRejectsHumanJoinOwner(t *testing.T) {
 	db, cleanup := setupTestDB(t)

@@ -534,6 +534,8 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	joinErr := errNoBearer
 	if raw, ok := presentedBearer(c); ok {
 		grant, joinErr = h.DB.AgentAccountJoinToken(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
+	} else if _, present := c.Request.Header["Authorization"]; present {
+		joinErr = pgx.ErrNoRows
 	}
 	switch {
 	case joinErr == nil:
@@ -545,7 +547,10 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	case errors.Is(joinErr, database.ErrAgentAccountHumanOwner):
 		writeAgentAccountHumanOwner(c)
 		return
-	case errors.Is(joinErr, errNoBearer), errors.Is(joinErr, pgx.ErrNoRows):
+	case errors.Is(joinErr, pgx.ErrNoRows):
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired join bearer"})
+		return
+	case errors.Is(joinErr, errNoBearer):
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
 		return

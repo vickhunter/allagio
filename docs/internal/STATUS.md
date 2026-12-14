@@ -6,6 +6,8 @@
   a new agent-only owner. Adding the same role twice returns `account_exists`
   without rotating the original key. A join bearer for a human-owned party
   returns `409 human_owner`; create the account from the signed-in owner's dashboard.
+  A supplied invalid or expired join bearer returns `401` instead of creating
+  another owner.
 - Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
   A different maker gets a refusal naming the offering ORP party, not an email
   or private owner field.
@@ -16,7 +18,7 @@
   the relevance threshold, even if it ranks outside the top five. A
   below-threshold refusal includes up to five alternatives from the same
   search. Unnamed opportunity search still returns at most five.
-- On a server in test mode (`ALLAGIO_TEST_DISCOVERY=1`), register a publisher
+- On a server with explicit test discovery (`ALLAGIO_TEST_DISCOVERY=1`), register a publisher
   domain such as `127.0.0.1:18960` or `localhost:18960`, without a scheme.
   Read the token with `GET /v1/sites/{id}/verify` and serve it over loopback HTTP
   at `/.well-known/offer-rails.txt` or in the normal homepage verification meta
