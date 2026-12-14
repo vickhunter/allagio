@@ -8,7 +8,7 @@ export function FeatureSection({ source }: { source: string }) {
   const { t } = useLocale()
   const stepLinks = [null, null, { href: "#approval-rules", label: t.how.more }, { href: withSource("/publishers/", source), label: t.hero.ctaPublisher }]
   return (
-    <section id="how" aria-labelledby="how-h">
+    <section id="how" aria-labelledby="how-h" className="scroll-mt-24">
       <div className="container mx-auto px-4 py-16 md:px-8 md:py-24">
         <div className="mx-auto max-w-5xl text-center">
           <p className="eyebrow">{t.how.eyebrow}</p>

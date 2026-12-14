@@ -11,7 +11,7 @@ export function CallToAction({ source }: { source: string }) {
   const { t } = useLocale()
   const signIn = signInHref("/owner", source)
   return (
-    <section id="cta" aria-labelledby="cta-h">
+    <section id="cta" aria-labelledby="cta-h" className="scroll-mt-24">
       <div className="container mx-auto flex w-full flex-col items-center justify-center p-4 md:p-10">
         <div className="relative flex w-full flex-col items-center justify-center overflow-hidden rounded-3xl border border-line bg-s1 p-10">
           <div className="z-10 flex flex-col items-center text-center">
