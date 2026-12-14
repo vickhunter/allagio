@@ -918,7 +918,7 @@ func pageImageURL(raw, rawURL string) string {
 func pageFromHTML(raw string) (Page, error) {
 	title, body := extractPage(raw)
 	title, text := applyMeta(raw, title, body)
-	if strings.TrimSpace(text) == "" || loginWall(raw) || botChallenge(title, text) {
+	if strings.TrimSpace(text) == "" || loginWall(raw) || botChallenge(text) {
 		return Page{}, ErrUnreadable
 	}
 	if title != "" && !strings.Contains(text, title) {
@@ -1430,15 +1430,9 @@ func numericIPv4Part(part string) bool {
 	return true
 }
 
-func botChallenge(title, text string) bool {
+func botChallenge(text string) bool {
 	clean := func(value string) string {
 		return strings.Trim(strings.ToLower(strings.Join(strings.Fields(value), " ")), ".… ")
-	}
-	challengeTitle := clean(title)
-	for _, phrase := range []string{"one moment, please", "just a moment", "checking your browser"} {
-		if challengeTitle == phrase {
-			return true
-		}
 	}
 	challengeText := clean(text)
 	if len(strings.Fields(challengeText)) > 30 {

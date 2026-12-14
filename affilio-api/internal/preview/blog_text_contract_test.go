@@ -21,6 +21,13 @@ func TestArticleMentioningVerificationIsReadable(t *testing.T) {
 	}
 }
 
+func TestArticleTitledJustAMomentIsReadable(t *testing.T) {
+	raw := `<html><head><title>Just a moment</title><meta property="og:type" content="article"></head><body><article><p>This complete article explains why pause matters in negotiation. It has enough real article text to be useful preview copy for readers.</p></article></body></html>`
+	if _, err := pageFromHTML(raw); err != nil {
+		t.Fatalf("pageFromHTML full article titled Just a moment error = %v", err)
+	}
+}
+
 func TestBlogPreviewTextMetaPreference(t *testing.T) {
 	tests := []struct {
 		name string
