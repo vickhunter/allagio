@@ -414,7 +414,7 @@ class ReleaseTests(unittest.TestCase):
         hosted = {
             "landing.js", "landing-scene.js", "landing.css",
             "landing-scene.bundle.js", "landing-scene.bundle.js.LEGAL.txt",
-            "workspace.js", "workspace.css", "workspace.html",
+            "workspace.js", "workspace.css", "workspace.html", "approve.mjs",
             "home.html", "agent-poc.html", "protocol.html", "publishers-setup.html", "setup-controls.js", "use-cases.html", "marketplace.html",
             "THIRD_PARTY_NOTICES.md", "package.json", "package-lock.json",
         }

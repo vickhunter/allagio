@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -582,18 +583,22 @@ func writeSignInNotSetUp(c *gin.Context) {
 }
 
 // loginReturnPathAllowed is the return-path check LoginStart uses. A path is
-// allowed when it is /owner (including the owner sections), /oauth/authorize,
-// /device, /you, or /publishers/setup. An absolute URL, a host, or a fragment
-// is refused. /you and /publishers/setup are the public pages a sign-in can
-// come back to. They are same-origin relative paths, not open redirects.
+// allowed when it is /owner (including the owner sections), one approval page,
+// /oauth/authorize, /device, /you, or /publishers/setup. An absolute URL, a
+// host, or a fragment is refused. /you and /publishers/setup are the public
+// pages a sign-in can come back to. They are same-origin relative paths, not
+// open redirects.
 func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 	u, err := url.Parse(returnTo)
 	if err != nil || u == nil || u.IsAbs() || u.Host != "" || u.Fragment != "" {
 		return u, false
 	}
 	switch u.Path {
-	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
+	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/deals", "/owner/onboarding", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
 		"/you", "/you/", "/publishers/setup", "/publishers/setup/":
+		return u, true
+	}
+	if ownerDealReturn.MatchString(u.Path) {
 		return u, true
 	}
 	if deviceSignInReturn(u) {
@@ -602,8 +607,16 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 	if strings.HasPrefix(u.Path, "/owner/placements/") && uuidPattern.MatchString(strings.TrimPrefix(u.Path, "/owner/placements/")) {
 		return u, true
 	}
+	// The approval page is a same-origin path. The id is the escalation token
+	// already in the link the agent sent. Extra segments and other prefixes stay out.
+	if ownerApproveReturn.MatchString(u.Path) {
+		return u, true
+	}
 	return u, false
 }
+
+var ownerApproveReturn = regexp.MustCompile(`^/owner/approve/esc_[A-Za-z0-9_-]{8,64}$`)
+var ownerDealReturn = regexp.MustCompile(`^/owner/deals/deal_[A-Za-z0-9_-]{8,64}$`)
 
 func (h *HostedHandler) LoginStart(c *gin.Context) {
 	if h.limited(c) {
@@ -1224,7 +1237,7 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 	}
 	if h.Page != nil {
 		pageBody := `<div id="workspace-app" aria-live="polite"></div>`
-		if c.Request.URL.Path == "/owner" || c.Request.URL.Path == "/owner/settings" {
+		if c.Request.URL.Path == "/owner/settings" {
 			listing, err := h.productsListedSection(c, o)
 			if err != nil {
 				c.Status(500)

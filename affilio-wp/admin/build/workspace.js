@@ -383,27 +383,52 @@ function offerRailsFindEmptyState(result, context, surfaceURL) {
     const commission = offer => offer.commission_type === 'percentage' ? `${offer.commission_value}% of the first purchase` : `${money(offer.commission_value,offer.currency || offer.commission_currency)} per first purchase`;
     let session;
     const overview = async () => {
-        const makerHref = session.maker ? '/owner/products' : '/owner/products?setup=maker';
-        const makerLabel = session.maker ? 'Open products' : 'Start as a maker';
         busy(true);
-        let rail = railMarkup(describeProduct(null, []), false);
+        let products = [];
+        let offers = [];
+        let productError = '';
         if (session.maker) {
-            root.innerHTML = skeletonStats(3) + skeletonSection(2);
             try {
-                const [{products},{offers}] = await Promise.all([api('/products'),api('/offers')]);
+                const loaded = await Promise.all([api('/products'), api('/offers')]);
+                products = loaded[0].products || [];
+                offers = loaded[1].offers || [];
                 OfferSeen.remember(offers);
-                rail = railMarkup(pickFocus(products, offers), false);
             } catch (error) {
-                rail = `<section class="offer-rail" aria-label="Offer progress"><p class="offer-rail-kicker">Offer rail</p><p class="station-detail">${escape(error.message)} Open products to retry.</p></section>`;
+                productError = error.message;
+            }
+        }
+        let dealNote = 'Connect an agent. The deals it negotiates show up with your site.';
+        if (session.publisher) {
+            try {
+                const data = await api('/deals');
+                const deals = data.deals || [];
+                const waiting = deals.some(deal => deal.waiting_on_you);
+                if (waiting) dealNote = 'A deal is waiting for your OK.';
+                else if (deals.length === 1) dealNote = '1 deal on this site.';
+                else if (deals.length > 1) dealNote = `${deals.length} deals on this site.`;
+                else dealNote = 'No deals yet. They come from a connected agent.';
+            } catch (error) {
+                dealNote = error.message;
             }
         }
         busy(false);
-        const publisherOnly = session.publisher && !session.maker;
-        const publisherCard = `<section><span class="eyebrow">PUBLISHERS</span><h2>Earn from content you already publish.</h2><p>Your agent matches articles to relevant offers. Your approval rules decide whether it goes live, and undo stays available.</p><a class="button${publisherOnly ? '' : ' secondary'}"${publisherOnly ? ' data-primary-action' : ''} href="${session.publisher ? '/owner/placements' : '/owner/settings'}">${session.publisher ? 'Open placements' : 'Connect your content'} ↗</a></section>`;
-        const makerCard = `<section><span class="eyebrow">MAKERS</span><h2>Sell a product through relevant content.</h2><p>Register the product, choose the commission, and let publisher agents find it. Your approval rules govern the terms before money is attributed.</p><a class="button${publisherOnly ? ' secondary' : ''}"${publisherOnly ? '' : ' data-primary-action'} href="${makerHref}">${makerLabel} ↗</a></section>`;
-        const publisherStatus = session.publisher ? `<section><span class="eyebrow">PUBLISHER SITE</span><h2>${escape(session.publisher_domain || 'Connected site')}</h2><p>${session.publisher_verified ? 'Domain verified.' : 'Account connected. Domain verification is not complete yet.'}</p><a class="button secondary" href="/owner/placements">Find a relevant offer ↗</a></section>` : '';
-        const lead = session.maker ? rail + publisherStatus : publisherStatus;
-        root.innerHTML = `${lead}<div class="grid">${publisherOnly ? publisherCard + makerCard : makerCard + publisherCard}</div><section><h2>One agent setup for both sides.</h2><p>Run this command where your agent works. It connects the agent to Allagio so it can list products, find fitting offers, prepare placements, and report back. Payment wiring and verification remain separate, explicit steps.</p>${copyCommand(session.install_command)}<p class="caption">The npm package offer-rails is not published yet. This command uses the installer archive on this host.</p><p class="caption">Node 20+ · Codex CLI handoff · Cursor and Claude configuration</p></section>`;
+        const cards = [];
+        if (session.publisher) {
+            const domain = session.publisher_domain || 'Your site';
+            cards.push(`<section class="home-card" data-home-publisher><span class="eyebrow">YOUR SITE</span><h2>${escape(domain)}</h2><p>${escape(dealNote)}</p><a class="button" data-primary-action href="/owner/deals">See your deals</a></section>`);
+        }
+        if (session.maker) {
+            const names = products.map(product => product.name).filter(Boolean);
+            const heading = names.length ? names.join(', ') : 'No products yet';
+            const detail = productError || (offers.length ? `${offers.length} offer${offers.length === 1 ? '' : 's'}.` : 'Open products to register one and set an offer.');
+            const primary = session.publisher ? '' : ' data-primary-action';
+            const secondary = session.publisher ? ' secondary' : '';
+            cards.push(`<section class="home-card" data-home-maker><span class="eyebrow">YOUR PRODUCTS</span><h2>${escape(heading)}</h2><p>${escape(detail)}</p><a class="button${secondary}"${primary} href="/owner/products">Open products ↗</a></section>`);
+        }
+        if (!session.publisher && !session.maker) {
+            cards.push(`<section class="home-card"><span class="eyebrow">GET STARTED</span><h2>Connect a site or a product</h2><p>A publisher site and a maker product each get one next step here.</p><a class="button" data-primary-action href="/owner/settings">Setup &amp; agents</a></section>`);
+        }
+        root.innerHTML = `<p class="mode"><span class="pill">Test mode</span></p>${cards.join('')}`;
     };
     const productForm = (product, primaryRegister, registered) => `<section><h2>${product ? 'Edit product' : 'Register a product'}</h2><form data-product="${escape(product?.id || '')}"><div class="form-grid">${field('name','Product name',product?.name,'required maxlength="255"')}${field('website_url','Website',product?.website_url,'type="url" required maxlength="512"')}${field('tagline','What does it help people do?',product?.tagline,'required maxlength="512"',true)}${field('docs_url','Documentation URL',product?.docs_url,'type="url"')}${field('pricing_url','Pricing URL',product?.pricing_url,'type="url"')}${field('primary_category','Category',product?.primary_category,'placeholder="developer tools" autocomplete="off"')}${field('keywords','Topics, separated by commas',(product?.keywords || []).join(', '),'placeholder="postgres, monitoring, debugging" autocomplete="off"')}</div><p class="caption">Your product stays private until its offer is submitted and listed.</p><button ${!product && primaryRegister ? 'data-primary-action' : 'class="secondary"'}>${product ? 'Save changes' : 'Register product'}</button>${product ? '<button type="button" class="secondary" data-cancel-edit>Cancel</button>' : ''}${registered ? '<p id="product-registered" class="success" role="status" tabindex="-1">Product registered. It is in your list.</p>' : ''}</form></section>`;
     const productsPage = async (options = {}) => {
@@ -454,7 +479,7 @@ function offerRailsFindEmptyState(result, context, surfaceURL) {
             const tracked = typeof offer.tracked_link === 'string' && offer.tracked_link !== '' ? `<div class="copy-field"><div class="row"><span class="eyebrow">TRACKED LINK</span><button type="button" class="copy-action" data-copy data-copied="Copied. Paste the tracked link.">Copy link</button></div><pre>${escape(offer.tracked_link)}</pre><span class="copy-status" role="status" aria-live="polite"></span></div>` : '';
             return `<section><div class="row"><h3>${escape(names[offer.product_id] || 'Product')}</h3>${pill(offer.status)}</div><p class="offer-id">${escape(offer.id)}</p><p>${escape(commission(offer))} · ${offer.commission_currency} · ${offer.cookie_duration_days}-day attribution · ${offer.refund_window_days}-day refund hold</p><p>${escape(offer.terms)}</p>${tracked}${returnedNote}${action}</section>`;
         };
-        const offerFormMarkup = () => `<form data-new-offer novalidate><div class="form-grid"><label class="full">Product<select name="product_id">${products.map(product => `<option value="${product.id}" ${product.id === focus.product?.id ? 'selected' : ''}>${escape(product.name)}</option>`).join('')}</select></label><label>Commission type<select name="commission_type"><option value="percentage">Percentage of first purchase</option><option value="flat">Fixed amount per first purchase</option></select></label>${field('commission_value','Commission value','','type="number" step="0.01" min="0.01" required')}<label>Currency<select name="commission_currency"><option>USD</option><option>EUR</option><option>GBP</option></select></label>${field('cookie_duration_days','Attribution window (days)','30','type="number" min="1" max="365" required')}${field('refund_window_days','Refund hold (days)','30','type="number" min="0" max="180" required')}${field('landing_url','Referral destination','','type="url" required',true)}<label class="full">Additional terms<textarea name="terms" maxlength="4000" placeholder="Explain any eligibility restrictions and how you will pay commissions."></textarea></label></div><p class="caption">The merchant pays commissions directly. Placement terms include a 10% service fee on commission; fee collection is not automated.</p><button class="${kind === 'offer' ? '' : 'secondary'}" ${kind === 'offer' ? 'data-primary-action' : ''}>Create offer</button></form>`;
+        const offerFormMarkup = () => `<form data-new-offer novalidate><div class="form-grid"><label class="full">Product<select name="product_id">${products.map(product => `<option value="${product.id}" ${product.id === focus.product?.id ? 'selected' : ''}>${escape(product.name)}</option>`).join('')}</select></label><label>Commission type<select name="commission_type"><option value="percentage">Percentage of first purchase</option><option value="flat">Fixed amount per first purchase</option></select></label>${field('commission_value','Commission value','','type="number" step="0.01" min="0.01" required')}<label>Currency<select name="commission_currency"><option>USD</option><option>EUR</option><option>GBP</option></select></label>${field('cookie_duration_days','Attribution window (days)','30','type="number" min="1" max="365" required')}${field('refund_window_days','Refund hold (days)','30','type="number" min="0" max="180" required')}${field('landing_url','Referral destination','','type="url" required',true)}<label class="full">Additional terms<textarea name="terms" maxlength="4000" placeholder="Explain any eligibility restrictions and how you will pay commissions."></textarea></label></div><p class="caption">The merchant pays commissions directly. No Allagio fee.</p><button class="${kind === 'offer' ? '' : 'secondary'}" ${kind === 'offer' ? 'data-primary-action' : ''}>Create offer</button></form>`;
         const offerCreator = () => {
             if (!products.length) return '';
             if (!offers.length || kind === 'offer') return `<section id="new-offer"><h2>Create a referral offer</h2>${offerFormMarkup()}</section>`;
@@ -699,71 +724,31 @@ function offerRailsFindEmptyState(result, context, surfaceURL) {
         root.querySelector('[data-batch]').addEventListener('submit',event => { event.preventDefault(); const form = event.currentTarget; run(form.querySelector('button'),async () => { const data = await api('/review/payouts/batch','POST',{min_payout:Number(new FormData(form).get('minimum')),include_test_mode:false}); report(`${data.payouts.length} payout batches prepared. No money was transferred.`); }); });
         root.querySelectorAll('[data-review]').forEach(button => button.addEventListener('click',() => run(button,async () => { await api(`/review/offers/${button.dataset.review}/${button.dataset.decision}`,'POST',{}); await reviewPage(); })));
     };
-    const dealRoleLabel = deal => deal.role === 'offerer' ? 'Your agent offered this deal' : deal.role === 'acceptor' ? 'Your agent accepted this deal' : 'Your agent holds a seat';
-    const dealParties = deal => {
-        if (deal.parties && deal.parties.length) {
-            return `<p class="deal-parties">${deal.parties.map(party => `<span class="deal-party${party.you ? ' you' : ''}">${escape(party.id)}${party.role ? ` · ${escape(party.role)}` : ''}</span>`).join('')}</p>`;
-        }
-        return deal.counterparty ? `<p class="deal-parties"><span class="deal-party">${escape(deal.counterparty)}</span></p>` : '';
-    };
+    const dealStateWords = {awaiting:'Waiting', pending:'Waiting', active:'Active', declined:'Declined', completed:'Done', executed:'Done', disputed:'In dispute', revoked:'Revoked'};
     const dealCard = deal => {
-        const date = new Date(deal.updated_at);
-        const approve = deal.waiting_on_you && deal.approve_url
-            ? `<div class="deal-terms" data-terms-for="${escape(deal.id)}"><p class="caption">Loading the terms…</p></div><div class="actions"><button type="button" data-primary-action data-approve-url="${escape(deal.approve_url)}" data-approve-deal="${escape(deal.id)}" disabled>Approve this deal</button><a class="button secondary" href="${escape(deal.approve_url)}">Open the approval page ↗</a><p class="caption">Waiting on your ${escape(deal.waiting_step || 'approval')} step. Terms load before you can approve.</p></div>`
+        const state = dealStateWords[deal.state] || 'In progress';
+        const waiting = deal.waiting_on_you
+            ? `<p>Waiting for your OK.</p><p><a class="button secondary" href="${escape(deal.owner_approval_url || deal.approve_url || '/owner/deals')}">Open the approval</a></p>`
             : '';
-        return `<section class="deal${deal.waiting_on_you ? ' waiting' : ''}"><div class="row"><h3>${escape(deal.title || 'Untitled deal')}</h3>${pill(deal.state)}</div><p class="caption">${escape(dealRoleLabel(deal))}${deal.kind ? ` · ${escape(deal.kind)}` : ''} · updated ${escape(date.toLocaleString())}</p>${dealParties(deal)}${approve}<details class="deal-events" data-deal="${escape(deal.id)}"><summary>Timeline</summary><div class="deal-timeline"><p class="caption">Loading…</p></div></details></section>`;
+        const href = '/owner/deals/' + encodeURIComponent(deal.id);
+        return `<section class="home-card deal${deal.waiting_on_you ? ' waiting' : ''}"><p class="eyebrow">DEAL</p><h3>${escape(deal.title || 'Untitled deal')}</h3><p>${escape(state)}</p>${waiting}<a class="button" href="${href}">Open this deal</a></section>`;
     };
     const dealsPage = async () => {
-        const {deals} = await api('/deals');
+        let deals;
+        try {
+            const data = await api('/deals');
+            deals = data.deals || [];
+        } catch (error) {
+            root.innerHTML = `<section class="home-card"><h2>Deals could not be loaded.</h2><p>${escape(error.message)}</p><p>Deals come from a connected agent.</p><a class="button" data-primary-action href="/owner/settings">Setup &amp; agents</a></section>`;
+            return;
+        }
+        if (!deals.length) {
+            root.innerHTML = `<section class="home-card" data-deals-empty><p class="eyebrow">DEALS</p><h2>No deals yet</h2><p>Deals come from a connected agent. Connect one, and the deals it negotiates show up here.</p><a class="button" data-primary-action href="/owner/settings">Setup &amp; agents</a></section>`;
+            return;
+        }
         const waiting = deals.filter(deal => deal.waiting_on_you);
-        const pending = waiting.length
-            ? `<section class="deal-pending"><h2>Needs your decision</h2>${waiting.map(dealCard).join('')}</section>`
-            : '';
-        root.innerHTML = `<section><h2>Agent deals</h2><p>These are the offers your agent proposed, accepted, or joined through the Allagio protocol. A deal waits on you only when your approval settings say so.</p>${sparkline(deals.map(deal => deal.created_at), 'Deal activity')}</section>${pending}<h2>All deals</h2>${deals.length ? deals.map(dealCard).join('') : empty('No deals yet.','When your agent negotiates a deal it appears here. Start an agent from Setup &amp; agents.')}`;
-        const termsMarkup = terms => {
-            if (!terms) return '<p class="caption">Terms could not be read for this deal.</p>';
-            const obligations = Array.isArray(terms.obligations) ? terms.obligations : [];
-            const items = obligations.map(o => {
-                const bits = [o.id, o.party, o.surface, o.url, o.amount !== undefined ? `${o.amount}${o.currency ? ' ' + o.currency : ''}` : ''].filter(v => v !== undefined && v !== null && v !== '');
-                return `<li><strong>${escape(o.type || 'obligation')}</strong>${bits.length ? ` — ${escape(bits.join(' · '))}` : ''}</li>`;
-            }).join('');
-            return `<div class="deal-terms-body">${terms.kind ? `<p class="caption">Kind: ${escape(terms.kind)}</p>` : ''}${items ? `<ul class="deal-obligations">${items}</ul>` : '<p class="caption">No obligations listed on these terms.</p>'}</div>`;
-        };
-        root.querySelectorAll('.deal-terms').forEach(async slot => {
-            const id = slot.dataset.termsFor;
-            try {
-                const data = await api(`/deals/${encodeURIComponent(id)}`);
-                slot.innerHTML = termsMarkup(data.deal && data.deal.terms);
-            } catch (error) {
-                slot.innerHTML = `<p class="field-error" role="alert">${escape(error.message)}</p>`;
-            }
-            const button = root.querySelector(`[data-approve-deal="${CSS.escape(id)}"]`);
-            if (button) button.disabled = false;
-        });
-        root.querySelectorAll('[data-approve-url]').forEach(button => button.addEventListener('click', () => run(button, async () => {
-            button.disabled = true;
-            const response = await fetch(button.dataset.approveUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-CSRF-Token':csrf}, body:'{}'});
-            if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
-                throw new Error(data.message || data.reason || 'The approval could not be recorded.');
-            }
-            report('Approval recorded. Your agent can continue the deal.');
-            await dealsPage();
-        })));
-        root.querySelectorAll('.deal-events').forEach(details => details.addEventListener('toggle', async () => {
-            if (!details.open || details.dataset.loaded) return;
-            details.dataset.loaded = '1';
-            const slot = details.querySelector('.deal-timeline');
-            try {
-                const data = await api(`/deals/${encodeURIComponent(details.dataset.deal)}`);
-                const events = data.events || [];
-                slot.innerHTML = events.length
-                    ? `<ol class="deal-event-list">${events.map(event => `<li><span class="deal-event-type">${escape(event.type || 'message')}</span> ${event.state ? pill(event.state) : ''} <span class="deal-party">${escape(event.from || '')}</span><time class="caption">${escape(new Date(event.ts).toLocaleString())}</time></li>`).join('')}</ol>`
-                    : '<p class="caption">No messages recorded for this deal yet.</p>';
-            } catch (error) {
-                slot.innerHTML = `<p class="field-error" role="alert">${escape(error.message)}</p>`;
-            }
-        }));
+        const pending = waiting.length ? `<h2>Needs your OK</h2>${waiting.map(dealCard).join('')}` : '';
+        root.innerHTML = `<p class="mode"><span class="pill">Test mode</span></p><section class="home-card"><p class="eyebrow">DEALS</p><h2>Your deals</h2><p>These are the deals your agent made. Open one to read the terms, the tracked link, and the receipt.</p></section>${pending}<h2>All deals</h2>${deals.map(dealCard).join('')}`;
     };
     document.querySelectorAll('form').forEach(form => {
         const key = form.querySelector('[name="stripe_key"]');

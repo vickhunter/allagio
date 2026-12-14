@@ -1,3 +1,14 @@
+## D-217 — owner deal payout and no fee
+
+- The owner deal page reads `payout.mode` and `payout.state` from
+  `GET /owner/api/deals/:id`. The Test mode chip appears only when mode is
+  test. A place deal with state `none` says “No payout for this kind of deal.”
+- The page also shows the conversion count and the amount earned, read from
+  the existing outcome summary. Those two values are not fields on the owner
+  deals API.
+- The owner offer form says “No Allagio fee.” Landing fee examples stay frozen.
+- This branch depends on #205 and #208. Merge it after both, and only on Victor's OK.
+
 ## D-215 — readable public pages and fee-free deal terms
 
 - New and existing placement API responses report a zero Allagio fee, without
