@@ -8,7 +8,7 @@ The card shows a labelled Sponsored placement. You decide what goes live.
 Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP client should work.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-6B7C4A)](LICENSE)
-[![CI](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml)
+[![Allagio CI](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml)
 [![MCP registry](https://img.shields.io/badge/MCP-registry-232720)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio)
 
 [MP4](docs/media/hero.mp4) · [WebM](docs/media/hero.webm)
@@ -16,7 +16,7 @@ Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP 
 **Run it from the repo.** The package is not on npm.
 
 ```bash
-node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
+node cli/bin/allagio.mjs try https://x.com/jack/status/20
 ```
 
 [Try it on your own post](https://allagio.dev/try)
@@ -72,22 +72,14 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 | Path | What |
 |---|---|
 | `affilio-api/` | Go API and Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
-| `affilio-wp/` | WordPress plugin "Offer Rails" and the owner dashboard (`admin/build/`) |
-| `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
+| `affilio-wp/` | Allagio WordPress plugin and the owner dashboard (`admin/build/`) |
+| `ui/landing/` | React + Vite marketing site (stamped into the plugin folder's `admin/build/`) |
 | `cli/` | Allagio CLI (`npx --yes --package=file:$PWD/allagio-0.1.0.tgz allagio`) |
 | `docs/` | Hosting notes and the longer overview |
 | `docs/protocol/` | Temporary compatibility copy of the ORP spec, schemas, and catalog |
 | `docs/internal/STATUS.md` | Running changelog — update it with any feature or behavior change |
 | `docs/internal/proof/` | Saved screenshots and check logs |
 | `CHANGELOG.md` | Public release notes |
-
-## Names
-
-The protocol is the **Open Rails Protocol** (ORP). These older names stay only as aliases:
-
-- **Offer Rails** was the protocol's previous title, and it is still the WordPress plugin header and the `offer-rails` installer command.
-- **affilio** is the Go module and the repository layout name.
-- **Distributoor** is the former name of the supply-side plan in `docs/internal/`.
 
 The agent start path, the layout notes, and how to run the tests are in [docs/overview.md](docs/overview.md). Live host: [allagio.dev](https://allagio.dev). Agents connect at [allagio.dev/mcp](https://allagio.dev/mcp).
 
@@ -109,3 +101,7 @@ make test-db-up && make test
 ## License
 
 Allagio is open source. Apache-2.0. See [LICENSE](LICENSE). The Open Rails Protocol specification, its schemas, and the other files in the independent [ORP repository](https://github.com/vickhunter/orp) are licensed under the Apache License, Version 2.0; the bundled `docs/protocol/` copy remains here temporarily for compatibility.
+
+## Former names
+
+Allagio was previously called affilio, Offer Rails and Distributoor. Some folder, module and package names still use them, and the `offer-rails` command still works as an alias.

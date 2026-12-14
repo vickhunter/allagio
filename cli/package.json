@@ -11,7 +11,7 @@
   },
   "type": "module",
   "bin": {
-    "allagio": "./bin/offer-rails.mjs",
+    "allagio": "./bin/allagio.mjs",
     "offer-rails": "./bin/offer-rails.mjs"
   },
   "files": [

@@ -34,14 +34,6 @@ Drafts only. These are not open on GitHub. Each one is a small change in this tr
 
 **Acceptance.** A JPEG larger than 2048 bytes is returned with `Content-Length` equal to the body, including the cached second hit. The image content type stays `image/jpeg`.
 
-## 5. Show Allagio in the WordPress plugin header
-
-**Context.** `affilio-wp/affilio.php` still says `Plugin Name: Offer Rails`. The product name is Allagio. The text domain and PHP file names stay `affilio`.
-
-**Files.** `affilio-wp/affilio.php`. Search tests for the header string before changing it.
-
-**Acceptance.** The plugin header name and author say Allagio. The text domain is unchanged. Landing pages still do not contain the string `Offer Rails`.
-
 ## 6. Read surface status from one registry
 
 **Context.** `ui/landing/src/surfaces.mjs` hardcodes adapter and end-to-end flags, with a note to read them from a registry when one exists. Every surface stays “In testing” because both flags are false.
