@@ -17,6 +17,8 @@
   Signup replaces the join placeholder with the supplied contact email so
   the owner can receive the standard digest. An existing real email stays
   unchanged.
+  Keys issued on an unclaimed join party do not let that party turn on
+  automatic placement publishing.
 - Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
   A different maker gets a refusal naming the offering ORP party, not an email
   or private owner field.

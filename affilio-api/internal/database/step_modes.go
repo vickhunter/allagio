@@ -167,6 +167,16 @@ SELECT EXISTS(
 	return exists, err
 }
 
+func (d *DB) IsUnclaimedJoinOwner(ctx context.Context, ownerID string) (bool, error) {
+	if ownerID == "" {
+		return false, nil
+	}
+	var joined bool
+	err := d.Pool.QueryRow(ctx, `SELECT agent_only AND NOT human_login AND subject LIKE 'join:%'
+FROM owners WHERE id=$1`, ownerID).Scan(&joined)
+	return joined, err
+}
+
 // seedNewSitePublishAsk stores placement publish as ask for a site that was
 // just created, and payout as ask so money steps wait on the owner. The
 // other steps on that new site row stay auto. An existing row is left alone,

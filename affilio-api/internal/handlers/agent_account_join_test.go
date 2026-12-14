@@ -10,6 +10,39 @@ import (
 	"affilio-api/internal/services"
 )
 
+func TestJoinedAccountKeysCannotEnableAutomaticPublishing(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	t.Cleanup(cleanup)
+	entry := &AgentEntry{DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey}
+	r := mountORP(entry, &ORPHost{Entry: entry})
+	for _, tc := range []struct{ role, keyHeader string }{
+		{"maker", "X-Maker-Key"},
+		{"publisher", "X-API-Key"},
+	} {
+		t.Run(tc.role, func(t *testing.T) {
+			token, party := joinParty(t, r)
+			req := map[string]any{
+				"role": tc.role, "name": "Example Tools", "email": tc.role + "@example.test",
+			}
+			if tc.role == "publisher" {
+				req["domain"] = "example.test"
+				req["categories"] = []string{"software"}
+			}
+			rec, account := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", req, bearerHeader(token))
+			if rec.Code != http.StatusCreated || account["owner_id"] != ownerOfParty(party) {
+				t.Fatalf("join signup: status=%d", rec.Code)
+			}
+			key := account["api_key"].(string)
+			for _, auth := range []map[string]string{{tc.keyHeader: key}, bearerHeader(key)} {
+				rec, _ := postJSON(t, r, http.MethodPut, "/v1/step-modes", map[string]any{"placement_publish": "auto"}, auth)
+				if rec.Code != http.StatusForbidden {
+					t.Errorf("automatic publishing: status=%d, want 403", rec.Code)
+				}
+			}
+		})
+	}
+}
+
 func TestAgentAccountRejectsInvalidJoinBearer(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	t.Cleanup(cleanup)

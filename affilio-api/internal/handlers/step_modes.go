@@ -353,6 +353,13 @@ func (h *AgentEntry) PutStepModes(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
 		return
 	}
+	if patch[database.StepPlacementPublish] == database.ModeAuto {
+		joined, err := h.DB.IsUnclaimedJoinOwner(c.Request.Context(), ownerID)
+		if err != nil || joined {
+			c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
+			return
+		}
+	}
 	if err = h.DB.SaveStepModes(c.Request.Context(), ownerID, siteID, modes); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return
