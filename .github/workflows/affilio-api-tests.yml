@@ -11,6 +11,9 @@ on:
       - "affilio-wp/admin/build/setup-controls.js"
       - "affilio-wp/admin/build/package*.json"
       - "affilio-wp/e2e/workspace.mjs"
+      - "affilio-wp/e2e/approve-page.mjs"
+      - "affilio-wp/admin/build/approve.mjs"
+      - "affilio-wp/tests/approve.test.mjs"
       - "Dockerfile.mvp"
       - "ui/landing/src/agents/connect-lines.mjs"
       - "scripts/d194/**"
@@ -24,6 +27,9 @@ on:
       - "affilio-wp/admin/build/setup-controls.js"
       - "affilio-wp/admin/build/package*.json"
       - "affilio-wp/e2e/workspace.mjs"
+      - "affilio-wp/e2e/approve-page.mjs"
+      - "affilio-wp/admin/build/approve.mjs"
+      - "affilio-wp/tests/approve.test.mjs"
       - "Dockerfile.mvp"
       - "ui/landing/src/agents/connect-lines.mjs"
       - "scripts/d194/**"
@@ -88,7 +94,7 @@ jobs:
       - name: Verify workspace in Chromium
         env:
           AFFILIO_WORKSPACE_BROWSER: '1'
-        run: go test ./internal/handlers -run TestWorkspaceBrowser -count=1
+        run: go test ./internal/handlers -run 'TestWorkspaceBrowser|TestD205OwnerApprovalBrowser' -count=1
 
       - name: Vet Go source
         run: go vet ./...

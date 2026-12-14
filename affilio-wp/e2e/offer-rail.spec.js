@@ -43,6 +43,7 @@ const state = {
   failProductCreate: false,
   stripeForm: false,
   legacySubmit: false,
+  deals: [],
 };
 
 function reset() {
@@ -64,6 +65,10 @@ function reset() {
   state.failProductCreate = false;
   state.stripeForm = false;
   state.legacySubmit = false;
+  state.deals = [];
+  session.publisher = false;
+  session.publisher_domain = '';
+  session.maker = true;
 }
 
 function readBody(req) {
@@ -124,6 +129,7 @@ async function handle(req, res) {
     return send(res, 200, { ok: true });
   }
   if (pathname === '/owner/api/session') return send(res, 200, session);
+  if (pathname === '/owner/api/deals' && req.method === 'GET') return send(res, 200, { deals: state.deals || [] });
   if (pathname === '/skill.md') return send(res, 200, fs.readFileSync(path.join(build, 'landing-v9/skill.md')), 'text/markdown; charset=utf-8');
   if (pathname === '/health') {
     state.healthHits += 1;
@@ -216,8 +222,8 @@ async function handle(req, res) {
     }
     return send(res, 200, shell('Stripe configuration verified', '<p>Account: acct_test · Price: price_test · Currency: usd · Live mode: false</p><p>Stripe configuration verified</p><p>The verification key was not stored.</p><p><a href="/owner/products">Return to your products</a></p>', true), 'text/html; charset=utf-8');
   }
-  if (pathname === '/owner/products' || pathname === '/owner' || pathname === '/owner/review' || pathname === '/owner/settings') {
-    const titles = { '/owner/products': 'Products & offers', '/owner': 'Your distribution workspace', '/owner/review': 'Offer review', '/owner/settings': 'Setup & agents' };
+  if (pathname === '/owner/products' || pathname === '/owner' || pathname === '/owner/deals' || pathname === '/owner/review' || pathname === '/owner/settings') {
+    const titles = { '/owner/products': 'Products & offers', '/owner': 'Your distribution workspace', '/owner/deals': 'Deals', '/owner/review': 'Offer review', '/owner/settings': 'Setup & agents' };
     return send(res, 200, shell(titles[pathname], '<div id="workspace-app"></div>', true), 'text/html; charset=utf-8');
   }
   if (/^\/landing-(?:assets|v9)\//.test(pathname)) {
@@ -721,9 +727,9 @@ test('setup and agents, landing, and overview', async ({ browser }) => {
     await fits(page);
     await frame(page, `after-landing-${viewport.width}`);
     await page.goto(base + '/owner');
-    await expect(page.locator('[data-station="stripe"]')).toContainText('no provider yet');
-    await expect(page.locator('[data-station="stripe"]')).not.toHaveAttribute('aria-current', 'step');
-    await expect(page.locator('[data-station="submitted"]')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByRole('heading', { name: 'Rail Tool', exact: true })).toBeVisible();
+    await expect(page.locator('[data-station]')).toHaveCount(0);
+    await expect(page.locator('[data-home-maker]')).toBeVisible();
     await onePrimary(page, 'Open products ↗');
     await fits(page);
     await frame(page, `after-overview-${viewport.width}`);
@@ -766,6 +772,39 @@ test('setup and agents, landing, and overview', async ({ browser }) => {
   await context.close();
   const source = await video.path();
   execFileSync('ffmpeg', ['-y', '-i', source, '-filter:v', 'setpts=0.25*PTS', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '30', path.join(d019, 'after-setup-agents.mp4')], { stdio: 'inherit' });
+});
+
+test('a publisher home names the site before products, and empty deals links setup', async ({ browser }) => {
+  reset();
+  session.publisher = true;
+  session.publisher_domain = 'victormotricala.it';
+  session.maker = true;
+  const productId = randomUUID();
+  state.products = [{ id: productId, name: 'Rail Tool', website_url: 'https://rail-tool.example', tagline: 'Help developers ship a referral offer.', docs_url: '', pricing_url: '', primary_category: '', keywords: [], readiness_status: 'ready', readiness_score: 90 }];
+  state.offers = [];
+  state.deals = [];
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await page.goto(base + '/owner');
+  await expect(page.getByRole('heading', { name: 'victormotricala.it', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Rail Tool', exact: true })).toBeVisible();
+  const order = await page.locator('#workspace-app').innerHTML();
+  expect(order.indexOf('victormotricala.it')).toBeGreaterThan(-1);
+  expect(order.indexOf('victormotricala.it')).toBeLessThan(order.indexOf('Rail Tool'));
+  await onePrimary(page, 'See your deals');
+  await fits(page);
+  await page.goto(base + '/owner/deals');
+  const setup = page.locator('[data-deals-empty]').getByRole('link', { name: 'Setup & agents', exact: true });
+  await expect(setup).toHaveAttribute('href', '/owner/settings');
+  await expect(page.getByText('Deals come from a connected agent.', { exact: false })).toBeVisible();
+  await fits(page);
+  state.deals = [{ id: 'deal_exampleid123', title: 'Notes mention', state: 'active', role: 'acceptor', waiting_on_you: false, updated_at: '2026-12-13T20:00:00Z', created_at: '2026-12-13T20:00:00Z', parties: [] }];
+  await page.goto(base + '/owner/deals');
+  const open = page.getByRole('link', { name: 'Open this deal', exact: true });
+  await expect(open).toHaveAttribute('href', '/owner/deals/deal_exampleid123');
+  await fits(page);
+  await context.close();
+  reset();
 });
 
 test('workspace nav is reachable at 390 and 360', async ({ browser }) => {

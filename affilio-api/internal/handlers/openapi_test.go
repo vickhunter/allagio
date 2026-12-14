@@ -68,6 +68,7 @@ var openapiExclusions = map[string]string{
 	"GET /auth/login":      "sign-in redirect", "GET /auth/callback": "sign-in callback",
 	"GET /demo": "demo page (HTML)", "GET /demo/{page}": "demo page (HTML)", "POST /demo/operator": "demo form post (HTML)",
 	"GET /owner": "dashboard page (HTML)", "GET /owner/connect-site": "dashboard page (HTML)", "GET /owner/placements/{id}": "dashboard page (HTML)", "GET /owner/products/{id}/connection": "dashboard page (HTML)",
+	"GET /owner/onboarding": "redirect to the signed-in owner home", "GET /owner/deals/{id}": "human deal page (HTML)",
 	"POST /owner/accounts": "form post (HTML)", "POST /owner/authorize": "form post (HTML)", "POST /owner/connect-site": "form post (HTML)",
 	"POST /owner/grants/{id}/revoke": "form post (HTML)", "POST /owner/human-approval": "form post (HTML)", "POST /owner/logout": "form post (HTML)",
 	"POST /owner/digest": "form post (HTML)", "POST /owner/notify": "form post (HTML)", "POST /owner/offers/{id}/list": "form post (HTML)", "POST /owner/orp-payouts/{id}/sent": "form post (HTML)", "POST /owner/payout-wallets": "form post (HTML)",

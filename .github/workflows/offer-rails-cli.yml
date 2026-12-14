@@ -17,6 +17,7 @@ jobs:
   cli:
     name: offer-rails-cli
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:15
@@ -58,7 +59,17 @@ jobs:
         run: npm test
 
       - name: PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: |
+          ok=0
+          for attempt in 1 2 3; do
+            if sudo apt-get update && sudo apt-get install -y postgresql-client; then
+              ok=1
+              break
+            fi
+            echo "postgresql-client install failed (attempt ${attempt})"
+            sleep 10
+          done
+          test "$ok" = 1
 
       - name: Handler tests
         working-directory: affilio-api
