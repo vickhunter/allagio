@@ -102,7 +102,7 @@ func (h *SitesHandler) Verify(c *gin.Context) {
 	}
 	scheme, fetchHost := "https", host
 	fetch := h.Fetch
-	if h.PendingDiscovery {
+	if h.AllowLoopbackVerification {
 		if origin := loopbackVerificationOrigin(rec.Domain); origin != nil {
 			fetch = preview.Fetcher{FixtureOrigin: origin, FixtureOnly: true}
 			scheme = origin.Scheme

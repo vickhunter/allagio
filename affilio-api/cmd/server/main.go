@@ -214,11 +214,11 @@ func main() {
 	v1.Use(middleware.MaxRequestBody(8 << 20))
 
 	sites := &handlers.SitesHandler{
-		DB:               db,
-		AdminAPIKey:      cfg.AdminAPIKey,
-		RegisterLimiter:  handlers.NewIPRateLimiter(8, time.Minute),
-		Audit:            audit,
-		PendingDiscovery: cfg.PendingDiscovery,
+		DB:                        db,
+		AdminAPIKey:               cfg.AdminAPIKey,
+		RegisterLimiter:           handlers.NewIPRateLimiter(8, time.Minute),
+		Audit:                     audit,
+		AllowLoopbackVerification: cfg.AllowLoopbackVerification,
 	}
 	siteKeys := &handlers.SiteKeysHandler{DB: db, Audit: audit, GracePeriod: cfg.KeyRotationGracePeriod}
 	classifier := &services.AIClassifier{
@@ -434,7 +434,7 @@ func main() {
 	secured.Use(middleware.APIKeyAuth(db, audit, oauthResources...))
 	secured.GET("/sites/current", sites.Current)
 	secured.GET("/sites/:id", sites.Get)
-	if cfg.PendingDiscovery {
+	if cfg.AllowLoopbackVerification {
 		secured.GET("/sites/:id/verify", sites.Get)
 	}
 	secured.POST("/sites/:id/verify", sites.Verify)
