@@ -33,9 +33,9 @@ export function App() {
           <dl className="mt-4 grid grid-cols-3 gap-3 font-mono tabular">
             <div><dt className="text-[11px] uppercase text-t2">You keep</dt><dd className="text-2xl font-medium text-maker">{example.maker}</dd></div>
             <div><dt className="text-[11px] uppercase text-t2">Publisher</dt><dd className="text-2xl font-medium text-pub">{example.publisher}</dd></div>
-            <div><dt className="text-[11px] uppercase text-t2">Fee</dt><dd className="text-2xl font-medium">{example.fee}</dd></div>
+            <div><dt className="text-[11px] uppercase text-t2">Allagio fee</dt><dd className="text-2xl font-medium">{example.fee}</dd></div>
           </dl>
-          <p className="mt-3 text-[12px] text-t2">Fee: 10% of the publisher commission, paid by the maker.</p>
+          <p className="mt-3 text-[12px] text-t2">No Allagio fee. The maker keeps the sale minus the publisher commission.</p>
         </Card>
       </section>
 

@@ -5,6 +5,7 @@ declare module '@/home/preview-section.mjs' {
   type ShowcaseCopy = {
     tabsLabel: string
     slotNote: string
+    feedLabel: string
     emptyPrompt: string
     unsupported: string
     unsupportedNext: string

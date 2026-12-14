@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
 // Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Paste a post. See the sponsor that fits. Nothing goes live without your yes.';
+const approvedH1 = 'Agents close marketing deals for you.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
@@ -72,12 +72,13 @@ async function assertHydratedHome(page) {
     await expect(page.getByRole('heading', { name: 'Fees, privacy, and reversals', exact: true })).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'Setup details' })).toBeVisible();
     await expect(page.locator('details a[href="/llms.txt"]')).toHaveCount(1);
-    const hero = page.locator('#hero[data-outcome-hero]');
+    const hero = page.locator('#hero');
     await expect(hero).toBeVisible();
-    await expect(hero.locator('[data-primary-action]')).toHaveAttribute('href', '/try');
-    await expect(hero.locator('[data-test-mode]')).toHaveText('Test mode · No money moves');
-    await expect(hero.locator('[data-outcome-label]')).toHaveText('Example sponsor card from public program info');
-    await expect(hero.locator('[data-hero-trust] a')).toHaveAttribute('href', '/marketplace');
+    await expect(hero.getByRole('button', { name: /Connect your agent/ })).toBeVisible();
+    await expect(hero.locator('[data-primary-action] img')).toHaveCount(3);
+    await expect(hero.getByRole('link', { name: 'Try it on your own post', exact: true })).toHaveAttribute('href', '/try');
+    await expect(hero).toContainText('Nothing publishes without your approval · Test mode · No money moves');
+    await expect(hero).toContainText('Works with Claude Code, Cursor CLI, and MCP-compatible agents.');
 }
 const joinLine = 'Join with POST /v1/agent-tokens and send the bearer.';
 async function copyJoinLine(page) {
@@ -185,10 +186,9 @@ async function journey() {
     await screenshot(builder, 'home-desktop-1440x900');
     await noHorizontalOverflow(builder);
     await builder.emulateMedia({ reducedMotion: 'reduce' });
-    // The outcome hero is a static paper gradient. Reduced motion keeps the
-    // headline and the primary action readable; there is no shader canvas.
+    // Reduced motion keeps the headline and the primary connect action readable.
     await expect(builder.locator('#hero-h')).toBeVisible();
-    await expect(builder.locator('#hero[data-outcome-hero] [data-primary-action]')).toBeVisible();
+    await expect(builder.locator('#hero [data-primary-action]')).toBeVisible();
     await revealSignIn(builder);
     await builder.setViewportSize(mobile);
     await noHorizontalOverflow(builder);
@@ -199,8 +199,8 @@ async function journey() {
     await screenshot(builder, 'home-mobile-deals-fixture-390x844');
     await builder.setViewportSize(desktop);
     await builder.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect(builder.locator('#hero[data-outcome-hero] [data-outcome-label]')).toHaveCount(1);
-    await expect(builder.locator('#hero[data-outcome-hero] [data-outcome-label]')).toBeVisible();
+    await expect(builder.locator('#hero [data-primary-action]')).toHaveCount(1);
+    await expect(builder.locator('#hero [data-primary-action]')).toBeVisible();
     const fallbackContext = await browser.newContext({ javaScriptEnabled: false, viewport: mobile });
     contexts.push(fallbackContext);
     const fallbackPage = await fallbackContext.newPage();

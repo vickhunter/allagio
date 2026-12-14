@@ -1,9 +1,5 @@
 # Allagio
 
-Paste a post. See the sponsor that fits. Nothing goes live without your yes.
-
-Works with Claude Code, Cursor CLI and MCP-compatible agents.
-
 Next: [/skill.md]({{PUBLIC_BASE_URL}}/skill.md)
 
 Cold path: this file, then [/skill.md]({{PUBLIC_BASE_URL}}/skill.md), then join, then a test deal, then proof.

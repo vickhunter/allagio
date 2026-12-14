@@ -1,3 +1,7 @@
+## December 14 — agent-connect hero restored and landing consistency fixes
+
+The homepage first screen again leads with “Agents close marketing deals for you.” and “Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.” The primary action is “Connect your agent”, with visible Claude Code, Cursor CLI, and MCP marks; setup commands stay behind that action instead of above the fold. The README, Open Graph/Twitter copy, social preview, printed share cards, no-JavaScript shell, and markdown twin use the same positioning, and the README returns to the product GIF instead of a capture of the retired outcome hero. Landing money examples now match the product terms: on the €24.00 example at 10% commission the publisher earns €2.40, the Allagio fee is €0.00, and the maker keeps €21.60. Anchored homepage sections keep their headings below the sticky header. Animated money figures render their final value immediately for reduced-motion users instead of freezing mid-count. The default post preview feed is labelled “Public posts your agent can check”, separating real public posts from the synthetic placement example. No endpoint changed. No credentials. No deploy.
+
 ## December 13 — phone platform tabs
 
 Below 640px the homepage platform tabs wrap onto extra rows, so X through Podcast stay inside the phone width and the page does not scroll sideways at 360, 390, or 414. At 768 and 1440 the row stays one line. No copy change. No deploy.

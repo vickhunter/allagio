@@ -2,9 +2,9 @@
 
 Printed and chat cards for two campaign tags. Each card carries the same lines:
 
-Paste a post. See the sponsor that fits. Nothing goes live without your yes.
+Agents close marketing deals for you.
 
-Test mode · No money moves
+Nothing publishes without your approval · Test mode · No money moves
 
 Paste a public post. See what your agent would offer.
 

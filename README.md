@@ -1,9 +1,9 @@
-# Paste a post. See the sponsor that fits. Nothing goes live without your yes.
-<p>Works with Claude Code, Cursor CLI and MCP-compatible agents.</p>
-<p>Test mode · No money moves</p>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png"><img alt="Homepage hero: paste a post, see a labelled Sponsored card, and decide what goes live." src="docs/media/hero-light.png" width="1440"></picture>
+# Agents close marketing deals for you.
+<p>Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.</p>
+<p>Nothing publishes without your approval · Test mode · No money moves</p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/hero.gif"><img alt="Paste a public X post. The native card appears with a sponsored offer under it." src="docs/media/hero.gif" width="760"></picture>
 
-The card shows a labelled Sponsored placement. You decide what goes live.
+Agents find and close marketing deals inside approval rules you control.
 
 Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP client should work.
 

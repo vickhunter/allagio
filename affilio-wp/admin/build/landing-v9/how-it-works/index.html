@@ -885,7 +885,7 @@ function pose(t) {
 // The words in the card corner. Plain, short, numbers from the model.
 function stepOf(t, passed) {
   if (t >= T.digest) return { n: 6, text: "in your digest · undo is one tap" };
-  if (t >= T.dials) return { n: 5, text: `earned · maker ${money(EARN.maker)} · publisher ${money(EARN.publisher)} · fee ${money(EARN.fee)}` };
+  if (t >= T.dials) return { n: 5, text: `earned · maker ${money(EARN.maker)} · publisher ${money(EARN.publisher)} · no Allagio fee` };
   if (t >= T.click) return { n: 4, text: "a reader clicked the go link" };
   if (t >= T.lift) return { n: 3, text: "placed in the post as a link box" };
   if (t >= T.barrier) return { n: 2, text: "all 9 checks passed · approved" };
@@ -996,9 +996,9 @@ function fillEarnCopy() {
   const maker = money(EARN.maker);
   const fee = money(EARN.fee);
   const rate = Math.round(OFFER.rate * 100);
-  const caption = `The numbers: one ${price} sale at ${rate}% commission. The publisher gets ${publisher}. A ${fee} fee is paid by the maker, so the maker keeps ${maker}. One full turn of a dial is the ${price} price. Nine hard checks run before a box can go live. A new site starts on Ask me every time.`;
+  const caption = `The numbers: one ${price} sale at ${rate}% commission. The publisher gets ${publisher}. There is no Allagio fee (${fee}), so the maker keeps ${maker}. One full turn of a dial is the ${price} price. Nine hard checks run before a box can go live. A new site starts on Ask me every time.`;
   document.querySelectorAll("[data-earn-caption]").forEach((el) => { el.textContent = caption; });
-  const alt = `An isometric model railway on a bench showing how Allagio works. The offer card leaves the dock, stops at a gate where nine hard checks run, and lands in the post. Two dials: maker ${maker}, publisher ${publisher}, fee ${fee}.`;
+  const alt = `An isometric model railway on a bench showing how Allagio works. The offer card leaves the dock, stops at a gate where nine hard checks run, and lands in the post. Two dials: maker ${maker}, publisher ${publisher}; the Allagio fee is ${fee}.`;
   document.querySelectorAll("[data-earn-alt]").forEach((el) => { el.setAttribute("aria-label", alt); });
 }
 fillEarnCopy();

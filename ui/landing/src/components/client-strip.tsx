@@ -7,7 +7,7 @@ export function ClientStrip() {
   const { t } = useLocale()
   const source = useSource()
   return (
-    <section id="clients" aria-labelledby="clients-h" className="border-t border-line py-10">
+    <section id="clients" aria-labelledby="clients-h" className="scroll-mt-24 border-t border-line py-10">
       <h2 id="clients-h" className="mx-auto max-w-2xl text-center text-lg font-semibold tracking-tight text-t1">{t.clients.heading}</h2>
       <AgentClientChips />
       <p className="mt-6 text-center">

@@ -14,7 +14,7 @@ export function TradeOffs() {
         viewport: { once: true, margin: "-60px" },
       }
   return (
-    <section id="trade-offs" aria-labelledby="trade-offs-h">
+    <section id="trade-offs" aria-labelledby="trade-offs-h" className="scroll-mt-24">
       <div className="container mx-auto px-4 py-16 md:px-8 md:py-24">
         <div className="mx-auto max-w-5xl text-center">
           <p className="eyebrow">{t.tradeoffs.eyebrow}</p>
