@@ -580,9 +580,11 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
 		return
 	}
+	_, partyDNS := orp.Origin(h.BaseURL, "http", c.Request.Host)
 	if gateMode != "" {
 		payload := map[string]any{
 			"kind": "agent_account", "role": req.Role, "name": req.Name, "email": strings.ToLower(req.Email), "domain": strings.ToLower(req.Domain), "source": req.Source,
+			"categories": categories, "party_dns": partyDNS,
 		}
 		if joinOwner != "" {
 			payload["join_owner_id"] = joinOwner
@@ -618,7 +620,6 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		pluginHash = services.HashAPIKey(pluginKey)
 		pluginPrefix = services.KeyPrefix(pluginKey)
 	}
-	_, partyDNS := orp.Origin(h.BaseURL, "http", c.Request.Host)
 	account, err := h.DB.CreateOpenAgentAccount(c.Request.Context(), joinOwner, "agent:"+subject, strings.ToLower(req.Email), req.Name, database.NormalizeAttributionSource(req.Source), req.Role, strings.ToLower(req.Domain), services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, h.clientAddressHash(ip), categories, partyDNS, h.orpClientIdentity(c))
 	if errors.Is(err, database.ErrJoinLimited) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})

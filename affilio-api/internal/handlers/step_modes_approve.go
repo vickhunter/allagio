@@ -132,6 +132,17 @@ func approveAgentAccount(c *gin.Context, db *database.DB, payload map[string]any
 	email, _ := payload["email"].(string)
 	domain, _ := payload["domain"].(string)
 	source, _ := payload["source"].(string)
+	partyDNS, _ := payload["party_dns"].(string)
+	var categories []string
+	if topics, ok := payload["categories"].([]any); ok {
+		for _, topic := range topics {
+			category, ok := topic.(string)
+			if !ok {
+				return nil, errors.New("invalid signup category")
+			}
+			categories = append(categories, category)
+		}
+	}
 	subject, err := randomToken()
 	if err != nil {
 		return nil, err
@@ -153,7 +164,7 @@ func approveAgentAccount(c *gin.Context, db *database.DB, payload map[string]any
 		pluginHash = services.HashAPIKey(pluginKey)
 		pluginPrefix = services.KeyPrefix(pluginKey)
 	}
-	account, err := db.CreateAgentOnlyAccount(c.Request.Context(), joinOwner, "agent:"+subject, email, name, database.NormalizeAttributionSource(source), role, domain, services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix)
+	account, err := db.CreateAgentOnlyAccount(c.Request.Context(), joinOwner, "agent:"+subject, email, name, database.NormalizeAttributionSource(source), role, domain, services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, categories, partyDNS)
 	if err != nil {
 		return nil, err
 	}

@@ -321,8 +321,8 @@ type AgentAccount struct {
 var ErrAgentAccountExists = errors.New("the join owner already has this role")
 var ErrAgentAccountHumanOwner = errors.New("the join owner is signed in by a person")
 
-func (d *DB) CreateAgentOnlyAccount(ctx context.Context, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string) (AgentAccount, error) {
-	return d.createAgentOnlyAccount(ctx, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", nil, "", ORPClientIdentity{})
+func (d *DB) CreateAgentOnlyAccount(ctx context.Context, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string, categories []string, partyDNS string) (AgentAccount, error) {
+	return d.createAgentOnlyAccount(ctx, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", categories, partyDNS, ORPClientIdentity{})
 }
 
 // CreateOpenAgentAccount is POST /v1/agent-accounts. ipHash is the HMAC of

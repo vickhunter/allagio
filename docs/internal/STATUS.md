@@ -12,6 +12,8 @@
   `GET /v1/step-approvals/{id}` with its join bearer to receive the approved
   account credentials. A different party whose signup policy caused the hold
   can read the approval status but not those credentials.
+  An approved publisher signup retains its topics and starts with the same
+  unlisted ORP space as a direct signup when topics are available.
 - Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
   A different maker gets a refusal naming the offering ORP party, not an email
   or private owner field.
