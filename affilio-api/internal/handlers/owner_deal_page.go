@@ -74,6 +74,7 @@ func dealDocument(title, main string) string {
   [data-deal] h1{font-size:22px;font-weight:650;letter-spacing:-.3px;line-height:1.3;margin:8px 0 0}
   [data-deal] h2{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
   [data-deal] .mode{margin-top:12px}
+  [data-deal] .button,[data-deal] button{min-height:44px;min-width:44px}
   [data-deal] .pill{text-transform:none;letter-spacing:0;font-family:var(--font-sans);font-size:12px;color:var(--muted);background:var(--tint);border-color:var(--line)}
   [data-deal] .parties{display:grid;gap:8px;margin:0}
   [data-deal] .parties div{padding:8px 0;border-bottom:1px solid var(--line)}

@@ -692,6 +692,9 @@ test('new offer collapses once an offer exists', async ({ browser }) => {
     const firstField = page.locator('#new-offer select, #new-offer input, #new-offer textarea').first();
     await expect(firstField).toBeFocused();
     await expect(page.getByRole('heading', { name: 'Create a referral offer' })).toBeVisible();
+    await expect(page.locator('#new-offer')).toContainText('No Allagio fee');
+    await expect(page.locator('#new-offer')).not.toContainText('10% of commission');
+    await expect(page.locator('#new-offer')).not.toContainText('10% service fee');
     await page.locator('#new-offer').evaluate(section => section.scrollIntoView({ block: 'start' }));
     await fits(page);
     await frame(page, `after-products-expanded-${viewport.width}`, false, true);
