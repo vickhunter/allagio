@@ -7,8 +7,47 @@ import (
 	"time"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/services"
 )
+
+func TestJoinedMakerSignupCompletesInferredMaker(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	t.Cleanup(cleanup)
+	ctx := context.Background()
+	const base = "http://127.0.0.1:8080"
+	entry := &AgentEntry{DB: db, BaseURL: base, AddressKey: testAddressKey}
+	r := mountORP(entry, &ORPHost{Entry: entry})
+	r.GET("/v1/maker/getting-started", middleware.MakerKeyAuth(db, base+"/mcp"), (&ProductsHandler{DB: db}).GettingStarted)
+	token, party := joinParty(t, r)
+	auth := bearerHeader(token)
+	rec, _ := postJSON(t, r, http.MethodGet, "/v1/maker/getting-started", nil, auth)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("getting started: status=%d", rec.Code)
+	}
+	var makerID string
+	if err := db.Pool.QueryRow(ctx, "SELECT maker_id FROM owners WHERE id=$1", ownerOfParty(party)).Scan(&makerID); err != nil {
+		t.Fatal(err)
+	}
+	req := map[string]any{"role": "maker", "name": "Named Tools", "email": "named@example.test"}
+	rec, account := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", req, auth)
+	if rec.Code != http.StatusCreated || account["maker_id"] != makerID || account["owner_id"] != ownerOfParty(party) {
+		t.Fatalf("complete maker: status=%d reason=%v", rec.Code, account["reason"])
+	}
+	key := account["api_key"].(string)
+	maker, err := db.GetMakerByAPIKeyHash(ctx, services.HashAPIKey(key))
+	if err != nil || maker == nil || maker.ID != makerID || maker.Name != "Named Tools" || maker.Email != "named@example.test" {
+		t.Fatalf("key did not resolve to the completed maker: err=%v", err)
+	}
+	rec, duplicate := postJSON(t, r, http.MethodPost, "/v1/agent-accounts", req, auth)
+	if rec.Code != http.StatusConflict || duplicate["reason"] != "account_exists" {
+		t.Fatalf("duplicate maker: status=%d reason=%v", rec.Code, duplicate["reason"])
+	}
+	after, err := db.GetMakerByAPIKeyHash(ctx, services.HashAPIKey(key))
+	if err != nil || after == nil || after.ID != maker.ID || after.Name != maker.Name || after.Email != maker.Email {
+		t.Fatalf("duplicate signup changed the maker or its key: err=%v", err)
+	}
+}
 
 func TestJoinedAccountKeysCannotEnableAutomaticPublishing(t *testing.T) {
 	db, cleanup := setupTestDB(t)

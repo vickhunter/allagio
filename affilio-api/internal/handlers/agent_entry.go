@@ -539,9 +539,20 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	}
 	switch {
 	case joinErr == nil:
-		if (req.Role == "maker" && grant.MakerID != "") || (req.Role == "publisher" && grant.SiteID != "") {
+		if req.Role == "publisher" && grant.SiteID != "" {
 			writeAgentAccountExists(c)
 			return
+		}
+		if req.Role == "maker" && grant.MakerID != "" {
+			canComplete, err := h.DB.CanCompleteInferredMaker(c.Request.Context(), grant.MakerID, grant.OwnerID)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
+				return
+			}
+			if !canComplete {
+				writeAgentAccountExists(c)
+				return
+			}
 		}
 		joinOwner = grant.OwnerID
 	case errors.Is(joinErr, database.ErrAgentAccountHumanOwner):

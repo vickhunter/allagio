@@ -19,6 +19,9 @@
   unchanged.
   Keys issued on an unclaimed join party do not let that party turn on
   automatic placement publishing.
+  If a maker action already inferred a keyless maker on the party, maker
+  signup completes that same maker without changing its ID. It never
+  replaces an existing maker key.
 - Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
   A different maker gets a refusal naming the offering ORP party, not an email
   or private owner field.

@@ -321,6 +321,15 @@ type AgentAccount struct {
 var ErrAgentAccountExists = errors.New("the join owner already has this role")
 var ErrAgentAccountHumanOwner = errors.New("the join owner is signed in by a person")
 
+const inferredMakerSignup = `status='active' AND api_key_hash IS NULL AND api_key_prev_hash IS NULL
+AND email='join-' || replace($2::text, '-', '') || '@agents.invalid'`
+
+func (d *DB) CanCompleteInferredMaker(ctx context.Context, makerID, ownerID string) (bool, error) {
+	var ok bool
+	err := d.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM makers WHERE id=$1 AND `+inferredMakerSignup+`)`, makerID, ownerID).Scan(&ok)
+	return ok, err
+}
+
 func (d *DB) CreateAgentOnlyAccount(ctx context.Context, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string, categories []string, partyDNS string) (AgentAccount, error) {
 	return d.createAgentOnlyAccount(ctx, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", categories, partyDNS, ORPClientIdentity{})
 }
@@ -354,6 +363,7 @@ func (d *DB) createAgentOnlyAccount(ctx context.Context, joinOwner, subject, ema
 		}
 	}
 	var out AgentAccount
+	var joinedMaker string
 	if joinOwner == "" {
 		err = tx.QueryRow(ctx, `INSERT INTO owners(issuer,subject,email,name,source,agent_only,human_login)
 VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subject, email, name, source).Scan(&out.OwnerID)
@@ -361,16 +371,16 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 			return AgentAccount{}, err
 		}
 	} else {
-		var hasSite, hasMaker, humanOwner bool
-		err = tx.QueryRow(ctx, `SELECT site_id IS NOT NULL, maker_id IS NOT NULL, NOT agent_only OR human_login
-FROM owners WHERE id=$1 FOR UPDATE`, joinOwner).Scan(&hasSite, &hasMaker, &humanOwner)
+		var hasSite, humanOwner bool
+		err = tx.QueryRow(ctx, `SELECT site_id IS NOT NULL, COALESCE(maker_id::text, ''), NOT agent_only OR human_login
+FROM owners WHERE id=$1 FOR UPDATE`, joinOwner).Scan(&hasSite, &joinedMaker, &humanOwner)
 		if err != nil {
 			return AgentAccount{}, err
 		}
 		if humanOwner {
 			return AgentAccount{}, ErrAgentAccountHumanOwner
 		}
-		if (role == "publisher" && hasSite) || (role == "maker" && hasMaker) {
+		if role == "publisher" && hasSite {
 			return AgentAccount{}, ErrAgentAccountExists
 		}
 		out.OwnerID = joinOwner
@@ -405,6 +415,14 @@ WHERE id=$1 AND email LIKE 'join-%@agents.invalid'`, out.OwnerID, email); err !=
 			err = insertPublisherSpace(ctx, tx, out.OwnerID, partyDNS, name, domain, categories)
 		}
 	case "maker":
+		if joinedMaker != "" {
+			err = tx.QueryRow(ctx, `UPDATE makers SET api_key_hash=$3, api_key_prefix=$4, email=$5, name=$6
+WHERE id=$1 AND `+inferredMakerSignup+` RETURNING id`, joinedMaker, out.OwnerID, makerHash, makerPrefix, email, name).Scan(&out.MakerID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return AgentAccount{}, ErrAgentAccountExists
+			}
+			break
+		}
 		err = tx.QueryRow(ctx, `INSERT INTO makers(api_key_hash,api_key_prefix,email,name) VALUES($1,$2,$3,$4) RETURNING id`, makerHash, makerPrefix, email, name).Scan(&out.MakerID)
 		if err == nil {
 			_, err = tx.Exec(ctx, `UPDATE owners SET maker_id=$2 WHERE id=$1`, out.OwnerID, out.MakerID)
