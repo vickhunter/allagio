@@ -4,22 +4,26 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
-
-	"affilio-api/internal/database"
 )
 
 func TestD217PayoutBlockUsesModeAndPlaceCopy(t *testing.T) {
-	place := payoutBlock(ownerDeal{Payout: ownerDealPayoutSummary{Mode: "test", State: "none"}}, 0, nil)
+	placeView := ownerDealDetail{ownerDeal: ownerDeal{Payout: ownerDealPayoutSummary{Mode: "test", State: "none"}, Title: "A place"}}
+	place := payoutBlock(placeView)
 	if !strings.Contains(place, "No payout for this kind of deal.") || strings.Contains(place, "<table") || strings.Contains(place, "data-conversions") {
 		t.Fatalf("place copy: %s", place)
 	}
-	pay := ownerDeal{
-		Payout: ownerDealPayoutSummary{Mode: "live", State: "pending"},
-		Terms:  map[string]any{"obligations": []any{map[string]any{"action": "pay"}}},
+	pay := ownerDealDetail{
+		ownerDeal: ownerDeal{
+			Payout: ownerDealPayoutSummary{Mode: "live", State: "pending"},
+			Terms:  map[string]any{"obligations": []any{map[string]any{"action": "pay"}}},
+		},
+		Conversions: 1,
+		Earned:      &ownerDealMoney{Currency: "EUR", AmountMinor: 1200},
 	}
-	live := payoutBlock(pay, 1, []database.ORPOutcomeTotals{{Currency: "EUR", EarnedMinor: 1200}})
+	live := payoutBlock(pay)
 	for _, want := range []string{"Waiting to be paid.", "Live.", "1 conversion.", "Earned 12.00 EUR."} {
 		if !strings.Contains(live, want) {
 			t.Fatalf("live page missing %q\n%s", want, live)
@@ -28,11 +32,11 @@ func TestD217PayoutBlockUsesModeAndPlaceCopy(t *testing.T) {
 	if strings.Contains(live, "Test mode") || strings.Contains(live, "<table") {
 		t.Fatalf("live page invented a test chip or a table: %s", live)
 	}
-	page := humanDealPage(ownerDeal{Payout: ownerDealPayoutSummary{Mode: "test", State: "none"}, Title: "A place"}, nil, 0, nil)
+	page := humanDealPage(placeView, nil)
 	if !strings.Contains(page, `class="pill">Test mode</span>`) {
 		t.Fatal("test mode chip missing")
 	}
-	livePage := humanDealPage(pay, nil, 1, []database.ORPOutcomeTotals{{Currency: "EUR", EarnedMinor: 1200}})
+	livePage := humanDealPage(pay, nil)
 	if strings.Contains(livePage, "Test mode") {
 		t.Fatal("live page shows the test chip")
 	}
@@ -65,6 +69,7 @@ func TestD217DealPagesReadPayoutModeAndOutcomes(t *testing.T) {
 	}
 	placeID := accepted["deal"].(string)
 	assertOwnerPayout(t, r, cookie, placeID, "none")
+	assertOwnerDealEarnings(t, r, cookie, placeID, 0, nil, nil)
 	placeHTML := ownerDealHTML(t, r, cookie, placeID)
 	if !strings.Contains(placeHTML, "No payout for this kind of deal.") || strings.Contains(placeHTML, "<table") {
 		t.Fatalf("place page: %s", placeHTML)
@@ -90,6 +95,10 @@ func TestD217DealPagesReadPayoutModeAndOutcomes(t *testing.T) {
 	if payRec.Code != http.StatusOK || active["body"].(map[string]any)["state"] != "active" {
 		t.Fatalf("activate: %d %s", payRec.Code, payRec.Body)
 	}
+	assertOwnerDealEarnings(t, r, cookie, payID, 0, nil, nil)
+	if emptyHTML := ownerDealHTML(t, r, cookie, payID); !strings.Contains(emptyHTML, "Nothing earned yet.") {
+		t.Fatalf("empty pay page: %s", emptyHTML)
+	}
 	clickForDeal(t, r, payID, pubToken)
 	key := map[string]string{"X-Maker-Key": makerKey}
 	basis := map[string]any{"client_id": "d217-order-1", "amount_minor": 6000, "currency": "EUR"}
@@ -111,8 +120,42 @@ func TestD217DealPagesReadPayoutModeAndOutcomes(t *testing.T) {
 	if detail.Code != http.StatusOK || !strings.Contains(detail.Body.String(), `"mode":"test"`) || !strings.Contains(detail.Body.String(), `"state":"pending"`) {
 		t.Fatalf("deal api: %d %s", detail.Code, detail.Body.String())
 	}
-	if strings.Contains(detail.Body.String(), "earned_minor") || strings.Contains(detail.Body.String(), `"conversions"`) {
-		t.Fatalf("owner deal api grew fields it does not have: %s", detail.Body.String())
+	eur := map[string]any{"amount_minor": float64(1200), "currency": "EUR"}
+	assertOwnerDealEarnings(t, r, cookie, payID, 1, eur, nil)
+
+	basis = map[string]any{"client_id": "d217-order-2", "amount_minor": 3500, "currency": "USD"}
+	payRec, result = postJSON(t, r, http.MethodPost, "/v1/deals/"+payID+"/conversions/simulate", basis, key)
+	if payRec.Code != http.StatusCreated || result["amount_minor"] != float64(700) {
+		t.Fatalf("simulate USD: %d %s", payRec.Code, payRec.Body)
+	}
+	usd := map[string]any{"amount_minor": float64(700), "currency": "USD"}
+	assertOwnerDealEarnings(t, r, cookie, payID, 2, nil, []any{eur, usd})
+	mixedHTML := ownerDealHTML(t, r, cookie, payID)
+	for _, want := range []string{"2 conversions.", "Earned 12.00 EUR.", "Earned 7.00 USD."} {
+		if !strings.Contains(mixedHTML, want) {
+			t.Fatalf("mixed pay page missing %q\n%s", want, mixedHTML)
+		}
+	}
+}
+
+func assertOwnerDealEarnings(t *testing.T, r http.Handler, cookie *http.Cookie, id string, count int, earned, byCurrency any) {
+	t.Helper()
+	rec, data := serveCookie(t, r, http.MethodGet, "/owner/api/deals/"+id, cookie, nil)
+	deal, _ := data["deal"].(map[string]any)
+	if rec.Code != http.StatusOK || deal == nil {
+		t.Fatalf("deal api: %d %s", rec.Code, rec.Body)
+	}
+	if got := deal["conversions"]; got != float64(count) {
+		t.Errorf("deal conversions = %v, want %d", got, count)
+	}
+	if got, present := deal["earned"]; !present || !reflect.DeepEqual(got, earned) {
+		t.Errorf("deal earned = %v (present: %t), want %v", got, present, earned)
+	}
+	if got, present := deal["earned_by_currency"]; present != (byCurrency != nil) || !reflect.DeepEqual(got, byCurrency) {
+		t.Errorf("deal earned_by_currency = %v (present: %t), want %v", got, present, byCurrency)
+	}
+	if _, present := deal["earned_minor"]; present {
+		t.Errorf("deal api returned legacy earned_minor: %s", rec.Body)
 	}
 }
 

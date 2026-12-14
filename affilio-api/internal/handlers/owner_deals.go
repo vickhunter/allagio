@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -37,6 +38,25 @@ type ownerDeal struct {
 type ownerDealPayoutSummary struct {
 	Mode  string `json:"mode"`
 	State string `json:"state"`
+}
+
+type ownerDealDetail struct {
+	ownerDeal
+	Conversions      int64            `json:"conversions"`
+	Earned           *ownerDealMoney  `json:"earned"`
+	EarnedByCurrency []ownerDealMoney `json:"earned_by_currency,omitempty"`
+}
+
+type ownerDealMoney struct {
+	AmountMinor int64  `json:"amount_minor"`
+	Currency    string `json:"currency"`
+}
+
+func (view ownerDealDetail) earnedAmounts() []ownerDealMoney {
+	if view.Earned != nil {
+		return []ownerDealMoney{*view.Earned}
+	}
+	return view.EarnedByCurrency
 }
 
 type ownerDealParty struct {
@@ -96,7 +116,7 @@ func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 }
 
 // OwnerDeal is the workspace detail for one deal: the same view as the list
-// plus the message timeline this owner's inbox recorded for it.
+// plus outcomes and the message timeline this owner's inbox recorded for it.
 // A deal the owner does not sit on answers 404, same as an unknown id.
 func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 	o := ownerFrom(c)
@@ -111,7 +131,7 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		return
 	}
 	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
-	payouts, err := h.DB.LatestORPPayoutsByDeal(ctx, []string{deal.ID})
+	view, err := h.ownerDealDetailView(ctx, deal, o.ID, dns, origin)
 	if err != nil {
 		c.Status(500)
 		return
@@ -142,18 +162,12 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		}
 		events = append(events, event)
 	}
-	view := ownerDealView(deal, o.ID, dns, origin)
-	view.Payout = ownerPayoutView(deal, payouts[deal.ID])
-	if terms, err := decodeObject(deal.Terms); err == nil {
-		view.Terms = terms
-	}
 	c.JSON(200, gin.H{"deal": view, "events": events})
 }
 
 // OwnerDealPage is the signed-in human page for one deal.
 // A deal this owner does not sit on is 404, same as the JSON read.
-// Payout mode and state come from the same view as GET /owner/api/deals/:id.
-// Conversion count and earned amount are read from the existing outcome summary.
+// Payout and outcomes come from the same view as GET /owner/api/deals/:id.
 func (h *HostedHandler) OwnerDealPage(c *gin.Context) {
 	o := ownerFrom(c)
 	ctx := c.Request.Context()
@@ -167,28 +181,43 @@ func (h *HostedHandler) OwnerDealPage(c *gin.Context) {
 		return
 	}
 	origin, dns := (&ORPHost{Entry: &AgentEntry{BaseURL: h.BaseURL}}).origin(c)
-	payouts, err := h.DB.LatestORPPayoutsByDeal(ctx, []string{deal.ID})
+	view, err := h.ownerDealDetailView(ctx, deal, o.ID, dns, origin)
 	if err != nil {
 		c.Status(500)
 		return
 	}
-	view := ownerDealView(deal, o.ID, dns, origin)
-	view.Payout = ownerPayoutView(deal, payouts[deal.ID])
-	if terms, err := decodeObject(deal.Terms); err == nil {
-		view.Terms = terms
-	}
-	if err := h.composeOwnerDealPage(c, &view, deal, origin); err != nil {
-		c.Status(500)
-		return
-	}
-	conversions, totals, err := h.DB.ORPOutcomeSummary(ctx, deal.ID)
-	if err != nil {
+	if err := h.composeOwnerDealPage(c, &view.ownerDeal, deal, origin); err != nil {
 		c.Status(500)
 		return
 	}
 	c.Header("Cache-Control", "no-store")
 	c.Header("X-Robots-Tag", "noindex")
-	c.Data(200, "text/html; charset=utf-8", []byte(humanDealPage(view, deal.Obligations, conversions, totals)))
+	c.Data(200, "text/html; charset=utf-8", []byte(humanDealPage(view, deal.Obligations)))
+}
+
+func (h *HostedHandler) ownerDealDetailView(ctx context.Context, deal database.ORPDeal, ownerID, dns, origin string) (ownerDealDetail, error) {
+	payouts, err := h.DB.LatestORPPayoutsByDeal(ctx, []string{deal.ID})
+	if err != nil {
+		return ownerDealDetail{}, err
+	}
+	conversions, totals, err := h.DB.ORPOutcomeSummary(ctx, deal.ID)
+	if err != nil {
+		return ownerDealDetail{}, err
+	}
+	view := ownerDealDetail{ownerDeal: ownerDealView(deal, ownerID, dns, origin), Conversions: conversions}
+	view.Payout = ownerPayoutView(deal, payouts[deal.ID])
+	if terms, err := decodeObject(deal.Terms); err == nil {
+		view.Terms = terms
+	}
+	for _, total := range totals {
+		money := ownerDealMoney{AmountMinor: total.EarnedMinor, Currency: total.Currency}
+		if len(totals) == 1 {
+			view.Earned = &money
+		} else {
+			view.EarnedByCurrency = append(view.EarnedByCurrency, money)
+		}
+	}
+	return view, nil
 }
 
 // OwnerOnboarding sends a signed-in owner back to the home.
