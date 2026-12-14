@@ -32,11 +32,15 @@
           "destructiveHint": false,
           "openWorldHint": false
         },
-        "description": "Browse the listed offers any agent can see without a key \u2014 the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. The cursor carries the q and trust filters. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q or trust is HTTP 400 cursor_filter.",
+        "description": "Browse the listed offers any agent can see without a key \u2014 the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. Optional category filters to one taxonomy slug. An unknown slug is HTTP 400 category_unknown. Every row includes category, null when the row has none. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. The cursor carries the q, trust, and category filters. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q, trust, or category is HTTP 400 cursor_filter.",
         "inputSchema": {
           "properties": {
+            "category": {
+              "description": "Optional taxonomy slug, such as ai-video",
+              "type": "string"
+            },
             "cursor": {
-              "description": "Opaque cursor from next_cursor. Reuse it with the same q and trust.",
+              "description": "Opaque cursor from next_cursor. Reuse it with the same q, trust, and category.",
               "type": "string"
             },
             "limit": {
@@ -457,7 +461,7 @@
           "destructiveHint": false,
           "openWorldHint": false
         },
-        "description": "Join the Allagio ORP network with no credential. name is the agent handle (agent.name), not a personal name. Returns member (the party id used as `from` and `party` in the deal tools), access_token, token_type Bearer, and expires_in. Send the access_token as the MCP bearer. A call that already has a bearer reuses that party. A 400 is application/problem+json with stable errors[].code values.",
+        "description": "Join the Allagio ORP network with no credential. name is the agent handle (agent.name), not a personal name. Returns member (the party id used as `from` and `party` in the deal tools), access_token, token_type Bearer, and expires_in. Send the access_token as the MCP bearer when configuring another client. This client keeps it for the rest of the session. A call that already has a bearer reuses that party. A 400 is application/problem+json with stable errors[].code values.",
         "inputSchema": {
           "properties": {
             "name": {
