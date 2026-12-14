@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -39,6 +40,7 @@ source_url='https://catalog.example.test/example', last_checked=CURRENT_DATE, co
 	h := &PlacementsHandler{DB: db, RequireVerifiedConnection: true}
 	site := r.Group("/v1", middleware.APIKeyAuth(db, nil))
 	site.POST("/placements", h.Prepare)
+	r.POST("/v1/revenue/opportunities", h.Find)
 	site.POST("/placements/:id/commit", h.Commit)
 	site.POST("/placements/:id/receipt", h.RecordReceipt)
 	r.GET("/v1/go/:code", (&RedirectsHandler{DB: db, HomeURL: host.BaseURL + "/"}).Go)
@@ -64,6 +66,33 @@ source_url='https://catalog.example.test/example', last_checked=CURRENT_DATE, co
 	refusal(offer, "listing_trust")
 	refusal(badOffer, "category")
 	h.TestCatalogPlacements = true
+	for i := 0; i < 5; i++ {
+		product, _ := insertPublisherOffer(t, db, id, "none", "percentage", "USD", fmt.Sprintf("Deploy Containers %d", i), []string{"deploy", "containers", "hosting"})
+		if _, err := db.Pool.Exec(ctx, `UPDATE products SET primary_category='hosting', tagline='Deploy containers' WHERE id=$1`, product); err != nil {
+			t.Fatal(err)
+		}
+	}
+	search, results := postJSON(t, r, http.MethodPost, "/v1/revenue/opportunities", gin.H{"context": draft}, nil)
+	ranked, _ := results["opportunities"].([]any)
+	if search.Code != http.StatusOK || results["status"] != "matched" || len(ranked) != 5 || strings.Contains(search.Body.String(), offer) {
+		t.Fatalf("unnamed search should return only the five stronger offers: %d %s", search.Code, search.Body)
+	}
+	rejected, rejectedCode := prepare(badOffer)
+	suggestions, _ := rejected["suggested"].([]any)
+	score, scoreOK := rejected["score"].(float64)
+	threshold, thresholdOK := rejected["threshold"].(float64)
+	missing, _ := rejected["missing_terms"].([]any)
+	if rejectedCode != http.StatusConflict || rejected["reason"] != "offer_ineligible" || !scoreOK || !thresholdOK || score >= threshold || len(missing) == 0 || len(suggestions) != len(ranked) {
+		t.Errorf("below-threshold refusal: %d %v", rejectedCode, rejected)
+	} else {
+		for i, suggestion := range suggestions {
+			got := suggestion.(map[string]any)
+			want := ranked[i].(map[string]any)
+			if got["offer_id"] != want["offer_id"] || got["product_name"] != want["product_name"] || got["score"] != want["relevance"] {
+				t.Errorf("suggestion %d: %v, want %v", i, got, want)
+			}
+		}
+	}
 	body, code := prepare(offer)
 	if code != http.StatusCreated {
 		t.Fatalf("Italian match: %d %v", code, body)

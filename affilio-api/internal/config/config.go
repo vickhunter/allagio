@@ -79,7 +79,8 @@ type Config struct {
 	// found. ALLAGIO_TEST_DISCOVERY=1 opts in, and so does CLAIMS_CHECK set
 	// to stub or off-local. An unset CLAIMS_CHECK stays off, including when
 	// the resolved mode is the hosted stub default.
-	PendingDiscovery bool
+	PendingDiscovery          bool
+	AllowLoopbackVerification bool
 
 	// LoadMode counts X-Forwarded-For from a loopback peer and lets preview
 	// fetch one loopback fixture. ValidateLoadMode refuses every other host
@@ -110,6 +111,7 @@ func Load() Config {
 		}
 	}
 	rawClaims := os.Getenv("CLAIMS_CHECK")
+	testDiscovery := os.Getenv("ALLAGIO_TEST_DISCOVERY")
 	claims, claimsErr := ResolveClaimsCheck(os.Getenv("GIN_MODE"), rawClaims)
 	return Config{
 		Port:                   getEnvValue("PORT", "8080"),
@@ -157,7 +159,8 @@ func Load() Config {
 		TelegramAPIBase:           os.Getenv("TELEGRAM_API_BASE"),
 		ClaimsCheck:               claims,
 		claimsCheckErr:            claimsErr,
-		PendingDiscovery:          PendingDiscoveryEnabled(rawClaims, os.Getenv("ALLAGIO_TEST_DISCOVERY")),
+		PendingDiscovery:          PendingDiscoveryEnabled(rawClaims, testDiscovery),
+		AllowLoopbackVerification: explicitTestDiscovery(testDiscovery),
 		LoadMode:                  envLoadMode(os.Getenv("ALLAGIO_LOAD_MODE")),
 		LoadFixtureOrigin:         strings.TrimSpace(os.Getenv("ALLAGIO_LOAD_FIXTURE_ORIGIN")),
 	}
@@ -176,12 +179,20 @@ func Hosted(ginMode string) bool {
 // CLAIMS_CHECK does not, even though a hosted server resolves that empty
 // value to stub.
 func PendingDiscoveryEnabled(rawClaims, testDiscovery string) bool {
-	switch strings.ToLower(strings.TrimSpace(testDiscovery)) {
-	case "1", "true", "yes", "on":
+	if explicitTestDiscovery(testDiscovery) {
 		return true
 	}
 	switch strings.ToLower(strings.TrimSpace(rawClaims)) {
 	case ClaimsStub, ClaimsOffLocal:
+		return true
+	default:
+		return false
+	}
+}
+
+func explicitTestDiscovery(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "yes", "on":
 		return true
 	default:
 		return false

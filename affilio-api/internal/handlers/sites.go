@@ -23,11 +23,12 @@ import (
 )
 
 type SitesHandler struct {
-	DB              *database.DB
-	AdminAPIKey     string
-	RegisterLimiter *IPRateLimiter
-	Audit           *services.AuditLogger
-	Fetch           preview.Fetcher
+	DB                        *database.DB
+	AdminAPIKey               string
+	RegisterLimiter           *IPRateLimiter
+	Audit                     *services.AuditLogger
+	Fetch                     preview.Fetcher
+	AllowLoopbackVerification bool
 }
 
 type siteRegisterRequest struct {

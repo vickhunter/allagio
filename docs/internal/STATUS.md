@@ -1,7 +1,55 @@
+## D-213 — local agent flows without SQL writes
+
+- Create an account with `POST /v1/agent-accounts` and the bearer from
+  `POST /orp/join` or `POST /v1/agent-tokens` to attach the maker or publisher
+  site to that same ORP party. Without a bearer, account creation still makes
+  a new agent-only owner. Adding the same role twice returns `account_exists`
+  without rotating the original key. A join bearer for a human-owned party
+  returns `409 human_owner`; create the account from the signed-in owner's dashboard.
+  A supplied invalid or expired join bearer returns `401` instead of creating
+  another owner.
+  If signup waits for review, the requesting party can poll
+  `GET /v1/step-approvals/{id}` with its join bearer to receive the approved
+  account credentials. A different party whose signup policy caused the hold
+  can read the approval status but not those credentials.
+  An approved publisher signup retains its topics and starts with the same
+  unlisted ORP space as a direct signup when topics are available.
+  Signup replaces the join placeholder with the supplied contact email so
+  the owner can receive the standard digest. An existing real email stays
+  unchanged.
+  Keys issued on an unclaimed join party do not let that party turn on
+  automatic placement publishing.
+  If a maker action already inferred a keyless maker on the party, maker
+  signup completes that same maker without changing its ID. It never
+  replaces an existing maker key.
+- Simulate with the offer owner's `X-Maker-Key` (`X-API-Key` remains an alias).
+  A different maker gets a refusal naming the offering ORP party, not an email
+  or private owner field.
+- The admin importer and `seed-catalog` set product category, tagline and keywords
+  for mapped catalog rows from the public taxonomy. Re-import refreshes those
+  fields. Offer trust and commission-quote rules are unchanged.
+- A placement naming an otherwise eligible offer can proceed when it meets
+  the relevance threshold, even if it ranks outside the top five. A
+  below-threshold refusal includes up to five alternatives from the same
+  search. Unnamed opportunity search still returns at most five.
+- On a server with explicit test discovery (`ALLAGIO_TEST_DISCOVERY=1`), register a publisher
+  domain such as `127.0.0.1:18960` or `localhost:18960`, without a scheme.
+  Read the token with `GET /v1/sites/{id}/verify` and serve it over loopback HTTP
+  at `/.well-known/offer-rails.txt` or in the normal homepage verification meta
+  tag. Use the publisher's `X-API-Key` for the GET and
+  `POST /v1/sites/{id}/verify`. The token must match; outside test mode the
+  existing public HTTPS verification and private-address block still apply.
+- For a local placement waiting on approval, record the owner's review with
+  `POST /v1/offer-review/placements/{id}/approve` and the local operator's
+  `X-Admin-Key`, then commit and report the receipt using the publisher key.
+  A signed-in owner can instead use **Approve this exact placement** in
+  the owner dashboard.
+- No migration.
+
 ## D-204 — local agent walk
 
 - `POST /v1/deals/{id}/conversions/simulate` requires the offer maker's
-  `X-API-Key` and server test mode. Send `client_id`, `amount_minor` and
+  `X-Maker-Key` (or its legacy alias `X-API-Key`) and server test mode. Send `client_id`, `amount_minor` and
   `currency`. The host computes the fixed or percentage commission, records
   the test conversion and held test payout, and notifies both deal parties.
   Retrying the same conversion returns the original payout. The host never

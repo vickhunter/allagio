@@ -287,17 +287,32 @@ func (d *DB) PartyKeys(ctx context.Context, ownerID string) ([]map[string]any, e
 // AgentJoinToken loads a live join grant. The resource must match the server
 // that minted the token. A revoked, expired, or unknown hash is not a grant.
 func (d *DB) AgentJoinToken(ctx context.Context, hash, resource string) (*AgentGrant, error) {
+	return d.agentJoinToken(ctx, hash, resource, false)
+}
+
+func (d *DB) AgentAccountJoinToken(ctx context.Context, hash, resource string) (*AgentGrant, error) {
+	return d.agentJoinToken(ctx, hash, resource, true)
+}
+
+func (d *DB) agentJoinToken(ctx context.Context, hash, resource string, accountSignup bool) (*AgentGrant, error) {
 	var g AgentGrant
+	var humanOwner bool
 	err := d.Pool.QueryRow(ctx, `SELECT t.id::text, 'agent-join', 'agent join', t.resource, t.scope,
-COALESCE(o.site_id::text, ''), COALESCE(o.maker_id::text, ''), t.expires_at, o.id::text
+COALESCE(o.site_id::text, ''), COALESCE(o.maker_id::text, ''), t.expires_at, o.id::text,
+NOT o.agent_only OR o.human_login
 FROM agent_join_tokens t
 JOIN owners o ON o.id = t.owner_id
 WHERE t.token_hash=$1 AND t.resource=$2 AND t.expires_at > NOW() AND t.revoked_at IS NULL
-AND o.agent_only
-AND (o.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers m WHERE m.id = o.maker_id AND m.status = 'active'))`, hash, resource).Scan(
-		&g.ID, &g.ClientID, &g.ClientName, &g.Resource, &g.Scope, &g.SiteID, &g.MakerID, &g.ExpiresAt, &g.OwnerID)
+AND (
+  ($3 AND (NOT o.agent_only OR o.human_login))
+  OR (o.agent_only AND (o.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers m WHERE m.id = o.maker_id AND m.status = 'active')))
+)`, hash, resource, accountSignup).Scan(
+		&g.ID, &g.ClientID, &g.ClientName, &g.Resource, &g.Scope, &g.SiteID, &g.MakerID, &g.ExpiresAt, &g.OwnerID, &humanOwner)
 	if err != nil {
 		return nil, err
+	}
+	if accountSignup && humanOwner {
+		return nil, ErrAgentAccountHumanOwner
 	}
 	g.Join = true
 	return &g, nil

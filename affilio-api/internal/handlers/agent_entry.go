@@ -529,6 +529,43 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "categories must be lowercase topics"})
 		return
 	}
+	var joinOwner string
+	var grant *database.AgentGrant
+	joinErr := errNoBearer
+	if raw, ok := presentedBearer(c); ok {
+		grant, joinErr = h.DB.AgentAccountJoinToken(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
+	} else if _, present := c.Request.Header["Authorization"]; present {
+		joinErr = pgx.ErrNoRows
+	}
+	switch {
+	case joinErr == nil:
+		if req.Role == "publisher" && grant.SiteID != "" {
+			writeAgentAccountExists(c)
+			return
+		}
+		if req.Role == "maker" && grant.MakerID != "" {
+			canComplete, err := h.DB.CanCompleteInferredMaker(c.Request.Context(), grant.MakerID, grant.OwnerID)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
+				return
+			}
+			if !canComplete {
+				writeAgentAccountExists(c)
+				return
+			}
+		}
+		joinOwner = grant.OwnerID
+	case errors.Is(joinErr, database.ErrAgentAccountHumanOwner):
+		writeAgentAccountHumanOwner(c)
+		return
+	case errors.Is(joinErr, pgx.ErrNoRows):
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired join bearer"})
+		return
+	case errors.Is(joinErr, errNoBearer):
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
+		return
+	}
 	derivedCategories := false
 	if req.Role == "publisher" && len(categories) == 0 {
 		categories = h.categoriesFromSite(c, strings.ToLower(req.Domain))
@@ -539,15 +576,33 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
 		return
 	}
+	if joinOwner != "" {
+		saved, err := h.DB.StepModeRowExists(c.Request.Context(), joinOwner, grant.SiteID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
+			return
+		}
+		if saved {
+			owners = append(owners, database.OwnerRef{ID: joinOwner, SiteID: grant.SiteID})
+		}
+	}
 	gateOwner, gateSite, gateMode, gateErr := signupGate(c, h.DB, owners)
 	if gateErr != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "account creation failed"})
 		return
 	}
-	if gateMode != "" && holdStep(c, h.DB, database.StepSiteSignup, gateOwner, gateSite, map[string]any{
-		"kind": "agent_account", "role": req.Role, "name": req.Name, "email": strings.ToLower(req.Email), "domain": strings.ToLower(req.Domain), "source": req.Source,
-	}) {
-		return
+	_, partyDNS := orp.Origin(h.BaseURL, "http", c.Request.Host)
+	if gateMode != "" {
+		payload := map[string]any{
+			"kind": "agent_account", "role": req.Role, "name": req.Name, "email": strings.ToLower(req.Email), "domain": strings.ToLower(req.Domain), "source": req.Source,
+			"categories": categories, "party_dns": partyDNS,
+		}
+		if joinOwner != "" {
+			payload["join_owner_id"] = joinOwner
+		}
+		if holdStep(c, h.DB, database.StepSiteSignup, gateOwner, gateSite, payload) {
+			return
+		}
 	}
 	subject, err := randomToken()
 	if err != nil {
@@ -576,10 +631,17 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 		pluginHash = services.HashAPIKey(pluginKey)
 		pluginPrefix = services.KeyPrefix(pluginKey)
 	}
-	_, partyDNS := orp.Origin(h.BaseURL, "http", c.Request.Host)
-	account, err := h.DB.CreateOpenAgentAccount(c.Request.Context(), "agent:"+subject, strings.ToLower(req.Email), req.Name, database.NormalizeAttributionSource(req.Source), req.Role, strings.ToLower(req.Domain), services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, h.clientAddressHash(ip), categories, partyDNS, h.orpClientIdentity(c))
+	account, err := h.DB.CreateOpenAgentAccount(c.Request.Context(), joinOwner, "agent:"+subject, strings.ToLower(req.Email), req.Name, database.NormalizeAttributionSource(req.Source), req.Role, strings.ToLower(req.Domain), services.HashAPIKey(siteKey), services.KeyPrefix(siteKey), services.HashAPIKey(makerKey), services.KeyPrefix(makerKey), pluginHash, pluginPrefix, h.clientAddressHash(ip), categories, partyDNS, h.orpClientIdentity(c))
 	if errors.Is(err, database.ErrJoinLimited) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
+		return
+	}
+	if errors.Is(err, database.ErrAgentAccountExists) {
+		writeAgentAccountExists(c)
+		return
+	}
+	if errors.Is(err, database.ErrAgentAccountHumanOwner) {
+		writeAgentAccountHumanOwner(c)
 		return
 	}
 	if isUniqueViolation(err) {
@@ -612,6 +674,14 @@ func (h *AgentEntry) CreateAgentAccount(c *gin.Context) {
 	}
 	h.notifyAccountRegistered(c, req.Role, req.Name, strings.ToLower(req.Email))
 	c.JSON(http.StatusCreated, resp)
+}
+
+func writeAgentAccountExists(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"reason": "account_exists", "message": "This ORP party already has an account for that role."})
+}
+
+func writeAgentAccountHumanOwner(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"reason": "human_owner", "message": "This party is signed in by a person; create the account from the dashboard."})
 }
 
 // notifyAccountRegistered fires the account.registered event when an agent

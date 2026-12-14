@@ -318,8 +318,20 @@ type AgentAccount struct {
 	VerificationToken string
 }
 
-func (d *DB) CreateAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string) (AgentAccount, error) {
-	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", nil, "", ORPClientIdentity{})
+var ErrAgentAccountExists = errors.New("the join owner already has this role")
+var ErrAgentAccountHumanOwner = errors.New("the join owner is signed in by a person")
+
+const inferredMakerSignup = `status='active' AND api_key_hash IS NULL AND api_key_prev_hash IS NULL
+AND email='join-' || replace($2::text, '-', '') || '@agents.invalid'`
+
+func (d *DB) CanCompleteInferredMaker(ctx context.Context, makerID, ownerID string) (bool, error) {
+	var ok bool
+	err := d.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM makers WHERE id=$1 AND `+inferredMakerSignup+`)`, makerID, ownerID).Scan(&ok)
+	return ok, err
+}
+
+func (d *DB) CreateAgentOnlyAccount(ctx context.Context, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix string, categories []string, partyDNS string) (AgentAccount, error) {
+	return d.createAgentOnlyAccount(ctx, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, "", categories, partyDNS, ORPClientIdentity{})
 }
 
 // CreateOpenAgentAccount is POST /v1/agent-accounts. ipHash is the HMAC of
@@ -327,11 +339,11 @@ func (d *DB) CreateAgentOnlyAccount(ctx context.Context, subject, email, name, s
 // categories are the publisher site's topics. A non-empty list stores an
 // unlisted ORP space in the same transaction, so the next match can see the
 // site. partyDNS is the host in that space's party id.
-func (d *DB) CreateOpenAgentAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string, identity ORPClientIdentity) (AgentAccount, error) {
-	return d.createAgentOnlyAccount(ctx, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash, categories, partyDNS, identity)
+func (d *DB) CreateOpenAgentAccount(ctx context.Context, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string, identity ORPClientIdentity) (AgentAccount, error) {
+	return d.createAgentOnlyAccount(ctx, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash, categories, partyDNS, identity)
 }
 
-func (d *DB) createAgentOnlyAccount(ctx context.Context, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string, identity ORPClientIdentity) (AgentAccount, error) {
+func (d *DB) createAgentOnlyAccount(ctx context.Context, joinOwner, subject, email, name, source, role, domain, siteHash, sitePrefix, makerHash, makerPrefix, pluginHash, pluginPrefix, ipHash string, categories []string, partyDNS string, identity ORPClientIdentity) (AgentAccount, error) {
 	if ipHash != "" {
 		if err := d.PruneClientAddressHashes(ctx); err != nil {
 			return AgentAccount{}, err
@@ -351,10 +363,31 @@ func (d *DB) createAgentOnlyAccount(ctx context.Context, subject, email, name, s
 		}
 	}
 	var out AgentAccount
-	err = tx.QueryRow(ctx, `INSERT INTO owners(issuer,subject,email,name,source,agent_only,human_login)
+	var joinedMaker string
+	if joinOwner == "" {
+		err = tx.QueryRow(ctx, `INSERT INTO owners(issuer,subject,email,name,source,agent_only,human_login)
 VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subject, email, name, source).Scan(&out.OwnerID)
-	if err != nil {
-		return AgentAccount{}, err
+		if err != nil {
+			return AgentAccount{}, err
+		}
+	} else {
+		var hasSite, humanOwner bool
+		err = tx.QueryRow(ctx, `SELECT site_id IS NOT NULL, COALESCE(maker_id::text, ''), NOT agent_only OR human_login
+FROM owners WHERE id=$1 FOR UPDATE`, joinOwner).Scan(&hasSite, &joinedMaker, &humanOwner)
+		if err != nil {
+			return AgentAccount{}, err
+		}
+		if humanOwner {
+			return AgentAccount{}, ErrAgentAccountHumanOwner
+		}
+		if role == "publisher" && hasSite {
+			return AgentAccount{}, ErrAgentAccountExists
+		}
+		out.OwnerID = joinOwner
+		if _, err = tx.Exec(ctx, `UPDATE owners SET email=$2
+WHERE id=$1 AND email LIKE 'join-%@agents.invalid'`, out.OwnerID, email); err != nil {
+			return AgentAccount{}, err
+		}
 	}
 	if err = saveORPIdentity(ctx, tx, out.OwnerID, identity); err != nil {
 		return AgentAccount{}, err
@@ -382,6 +415,14 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 			err = insertPublisherSpace(ctx, tx, out.OwnerID, partyDNS, name, domain, categories)
 		}
 	case "maker":
+		if joinedMaker != "" {
+			err = tx.QueryRow(ctx, `UPDATE makers SET api_key_hash=$3, api_key_prefix=$4, email=$5, name=$6
+WHERE id=$1 AND `+inferredMakerSignup+` RETURNING id`, joinedMaker, out.OwnerID, makerHash, makerPrefix, email, name).Scan(&out.MakerID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return AgentAccount{}, ErrAgentAccountExists
+			}
+			break
+		}
 		err = tx.QueryRow(ctx, `INSERT INTO makers(api_key_hash,api_key_prefix,email,name) VALUES($1,$2,$3,$4) RETURNING id`, makerHash, makerPrefix, email, name).Scan(&out.MakerID)
 		if err == nil {
 			_, err = tx.Exec(ctx, `UPDATE owners SET maker_id=$2 WHERE id=$1`, out.OwnerID, out.MakerID)
@@ -391,6 +432,11 @@ VALUES('https://offer-rails.agent',$1,$2,$3,$4,true,false) RETURNING id`, subjec
 	}
 	if err != nil {
 		return AgentAccount{}, err
+	}
+	if joinOwner != "" {
+		if _, err = appendJoinScope(ctx, tx, out.OwnerID, role); err != nil {
+			return AgentAccount{}, err
+		}
 	}
 	return out, tx.Commit(ctx)
 }

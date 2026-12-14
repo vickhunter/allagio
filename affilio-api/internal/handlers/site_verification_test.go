@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"affilio-api/internal/config"
 	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
 	"affilio-api/internal/middleware"
@@ -19,19 +21,81 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func newVerifyRouter(db *database.DB, fetch preview.Fetcher) *gin.Engine {
+func newVerifyRouter(db *database.DB, fetch preview.Fetcher, testMode ...bool) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	api := &AgentEntry{DB: db, BaseURL: "http://127.0.0.1:8080", Claims: entry.StubClaimChecker{}}
 	api.Mount(r)
-	sites := &SitesHandler{DB: db, Fetch: fetch}
+	sites := &SitesHandler{DB: db, Fetch: fetch, AllowLoopbackVerification: len(testMode) > 0 && testMode[0]}
 	r.POST("/v1/sites/register", sites.Register)
 	secured := r.Group("/v1", middleware.APIKeyAuth(db, nil))
 	secured.GET("/sites/current", sites.Current)
 	secured.GET("/sites/:id", sites.Get)
+	if sites.AllowLoopbackVerification {
+		secured.GET("/sites/:id/verify", sites.Get)
+	}
 	secured.POST("/sites/:id/verify", sites.Verify)
 	secured.POST("/placements", (&PlacementsHandler{DB: db, Claims: entry.StubClaimChecker{}}).Prepare)
 	return r
+}
+
+func TestLoopbackSiteVerificationRequiresTestModeAndProof(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	t.Cleanup(cleanup)
+	var mu sync.Mutex
+	var requests atomic.Int32
+	token := "wrong-token"
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/.well-known/offer-rails.txt" {
+			http.NotFound(w, r)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		_, _ = w.Write([]byte(token))
+	}))
+	defer page.Close()
+	t.Setenv("GIN_MODE", "release")
+	t.Setenv("CLAIMS_CHECK", "stub")
+	t.Setenv("ALLAGIO_TEST_DISCOVERY", "")
+	cfg := config.Load()
+	if !cfg.PendingDiscovery || cfg.ValidateClaims() != nil {
+		t.Fatal("expected a valid release configuration with pending discovery enabled")
+	}
+	prod := newVerifyRouter(db, preview.Fetcher{}, cfg.AllowLoopbackVerification)
+	t.Setenv("ALLAGIO_TEST_DISCOVERY", "1")
+	local := newVerifyRouter(db, preview.Fetcher{}, config.Load().AllowLoopbackVerification)
+	for _, domain := range []string{strings.TrimPrefix(page.URL, "http://"), strings.Replace(strings.TrimPrefix(page.URL, "http://"), "127.0.0.1", "localhost", 1)} {
+		rec, account := postJSON(t, local, http.MethodPost, "/v1/agent-accounts", map[string]any{
+			"role": "publisher", "name": "Loopback Example", "email": "publisher@example.test", "domain": domain, "categories": []string{"software"},
+		}, nil)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("signup: %d %s", rec.Code, rec.Body)
+		}
+		path := "/v1/sites/" + account["site_id"].(string) + "/verify"
+		key := account["api_key"].(string)
+		rec, status := doSiteJSON(t, local, http.MethodGet, path, key, nil)
+		if rec.Code != http.StatusOK || status["verified"] != false || status["verification_token"] != account["verification_token"] {
+			t.Fatalf("verification status: %d", rec.Code)
+		}
+		rec, proof := doSiteJSON(t, local, http.MethodPost, path, key, nil)
+		if rec.Code != http.StatusUnprocessableEntity || proof["reason"] != "verification_missing" {
+			t.Fatalf("wrong token: %d %s", rec.Code, rec.Body)
+		}
+		mu.Lock()
+		token = account["verification_token"].(string)
+		mu.Unlock()
+		before := requests.Load()
+		rec, proof = doSiteJSON(t, prod, http.MethodPost, path+"?test=1", key, nil)
+		if rec.Code != http.StatusUnprocessableEntity || proof["reason"] != "verification_unreachable" || requests.Load() != before {
+			t.Fatalf("production loopback: status=%d reason=%v requests=%d", rec.Code, proof["reason"], requests.Load()-before)
+		}
+		rec, proof = doSiteJSON(t, local, http.MethodPost, path, key, nil)
+		if rec.Code != http.StatusOK || proof["verified"] != true {
+			t.Fatalf("valid token: %d %s", rec.Code, rec.Body)
+		}
+	}
 }
 
 func verificationFetcher(page *httptest.Server, dialed *[]string, lookup func(string) ([]net.IP, error)) preview.Fetcher {

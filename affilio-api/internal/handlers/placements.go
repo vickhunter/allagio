@@ -72,7 +72,15 @@ type opportunitySearch struct {
 	items     []opportunity
 	reason    string
 	bestScore int
+	requested *opportunity
 	refusal   gin.H
+	belowFit  bool
+}
+
+type placementSuggestion struct {
+	OfferID     string `json:"offer_id"`
+	ProductName string `json:"product_name"`
+	Score       int    `json:"score"`
 }
 
 func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (opportunitySearch, error) {
@@ -104,16 +112,16 @@ func (h *PlacementsHandler) searchOpportunities(c *gin.Context, contextText, req
 	sawEligible := false
 	for _, o := range offers {
 		terms := services.OfferTerms{Name: o.ProductName, Tagline: o.ProductTagline, Category: o.PrimaryCategory, Keywords: o.Keywords, Tags: o.Tags}
+		canPlace := eligible[o.OfferID] || h.testCatalogOffer(o)
 		score := 0
 		if o.OfferID == requested {
 			var missing []string
 			score, missing = services.PlacementFit(profile, terms)
 			switch {
-			case h.testCatalogOffer(o), eligible[o.OfferID]:
+			case canPlace:
 				if score < relevanceThreshold {
 					found.refusal = placementRefusal(score, []string{"category", "topic_overlap"}, missing, "The offer does not share enough topics with this content.")
-				} else {
-					found.refusal = placementRefusal(score, []string{"top_five_rank"}, nil, "Five other offers rank ahead of this offer for the supplied content.")
+					found.belowFit = true
 				}
 			case o.CommissionType != "percentage" && o.CommissionType != "flat":
 				reasons := []string{"commission_terms"}
@@ -125,7 +133,7 @@ func (h *PlacementsHandler) searchOpportunities(c *gin.Context, contextText, req
 				found.refusal = placementRefusal(score, []string{"payment_connection"}, nil, "This offer does not have an eligible payment connection in its commission currency.")
 			}
 		}
-		if !eligible[o.OfferID] && !h.testCatalogOffer(o) {
+		if !canPlace {
 			continue
 		}
 		sawEligible = true
@@ -138,16 +146,27 @@ func (h *PlacementsHandler) searchOpportunities(c *gin.Context, contextText, req
 		if score < relevanceThreshold {
 			continue
 		}
-		found.items = append(found.items, opportunity{OfferID: o.OfferID, ProductName: o.ProductName, Relevance: score,
+		item := opportunity{OfferID: o.OfferID, ProductName: o.ProductName, Relevance: score,
 			Reason:         fmt.Sprintf("Product topics overlap this content (%d/100 lexical fit); review the product before recommending it.", score),
 			CommissionType: o.CommissionType, CommissionValue: o.CommissionValue, Currency: o.CommissionCurrency,
 			RefundWindowDays: o.RefundWindowDays, PayoutMethod: "direct_merchant",
 			ListingTrust: o.ListingTrust, LastChecked: listingDate(o.LastChecked), SourceURL: o.SourceURL,
-			CommissionText: o.CommissionText, CommissionSource: o.CommissionSource, ApplyURL: o.ApplyURL})
+			CommissionText: o.CommissionText, CommissionSource: o.CommissionSource, ApplyURL: o.ApplyURL}
+		if o.OfferID == requested {
+			found.requested = &item
+		}
+		found.items = append(found.items, item)
 	}
 	sort.SliceStable(found.items, func(i, j int) bool { return found.items[i].Relevance > found.items[j].Relevance })
 	if len(found.items) > 5 {
 		found.items = found.items[:5]
+	}
+	if found.belowFit {
+		suggestions := make([]placementSuggestion, 0, len(found.items))
+		for _, item := range found.items {
+			suggestions = append(suggestions, placementSuggestion{OfferID: item.OfferID, ProductName: item.ProductName, Score: item.Relevance})
+		}
+		found.refusal["suggested"] = suggestions
 	}
 	if len(found.items) == 0 {
 		if sawEligible {
@@ -261,19 +280,11 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "opportunity search failed"})
 		return
 	}
-	reason := ""
-	score := 0
-	for _, o := range matched.items {
-		if o.OfferID == req.OfferID {
-			reason = o.Reason
-			score = o.Relevance
-			break
-		}
-	}
-	if reason == "" {
+	if matched.requested == nil {
 		c.JSON(http.StatusConflict, matched.refusal)
 		return
 	}
+	reason, score := matched.requested.Reason, matched.requested.Relevance
 	listed, err := h.DB.GetOfferByID(c.Request.Context(), req.OfferID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "placement lookup failed"})
