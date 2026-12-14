@@ -35,6 +35,13 @@ func TestArticleTitledJustAMomentIsReadable(t *testing.T) {
 	}
 }
 
+func TestShortPostQuotingBrowserCheckIsReadable(t *testing.T) {
+	raw := `<html><head><title>Microcopy note</title><meta property="og:type" content="article"></head><body><article><p>Bad loading copy often says checking your browser when it should explain the wait.</p></article></body></html>`
+	if _, err := pageFromHTML(raw); err != nil {
+		t.Fatalf("pageFromHTML short post quoting browser check error = %v", err)
+	}
+}
+
 func TestBlogPreviewTextMetaPreference(t *testing.T) {
 	tests := []struct {
 		name string

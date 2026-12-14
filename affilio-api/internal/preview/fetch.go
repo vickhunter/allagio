@@ -1431,10 +1431,7 @@ func numericIPv4Part(part string) bool {
 }
 
 func botChallenge(text string) bool {
-	clean := func(value string) string {
-		return strings.Trim(strings.ToLower(strings.Join(strings.Fields(value), " ")), ".… ")
-	}
-	challengeText := clean(text)
+	challengeText := strings.ToLower(strings.Join(strings.Fields(text), " "))
 	if len(strings.Fields(challengeText)) > 30 {
 		return false
 	}
@@ -1443,9 +1440,28 @@ func botChallenge(text string) bool {
 		"verify you are human",
 		"checking your browser",
 	} {
-		if strings.Contains(challengeText, phrase) {
+		if standalonePhrase(challengeText, phrase) {
 			return true
 		}
+	}
+	return false
+}
+
+func standalonePhrase(text, phrase string) bool {
+	for start := 0; start < len(text); {
+		offset := strings.Index(text[start:], phrase)
+		if offset < 0 {
+			return false
+		}
+		index := start + offset
+		before := strings.TrimSpace(text[:index])
+		after := strings.TrimSpace(text[index+len(phrase):])
+		beforeBoundary := before == "" || strings.HasSuffix(before, ".") || strings.HasSuffix(before, "!") || strings.HasSuffix(before, "?") || strings.HasSuffix(before, "…")
+		afterBoundary := after == "" || strings.HasPrefix(after, ".") || strings.HasPrefix(after, "!") || strings.HasPrefix(after, "?") || strings.HasPrefix(after, "…")
+		if beforeBoundary && afterBoundary {
+			return true
+		}
+		start = index + len(phrase)
 	}
 	return false
 }
