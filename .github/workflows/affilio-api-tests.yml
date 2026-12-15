@@ -1,4 +1,4 @@
-name: Affilio API Tests
+name: Allagio API Tests
 
 on:
   workflow_dispatch:

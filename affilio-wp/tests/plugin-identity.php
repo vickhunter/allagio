@@ -2,7 +2,8 @@
 
 $root = dirname(__DIR__);
 $main = file_get_contents($root . '/affilio.php');
-check_identity(strpos($main, 'Plugin Name: Offer Rails') !== false, 'plugin header name is not Offer Rails');
+check_identity(strpos($main, 'Plugin Name: Allagio') !== false, 'plugin header name is not Allagio');
+check_identity(strpos($main, 'Author: Allagio') !== false, 'plugin header author is not Allagio');
 check_identity(strpos($main, 'Text Domain: affilio-wp') !== false, 'text domain is not the plugin slug affilio-wp');
 check_identity(strpos($main, "load_plugin_textdomain('affilio-wp'") !== false, 'textdomain loader is not affilio-wp');
 check_identity(strpos($main, 'License: GPLv2 or later') !== false, 'plugin header is missing License: GPLv2 or later');

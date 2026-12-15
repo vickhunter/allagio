@@ -1,7 +1,7 @@
-# Agent Instructions (Affilio)
+# Agent Instructions (Allagio)
 
 ## Project Goal
-Build Affilio: a WordPress plugin + Go backend that scans posts, detects affiliate links, recommends curated + user‑specific programs, and enables one‑click insertion with a Yoast‑style score.
+Build Allagio: a WordPress plugin + Go backend that scans posts, detects affiliate links, recommends curated + user‑specific programs, and enables one‑click insertion with a Yoast‑style score.
 
 ## Core Rules
 - Keep the MVP tight: scan → detect → recommend → insert → track.

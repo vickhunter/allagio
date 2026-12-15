@@ -1,15 +1,15 @@
-# CLAUDE.md — Affilio
+# CLAUDE.md — Allagio
 
 ## Project Overview
 
-Allagio is an AI-powered affiliate monetization tool for WordPress. The repository and Go module stay `affilio`. It consists of a **Go backend API** (`affilio-api/`) and a **WordPress plugin** (`affilio-wp/`). The system scans blog posts, detects existing affiliate links, recommends relevant affiliate programs, and enables one-click link insertion with FTC disclosure.
+Allagio is an AI-powered affiliate monetization tool for WordPress. The Go module and the `affilio-*` folders keep the former name for now. It consists of a **Go backend API** (`affilio-api/`) and a **WordPress plugin** (`affilio-wp/`). The system scans blog posts, detects existing affiliate links, recommends relevant affiliate programs, and enables one-click link insertion with FTC disclosure.
 
 **Core flow:** Scan → Detect → Recommend → Insert → Track
 
 ## Repository Layout
 
 ```
-affilio/
+allagio/
 ├── affilio-api/                    # Go backend (Gin + PostgreSQL)
 │   ├── cmd/server/main.go          # Entry point
 │   ├── internal/
@@ -88,7 +88,7 @@ go run ./cmd/server                 # Starts API on :8080
 
 1. Place `affilio-wp/` in WordPress plugins directory
 2. Activate the plugin
-3. Go to Affilio Settings → set API key
+3. Open the plugin's Settings page → set API key
 4. Dashboard → "Scan All Posts" to begin
 
 ## Testing

@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: Offer Rails
+ * Plugin Name: Allagio
  * Description: AI Affiliate Copilot for WordPress.
  * Version: 0.1.33
- * Author: Offer Rails
+ * Author: Allagio
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: affilio-wp
