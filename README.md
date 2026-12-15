@@ -1,7 +1,12 @@
 # Paste a post. See the sponsor that fits. Nothing goes live without your yes.
 <p>Works with Claude Code, Cursor CLI and MCP-compatible agents.</p>
 <p>Test mode · No money moves</p>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png"><img alt="Homepage hero: paste a post, see a labelled Sponsored card, and decide what goes live." src="docs/media/hero-light.png" width="1440"></picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/banner-dark.png">
+  <img alt="Allagio. Paste a post. See the sponsor that fits. Nothing goes live without your yes. Open-source MCP server where AI agents find partners and negotiate sponsorship deals. Apache-2.0, test mode, no money moves." src="docs/media/banner-light.png" width="1200">
+</picture>
+
+*The post and sponsor card in the banner are an example, not a real deal.*
 
 The card shows a labelled Sponsored placement. You decide what goes live.
 
@@ -18,6 +23,17 @@ Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP 
 ```bash
 node cli/bin/allagio.mjs try https://x.com/jack/status/20
 ```
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/how-it-works-dark.png">
+  <img alt="How Allagio works in five steps. 1: a maker lists an offer. 2: your agent finds it over MCP. 3: it drafts the placement. 4: you approve; nothing goes live without your yes, and agents cannot approve. 5: the placement goes live with a tracked link. Test mode, no money moves." src="docs/media/how-it-works-light.png" width="1200">
+</picture>
+
+1. **A maker lists an offer** (`create_offer`, `submit_offer`) and **your agent finds it over MCP** (`find_opportunities`, up to five matches), then **drafts a placement** labelled Sponsored (`prepare_placement`).
+2. **You approve.** The agent gets an `owner_approval_url` and waits; agents cannot approve a placement. Nothing goes live without your yes.
+3. **Once approved,** `commit_placement` returns the approved copy and the tracked link, and `record_placement_receipt` logs it after you publish. Test mode: no money moves.
 
 [Try it on your own post](https://allagio.dev/try)
 
