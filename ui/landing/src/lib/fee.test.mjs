@@ -7,16 +7,16 @@ import { euro, notebookSplit, splitSale } from './fee.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
-test('the notebook split is 24, publisher 2.40, fee 0.24, maker keeps 21.36', () => {
-  assert.deepEqual(notebookSplit, splitSale(2400, 1000, 1000))
+test('the notebook split is 24, publisher 2.40, no Allagio fee, maker keeps 21.60', () => {
+  assert.deepEqual(notebookSplit, splitSale(2400, 1000, 0))
   assert.equal(notebookSplit.publisherCents, 240)
-  assert.equal(notebookSplit.feeCents, 24)
-  assert.equal(notebookSplit.makerCents, 2136)
+  assert.equal(notebookSplit.feeCents, 0)
+  assert.equal(notebookSplit.makerCents, 2160)
   assert.equal(notebookSplit.saleCents - notebookSplit.publisherCents - notebookSplit.feeCents, notebookSplit.makerCents)
   assert.equal(euro(notebookSplit.saleCents), '€24.00')
   assert.equal(euro(notebookSplit.publisherCents), '€2.40')
-  assert.equal(euro(notebookSplit.feeCents), '€0.24')
-  assert.equal(euro(notebookSplit.makerCents), '€21.36')
+  assert.equal(euro(notebookSplit.feeCents), '€0.00')
+  assert.equal(euro(notebookSplit.makerCents), '€21.60')
 })
 
 test('home, makers, and the how-it-works figure do not type the maker figure', () => {
@@ -27,7 +27,7 @@ test('home, makers, and the how-it-works figure do not type the maker figure', (
     'src/makers/App.tsx',
     'public/how-it-works/index.html',
   ]
-  const banned = ['21.60', '21.36', '€2.40', '€0.24', '€24.00']
+  const banned = ['21.60', '21.36', '€2.40', '€0.24', '€0.00', '€24.00']
   for (const file of files) {
     const text = readFileSync(resolve(root, file), 'utf8')
     for (const needle of banned) {

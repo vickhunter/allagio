@@ -9,7 +9,7 @@ import AxeBuilder from '@axe-core/playwright'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repo = resolve(root, '../..')
-const build = resolve(repo, 'allagio-wp/admin/build')
+const build = resolve(repo, 'affilio-wp/admin/build')
 const shots = '/opt/cursor/artifacts/screenshots'
 
 function typeFor(file) {
@@ -195,7 +195,7 @@ try {
 }
 
 const go = spawn('go', ['test', './internal/handlers', '-count=1', '-run', 'TestDemoProductSitePassesReadiness|TestLandingUnknownPathIs404'], {
-  cwd: resolve(repo, 'allagio-api'),
+  cwd: resolve(repo, 'affilio-api'),
   env: { ...process.env, GOTOOLCHAIN: 'auto', GOCACHE: '/tmp/go-cache', GOMODCACHE: '/tmp/go-mod-cache' },
   stdio: 'inherit',
 })

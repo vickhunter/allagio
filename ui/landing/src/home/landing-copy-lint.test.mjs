@@ -7,7 +7,7 @@ import * as ts from 'typescript'
 
 const landing = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = join(landing, '../..')
-const build = join(repo, 'allagio-wp/admin/build')
+const build = join(repo, 'affilio-wp/admin/build')
 
 const placeholderPhrases = [
   [/illustrative/i, 'Illustrative'],

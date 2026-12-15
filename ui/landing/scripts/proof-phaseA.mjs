@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-const build = resolve(scriptDir, '../../../allagio-wp/admin/build')
+const build = resolve(scriptDir, '../../../affilio-wp/admin/build')
 const outDir = process.argv[2]
 if (!outDir) {
   console.error('usage: node scripts/proof-phaseA.mjs <out-dir>')

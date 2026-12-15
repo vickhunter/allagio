@@ -15,8 +15,8 @@ function withoutOfferJoin(text) {
 test('llms.txt matches the agent facts', () => {
   const here = dirname(fileURLToPath(import.meta.url))
   const file = readFileSync(resolve(here, '../../public/llms.txt'), 'utf8')
-  const twin = readFileSync(resolve(here, '../../../../allagio-wp/admin/build/landing-v9/llms.txt'), 'utf8')
-  const text = readFileSync(resolve(here, '../../../../allagio-wp/admin/build/landing-v9/llms-full.txt'), 'utf8')
+  const twin = readFileSync(resolve(here, '../../../../affilio-wp/admin/build/landing-v9/llms.txt'), 'utf8')
+  const text = readFileSync(resolve(here, '../../../../affilio-wp/admin/build/landing-v9/llms-full.txt'), 'utf8')
   assert.equal(file, twin)
   assert.match(file, /Next: \[\/skill\.md\]\(\{\{PUBLIC_BASE_URL\}\}\/skill\.md\)/)
   assert.equal(file.includes('](https://offer-rails.onrender.com/llms.txt)'), false)
@@ -169,7 +169,7 @@ test('sign-in return paths include the public pages', () => {
 
 test('built facts chunk pins the sign-in return paths', () => {
   const here = dirname(fileURLToPath(import.meta.url))
-  const assets = resolve(here, '../../../../allagio-wp/admin/build/landing-v9/assets')
+  const assets = resolve(here, '../../../../affilio-wp/admin/build/landing-v9/assets')
   const chunks = readdirSync(assets).filter((name) => name.endsWith('.js'))
   const built = chunks.map((name) => readFileSync(resolve(assets, name), 'utf8')).join('')
   assert.match(built, /\/you, \/you\/, \/publishers\/setup, or \/publishers\/setup\//)

@@ -180,6 +180,7 @@ export interface Messages {
   showcase: {
     tabsLabel: string
     slotNote: string
+    feedLabel: string
     emptyPrompt: string
     unsupported: string
     unsupportedNext: string
