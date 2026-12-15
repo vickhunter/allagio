@@ -270,7 +270,7 @@ func main() {
 	redirects := &handlers.RedirectsHandler{
 		DB:           db,
 		RateLimiter:  handlers.NewIPRateLimiter(120, time.Minute),
-		HomeURL:      handlers.OfferRailsHome,
+		HomeURL:      handlers.PublicHome,
 		IPSaltSecret: cfg.APIKeySecret,
 	}
 	var connectionCipher *services.ConnectionCipher

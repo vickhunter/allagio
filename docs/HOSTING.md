@@ -49,7 +49,7 @@ Set these in Render. Values stay in the dashboard.
 | `OIDC_ISSUER` | `https://accounts.google.com` |
 | `OIDC_CLIENT_ID` | Google web client id |
 | `OIDC_CLIENT_SECRET` | Google web client secret |
-| `PUBLIC_BASE_URL` | Public origin with no path or trailing slash. When unset, the server uses the single Go default `config.DefaultPublicBaseURL`, which is the Render host until a domain is bought. Document links, `/sitemap.xml`, and the CLI default all read this one value. Readiness refuses private and loopback hosts. This origin is the only exception, so the server can assess its own demo product. |
+| `PUBLIC_BASE_URL` | Public origin with no path or trailing slash. When unset, the server uses the single Go default `config.DefaultPublicBaseURL`, `https://allagio.dev`. Document links, `/sitemap.xml`, and the CLI default all read this one value. Readiness refuses private and loopback hosts. This origin is the only exception, so the server can assess its own demo product. |
 | `ALLOWED_ORIGINS` | The same origin, and nothing else |
 | `HOST` | `0.0.0.0` |
 | `PORT` | Render's `PORT` (default `10000`) |

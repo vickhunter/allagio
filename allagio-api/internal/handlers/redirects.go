@@ -26,9 +26,9 @@ type RedirectsHandler struct {
 }
 
 const (
-	// OfferRailsHome is the public host. An unknown /v1/go code lands here
+	// PublicHome is the public host. An unknown /v1/go code lands here
 	// when HomeURL is empty. PUBLIC_BASE_URL, stored in HomeURL, wins when set.
-	OfferRailsHome             = config.DefaultPublicBaseURL + "/"
+	PublicHome                 = config.DefaultPublicBaseURL + "/"
 	placementClickDedupSeconds = 45
 )
 
@@ -388,7 +388,7 @@ func (h *RedirectsHandler) offerRailsHome() string {
 	if home := strings.TrimSpace(h.HomeURL); home != "" {
 		return home
 	}
-	return OfferRailsHome
+	return PublicHome
 }
 
 func siteHome(domain string) string {

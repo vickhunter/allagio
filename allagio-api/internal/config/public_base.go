@@ -6,9 +6,9 @@ import (
 )
 
 // DefaultPublicBaseURL is the only hosted origin stored in Go.
-// PUBLIC_BASE_URL overrides it. Buying a domain changes this one string.
-// ORP 0.3 schema $id values keep today's host as frozen data. They are not a second setting.
-const DefaultPublicBaseURL = "https://offer-rails.onrender.com"
+// PUBLIC_BASE_URL overrides it.
+// ORP 0.3 schema $id values (orp.SchemaIDHost) are frozen data, not a second setting.
+const DefaultPublicBaseURL = "https://allagio.dev"
 
 // PublicBasePlaceholder is the token in static copy. Serve time replaces it
 // with the document origin so the host is not copied into each document.

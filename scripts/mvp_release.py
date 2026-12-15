@@ -51,7 +51,7 @@ WP_FILES = {
     "affilio-wp/admin/build/marketplace.js",
     "affilio-wp/admin/build/earnings.js",
     "affilio-wp/admin/css/affilio-admin.css",
-    "affilio-wp/languages/affilio-wp-it_IT.mo",
+    "affilio-wp/languages/allagio-it_IT.mo",
     "affilio-wp/readme.txt",
 }
 PLUGIN_ROOT = "affilio-wp/"

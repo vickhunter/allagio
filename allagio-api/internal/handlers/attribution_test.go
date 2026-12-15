@@ -309,7 +309,7 @@ func TestRedirectStopsAttributingWhenPaused(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/v1/go/doesnotexist", nil)
 	rrec := httptest.NewRecorder()
 	r.ServeHTTP(rrec, req)
-	requirePlainRedirect(t, rrec, OfferRailsHome)
+	requirePlainRedirect(t, rrec, PublicHome)
 }
 
 func TestRedirectRefusesPausedUnlistedAndDeleted(t *testing.T) {
@@ -353,7 +353,7 @@ func TestRedirectRefusesPausedUnlistedAndDeleted(t *testing.T) {
 	t.Run("deleted", func(t *testing.T) {
 		deleted := httptest.NewRecorder()
 		r.ServeHTTP(deleted, httptest.NewRequest(http.MethodGet, "/v1/go/"+code, nil))
-		requirePlainRedirect(t, deleted, OfferRailsHome)
+		requirePlainRedirect(t, deleted, PublicHome)
 		if n := clickCount(t, db); n != 0 {
 			t.Fatalf("deleted code recorded %d clicks", n)
 		}

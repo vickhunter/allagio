@@ -20,6 +20,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+
+	"allagio-api/internal/config"
 )
 
 // OpenSignupPerMinute is the shared per-address cap for POST /v1/agent-tokens
@@ -30,7 +32,7 @@ const OpenSignupPerMinute = 8
 // AgentJoinCommand is the one line a stranger's agent runs from a clean folder.
 // It works unchanged against the hosted service; self-hosted callers may set
 // ALLAGIO_URL (or the older OFFER_RAILS_URL) to another API origin.
-const AgentJoinCommand = `curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-https://allagio.dev}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'`
+const AgentJoinCommand = `curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-` + config.DefaultPublicBaseURL + `}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'`
 
 // CreateAgentToken mints a role-less agent account and a bearer token.
 // The body is {} or empty. A role field is refused. The plaintext token is

@@ -85,7 +85,7 @@ func TestColdAgentEntrance(t *testing.T) {
 
 	llms := httptest.NewRecorder()
 	r.ServeHTTP(llms, httptest.NewRequest(http.MethodGet, "/llms.txt", nil))
-	if llms.Code != http.StatusOK || !strings.Contains(llms.Header().Get("Content-Type"), "text/plain") || !strings.Contains(llms.Body.String(), "](https://offer-rails.onrender.com/skill.md)") {
+	if llms.Code != http.StatusOK || !strings.Contains(llms.Header().Get("Content-Type"), "text/plain") || !strings.Contains(llms.Body.String(), "](https://allagio.dev/skill.md)") {
 		t.Fatalf("llms %d %q %s", llms.Code, llms.Header().Get("Content-Type"), llms.Body.String()[:80])
 	}
 
@@ -96,10 +96,10 @@ func TestColdAgentEntrance(t *testing.T) {
 	if skill.Code != http.StatusOK || !strings.Contains(skill.Header().Get("Content-Type"), "text/markdown") || len(lines) > 25 || skillBody != config.ExpandPublicBase(skillMD, "") {
 		t.Fatalf("skill %d %q lines %d", skill.Code, skill.Header().Get("Content-Type"), len(lines))
 	}
-	if strings.Contains(skillBody, "](https://offer-rails.onrender.com/llms.txt)") || !strings.Contains(skillBody, "](https://offer-rails.onrender.com/llms-full.txt)") || !strings.Contains(skillBody, "## Connect a hosted assistant") {
+	if strings.Contains(skillBody, "](https://allagio.dev/llms.txt)") || !strings.Contains(skillBody, "](https://allagio.dev/llms-full.txt)") || !strings.Contains(skillBody, "## Connect a hosted assistant") {
 		t.Fatalf("skill pointer %s", skillBody)
 	}
-	if strings.Contains(llms.Body.String(), "](https://offer-rails.onrender.com/llms.txt)") {
+	if strings.Contains(llms.Body.String(), "](https://allagio.dev/llms.txt)") {
 		t.Fatal("llms.txt points at itself")
 	}
 	assertPublicDocHeaders(t, skill)
@@ -107,7 +107,7 @@ func TestColdAgentEntrance(t *testing.T) {
 	full := httptest.NewRecorder()
 	r.ServeHTTP(full, httptest.NewRequest(http.MethodGet, "/llms-full.txt", nil))
 	fullBody := full.Body.String()
-	if full.Code != http.StatusOK || !strings.Contains(full.Header().Get("Content-Type"), "text/plain") || strings.HasPrefix(fullBody, llms.Body.String()) || strings.Contains(fullBody, "](https://offer-rails.onrender.com/skill.md)") || strings.Contains(fullBody, "](https://offer-rails.onrender.com/llms-full.txt)") || !strings.Contains(fullBody, "In testing. Start here for a test deal") {
+	if full.Code != http.StatusOK || !strings.Contains(full.Header().Get("Content-Type"), "text/plain") || strings.HasPrefix(fullBody, llms.Body.String()) || strings.Contains(fullBody, "](https://allagio.dev/skill.md)") || strings.Contains(fullBody, "](https://allagio.dev/llms-full.txt)") || !strings.Contains(fullBody, "In testing. Start here for a test deal") {
 		t.Fatalf("llms-full %d %q", full.Code, full.Header().Get("Content-Type"))
 	}
 	for _, phrase := range []string{

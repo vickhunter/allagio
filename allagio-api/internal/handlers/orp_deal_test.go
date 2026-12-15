@@ -433,9 +433,9 @@ func TestORPLLMsWalkthrough(t *testing.T) {
 		"This host speaks 0.3.",
 		"Optional hello body keys are capabilities, party, and limits",
 		`The host reply versions is exactly ["0.3"]`,
-		"https://offer-rails.onrender.com/orp/schemas/envelope.schema.json",
-		"https://offer-rails.onrender.com/orp/schemas/messages/hello.schema.json",
-		"https://offer-rails.onrender.com/orp/spec",
+		"https://allagio.dev/orp/schemas/envelope.schema.json",
+		"https://allagio.dev/orp/schemas/messages/hello.schema.json",
+		"https://allagio.dev/orp/spec",
 		"POST /orp/deals/<deal>/activate",
 		"hello then discover then a directed offer (to) then accept by the second party then activate then execute then proof",
 		"body.terms_hash is optional",
@@ -507,7 +507,7 @@ func TestORPLLMsWalkthrough(t *testing.T) {
 	}
 	discDocRec, discDoc := postJSON(t, r, http.MethodGet, "/.well-known/orp.json", nil, nil)
 	desc, _ := discDoc["description"].(string)
-	if discDocRec.Code != http.StatusOK || discDoc["docs"] != origin+orp.DocsPath || !strings.Contains(desc, orp.ProofPageTemplate) || !strings.Contains(desc, "https://offer-rails.onrender.com/orp/schemas/envelope.schema.json") || !strings.Contains(desc, "https://offer-rails.onrender.com/orp/spec") || len(desc) > 500 {
+	if discDocRec.Code != http.StatusOK || discDoc["docs"] != origin+orp.DocsPath || !strings.Contains(desc, orp.ProofPageTemplate) || !strings.Contains(desc, "https://allagio.dev/orp/schemas/envelope.schema.json") || !strings.Contains(desc, "https://allagio.dev/orp/spec") || len(desc) > 500 {
 		t.Fatalf("discovery %d %s", discDocRec.Code, discDocRec.Body.String())
 	}
 

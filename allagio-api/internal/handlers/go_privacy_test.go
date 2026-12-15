@@ -215,7 +215,7 @@ WHERE id=$1`, id, now, campaignID, now.Add(48*time.Hour)); err != nil {
 	missing.Header.Set("X-Forwarded-For", forwarded)
 	missed := httptest.NewRecorder()
 	r.ServeHTTP(missed, missing)
-	requirePlainRedirect(t, missed, OfferRailsHome)
+	requirePlainRedirect(t, missed, PublicHome)
 	if strings.Contains(logs.String(), rawIP) || strings.Contains(logs.String(), forwarded) {
 		t.Fatalf("unknown code logged an address: %s", logs.String())
 	}
@@ -272,7 +272,7 @@ func TestGoLinkRateLimitKeepsHeaders(t *testing.T) {
 		t.Fatalf("rate limit recorded %d clicks", n)
 	}
 	missing := hit("/v1/go/not-a-placement")
-	requirePlainRedirect(t, missing, OfferRailsHome)
+	requirePlainRedirect(t, missing, PublicHome)
 }
 
 func TestUnknownGoCodeUsesPublicHost(t *testing.T) {
@@ -291,8 +291,8 @@ func TestUnknownGoCodeUsesPublicHost(t *testing.T) {
 		return rec
 	}
 	unknown := hit()
-	requirePlainRedirect(t, unknown, OfferRailsHome)
-	if strings.Contains(unknown.Body.String(), "offerrails.com") || !strings.Contains(unknown.Body.String(), OfferRailsHome) {
+	requirePlainRedirect(t, unknown, PublicHome)
+	if strings.Contains(unknown.Body.String(), "offerrails.com") || !strings.Contains(unknown.Body.String(), PublicHome) {
 		t.Fatalf("unknown code body %s", unknown.Body.String())
 	}
 	redirects.HomeURL = "https://public.example/"

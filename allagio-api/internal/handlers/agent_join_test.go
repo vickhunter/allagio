@@ -829,8 +829,8 @@ func TestLLMsNamesORPTestDeal(t *testing.T) {
 		"The deal stays active",
 		"id is 8 to 128 characters of letters, digits, underscore, dot, colon, or hyphen",
 		"A hello body requires versions",
-		"https://offer-rails.onrender.com/orp/schemas/envelope.schema.json",
-		"https://offer-rails.onrender.com/orp/spec",
+		"https://allagio.dev/orp/schemas/envelope.schema.json",
+		"https://allagio.dev/orp/spec",
 		"body.terms_hash is optional",
 		"A missing or empty terms_hash is HTTP 400 invalid_message",
 		"Only a well-formed hash that does not match the terms is HTTP 409 terms_mismatch",
@@ -844,7 +844,7 @@ func TestLLMsNamesORPTestDeal(t *testing.T) {
 		{"built", string(built)},
 	} {
 		body := config.ExpandPublicBase(item.body, "")
-		if !strings.Contains(body, "## ORP 0-3 test deal") || !strings.Contains(body, "Cold path:") || !strings.Contains(body, "](https://offer-rails.onrender.com/skill.md)") || strings.Contains(body, "](https://offer-rails.onrender.com/llms.txt)") {
+		if !strings.Contains(body, "## ORP 0-3 test deal") || !strings.Contains(body, "Cold path:") || !strings.Contains(body, "](https://allagio.dev/skill.md)") || strings.Contains(body, "](https://allagio.dev/llms.txt)") {
 			t.Errorf("%s is not the cold path", item.name)
 		}
 	}

@@ -2,7 +2,7 @@
 
 Local CLI and stdio MCP server for Allagio. The package name and the command are `allagio`. The `offer-rails` command is a legacy alias of the same program.
 
-`ALLAGIO_URL` is the API origin. `OFFER_RAILS_URL` and `OFFER_RAILS_API_URL` are still read when `ALLAGIO_URL` is unset. When those are unset, the CLI uses the same default as `config.DefaultPublicBaseURL` in the Go API (`cli/lib/public-base.mjs`). Use https. http is accepted only for `localhost`, `127.0.0.1`, and `::1`.
+`ALLAGIO_URL` is the API origin. `OFFER_RAILS_URL` and `OFFER_RAILS_API_URL` are still read when `ALLAGIO_URL` is unset. When those are unset, the CLI uses `https://allagio.dev`, the same default as `config.DefaultPublicBaseURL` in the Go API (`cli/lib/public-base.mjs`). Use https. http is accepted only for `localhost`, `127.0.0.1`, and `::1`.
 
 The npm package is not published. Nothing is registered. Run from the repo.
 

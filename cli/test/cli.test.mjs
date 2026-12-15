@@ -502,3 +502,12 @@ test('config path prefers ALLAGIO_CONFIG, then OFFER_RAILS_CONFIG, then an exist
     fs.rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+test('default API origin is allagio.dev and every env override still wins', () => {
+  assert.equal(defaultPublicBaseURL, 'https://allagio.dev');
+  assert.equal(apiBase({}), 'https://allagio.dev');
+  assert.equal(apiBase({ OFFER_RAILS_API_URL: 'https://c.example' }), 'https://c.example');
+  assert.equal(apiBase({ OFFER_RAILS_URL: 'https://b.example', OFFER_RAILS_API_URL: 'https://c.example' }), 'https://b.example');
+  assert.equal(apiBase({ ALLAGIO_URL: 'https://a.example', OFFER_RAILS_URL: 'https://b.example' }), 'https://a.example');
+  assert.equal(apiBase({ OFFER_RAILS_URL: 'https://offer-rails.onrender.com' }), 'https://offer-rails.onrender.com');
+});

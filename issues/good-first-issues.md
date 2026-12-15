@@ -18,14 +18,6 @@ Drafts only. These are not open on GitHub. Each one is a small change in this tr
 
 **Acceptance.** `node --test src/agents/facts.test.mjs` passes, and the cold-agent doc twin tests still pass.
 
-## 3. Point the default public origin at allagio.dev
-
-**Context.** The README names `https://allagio.dev` as the live host. `config.DefaultPublicBaseURL` is still `https://offer-rails.onrender.com`, and empty `PUBLIC_BASE_URL` expands document links to that host.
-
-**Files.** `allagio-api/internal/config/public_base.go`, and the handler tests that expect the Render host when the base URL is empty.
-
-**Acceptance.** An empty base expands to `https://allagio.dev`. Schema `$id` values stay on `orp.SchemaIDHost`. The handler tests that expand `{{PUBLIC_BASE_URL}}` expect the new origin.
-
 ## 4. Set Content-Length on preview images
 
 **Context.** `GET /api/preview/img` writes the body without a length. Go then chunk-encodes a body larger than its 2048-byte buffer. Jack’s avatar is under that size. The Fable avatar and the video poster are not.

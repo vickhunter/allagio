@@ -11,7 +11,7 @@ AI affiliate copilot for WordPress. Connect from Settings, then review recommend
 = 0.1.33 =
 * The plugin name, admin menu, admin screens and notices say Allagio in English and Italian. The plugin folder and main file, text domain, PHP class prefix, option names, hooks and the affilio/v1 REST namespace keep the old name so installed sites update in place.
 * The plugin header and this readme name the license: GPLv2 or later, with the GNU license page.
-* Translations use the text domain affilio-wp, the same as the plugin folder. The Italian catalog file is affilio-wp-it_IT. The REST address affilio/v1 and saved option names stay affilio.
+* Translations use the text domain allagio. The Italian catalog file is allagio-it_IT. The plugin folder stays affilio-wp. The REST address affilio/v1 and saved option names stay affilio.
 
 = 0.1.32 =
 * The plugin name in WordPress is Offer Rails. The folder, text domain, and update slug stay affilio.
