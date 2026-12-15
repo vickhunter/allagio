@@ -219,6 +219,16 @@ test('a fully CRLF skill file, including marker and context, is still the instal
   assert.equal((await readFile(paths[0], 'utf8')).includes('\r'), false);
 });
 
+test('setup upgrades old skills with lone CR line endings', async t => {
+  const root = await fixture(t);
+  const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
+  const cr = Object.fromEntries(Object.entries(preRenameSkillBodies).map(([name, body]) => [name, body.replace(/\n/g, '\r')]));
+  const legacy = await seedLegacySkills(root, '.agents/skills', cr);
+  await installSkills(root, 'skill', context);
+  assert.deepEqual((await readdir(resolve(root, '.agents/skills'))).sort(), [...skillNames].sort());
+  for (const path of legacy) await assert.rejects(readFile(path), { code: 'ENOENT' });
+});
+
 test('a CRLF skill with a real edit is still custom and is preserved', async t => {
   const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
   const edits = {
