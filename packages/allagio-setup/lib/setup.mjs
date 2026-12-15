@@ -100,12 +100,18 @@ const SKILL_CONTEXT_MARKER = '\n\n<!-- allagio-setup-context -->\n';
 const LEGACY_SKILL_CONTEXT_MARKER = '\n\n<!-- distributoor-setup-context -->\n';
 const INSTALLER_CONTEXT = /^## This installation\n\nHosted API: .+\n\nDetected dependencies \(hints to verify\): .+\n\nRequested product URL: .+\n$/;
 
+// A Windows checkout can give the skill body CRLF (or a lone CR) line endings
+// while the installer appended its marker and context with LF. Line endings
+// alone are not an edit, so both sides are compared with LF only.
+const lf = text => text.replace(/\r\n?/g, '\n');
+
 function acceptsInstalledSkill(existing, marker, bodies) {
-  const index = existing.indexOf(marker);
+  const text = lf(existing);
+  const index = text.indexOf(marker);
   if (index === -1) return false;
-  const body = existing.slice(0, index);
-  const context = existing.slice(index + marker.length);
-  return bodies.includes(body) && INSTALLER_CONTEXT.test(context);
+  const body = text.slice(0, index);
+  const context = text.slice(index + marker.length);
+  return bodies.some(known => typeof known === 'string' && lf(known) === body) && INSTALLER_CONTEXT.test(context);
 }
 
 export const skillNames = [
