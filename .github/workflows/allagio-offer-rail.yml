@@ -43,7 +43,7 @@ on:
 
 jobs:
   offer-rail:
-    name: offer-rail
+    name: allagio-offer-rail
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

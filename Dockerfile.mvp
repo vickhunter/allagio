@@ -31,6 +31,8 @@ RUN go build -ldflags "-X allagio-api/internal/version.commit=${GIT_COMMIT}" -o 
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /bin/allagio /bin/allagio
+# Railway services started with the old /bin/affilio command keep working.
+RUN ln -s /bin/allagio /bin/affilio
 COPY --from=releases /release /app/downloads
 COPY allagio-wp/admin/build/workspace.html allagio-wp/admin/build/home.html allagio-wp/admin/build/makers.html allagio-wp/admin/build/publishers.html allagio-wp/admin/build/publishers-setup.html allagio-wp/admin/build/protocol.html allagio-wp/admin/build/you.html allagio-wp/admin/build/use-cases.html allagio-wp/admin/build/marketplace.html allagio-wp/admin/build/workspace.css allagio-wp/admin/build/workspace.js allagio-wp/admin/build/setup-controls.js allagio-wp/admin/build/landing.css allagio-wp/admin/build/landing.js allagio-wp/admin/build/landing-scene.bundle.js allagio-wp/admin/build/landing-scene.bundle.js.LEGAL.txt allagio-wp/admin/build/THIRD_PARTY_NOTICES.md /app/assets/
 COPY allagio-wp/admin/build/landing-v9 /app/assets/landing-v9
