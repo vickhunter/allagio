@@ -485,3 +485,20 @@ test('the readme paste block is the six CLI lines', () => {
   assert.match(readme, /mode_preselected` is yolo/);
   assert.equal(readme.toLowerCase().includes('fully automatic'), false);
 });
+
+test('config path prefers ALLAGIO_CONFIG, then OFFER_RAILS_CONFIG, then an existing .offer-rails/config.json', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-config-'));
+  try {
+    assert.equal(configPath({ cwd, env: {} }), path.join(cwd, '.allagio', 'config.json'));
+    fs.mkdirSync(path.join(cwd, '.offer-rails'));
+    fs.writeFileSync(path.join(cwd, '.offer-rails', 'config.json'), '{}\n');
+    assert.equal(configPath({ cwd, env: {} }), path.join(cwd, '.offer-rails', 'config.json'));
+    assert.equal(configPath({ cwd, env: { OFFER_RAILS_CONFIG: '/legacy.json' } }), '/legacy.json');
+    assert.equal(configPath({ cwd, env: { ALLAGIO_CONFIG: '/new.json', OFFER_RAILS_CONFIG: '/legacy.json' } }), '/new.json');
+    fs.mkdirSync(path.join(cwd, '.allagio'));
+    fs.writeFileSync(path.join(cwd, '.allagio', 'config.json'), '{}\n');
+    assert.equal(configPath({ cwd, env: {} }), path.join(cwd, '.allagio', 'config.json'));
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
