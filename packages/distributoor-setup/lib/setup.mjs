@@ -1,8 +1,9 @@
-import { readFile, writeFile, mkdir, lstat, realpath } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, lstat, realpath, unlink, rmdir } from 'node:fs/promises';
 import { resolve, dirname, relative, delimiter } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { offerRailsSkillBodies } from './offer-rails-skills.mjs';
+import { preRenameSkillBodies } from './pre-rename-skills.mjs';
 import { previousSkillBodies } from './previous-skills.mjs';
 
 export function validateAPI(value) {
@@ -95,43 +96,64 @@ export async function mergeMCP(root, client, resource) {
   return path;
 }
 
-const SKILL_CONTEXT_MARKER = '\n\n<!-- distributoor-setup-context -->\n';
+const SKILL_CONTEXT_MARKER = '\n\n<!-- allagio-setup-context -->\n';
+const LEGACY_SKILL_CONTEXT_MARKER = '\n\n<!-- distributoor-setup-context -->\n';
 const INSTALLER_CONTEXT = /^## This installation\n\nHosted API: .+\n\nDetected dependencies \(hints to verify\): .+\n\nRequested product URL: .+\n$/;
 
-function acceptsInstalledSkill(existing, source, name) {
-  const index = existing.indexOf(SKILL_CONTEXT_MARKER);
+function acceptsInstalledSkill(existing, marker, bodies) {
+  const index = existing.indexOf(marker);
   if (index === -1) return false;
   const body = existing.slice(0, index);
-  const context = existing.slice(index + SKILL_CONTEXT_MARKER.length);
-  const canonical = body === source.trim() || body === previousSkillBodies[name] || body === offerRailsSkillBodies[name];
-  return canonical && INSTALLER_CONTEXT.test(context);
+  const context = existing.slice(index + marker.length);
+  return bodies.includes(body) && INSTALLER_CONTEXT.test(context);
 }
 
 export const skillNames = [
-  'distributoor-onboard',
-  'distributoor-instrument',
-  'distributoor-launch',
-  'distributoor-revenue',
+  'allagio-onboard',
+  'allagio-instrument',
+  'allagio-launch',
+  'allagio-revenue',
 ];
 
 export async function installSkills(root, client, context) {
-  const paths = [];
+  const skillsRoot = resolve(root, client === 'claude' ? '.claude/skills' : '.agents/skills');
+  const installs = [];
+  const migrations = [];
   for (const name of skillNames) {
-    const path = resolve(root, client === 'claude' ? '.claude/skills' : '.agents/skills', name, 'SKILL.md');
+    const path = resolve(skillsRoot, name, 'SKILL.md');
     await writablePath(root, path);
     let source = await readOptional(fileURLToPath(new URL(`../skills/${name}/SKILL.md`, import.meta.url)));
-    source ??= await readOptional(fileURLToPath(new URL(`../../../distributoor-plugin/skills/${name}/SKILL.md`, import.meta.url)));
+    source ??= await readOptional(fileURLToPath(new URL(`../../../allagio-plugin/skills/${name}/SKILL.md`, import.meta.url)));
     if (source === null) throw new Error(`Packaged skill ${name} is missing.`);
     const installed = `${source.trim()}${SKILL_CONTEXT_MARKER}## This installation\n\nHosted API: ${context.api}\n\nDetected dependencies (hints to verify): ${JSON.stringify(context.project)}\n\nRequested product URL: ${JSON.stringify(context.website || 'Infer from project documentation; ask if uncertain.')}\n`;
     const existing = await readOptional(path);
-    if (existing !== null && existing !== installed && !acceptsInstalledSkill(existing, source, name)) {
+    if (existing !== null && existing !== installed && !acceptsInstalledSkill(existing, SKILL_CONTEXT_MARKER, [source.trim()])) {
       throw new Error(`A different skill exists at ${path}; it has been preserved. Review it before updating setup.`);
     }
+    installs.push({ path, installed });
+
+    const legacyName = name.replace(/^allagio-/, 'distributoor-');
+    const legacyPath = resolve(skillsRoot, legacyName, 'SKILL.md');
+    await writablePath(root, legacyPath);
+    const legacy = await readOptional(legacyPath);
+    if (legacy !== null) {
+      const knownBodies = [preRenameSkillBodies[legacyName], previousSkillBodies[legacyName], offerRailsSkillBodies[legacyName]];
+      if (!acceptsInstalledSkill(legacy, LEGACY_SKILL_CONTEXT_MARKER, knownBodies)) {
+        throw new Error(`A different skill exists at ${legacyPath}; it has been preserved. Review it before updating setup.`);
+      }
+      migrations.push(legacyPath);
+    }
+  }
+  for (const { path, installed } of installs) {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, installed, { mode: 0o644 });
-    paths.push(path);
   }
-  return paths;
+  for (const path of migrations) {
+    await unlink(path);
+    try { await rmdir(dirname(path)); }
+    catch (error) { if (!['ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error; }
+  }
+  return installs.map(({ path }) => path);
 }
 
 export async function available(command, env = process.env) {

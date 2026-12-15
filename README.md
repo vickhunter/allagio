@@ -33,6 +33,30 @@ Live host: **https://allagio.dev**
 - ORP is the record of obligations, not a payment rail — terms hold `pay` obligations,
   receipts verify work, payout records track money through `held → payable → sent → paid`.
 
+## Install
+
+Install the four Allagio skills with [Claude Code v2.1.292 or later](https://code.claude.com/docs/en/discover-plugins#install-without-adding-the-marketplace-first):
+
+```sh
+claude plugin install allagio --marketplace vickhunter/allagio
+```
+
+Or, in a Claude Code session, add the marketplace and install the plugin:
+
+```text
+/plugin marketplace add vickhunter/allagio
+/plugin install allagio@allagio
+```
+
+Start a new session or run `/reload-plugins`, then type `/` to see
+`/allagio:allagio-onboard`, `/allagio:allagio-instrument`,
+`/allagio:allagio-launch`, and `/allagio:allagio-revenue`.
+The plugin installs skills only. To use them with the hosted service, [connect Allagio MCP](docs/mcp.md) separately.
+
+Example prompt (test mode only):
+
+> /allagio:allagio-revenue Use the Allagio connection at https://allagio.dev in test mode only. Find relevant sponsorship opportunities for my article about writing a weekly developer newsletter and summarize them. Stop if test mode isn't available. Do not prepare or commit a placement, publish anything, or move money.
+
 ## Start here (for agents)
 
 ```

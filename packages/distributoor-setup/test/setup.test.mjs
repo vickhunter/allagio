@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { validateAPI, detectProject, checkServer, mergeMCP, installSkills, skillNames } from '../lib/setup.mjs';
 import { offerRailsSkillBodies } from '../lib/offer-rails-skills.mjs';
+import { preRenameSkillBodies } from '../lib/pre-rename-skills.mjs';
 import { previousSkillBodies } from '../lib/previous-skills.mjs';
 
 const execute = promisify(execFile);
@@ -55,14 +56,14 @@ test('refuses malformed configs and paths redirected outside the project', async
   await assert.rejects(mergeMCP(root, 'cursor', 'https://pilot.example/mcp'), /symbolic link/);
 });
 
-test('installs all four skills, including distributoor-revenue', async t => {
+test('installs all four skills, including allagio-revenue', async t => {
   const root = await fixture(t);
   const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
   assert.deepEqual([...skillNames], [
-    'distributoor-onboard',
-    'distributoor-instrument',
-    'distributoor-launch',
-    'distributoor-revenue',
+    'allagio-onboard',
+    'allagio-instrument',
+    'allagio-launch',
+    'allagio-revenue',
   ]);
   const paths = await installSkills(root, 'skill', context);
   const names = paths.map(path => path.split('/').at(-2));
@@ -88,20 +89,31 @@ test('skills carry setup context and preserve custom changes', async t => {
   assert.match(await readFile(paths[0], 'utf8'), /User edits/);
 });
 
+async function seedLegacySkills(root, skillsDirectory, bodies) {
+  const marker = '\n\n<!-- distributoor-setup-context -->\n';
+  const oldContext = '## This installation\n\nHosted API: https://old.example\n\nDetected dependencies (hints to verify): {"frameworks":["go"],"providers":[]}\n\nRequested product URL: "https://old.example"\n';
+  const paths = [];
+  for (const [name, body] of Object.entries(bodies)) {
+    const dir = resolve(root, skillsDirectory, name);
+    await mkdir(dir, { recursive: true });
+    const path = resolve(dir, 'SKILL.md');
+    await writeFile(path, `${body}${marker}${oldContext}`);
+    paths.push(path);
+  }
+  return paths;
+}
+
 test('re-running setup upgrades the previous canonical skill text', async t => {
   const root = await fixture(t);
   const context = { api: 'https://pilot.example', project: { frameworks: ['next'], providers: ['stripe'] } };
-  const paths = await installSkills(root, 'skill', context);
-  const marker = '\n\n<!-- distributoor-setup-context -->\n';
   const titles = {
     'distributoor-onboard': ['# Distributoor setup', '# Allagio setup'],
     'distributoor-instrument': ['# Distributoor attribution instrumentation', '# Allagio attribution instrumentation'],
     'distributoor-launch': ['# Distributoor offer launch', '# Allagio offer launch'],
   };
-  const oldContext = '## This installation\n\nHosted API: https://old.example\n\nDetected dependencies (hints to verify): {"frameworks":["go"],"providers":[]}\n\nRequested product URL: "https://old.example"\n';
-  const legacy = paths.filter(path => previousSkillBodies[path.split('/').at(-2)]);
+  const legacy = await seedLegacySkills(root, '.agents/skills', previousSkillBodies);
   assert.equal(legacy.length, 4);
-  assert.ok(paths.some(path => path.endsWith('/distributoor-revenue/SKILL.md')));
+  assert.ok(legacy.some(path => path.endsWith('/distributoor-revenue/SKILL.md')));
   for (const path of legacy) {
     const name = path.split('/').at(-2);
     const previous = previousSkillBodies[name];
@@ -109,61 +121,76 @@ test('re-running setup upgrades the previous canonical skill text', async t => {
     if (titles[name]) {
       assert.ok(previous.includes(titles[name][0]));
     }
-    await writeFile(path, `${previous}${marker}${oldContext}`);
   }
-  await installSkills(root, 'skill', { ...context, website: 'https://product.example' });
+  const paths = await installSkills(root, 'skill', { ...context, website: 'https://product.example' });
+  assert.deepEqual((await readdir(resolve(root, '.agents/skills'))).sort(), [...skillNames].sort());
   for (const path of paths) {
     const name = path.split('/').at(-2);
     const upgraded = await readFile(path, 'utf8');
-    if (titles[name]) {
-      assert.ok(upgraded.includes(titles[name][1]));
-      assert.equal(upgraded.includes(titles[name][0]), false);
+    const legacyTitles = titles[name.replace(/^allagio-/, 'distributoor-')];
+    if (legacyTitles) {
+      assert.ok(upgraded.includes(legacyTitles[1]));
+      assert.equal(upgraded.includes(legacyTitles[0]), false);
     }
     assert.match(upgraded, new RegExp(`name: ${name}`));
     assert.match(upgraded, /Hosted API: https:\/\/pilot\.example/);
     assert.match(upgraded, /https:\/\/product\.example/);
   }
-  const edited = `${previousSkillBodies['distributoor-onboard']}\n\nEdited by the owner.${marker}${oldContext}`;
-  await writeFile(paths[0], edited);
+  const [editedPath] = await seedLegacySkills(root, '.agents/skills', {
+    'distributoor-onboard': `${previousSkillBodies['distributoor-onboard']}\n\nEdited by the owner.`,
+  });
   await assert.rejects(installSkills(root, 'skill', context), /preserved/);
-  assert.match(await readFile(paths[0], 'utf8'), /Edited by the owner/);
+  assert.match(await readFile(editedPath, 'utf8'), /Edited by the owner/);
 });
 
 test('re-running setup upgrades the Offer Rails skill text from main', async t => {
   const root = await fixture(t);
   const context = { api: 'https://pilot.example', project: { frameworks: ['next'], providers: ['stripe'] } };
-  const paths = await installSkills(root, 'skill', context);
-  const marker = '\n\n<!-- distributoor-setup-context -->\n';
   const titles = {
     'distributoor-onboard': ['# Offer Rails setup', '# Allagio setup'],
     'distributoor-instrument': ['# Offer Rails attribution instrumentation', '# Allagio attribution instrumentation'],
     'distributoor-launch': ['# Offer Rails offer launch', '# Allagio offer launch'],
   };
-  const oldContext = '## This installation\n\nHosted API: https://old.example\n\nDetected dependencies (hints to verify): {"frameworks":["go"],"providers":[]}\n\nRequested product URL: "https://old.example"\n';
-  assert.equal(paths.length, 4);
+  const legacy = await seedLegacySkills(root, '.agents/skills', offerRailsSkillBodies);
+  assert.equal(legacy.length, 4);
   assert.equal(Object.keys(offerRailsSkillBodies).length, 4);
-  for (const path of paths) {
+  for (const path of legacy) {
     const name = path.split('/').at(-2);
     const previous = offerRailsSkillBodies[name];
     assert.equal(typeof previous, 'string');
     if (titles[name]) assert.ok(previous.includes(titles[name][0]));
-    await writeFile(path, `${previous}${marker}${oldContext}`);
   }
-  await installSkills(root, 'skill', { ...context, website: 'https://product.example' });
+  const paths = await installSkills(root, 'skill', { ...context, website: 'https://product.example' });
+  assert.deepEqual((await readdir(resolve(root, '.agents/skills'))).sort(), [...skillNames].sort());
   for (const path of paths) {
     const name = path.split('/').at(-2);
     const upgraded = await readFile(path, 'utf8');
-    if (titles[name]) {
-      assert.ok(upgraded.includes(titles[name][1]));
-      assert.equal(upgraded.includes(titles[name][0]), false);
+    const legacyTitles = titles[name.replace(/^allagio-/, 'distributoor-')];
+    if (legacyTitles) {
+      assert.ok(upgraded.includes(legacyTitles[1]));
+      assert.equal(upgraded.includes(legacyTitles[0]), false);
     }
-    if (name === 'distributoor-revenue') {
+    if (name === 'allagio-revenue') {
       assert.match(upgraded, /MCP connection \(`allagio`\)/);
       assert.equal(upgraded.includes('Offer Rails MCP connection'), false);
     }
     assert.match(upgraded, /Hosted API: https:\/\/pilot\.example/);
     assert.match(upgraded, /https:\/\/product\.example/);
   }
+});
+
+test('Claude setup migrates the pre-rename skills without removing other files', async t => {
+  const root = await fixture(t);
+  const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
+  const legacy = await seedLegacySkills(root, '.claude/skills', preRenameSkillBodies);
+  const notes = resolve(root, '.claude/skills/distributoor-onboard/notes.md');
+  await writeFile(notes, 'Owner notes');
+  const paths = await installSkills(root, 'claude', context);
+  assert.deepEqual(paths, skillNames.map(name => resolve(root, '.claude/skills', name, 'SKILL.md')));
+  for (const path of legacy) await assert.rejects(readFile(path), { code: 'ENOENT' });
+  assert.deepEqual((await readdir(resolve(root, '.claude/skills'))).sort(), [...skillNames, 'distributoor-onboard'].sort());
+  assert.equal(await readFile(notes, 'utf8'), 'Owner notes');
+  assert.deepEqual(await installSkills(root, 'claude', context), paths);
 });
 
 test('a compatible distributoor connection is moved to allagio', async t => {

@@ -1,5 +1,5 @@
 ---
-name: distributoor-launch
+name: allagio-launch
 description: Define and submit an Allagio offer - commission terms, cookie and refund windows, offer copy - and track it after listing. Use when a ready product needs an offer created, submitted for review, paused, or when the maker asks how their offers are earning.
 ---
 
@@ -23,7 +23,7 @@ landing page. It rides the network's rails into publisher content once listed.
 
 ## Flow
 
-1. Product must be `ready` (`get_product`); otherwise run distributoor-onboard.
+1. Product must be `ready` (`get_product`); otherwise run allagio-onboard.
 2. `create_offer` with the terms agreed with the maker — confirm the
    commission before submitting, it is a financial commitment.
 3. `submit_offer`. A human reviewer approves listings; rejection returns the

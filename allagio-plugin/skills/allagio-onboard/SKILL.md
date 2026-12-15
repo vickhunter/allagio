@@ -1,5 +1,5 @@
 ---
-name: distributoor-onboard
+name: allagio-onboard
 description: Set up product distribution end to end in the builder's existing coding agent. Detect the stack and checkout, connect hosted MCP, reuse or register the product, wire attribution, test it, and report verified readiness. Use when a builder asks to monetize, distribute, or make a product distribution-ready.
 ---
 
@@ -39,7 +39,7 @@ report. Otherwise call `register_product` with verified name, `website_url`,
 
 ## 3. Instrument the actual checkout
 
-Use distributoor-instrument. Preserve the `via` click parameter across redirects,
+Use allagio-instrument. Preserve the `via` click parameter across redirects,
 capture it on the landing page and propagate it to the server's existing Stripe
 Checkout creation. Merge metadata and preserve existing checkout behavior.
 The server must set `dtr_product_id` to the registered product ID.
@@ -70,13 +70,13 @@ creating a real live charge or changing financial terms.
 
 ## 5. Finish with evidence
 
-Write `distributoor-setup-report.md` with the product ID and these separate
+Write `allagio-setup-report.md` with the product ID and these separate
 states: agent connected, attribution code tested, deployed assessment passed,
 Stripe connection verified, paid test purchase/refund verified, offer listed.
 For each state give observed evidence or a concrete pending action. File
 installation alone never means the product is earning or live.
 
-Continue with distributoor-launch when the maker has supplied commission terms.
+Continue with allagio-launch when the maker has supplied commission terms.
 If terms are missing, prepare everything independent of them and ask for the
 commission and refund window. Never invent a financial commitment or claim an
 offer is listed before the network confirms it.
