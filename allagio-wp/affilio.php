@@ -6,7 +6,7 @@
  * Author: Allagio
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain: allagio
+ * Text Domain: affilio-wp
  * Domain Path: /languages
  */
 
@@ -82,7 +82,7 @@ require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-go.php';
 if (!function_exists('affilio_load_textdomain')) {
 function affilio_load_textdomain() {
     if (function_exists('load_plugin_textdomain') && function_exists('plugin_basename')) {
-        load_plugin_textdomain('allagio', false, dirname(plugin_basename(__FILE__)) . '/languages');
+        load_plugin_textdomain('affilio-wp', false, dirname(plugin_basename(__FILE__)) . '/languages');
     }
 }
 }

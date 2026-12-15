@@ -6,10 +6,7 @@ import { test } from 'node:test';
 const root = resolve(import.meta.dirname, '../../..');
 const marketplacePath = join(root, '.claude-plugin/marketplace.json');
 const expectedSkills = ['allagio-instrument', 'allagio-launch', 'allagio-onboard', 'allagio-revenue'];
-const legacyMCPVariables = [
-  'OFFERRAILS_API_URL', 'OFFERRAILS_API_KEY', 'OFFERRAILS_SITE_KEY',
-  'DISTRIBUTOOR_API_URL', 'DISTRIBUTOOR_API_KEY', 'DISTRIBUTOOR_SITE_KEY',
-];
+const formerNames = /affilio|offer[ _-]?rails|distributoor/i;
 
 test('Claude Code marketplace ships four Allagio skills and has no legacy branding', () => {
   const marketplace = JSON.parse(readFileSync(marketplacePath, 'utf8'));
@@ -35,27 +32,21 @@ test('Claude Code marketplace ships four Allagio skills and has no legacy brandi
 
   const mcpPath = join(plugin, 'mcp.json');
   const mcpEnv = JSON.parse(readFileSync(mcpPath, 'utf8')).mcpServers.allagio.env;
-  assert.deepEqual(Object.keys(mcpEnv), ['ALLAGIO_API_URL', 'ALLAGIO_API_KEY', 'ALLAGIO_SITE_KEY', ...legacyMCPVariables]);
+  assert.deepEqual(Object.keys(mcpEnv), ['ALLAGIO_API_URL', 'ALLAGIO_API_KEY', 'ALLAGIO_SITE_KEY']);
   for (const [name, value] of Object.entries(mcpEnv)) assert.equal(value, `\${${name}}`, name);
   const files = readdirSync(plugin, { recursive: true, withFileTypes: true })
     .filter(dirent => dirent.isFile())
     .map(dirent => join(dirent.parentPath, dirent.name));
   for (const path of [marketplacePath, ...files]) {
     for (const line of readFileSync(path, 'utf8').split('\n')) {
-      if (path === mcpPath && legacyMCPVariables.some(name =>
-        line.trim().replace(/,$/, '') === `"${name}": "\${${name}}"`
-      )) continue;
-      assert.doesNotMatch(line, /distributoor|affilio|offer ?rails/i, path);
+      assert.doesNotMatch(line, formerNames, path);
     }
   }
 });
 
-test('plugin mcp.json still forwards the OFFERRAILS_* and DISTRIBUTOOR_* fallbacks the stdio server reads', () => {
-  const env = JSON.parse(readFileSync(join(root, 'allagio-plugin/mcp.json'), 'utf8')).mcpServers.allagio.env;
-  const names = Object.keys(env);
-  for (const suffix of ['API_URL', 'API_KEY', 'SITE_KEY']) {
-    const order = ['ALLAGIO_', 'OFFERRAILS_', 'DISTRIBUTOOR_'].map(prefix => names.indexOf(prefix + suffix));
-    assert.ok(order.every(index => index >= 0), `mcp.json must forward ALLAGIO_, OFFERRAILS_ and DISTRIBUTOOR_${suffix}`);
-    assert.ok(order[0] < order[1] && order[1] < order[2], `ALLAGIO_${suffix} must come first`);
-  }
+test('plugin mcp.json forwards only the ALLAGIO_* names and names no former product', () => {
+  const text = readFileSync(join(root, 'allagio-plugin/mcp.json'), 'utf8');
+  assert.doesNotMatch(text, formerNames);
+  const env = JSON.parse(text).mcpServers.allagio.env;
+  assert.deepEqual(Object.keys(env), ['ALLAGIO_API_URL', 'ALLAGIO_API_KEY', 'ALLAGIO_SITE_KEY']);
 });
