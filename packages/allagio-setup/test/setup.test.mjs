@@ -284,7 +284,8 @@ test('offline CLI prepares a real project without invoking or claiming a connect
 test('package command is allagio and keeps the old names', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.name, 'allagio');
-  assert.equal(pkg.version, '0.1.0');
+  assert.notEqual(pkg.version, '0.1.0', 'npx caches an installer by its URL; a changed installer needs a new version and tarball name');
+  assert.equal(pkg.version, '0.1.1');
   for (const name of ['allagio', 'offer-rails', 'affilio', 'distributoor', 'distributoor-setup']) {
     assert.equal(pkg.bin[name], 'bin/setup.mjs');
   }

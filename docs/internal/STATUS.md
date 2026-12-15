@@ -1,3 +1,7 @@
+## D-227 — installer 0.1.1 and CRLF skill upgrade
+
+The hosted installer is `allagio-0.1.1.tgz`. npx caches an installer by its URL, so anyone who ran setup before the skill rename kept getting the cached 0.1.0 installer and the Distributoor skills. The hosted command, image, release validator and docs use 0.1.1. `/downloads/allagio-0.1.0.tgz` still works: it serves the pinned 0.1.0 archive in `packages/allagio-setup/releases/`, unchanged, and the release validator checks its SHA-256. The served `/llms-full.txt` still names 0.1.0 because it must equal the frozen landing copy (#217). Rerunning setup now upgrades old skills whose body has CRLF line endings; other edits are still preserved. No deploy.
+
 ## D-225 — full rename of the repo to Allagio
 
 The folders are `allagio-api/`, `allagio-wp/` and `packages/allagio-setup/`, and the Go module is `allagio-api`. The API binary is `/bin/allagio`, so the outcomes worker runs `/bin/allagio outcomes`. The API test workflow is `.github/workflows/allagio-api-tests.yml` with job `allagio-api-tests`, the CLI workflow is `allagio-cli.yml` with job `allagio-cli`, and the offer rail workflow is `allagio-offer-rail.yml`. Local and CI test databases use the `allagio` user and `allagio_test`. Test-only switches are `ALLAGIO_*` (for example `ALLAGIO_TEST_DATABASE_URL` and `ALLAGIO_CI_SESSION`).

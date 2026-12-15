@@ -175,6 +175,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 			public.GET("/assets/"+file, func(c *gin.Context) { c.File(filepath.Join(h.AssetsPath, file)) })
 		}
 		public.GET("/downloads/"+installerArchive, h.serveInstaller)
+		public.GET("/downloads/"+previousInstallerArchive, h.servePreviousInstaller)
 		public.GET("/downloads/"+legacyOfferRailsArchive, h.serveInstaller)
 		public.GET("/downloads/"+legacyInstallerArchive, h.serveInstaller)
 		public.GET("/downloads/"+pluginZipName, h.DownloadWordPress)
@@ -203,9 +204,13 @@ func (h *HostedHandler) requireOperator(c *gin.Context) {
 }
 
 const (
-	installerArchive        = "allagio-0.1.0.tgz"
-	legacyOfferRailsArchive = "offer-rails-0.1.0.tgz"
-	legacyInstallerArchive  = "distributoor-setup-0.1.0.tgz"
+	installerArchive = "allagio-0.1.1.tgz"
+	// previousInstallerArchive is the 0.1.0 URL. npx caches an installer by
+	// its URL, so a changed installer needs a new name. Old links keep
+	// downloading the pinned 0.1.0 archive the image ships beside it.
+	previousInstallerArchive = "allagio-0.1.0.tgz"
+	legacyOfferRailsArchive  = "offer-rails-0.1.0.tgz"
+	legacyInstallerArchive   = "distributoor-setup-0.1.0.tgz"
 	// pluginZipOnDisk is the file the release image writes. The browser
 	// download name is pluginZipName. The old URLs stay so an existing link
 	// still downloads the same archive.
@@ -275,6 +280,19 @@ func (h *HostedHandler) serveInstaller(c *gin.Context) {
 		return
 	}
 	c.FileAttachment(file, filepath.Base(file))
+}
+
+// servePreviousInstaller serves the pinned 0.1.0 archive. Without that file
+// an old link gets the current installer rather than a 404.
+func (h *HostedHandler) servePreviousInstaller(c *gin.Context) {
+	if h.DownloadsPath != "" {
+		file := filepath.Join(h.DownloadsPath, previousInstallerArchive)
+		if _, err := os.Stat(file); err == nil {
+			c.FileAttachment(file, previousInstallerArchive)
+			return
+		}
+	}
+	h.serveInstaller(c)
 }
 
 func landingMiss(path string) bool {

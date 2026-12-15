@@ -36,7 +36,7 @@ Fields:
   `allagio-mcp`. Older binaries `offer-rails-mcp` and `distributoor-mcp`
   still start that same server. The npm package is coming soon. When the
   hosted installer archive is on this origin, the installer command is
-  `npx --yes --package=<origin>/downloads/allagio-0.1.0.tgz allagio --api-url <origin>`.
+  `npx --yes --package=<origin>/downloads/allagio-0.1.1.tgz allagio --api-url <origin>`.
   That command runs the installer, not the stdio server.
 - `verbs` — the verb names actually served; agents SHOULD treat missing verbs
   as unsupported rather than failing the whole endpoint.

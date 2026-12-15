@@ -29,10 +29,10 @@ jobs:
           docker cp "$container:/app/downloads" /tmp/allagio-release/downloads
           python3 scripts/mvp_release.py bundle /tmp/allagio-release
           mkdir -p /tmp/allagio-product
-          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.0.tgz -- offer-rails --api-url https://distributoor-production.up.railway.app --client skill --project /tmp/allagio-product --offline --install-only
-          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.0.tgz -- allagio --help >/tmp/allagio-alias.txt
-          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.0.tgz -- affilio --help >>/tmp/allagio-alias.txt
-          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.0.tgz -- distributoor --help >>/tmp/allagio-alias.txt
+          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.1.tgz -- offer-rails --api-url https://distributoor-production.up.railway.app --client skill --project /tmp/allagio-product --offline --install-only
+          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.1.tgz -- allagio --help >/tmp/allagio-alias.txt
+          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.1.tgz -- affilio --help >>/tmp/allagio-alias.txt
+          npm exec --yes --package=/tmp/allagio-release/downloads/allagio-0.1.1.tgz -- distributoor --help >>/tmp/allagio-alias.txt
           grep -q offer-rails /tmp/allagio-alias.txt
           test -s /tmp/allagio-product/.agents/skills/allagio-onboard/SKILL.md
           test -s /tmp/allagio-product/.agents/skills/allagio-instrument/SKILL.md

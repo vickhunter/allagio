@@ -1,6 +1,6 @@
 {
   "name": "allagio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect your coding agent and let it set up Allagio in your product.",
   "type": "module",
   "bin": {

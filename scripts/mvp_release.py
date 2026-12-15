@@ -20,7 +20,13 @@ PROJECT = "cf3a1d9d-d8f8-44bf-94e1-fcb590055ae0"
 ENVIRONMENT = "2534a1db-d231-45ae-868e-680c48b11dfb"
 SERVICE = "c3a5be47-e442-4ff4-8dda-ee808944c233"
 ORIGIN = "https://distributoor-production.up.railway.app"
-INSTALLER = "allagio-0.1.0.tgz"
+INSTALLER_VERSION = "0.1.1"
+INSTALLER = f"allagio-{INSTALLER_VERSION}.tgz"
+# npx caches an installer by its URL, so each installer change gets a new
+# tarball name. The 0.1.0 URL keeps serving the archive it served before the
+# bump, byte for byte.
+PREVIOUS_INSTALLER = "allagio-0.1.0.tgz"
+PREVIOUS_INSTALLER_SHA256 = "a90b074a40dd70a584d87b624c27725281bdcdb4af551522642a654ff6ba9222"
 INSTALLER_PACKAGE = "allagio"
 CHECKS = {"onboarding", "allagio-api-tests", "mvp-release-package"}
 ASSETS = (
@@ -785,7 +791,7 @@ def validate_installer(data):
         bins = package.get("bin") or {}
         require(
             package.get("name") == INSTALLER_PACKAGE
-            and package.get("version") == "0.1.0"
+            and package.get("version") == INSTALLER_VERSION
             and bins.get("allagio") == "bin/setup.mjs"
             and bins.get("offer-rails") == "bin/setup.mjs"
             and bins.get("affilio") == "bin/setup.mjs"
@@ -795,12 +801,19 @@ def validate_installer(data):
         )
 
 
+def validate_previous_installer(data):
+    require(hashlib.sha256(data).hexdigest() == PREVIOUS_INSTALLER_SHA256, f"{PREVIOUS_INSTALLER} is not the pinned 0.1.0 installer.")
+
+
 def validate_bundle(path):
     for name in ASSETS:
         asset = path / "assets" / name
         require(asset.is_file() and asset.stat().st_size > 0, f"Release is missing assets/{name}.")
     validate_plugin((path / "downloads" / "affilio.zip").read_bytes())
     validate_installer((path / "downloads" / INSTALLER).read_bytes())
+    previous = path / "downloads" / PREVIOUS_INSTALLER
+    require(previous.is_file(), f"Release is missing downloads/{PREVIOUS_INSTALLER}.")
+    validate_previous_installer(previous.read_bytes())
     print("Docker release package passed: hosted assets, Three.js notices, installer skills and WordPress runtime ZIP.")
 
 
@@ -841,6 +854,7 @@ def verify(origin=ORIGIN):
             require(bool(get("/assets/" + name)[1]), f"Empty public asset: {name}.")
     validate_plugin(get("/downloads/affilio.zip")[1], origin)
     validate_installer(get("/downloads/" + INSTALLER)[1])
+    validate_previous_installer(get("/downloads/" + PREVIOUS_INSTALLER)[1])
     resource = json.loads(get("/.well-known/oauth-protected-resource/mcp")[1])
     authorization = json.loads(get("/.well-known/oauth-authorization-server")[1])
     require(resource.get("resource") == origin + "/mcp" and resource.get("authorization_servers") == [origin] and set(resource.get("scopes_supported", [])) == {"maker", "publisher"}, "MCP discovery is configured for the wrong resource or scopes.")

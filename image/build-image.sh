@@ -21,7 +21,7 @@ if [ -n "$missing" ]; then
 fi
 # installer_tarball and package_name are the archive this image writes.
 # scripts/mvp_release.py must use the same two values.
-installer_tarball=allagio-0.1.0.tgz
+installer_tarball=allagio-0.1.1.tgz
 package_name=allagio
 exec docker build -f Dockerfile.mvp -t allagio:local \
   --build-arg INSTALLER_TGZ="$installer_tarball" \
