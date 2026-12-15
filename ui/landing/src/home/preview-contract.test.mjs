@@ -508,7 +508,7 @@ function filesUnder(dir, out = []) {
 
 test('the hosted bundle and preview source have no referral or ref= link', () => {
   const paths = [
-    ...filesUnder(join(root, 'affilio-wp/admin/build')),
+    ...filesUnder(join(root, 'allagio-wp/admin/build')),
     join(root, 'ui/landing/src/home/preview-contract.mjs'),
     join(root, 'ui/landing/src/home/preview-section.mjs'),
     join(root, 'ui/landing/src/components/PostPreview.tsx'),

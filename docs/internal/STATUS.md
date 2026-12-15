@@ -1,6 +1,14 @@
+## D-225 — full rename of the repo to Allagio
+
+The folders are `allagio-api/`, `allagio-wp/` and `packages/allagio-setup/`, and the Go module is `allagio-api`. The API binary is `/bin/allagio`, so the outcomes worker runs `/bin/allagio outcomes`. The API test workflow is `.github/workflows/allagio-api-tests.yml` with job `allagio-api-tests`, the CLI workflow is `allagio-cli.yml` with job `allagio-cli`, and the offer rail workflow is `allagio-offer-rail.yml`. Local and CI test databases use the `allagio` user and `allagio_test`. Test-only switches are `ALLAGIO_*` (for example `ALLAGIO_TEST_DATABASE_URL` and `ALLAGIO_CI_SESSION`).
+
+The WordPress admin menu, screens, notices and readme title say Allagio. The release ZIP still unpacks to `affilio-wp/affilio.php`. The text domain `affilio-wp` and the Italian catalog `languages/affilio-wp-it_IT.po` and `.mo` are unchanged. The `Affilio_` classes, `affilio_` options and hooks, and the `affilio/v1` REST namespace are unchanged so installed sites update in place. The hosted install command uses the `allagio` bin. The CLI stores keys in `.allagio/config.json` and still reads an existing `.offer-rails/config.json`; `ALLAGIO_CONFIG` and `ALLAGIO_YES` come first, then the `OFFER_RAILS_*` names. The maker CLI is `cmd/allagio-maker` and reads `.allagio-maker.json`, then an existing `.distributoor.json`. `allagio-plugin/mcp.json` forwards only `ALLAGIO_API_URL`, `ALLAGIO_API_KEY` and `ALLAGIO_SITE_KEY`, and `packages/allagio-setup/test/claude-plugin.test.mjs` fails if any former name appears in it. Run directly, the stdio server still reads `ALLAGIO_*`, then `OFFERRAILS_*`, then `DISTRIBUTOOR_*` (`internal/dcp/env_fallback_test.go`). A user who starts the stdio server through the plugin config and has only old names set must rename them to `ALLAGIO_*`, because the client passes only the names listed in `mcp.json`.
+
+The default public origin (`config.DefaultPublicBaseURL` and `cli/lib/public-base.mjs`) is `https://allagio.dev`, so served docs expand `{{PUBLIC_BASE_URL}}` to it when `PUBLIC_BASE_URL` is unset. `PUBLIC_BASE_URL`, and in the CLI `ALLAGIO_URL`, `OFFER_RAILS_URL` and `OFFER_RAILS_API_URL`, still override it.
+
 ## D-224 — README and first-screen text say Allagio
 
-The README first screen, quick start and install steps say Allagio only; one "Former names" note at the bottom lists affilio, Offer Rails and Distributoor. The try command is `node cli/bin/allagio.mjs try <x-post-url>`; `cli/bin/offer-rails.mjs` stays as an alias with the same content, and the package `allagio` bin points at `bin/allagio.mjs`. The WordPress plugin header name and author are Allagio (text domain stays `affilio-wp`). The API workflow display name is "Allagio API Tests"; its file name and the `affilio-api-tests` check name are unchanged because branch protection requires that check. AGENTS.md and CLAUDE.md titles say Allagio. The README example prompt uses `/allagio:allagio-onboard` to read `/llms.txt` in test mode. `docs/mcp.md` (and its served twin) has a Tool reference table of the 28 tools in the `/llms-full.txt` Tools section; `TestMCPToolTableMatchesLLMSFullTools` fails when the two lists drift. No folder rename, no endpoint change, no deploy.
+The README first screen, quick start and install steps say Allagio only; one "Former names" note at the bottom lists affilio, Offer Rails and Distributoor. The try command is `node cli/bin/allagio.mjs try <x-post-url>`; `cli/bin/offer-rails.mjs` stays as an alias with the same content, and the package `allagio` bin points at `bin/allagio.mjs`. The WordPress plugin header name and author are Allagio (text domain stays `affilio-wp`). The API workflow display name is "Allagio API Tests"; its file name and the `allagio-api-tests` check name are unchanged because branch protection requires that check. AGENTS.md and CLAUDE.md titles say Allagio. The README example prompt uses `/allagio:allagio-onboard` to read `/llms.txt` in test mode. `docs/mcp.md` (and its served twin) has a Tool reference table of the 28 tools in the `/llms-full.txt` Tools section; `TestMCPToolTableMatchesLLMSFullTools` fails when the two lists drift. No folder rename, no endpoint change, no deploy.
 
 ## D-223 — Allagio Claude Code skills
 
@@ -40,7 +48,7 @@ The homepage hero now opens with "Agents close marketing deals for you." and one
 
 ## December 11 — catalog categories and a second import
 
-Offers now have one `category` slug from a fixed taxonomy (`affilio-api/internal/catalogtax`, `ui/landing/public/categories.json`, migration `071_offer_category.sql`). There is no "other". `GET /v1/offers` and `GET /v1/marketplace/offers` accept `category=` and return `category` on every row (null when the row has none). An unknown slug is HTTP 400 `category_unknown`. `browse_offers` and `list_marketplace_offers` take the same optional argument. The public cursor also carries `category`. `seed-catalog` reads `catalog/category-map.json` for the export and `catalog/expansion.jsonl` for a second source. Expansion rows are idempotent by program id, skipped when their brand domain is already in the export, rejected without a source URL or a verbatim commission quote, and rejected when `apply_url` carries a referral or campaign parameter. `seed-catalog -coverage` prints counts per category and per `listing_trust`, and the import prints unmapped export ids. Expansion dedupe reads the export host from `brand_domain`, then `fonte`, then `apply_url`, and ignores a leading `www`. `seed-catalog -catalog` is the directory of `category-map.json` and `expansion.jsonl`; without that flag the command walks up from the working directory and from the binary. OpenAPI lists `category` on `GET /v1/marketplace/offers` and marks the offer `category` field nullable. Example rows live in the test fixture. The sourced expansion rows are in the section above. No deploy.
+Offers now have one `category` slug from a fixed taxonomy (`allagio-api/internal/catalogtax`, `ui/landing/public/categories.json`, migration `071_offer_category.sql`). There is no "other". `GET /v1/offers` and `GET /v1/marketplace/offers` accept `category=` and return `category` on every row (null when the row has none). An unknown slug is HTTP 400 `category_unknown`. `browse_offers` and `list_marketplace_offers` take the same optional argument. The public cursor also carries `category`. `seed-catalog` reads `catalog/category-map.json` for the export and `catalog/expansion.jsonl` for a second source. Expansion rows are idempotent by program id, skipped when their brand domain is already in the export, rejected without a source URL or a verbatim commission quote, and rejected when `apply_url` carries a referral or campaign parameter. `seed-catalog -coverage` prints counts per category and per `listing_trust`, and the import prints unmapped export ids. Expansion dedupe reads the export host from `brand_domain`, then `fonte`, then `apply_url`, and ignores a leading `www`. `seed-catalog -catalog` is the directory of `category-map.json` and `expansion.jsonl`; without that flag the command walks up from the working directory and from the binary. OpenAPI lists `category` on `GET /v1/marketplace/offers` and marks the offer `category` field nullable. Example rows live in the test fixture. The sourced expansion rows are in the section above. No deploy.
 
 ## December 11 — each channel card keeps its own shape
 
@@ -56,7 +64,7 @@ The homepage hero now opens with "Agents find and close marketing deals autonomo
 
 ## December 10 — P0 signup, demo, and MCP onboarding fixes
 
-The hosted owner sign-in path now supports self-serve passkey signup: Pocket ID production has `allowUserSignups` open, `/signup` renders the account form, and `/login` links to it. Public sign-in copy no longer claims Google sign-in; it says secure sign-in because Pocket ID is passkey-first. The homepage hero, static no-JavaScript home shell, and agents install page use a two-step paste-ready flow: first copy a concrete `export ALLAGIO_TOKEN=$(curl ... https://allagio.dev/v1/agent-tokens ...)` command, then copy the Claude Code, Cursor, or generic remote-MCP config with `Authorization: Bearer $ALLAGIO_TOKEN` / `${env:ALLAGIO_TOKEN}`. Internal paste-test notes are collapsed behind a details control, and directory prompts include the token step before the install command. `docs/mcp.md` now leads with the same quick start and remains byte-identical to `affilio-api/internal/handlers/mcp_tested_clients.md`; the served `/docs/mcp.md` rewrites only the quick-start host to the configured public base for self-hosted instances, and the install copy explains how already-open desktop clients read `ALLAGIO_TOKEN` or receive the token value directly. On `/try`, a curated post whose live offer inventory is empty renders a clearly labelled example sponsor card from public program information, with the note that no live affiliate link is attached; private or unreadable posts still name the next step and draw no card. `TestORPDocumentLinks` skips API endpoints as non-document links, the bento-card reference actions keep a 44px touch target, no-JavaScript shells wrap long install commands and keep skip links inside the mobile viewport, and browser coverage includes the labelled fallback. No endpoint changed. No credentials were committed. Only the Pocket ID production configuration was redeployed; no Allagio application deploy.
+The hosted owner sign-in path now supports self-serve passkey signup: Pocket ID production has `allowUserSignups` open, `/signup` renders the account form, and `/login` links to it. Public sign-in copy no longer claims Google sign-in; it says secure sign-in because Pocket ID is passkey-first. The homepage hero, static no-JavaScript home shell, and agents install page use a two-step paste-ready flow: first copy a concrete `export ALLAGIO_TOKEN=$(curl ... https://allagio.dev/v1/agent-tokens ...)` command, then copy the Claude Code, Cursor, or generic remote-MCP config with `Authorization: Bearer $ALLAGIO_TOKEN` / `${env:ALLAGIO_TOKEN}`. Internal paste-test notes are collapsed behind a details control, and directory prompts include the token step before the install command. `docs/mcp.md` now leads with the same quick start and remains byte-identical to `allagio-api/internal/handlers/mcp_tested_clients.md`; the served `/docs/mcp.md` rewrites only the quick-start host to the configured public base for self-hosted instances, and the install copy explains how already-open desktop clients read `ALLAGIO_TOKEN` or receive the token value directly. On `/try`, a curated post whose live offer inventory is empty renders a clearly labelled example sponsor card from public program information, with the note that no live affiliate link is attached; private or unreadable posts still name the next step and draw no card. `TestORPDocumentLinks` skips API endpoints as non-document links, the bento-card reference actions keep a 44px touch target, no-JavaScript shells wrap long install commands and keep skip links inside the mobile viewport, and browser coverage includes the labelled fallback. No endpoint changed. No credentials were committed. Only the Pocket ID production configuration was redeployed; no Allagio application deploy.
 
 ## December 10 — HeroUI surfaces on the front door and workspace
 
@@ -473,7 +481,7 @@ Round two of the Magic UI sweep. `#makers`/`#publishers` `figure.piece` blocks n
 
 ## November 11 — workspace CSS polish pass
 
-Option A dashboard restyle: the `/owner/*` workspace keeps its Go-rendered shell (`workspace.html` + JS body), all changes in `affilio-wp/admin/build/workspace.css`. Fixed the real bug: `input{display:block;width:100%}` was hitting checkboxes, so the "Who approves an ask" control rendered as a floating full-width box — `input[type=checkbox]/radio` now inline, and `label:has(>input[type=checkbox])` lays out as a proper flex row. Also shipped: subtle card shadow, crisper sidebar current-page state (panel bg + accent bar + weight), styled `.deal-pending`/`.deal-timeline`, `.deal h3` sizing, primary-action hover glow, and a mobile block (600px) — auto-fill nav grid, tighter main/card padding, deal rows stack. Verified with Playwright against a seeded local owner session: `/owner`, `/owner/deals`, `/owner/settings`, `/owner/products`, `/owner/earnings` at 1440x900 and 390x844 — all 200, zero horizontal overflow. `go test -run 'Workspace|Owner|HumanApproval'` green. No migration. `CLAIMS_CHECK` unchanged.
+Option A dashboard restyle: the `/owner/*` workspace keeps its Go-rendered shell (`workspace.html` + JS body), all changes in `allagio-wp/admin/build/workspace.css`. Fixed the real bug: `input{display:block;width:100%}` was hitting checkboxes, so the "Who approves an ask" control rendered as a floating full-width box — `input[type=checkbox]/radio` now inline, and `label:has(>input[type=checkbox])` lays out as a proper flex row. Also shipped: subtle card shadow, crisper sidebar current-page state (panel bg + accent bar + weight), styled `.deal-pending`/`.deal-timeline`, `.deal h3` sizing, primary-action hover glow, and a mobile block (600px) — auto-fill nav grid, tighter main/card padding, deal rows stack. Verified with Playwright against a seeded local owner session: `/owner`, `/owner/deals`, `/owner/settings`, `/owner/products`, `/owner/earnings` at 1440x900 and 390x844 — all 200, zero horizontal overflow. `go test -run 'Workspace|Owner|HumanApproval'` green. No migration. `CLAIMS_CHECK` unchanged.
 ## November 11 — dispute opener and obligation revoke
 
 SPEC §15.2: only the opener may withdraw a dispute. Message ids are unique per sender, so the same id from another party is not a collision. A `respond` does not name or clear the opener, including one stored after withdraw. The opener record is also written to the sender's inbox, so a catalog offerer or a 0.4 seat with no owner does not drop it. A missing or conflicting history stays `disputed` and says the host cannot tell who opened it. A known other party is still refused. A missing or ambiguous opener history stays `disputed` with HTTP 409, and the host does not guess or repair it. Host policy, not frozen ORP 0.3, is in [ORP-HOST-POLICY.md](../ORP-HOST-POLICY.md): only the obligor may revoke an obligation on this host, and a counterparty disputes breach or brand safety instead. The frozen SPEC, GAPS, 0.3 schemas, examples, and bundled copies were not edited. Before deploy, a read-only count of hosted `disputed` deals with missing or ambiguous opener history is required. That count was not run here. Obligation writes, including `execute`, match the locked row's `updated_at` and do not replace a `verified` or `revoked` obligation. `use-cases.html` stays out of the WordPress plugin ZIP. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
@@ -559,7 +567,7 @@ The HTTP 400 was only in LoginStart. `GET /publishers/setup` and `GET /you/` do 
 
 The public name in the Go API, CLI, SDK, docs, and MCP server is Allagio. The MCP server name is `allagio-mcp`. The CLI command is `allagio`. `offer-rails`, `affilio`, `distributoor`, and `distributoor-setup` stay as installer command aliases. Download aliases that stay: `affilio.zip`, `offer-rails.zip`, `offer-rails-0.1.0.tgz`, and `distributoor-setup-0.1.0.tgz`. Environment names an agent should set are `ALLAGIO_API_URL`, `ALLAGIO_API_KEY`, and `ALLAGIO_SITE_KEY`. `OFFERRAILS_*` and `DISTRIBUTOOR_*` are still read.
 
-The public origin is `PUBLIC_BASE_URL`, or `config.DefaultPublicBaseURL` when that is unset. That default is the Render host. Served docs, `/llms.txt`, and `/sitemap.xml` fill `{{PUBLIC_BASE_URL}}` from it. ORP 0.3 schemas, examples, and their `$id` values are unchanged. ORP 0.4 `$id` values are unchanged. Nothing is published. A public package name is coming soon. The hosted install command downloads the installer from this host: `npx --yes --package=<origin>/downloads/allagio-0.1.0.tgz offer-rails --api-url <origin>`. The release image and `scripts/mvp_release.py` expect that filename. `image/build-image.sh` passes the same tarball name and package name into the image build. A test fails when those two scripts disagree. The package name inside the archive is `allagio`. The bin is `offer-rails`. That command runs the installer. It does not start the stdio server. `/downloads/offer-rails-0.1.0.tgz` still serves the same file when the new archive is on disk. Re-running setup accepts the older Distributoor skill text and the Offer Rails skill text from main, then writes the Allagio skills. A saved MCP connection named `distributoor` is moved to `allagio` when it matches this host, and left in place with an error when it does not. ORP stays ORP: copy says “ORP, works over MCP,” and does not expand ORP to a product protocol name. The landing page copy under `affilio-wp/admin/build/` stays on main's words. `llms.txt`, `llms-full.txt`, `skill.md`, and `workspace.html` are the exceptions. The four landing chunks whose source changed (`facts`, `agents`, `makers`, `protocol`) are rebuilt so the committed bundle matches a fresh `ui/landing` build. The landing copy rename is D-121. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
+The public origin is `PUBLIC_BASE_URL`, or `config.DefaultPublicBaseURL` when that is unset. That default is the Render host. Served docs, `/llms.txt`, and `/sitemap.xml` fill `{{PUBLIC_BASE_URL}}` from it. ORP 0.3 schemas, examples, and their `$id` values are unchanged. ORP 0.4 `$id` values are unchanged. Nothing is published. A public package name is coming soon. The hosted install command downloads the installer from this host: `npx --yes --package=<origin>/downloads/allagio-0.1.0.tgz offer-rails --api-url <origin>`. The release image and `scripts/mvp_release.py` expect that filename. `image/build-image.sh` passes the same tarball name and package name into the image build. A test fails when those two scripts disagree. The package name inside the archive is `allagio`. The bin is `offer-rails`. That command runs the installer. It does not start the stdio server. `/downloads/offer-rails-0.1.0.tgz` still serves the same file when the new archive is on disk. Re-running setup accepts the older Distributoor skill text and the Offer Rails skill text from main, then writes the Allagio skills. A saved MCP connection named `distributoor` is moved to `allagio` when it matches this host, and left in place with an error when it does not. ORP stays ORP: copy says “ORP, works over MCP,” and does not expand ORP to a product protocol name. The landing page copy under `allagio-wp/admin/build/` stays on main's words. `llms.txt`, `llms-full.txt`, `skill.md`, and `workspace.html` are the exceptions. The four landing chunks whose source changed (`facts`, `agents`, `makers`, `protocol`) are rebuilt so the committed bundle matches a fresh `ui/landing` build. The landing copy rename is D-121. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
 
 ## October 30 — D-118 review fixes
 
@@ -623,13 +631,13 @@ By default a fresh agent completes join, suggest, approve, and activate with its
 
 ## October 27 — Limits fallback stays aligned (D-110b)
 
-The mode lines in `affilio-wp/admin/build/you.html` and `youLimitsPlain` are the same sentences. A handler test fails when they drift. `GET /you` still serves the built file when it is present. The plain page is only the fallback, and its header links keep `?source=`. `landing()` no longer answers an empty HTTP 500 for another page whose file is missing or cannot be rendered. That response is HTTP 503, names the page, and links home.
+The mode lines in `allagio-wp/admin/build/you.html` and `youLimitsPlain` are the same sentences. A handler test fails when they drift. `GET /you` still serves the built file when it is present. The plain page is only the fallback, and its header links keep `?source=`. `landing()` no longer answers an empty HTTP 500 for another page whose file is missing or cannot be rendered. That response is HTTP 503, names the page, and links home.
 
-The hosted image is built by the out-of-repo `image/build-image.sh`, which must copy `affilio-wp/admin/build/you.html` into `/app/assets/`. `Dockerfile.mvp` already does. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
+The hosted image is built by the out-of-repo `image/build-image.sh`, which must copy `allagio-wp/admin/build/you.html` into `/app/assets/`. `Dockerfile.mvp` already does. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
 
 ## October 27 — Your limits page stays a page (D-110)
 
-`GET /you` and `GET /you/` read `you.html` from the asset directory. A missing or unreadable file used to answer an empty HTTP 500. They now answer the limits page: Ask every time, Approve within your rules, and Approve anything that passes the nine checks, each with what that mode allows. Signed out, that page is the response. Signed in, the same page is the response. `Dockerfile.mvp` already copies `affilio-wp/admin/build/you.html` into `/app/assets/`. A handler test fails when that copy is dropped. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
+`GET /you` and `GET /you/` read `you.html` from the asset directory. A missing or unreadable file used to answer an empty HTTP 500. They now answer the limits page: Ask every time, Approve within your rules, and Approve anything that passes the nine checks, each with what that mode allows. Signed out, that page is the response. Signed in, the same page is the response. `Dockerfile.mvp` already copies `allagio-wp/admin/build/you.html` into `/app/assets/`. A handler test fails when that copy is dropped. No new migration. `CLAIMS_CHECK` is unchanged. No deploy.
 
 ## October 27 — ORP click follow-ups (D-109b)
 
@@ -699,11 +707,11 @@ Conformance: ORP04-REFERRAL-CHAIN, ORP04-LINK-SWAP-RING, ORP04-HOME-SALE, ORP04-
 
 An outside agent sees one name. `/.well-known/dcp.json`, the stdio process, and both MCP `initialize` responses (`POST /v1/mcp` and the hosted `POST /mcp` server) use `offer-rails-mcp` and the title Offer Rails. That pair is `dcp.ServerName` and `dcp.ServerTitle`.
 
-`affilio-api/cmd/offer-rails-mcp` is the stdio entrypoint. `affilio-api/cmd/distributoor-mcp` starts that same process, so a saved config that names the old binary keeps working. The process reads `OFFERRAILS_API_URL`, `OFFERRAILS_API_KEY`, and `OFFERRAILS_SITE_KEY` first. A blank or unset value falls back to `DISTRIBUTOOR_API_URL`, `DISTRIBUTOOR_API_KEY`, and `DISTRIBUTOOR_SITE_KEY`. The localhost default applies only after both API URL names are blank. Discovery and the served docs name only the new variables. The npm package `offer-rails` is not published. Served install text says it is coming soon and points at the hosted MCP URL or the installer archive already on this host (`npx --yes --package=<origin>/downloads/offer-rails-0.1.0.tgz offer-rails --api-url <origin>`).
+`allagio-api/cmd/offer-rails-mcp` is the stdio entrypoint. `allagio-api/cmd/distributoor-mcp` starts that same process, so a saved config that names the old binary keeps working. The process reads `OFFERRAILS_API_URL`, `OFFERRAILS_API_KEY`, and `OFFERRAILS_SITE_KEY` first. A blank or unset value falls back to `DISTRIBUTOOR_API_URL`, `DISTRIBUTOOR_API_KEY`, and `DISTRIBUTOOR_SITE_KEY`. The localhost default applies only after both API URL names are blank. Discovery and the served docs name only the new variables. The npm package `offer-rails` is not published. Served install text says it is coming soon and points at the hosted MCP URL or the installer archive already on this host (`npx --yes --package=<origin>/downloads/offer-rails-0.1.0.tgz offer-rails --api-url <origin>`).
 
 The browser download name is `offer-rails.zip` at `/downloads/offer-rails.zip`. The release image still writes `affilio.zip`, and `/downloads/affilio.zip` still serves that file. Unknown pages such as `/version` execute the 404 template, so the `or-install` and `or-plugin` meta tags render. The same template path renders `/landing-v9/not-found/` and `/landing-v9/profile/`. A landing template that fails to parse returns HTTP 500 and that static fallback page. The Go `/llms.txt` fallback uses the same stdio sentence as the served file. Served protocol text says the Offer Rails hosted API. A readiness fetch sends `OfferRails-Readiness/1.0`. `GET /landing-v9/` renders the not-found page.
 
-Left unchanged on purpose: the Go module path `affilio-api`, database table names and `source=distributoor`, the WordPress folder `affilio-wp`, slug, text domain, `Affilio_*` prefixes, the `affilio/v1` REST namespace, the HTML marker `distributoor-placement`, skill directory names, the installer config key `mcpServers.distributoor`, `plugin.json` name `distributoor`, and the legacy installer URL `/downloads/distributoor-setup-0.1.0.tgz`. `CLAIMS_CHECK` is unchanged. No migration. No deploy.
+Left unchanged on purpose: the Go module path `allagio-api`, database table names and `source=distributoor`, the WordPress folder `affilio-wp`, slug, text domain, `Affilio_*` prefixes, the `affilio/v1` REST namespace, the HTML marker `distributoor-placement`, skill directory names, the installer config key `mcpServers.distributoor`, `plugin.json` name `distributoor`, and the legacy installer URL `/downloads/distributoor-setup-0.1.0.tgz`. `CLAIMS_CHECK` is unchanged. No migration. No deploy.
 
 ## October 24 — ORP activate and served docs (D-107)
 
@@ -824,7 +832,7 @@ The old default was `auto` in three places: the `placement_publish` column defau
 
 ## October 20 — Health commit, held placement body, domain proof
 
-`GET /health` and `GET /v1/health` include `commit`. `RENDER_GIT_COMMIT` wins, then `RAILWAY_GIT_COMMIT_SHA`, then the SHA baked with `-X affilio-api/internal/version.commit`. Both Dockerfiles take `GIT_COMMIT` (default `unknown`).
+`GET /health` and `GET /v1/health` include `commit`. `RENDER_GIT_COMMIT` wins, then `RAILWAY_GIT_COMMIT_SHA`, then the SHA baked with `-X allagio-api/internal/version.commit`. Both Dockerfiles take `GIT_COMMIT` (default `unknown`).
 
 A created placement that waits is still HTTP 201. The body has `status` `awaiting_approval` and `hold_reason` (`domain_unverified`, `step_ask`, or `claim_check_unavailable`). It has `reason` and `message`, and it has no `error` key. The same shape is HTTP 202 when signup, match, link change, or payout is queued. A step that is off stays HTTP 403 and still includes `error`. `llms.txt` says this. There is no OpenAPI file.
 
@@ -985,7 +993,7 @@ The hosted install command is `npx --yes --package=<origin>/downloads/offer-rail
 
 ## October 16 — `/protocol` is in the production image
 
-`Dockerfile.mvp` copies `affilio-wp/admin/build/protocol.html` into `/app/assets` with the other hosted pages. `/protocol` loads that file at startup; without the copy the route returns 500. A handler test fails when a page template loaded from `AssetsPath` is missing from that copy list.
+`Dockerfile.mvp` copies `allagio-wp/admin/build/protocol.html` into `/app/assets` with the other hosted pages. `/protocol` loads that file at startup; without the copy the route returns 500. A handler test fails when a page template loaded from `AssetsPath` is missing from that copy list.
 
 ## October 16 — D-048 landing: how it works, sign-in choice, protocol
 
@@ -1001,7 +1009,7 @@ The hosted home is landing v9: home, `/makers`, and `/publishers`, with the Pado
 
 ## October 15 — hand-maintained admin scripts must contain their labels
 
-`affilio-wp/admin/build/required-labels.json` lists each hand-maintained plugin script and the user-facing strings that script must contain. `npm run build` only bundles `landing-scene.js`, and no tree has `admin/src`, so a byte-for-byte rebuild cannot tell a stale `dashboard.js` from the committed one. `validate_plugin` reads each listed file from the WordPress ZIP on its own. A label counts only when it is a whole quoted string in that file: a decoded `\u` or `\x` escape counts, and so does one static part of a template. `sidebar.js` containing `Analisi in corso...` does not satisfy `dashboard.js`. `verify` and `bundle` check that ZIP, not the checkout. When `npm ci` fails, the release prints the last 20 lines of its stderr. `dashboard.js` sets `Analisi in corso` and `Analisi completata` when `#affilio-scan-all` is on the page. The release gate's plugin version pin is 0.1.31, matching `affilio-wp/affilio.php`. `AUTO_MIGRATE` stays off unless it is set to `true`.
+`allagio-wp/admin/build/required-labels.json` lists each hand-maintained plugin script and the user-facing strings that script must contain. `npm run build` only bundles `landing-scene.js`, and no tree has `admin/src`, so a byte-for-byte rebuild cannot tell a stale `dashboard.js` from the committed one. `validate_plugin` reads each listed file from the WordPress ZIP on its own. A label counts only when it is a whole quoted string in that file: a decoded `\u` or `\x` escape counts, and so does one static part of a template. `sidebar.js` containing `Analisi in corso...` does not satisfy `dashboard.js`. `verify` and `bundle` check that ZIP, not the checkout. When `npm ci` fails, the release prints the last 20 lines of its stderr. `dashboard.js` sets `Analisi in corso` and `Analisi completata` when `#affilio-scan-all` is on the page. The release gate's plugin version pin is 0.1.31, matching `allagio-wp/affilio.php`. `AUTO_MIGRATE` stays off unless it is set to `true`.
 
 ## October 15 — release gate checks built admin JS
 
@@ -1061,7 +1069,7 @@ POST `/wp-json/affilio/v1/insert` is removed. That route wrote caller-supplied H
 
 ## October 15 — plugin ZIP includes public styles
 
-`Dockerfile.mvp` copies `affilio-wp/public/` into the WordPress ZIP served at `/downloads/affilio.zip`. That ZIP now contains `affilio-wp/public/css/placement.css` and `affilio-wp/public/js/affilio-track.js`, the same paths `scripts/package-wp-zip` writes. The release check builds that ZIP from the Dockerfile copy list and stops when `public/css/placement.css` is missing.
+`Dockerfile.mvp` copies `allagio-wp/public/` into the WordPress ZIP served at `/downloads/affilio.zip`. That ZIP now contains `allagio-wp/public/css/placement.css` and `allagio-wp/public/js/affilio-track.js`, the same paths `scripts/package-wp-zip` writes. The release check builds that ZIP from the Dockerfile copy list and stops when `public/css/placement.css` is missing.
 
 ## October 14 — a Stripe refund waits when this product can still take the sale
 
@@ -1215,7 +1223,7 @@ Cron onboarding and Scan All Posts send published posts in batches of 10. If a b
 
 ## October 8 — plugin 0.1.10 (D-012b)
 
-The WordPress package is folder `affilio-wp/` at version 0.1.10. Global functions and classes are guarded so a second copy cannot redeclare them. The public `/track` route and front-end tracker script are gone. The API base URL comes only from the `AFFILIO_API_URL` constant, the `affilio_api_url_override` option, or the `affilio_api_base_url` filter. With none of those set, admin shows “Not connected — set the API URL in Settings” and the plugin makes no outbound HTTP calls. Connect with an empty API URL tells the owner to set the API URL first and does not call the service. The release ZIP must be `affilio-wp/`, include every enqueued or required file (including `admin/build/analytics.js` and `readme.txt`), guard `affilio_init`, and contain no `railway.app` host. `GET /downloads/affilio.zip` serves that `affilio-wp/affilio.php` package and still passes `validate_plugin`. Settings never prints a stored site key or admin key. The fields render empty, with a “Key saved (abcd…)” placeholder that shows only the first four characters. An empty save keeps the stored key. Admin JavaScript, the status box, and notices use that same mask. No mode, including `WP_DEBUG`, shows the rest of the key. Dashboard, marketplace, earnings, analytics, and discovery call `POST /wp-json/affilio/v1/proxy`, which keeps the real key on the server. Scan All Posts requires a nonce and `manage_options`. Connection status is cached per API URL and key, so changing either applies immediately. `POST /sites/register` sends only `site_url` and `plugin_version`. The API accepts that body, derives the domain from the http(s) host, and still accepts the older `{domain}` body. `plugin_version` is stored only when `sites.plugin_version` already exists. Scans may send published titles, permalinks, and content. Emails, IP addresses, usernames, display names, comments, and unpublished posts stay on the site.
+The WordPress package is folder `allagio-wp/` at version 0.1.10. Global functions and classes are guarded so a second copy cannot redeclare them. The public `/track` route and front-end tracker script are gone. The API base URL comes only from the `AFFILIO_API_URL` constant, the `affilio_api_url_override` option, or the `affilio_api_base_url` filter. With none of those set, admin shows “Not connected — set the API URL in Settings” and the plugin makes no outbound HTTP calls. Connect with an empty API URL tells the owner to set the API URL first and does not call the service. The release ZIP must be `allagio-wp/`, include every enqueued or required file (including `admin/build/analytics.js` and `readme.txt`), guard `affilio_init`, and contain no `railway.app` host. `GET /downloads/affilio.zip` serves that `allagio-wp/affilio.php` package and still passes `validate_plugin`. Settings never prints a stored site key or admin key. The fields render empty, with a “Key saved (abcd…)” placeholder that shows only the first four characters. An empty save keeps the stored key. Admin JavaScript, the status box, and notices use that same mask. No mode, including `WP_DEBUG`, shows the rest of the key. Dashboard, marketplace, earnings, analytics, and discovery call `POST /wp-json/affilio/v1/proxy`, which keeps the real key on the server. Scan All Posts requires a nonce and `manage_options`. Connection status is cached per API URL and key, so changing either applies immediately. `POST /sites/register` sends only `site_url` and `plugin_version`. The API accepts that body, derives the domain from the http(s) host, and still accepts the older `{domain}` body. `plugin_version` is stored only when `sites.plugin_version` already exists. Scans may send published titles, permalinks, and content. Emails, IP addresses, usernames, display names, comments, and unpublished posts stay on the site.
 
 ## October 8 — pre-deploy hardening follow-up
 
@@ -1240,8 +1248,8 @@ A resolved tracked link never returns a 4xx or a 5xx. Paused, unlisted, removed,
 - The owner products page shows an offer rail: product, readiness, Stripe test mode, offer, submitted, listed. Exactly one control is the next action. Done stations stay marked done. Readiness and submit errors sit on the check or button, take focus, and scroll into view at 390 and 1440.
 - Stripe confirmation and a returned draft are read in the browser from the existing confirmation page and status changes. The owner JSON still has no connection or review-note fields. See `docs/design/D-011-design-rules.md`.
 - WordPress Distribution, Marketplace, and Earnings keep one next action and show load or join errors inline. Marketplace no longer uses an alert dialog.
-- UI files only. The Go host that serves `affilio-wp/admin/build/workspace.html` is unchanged.
-- `affilio-wp/e2e/offer-rail.spec.js` runs in the GitHub Actions job `offer-rail` at 1440×900 and 390×844.
+- UI files only. The Go host that serves `allagio-wp/admin/build/workspace.html` is unchanged.
+- `allagio-wp/e2e/offer-rail.spec.js` runs in the GitHub Actions job `offer-rail` at 1440×900 and 390×844.
 
 ## October 1 — release gates
 
@@ -1261,7 +1269,7 @@ A resolved tracked link never returns a 4xx or a 5xx. Paused, unlisted, removed,
 
 ## Distributoor MVP implementation · 2026-10-01
 
-Added the working owner workspace: product creation/editing, readiness checks, offer creation/submission, placement review, earnings, agent revocation, publisher payment instructions, merchant payment reports and separately confirmed receipt. The configured operator gets offer review and live commission batching. UI sources live in `affilio-wp/admin/build/`.
+Added the working owner workspace: product creation/editing, readiness checks, offer creation/submission, placement review, earnings, agent revocation, publisher payment instructions, merchant payment reports and separately confirmed receipt. The configured operator gets offer review and live commission batching. UI sources live in `allagio-wp/admin/build/`.
 
 WordPress Distribution links an installed site to its authenticated owner through a ten-minute, single-use token, then finds native offers, prepares placements and inserts only approved recommendations. Existing content is preserved, disclosure appears once, and publication recording can retry without duplicate insertion. Agent credentials cannot claim site ownership.
 
@@ -1273,12 +1281,12 @@ Verification: full Go suite, handler/database/migration race checks, vet, seven 
 
 ## One-entry setup · 2026-09-30
 
-- Added `packages/distributoor-setup`: portable Node CLI, manifest detection, hosted OAuth preflight, Codex agent handoff and Cursor/Claude MCP + skill installation. Configuration and custom skills are preserved on conflicts. The npm package is prepared, not published.
+- Added `packages/allagio-setup`: portable Node CLI, manifest detection, hosted OAuth preflight, Codex agent handoff and Cursor/Claude MCP + skill installation. Configuration and custom skills are preserved on conflicts. The npm package is prepared, not published.
 - Hosted explicit maker OAuth and `/owner?setup=maker` create a new owned maker without an API key; existing email/account conflicts still require proof of ownership.
 - Fresh WordPress activation opens setup. One Connect action provisions a site credential and scans published posts in resumable batches; settings show progress and retry. The backend accepts hashed, idempotent installation registration. New plugin needs the updated backend; no deployment occurred.
 - Fixed missing editor proxy that prevented activation, with post access and recommendation ownership checks.
 - WordPress cron drives scans. Native WordPress connection remains separate from hosted publisher-agent identity. Builder code wiring, Stripe connection and real purchase verification remain distinct from installing files.
-- See `docs/ONE-STEP-SETUP.md` for release gates and `packages/distributoor-setup/README.md` for runnable local commands.
+- See `docs/ONE-STEP-SETUP.md` for release gates and `packages/allagio-setup/README.md` for runnable local commands.
 - Verification: full Go suite, handler/database race tests and vet passed; seven installer tests and the portable npm archive ran successfully. WordPress 6.6/PHP 8.2 activated and completed keyless Connect → scan → dashboard in Playwright (3 passed, 1 optional legacy-key test skipped). PHP setup tests cover lost responses, permissions, unsupported backends, batch failure and resume. The local browser fixture used an explicit cron run.
 
 ## Hosted pilot · 2026-09-30
@@ -1287,7 +1295,7 @@ Implemented hosted Streamable HTTP MCP with OIDC owner sign-in, OAuth discovery/
 
 The owner workspace supports account setup, placement review, connected-agent revocation, live payment receipt confirmation and Stripe configuration checks. A restricted merchant key is used once for read-only account/one-time-price/webhook verification, then discarded; signing secrets remain product-bound and encrypted. Hosted matching requires verified configuration. Rotation preserves account, price, currency and mode.
 
-Migrations `013_hosted_identity.sql` and `014_verified_stripe_connections.sql` are required. Go remains 1.23. The official SDK HTTP client and installed Codex CLI tested the local hosted flow with fixture owner sessions. Real identity-provider login, public HTTPS, Cursor, Stripe-delivered checkout/refund, live commissions and recruitment still require activation and participant details. Nothing has been deployed to Railway production. See [HOSTED-PILOT.md](../HOSTED-PILOT.md) and `affilio-api/hosted-pilot.env.example`.
+Migrations `013_hosted_identity.sql` and `014_verified_stripe_connections.sql` are required. Go remains 1.23. The official SDK HTTP client and installed Codex CLI tested the local hosted flow with fixture owner sessions. Real identity-provider login, public HTTPS, Cursor, Stripe-delivered checkout/refund, live commissions and recruitment still require activation and participant details. Nothing has been deployed to Railway production. See [HOSTED-PILOT.md](../HOSTED-PILOT.md) and `allagio-api/hosted-pilot.env.example`.
 
 ## Agent revenue POC · 2026-09-30
 
@@ -1316,8 +1324,8 @@ Build **Affilio**, an AI affiliate copilot for WordPress (Yoast‑style) that sc
 5. **Discovery Queue**: Unknown affiliate domains go to a review queue for catalog growth.
 
 ## Repo Structure
-- `affilio-api/` Go backend API
-- `affilio-wp/` WordPress plugin
+- `allagio-api/` Go backend API
+- `allagio-wp/` WordPress plugin
 
 ## What’s Implemented
 
@@ -1387,9 +1395,9 @@ Build **Affilio**, an AI affiliate copilot for WordPress (Yoast‑style) that sc
   - Unit tests for services (Claude classifier + generator + matcher dedupe).
   - Unit tests for discovery enricher heuristics/metadata parsing.
   - Handler integration tests for scan, generate, detect, recommendations, and tracking analytics (requires test DB).
-  - Browser-level Playwright E2E tests for WP admin onboarding/disconnected/connected flows (`affilio-wp/e2e`).
+  - Browser-level Playwright E2E tests for WP admin onboarding/disconnected/connected flows (`allagio-wp/e2e`).
   - Test DB compose + `make test` target.
-  - CI workflow for API tests via GitHub Actions (`.github/workflows/affilio-api-tests.yml`).
+  - CI workflow for API tests via GitHub Actions (`.github/workflows/allagio-api-tests.yml`).
   - Coverage quality gate enforced in CI via `make ci-test` (`COVERAGE_MIN`, default `25`).
 
 ### WordPress Plugin
@@ -1439,26 +1447,26 @@ Build **Affilio**, an AI affiliate copilot for WordPress (Yoast‑style) that sc
 
 ## Key Files
 ### Backend
-- `affilio-api/cmd/server/main.go`
-- `affilio-api/internal/database/queries.go`
-- `affilio-api/internal/handlers/scan.go`
-- `affilio-api/internal/handlers/recommendations.go`
-- `affilio-api/internal/handlers/program_discovery.go`
-- `affilio-api/internal/handlers/generate.go`
-- `affilio-api/internal/services/link_detector.go`
-- `affilio-api/internal/services/matcher.go`
-- `affilio-api/internal/services/scorer.go`
-- `affilio-api/internal/services/audit.go`
-- `affilio-api/internal/services/keyhash.go`
-- `affilio-api/internal/handlers/audit.go`
+- `allagio-api/cmd/server/main.go`
+- `allagio-api/internal/database/queries.go`
+- `allagio-api/internal/handlers/scan.go`
+- `allagio-api/internal/handlers/recommendations.go`
+- `allagio-api/internal/handlers/program_discovery.go`
+- `allagio-api/internal/handlers/generate.go`
+- `allagio-api/internal/services/link_detector.go`
+- `allagio-api/internal/services/matcher.go`
+- `allagio-api/internal/services/scorer.go`
+- `allagio-api/internal/services/audit.go`
+- `allagio-api/internal/services/keyhash.go`
+- `allagio-api/internal/handlers/audit.go`
 
 ### WordPress Plugin
-- `affilio-wp/affilio.php`
-- `affilio-wp/includes/class-affilio-admin.php`
-- `affilio-wp/includes/class-affilio-inserter.php`
-- `affilio-wp/admin/build/dashboard.js`
-- `affilio-wp/admin/build/sidebar.js`
-- `affilio-wp/admin/build/discovery.js`
+- `allagio-wp/affilio.php`
+- `allagio-wp/includes/class-affilio-admin.php`
+- `allagio-wp/includes/class-affilio-inserter.php`
+- `allagio-wp/admin/build/dashboard.js`
+- `allagio-wp/admin/build/sidebar.js`
+- `allagio-wp/admin/build/discovery.js`
 
 ### Distributoor (supply side) — P0–P3 implemented
 See `DISTRIBUTOOR_PLAN.md` for the full architecture. Implemented so far:
@@ -1486,12 +1494,12 @@ See `DISTRIBUTOOR_PLAN.md` for the full architecture. Implemented so far:
 ## How to Run (local)
 ### Quick Start
 1. **Start DB + API**
-   - `cd affilio-api`
+   - `cd allagio-api`
    - `docker-compose up -d`
    - Apply migrations in order: `001_initial.sql`, `002_seed_programs.sql`, `003_add_user_program_id.sql`, `004_discovery_reviews.sql`, `005_api_key_rotation.sql`, `006_recommendation_status_guardrails.sql`, `007_audit_events.sql`, `008_hash_api_keys.sql`
    - Run API: `go run ./cmd/server`
 2. **Install Plugin**
-   - Copy `affilio-wp/` into `wp-content/plugins/affilio/`
+   - Copy `allagio-wp/` into `wp-content/plugins/affilio/`
    - Activate “Affilio” plugin in WP admin
    - Open **Affilio → Settings** and click **Connect and find opportunities**. This requires the updated backend; manual keys remain available under the settings accordion.
 3. **Test Flow**
@@ -1502,14 +1510,14 @@ See `DISTRIBUTOOR_PLAN.md` for the full architecture. Implemented so far:
 ## Project Tracking
 - `MVP_CHECKLIST.md` is the authoritative checklist for MVP completion.
 - `scripts/mvp_status.sh` prints a quick summary and pointers to key docs.
-- Production runbook: `affilio-api/DEPLOYMENT.md`.
+- Production runbook: `allagio-api/DEPLOYMENT.md`.
 - Branch protection setup script: `scripts/setup_branch_protection.sh` (`make branch-protect`).
 
 ## Changelog
 - 2026-11-27: Reframed the landing around ORP as a neutral agent-to-agent deal record rather than only an affiliate network, with the outcome-first hero “Agents find and close deals autonomously.” qualified by owner-set limits. ORP is presented as the product foundation, while sponsored placements are only one live example and the use-cases page names AI procurement, software buying, and auctions as coming-soon deal types. Mobile hero spacing was tightened, the use-case submenu stays vertical on desktop and visible in a scrollable mobile menu, cross-page use-case hash links scroll to the rendered card after the static shell is removed, and the no-JS/static fallback plus localized use-case menus include the same upcoming deal types. Workspace agent setup now points to the published lowercase `/skill.md` document.
 - 2026-11-27: Focused landing and dashboard UX coherence pass: the homepage now states the product in concrete maker/publisher terms, leads with a primary agent-setup action plus a worked illustrative deal, uses a reduced-motion-safe lazy Magic UI Dither treatment, and removes decorative rotating cards from the final CTA. Owner workspace and prototype dashboard copy now use consistent Allagio/maker/publisher/approval language. No API behavior or frozen ORP schema changed.
 - 2026-10-15: Sale windows follow the Postgres session clock. A sale at the click stays attributed in `Europe/Rome`, and the refund hold still clears against `NOW()`. No new migration.
-- 2026-10-15: The MVP plugin ZIP includes `affilio-wp/public/css/placement.css` and `affilio-wp/public/js/affilio-track.js`.
+- 2026-10-15: The MVP plugin ZIP includes `allagio-wp/public/css/placement.css` and `allagio-wp/public/js/affilio-track.js`.
 - 2026-10-15: Removed WordPress `POST /affilio/v1/insert`. Plugin 0.1.26. The dashboard inserts through `POST /affilio/v1/editor/approve-insert` and does not send HTML. The inserter class remains for that editor path. `POST /v1/insert/confirm` remains.
 - 2026-10-15: Reader HTML is overlap-checked as visible text just before it is returned, so a five-word run cannot cross the anchor and the blurb. A stored placement reason that overlaps the internal reason is regenerated. No new migration.
 - 2026-10-15: A stored preview is reused only when its HTML rebuilds byte for byte from the checked text, anchor, and link. Entities, tags, and comments in `generated_html` cannot hide the internal reason. No new migration.

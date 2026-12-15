@@ -12,7 +12,7 @@ import { memberRoute } from '../src/directory/client.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repo = resolve(root, '../..')
-const build = resolve(repo, 'affilio-wp/admin/build')
+const build = resolve(repo, 'allagio-wp/admin/build')
 const shots = '/opt/cursor/artifacts/screenshots'
 const install = 'npx --yes --package=https://offer-rails.example/downloads/allagio-0.1.0.tgz offer-rails --api-url https://offer-rails.example'
 
@@ -260,7 +260,7 @@ try {
 }
 
 const go = spawn('go', ['test', './internal/handlers', '-count=1', '-run', 'TestDirectoryUnknownSlugIs404'], {
-  cwd: resolve(repo, 'affilio-api'),
+  cwd: resolve(repo, 'allagio-api'),
   env: { ...process.env, GOTOOLCHAIN: 'auto', GOCACHE: '/tmp/go-cache', GOMODCACHE: '/tmp/go-mod-cache' },
   stdio: 'inherit',
 })

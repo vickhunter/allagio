@@ -138,7 +138,7 @@ def axe(page):
 def setup_maker_happy(page, w):
     page.goto(BASE + 'setup.html?fixture=maker'); page.wait_for_selector('#continue')
     assert 'Your agent is connected' in page.inner_text('h1')
-    assert 'npx offer-rails' in page.inner_text('[data-test=agent-source]')
+    assert 'npx allagio' in page.inner_text('[data-test=agent-source]')
     assert 'Rail Tool' in page.inner_text('[data-test=project-name]')
     assert page.is_checked('input[name=role][value=maker]')
     assert page.locator('fieldset.q').count() == 4
@@ -1442,7 +1442,7 @@ def empty_state_action(page, w):
     assert e.locator('[data-money]').count() == 0 and e.locator('.alert').count() == 0
     page.click('[data-test=empty-action]')
     page.wait_for_function("document.getElementById('copy-note').textContent.length>0")
-    assert page.text_content('#copy-note').startswith('Copied: npx offer-rails.')
+    assert page.text_content('#copy-note').startswith('Copied: npx allagio.')
     assert no_writes(page) == []
     page.goto(BASE + 'digest.html?fixture=normal'); page.wait_for_selector('digest-item')
     assert page.locator('[data-test=blip]').count() == 0, 'BLIP only in empty states'
@@ -1530,7 +1530,7 @@ def key_setup_shown_once(page, w):
     setup_to_key_step(page); page.wait_for_selector('[data-test=key-step]')
     assert page.input_value('#plugin-key-value') == PK1 and 'Mono' in page.eval_on_selector('#plugin-key-value', 'e=>getComputedStyle(e).fontFamily') or 'mono' in page.eval_on_selector('#plugin-key-value', 'e=>getComputedStyle(e).fontFamily').lower()
     t = ' '.join(page.inner_text('[data-test=key-once]').split())
-    assert "We won't show this key again." in t and 'Offer Rails › Settings › Plugin key' in t, t
+    assert "We won't show this key again." in t and 'Allagio › Settings › Plugin key' in t, t
     assert page.is_disabled('#key-continue') and page.locator('#key-continue.keycap').count() == 1
     assert [x[:2] for x in page.mock.pk_calls()] == [('GET', '/'), ('POST', '/')] and page.mock.pk_calls()[1][2] == {}
     axe(page); no_overflow(page); shot(page, 'v8-key-shown-once', w)
@@ -1616,7 +1616,7 @@ def key_revoke_modal(page, w):
     page.mock.pk_after['revoke'] = 'plugin-key-list-revoked'
     open_settings(page); page.click('[data-key-act=revoke]'); page.wait_for_selector('[data-test=revoke-modal]')
     t = ' '.join(page.inner_text('[data-test=revoke-modal]').split())
-    for want in ["The plugin can't confirm placements any more.", "New boxes won't count as live, or earn, until you paste a new key in Offer Rails › Settings › Plugin key.",
+    for want in ["The plugin can't confirm placements any more.", "New boxes won't count as live, or earn, until you paste a new key in Allagio › Settings › Plugin key.",
                  'boxes already live stay live.']:
         assert want in t.replace('\u2019', "'"), (want, t)
     assert page.evaluate('document.activeElement.id') == 'revoke-no', 'focus starts on Cancel'

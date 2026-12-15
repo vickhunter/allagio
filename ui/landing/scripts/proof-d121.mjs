@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core'
 import AxeBuilder from '@axe-core/playwright'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-const defaultBuild = resolve(scriptDir, '../../../affilio-wp/admin/build')
+const defaultBuild = resolve(scriptDir, '../../../allagio-wp/admin/build')
 
 function defaultChrome() {
   const fromEnv = process.env.CHROME_PATH || process.env.CHROME

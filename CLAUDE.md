@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Allagio is an AI-powered affiliate monetization tool for WordPress. The Go module and the `affilio-*` folders keep the former name for now. It consists of a **Go backend API** (`affilio-api/`) and a **WordPress plugin** (`affilio-wp/`). The system scans blog posts, detects existing affiliate links, recommends relevant affiliate programs, and enables one-click link insertion with FTC disclosure.
+Allagio is an AI-powered affiliate monetization tool for WordPress. The WordPress plugin keeps its installed slug `affilio-wp/affilio.php`, `Affilio_` class prefix, text domain and option names so existing sites update in place. It consists of a **Go backend API** (`allagio-api/`) and a **WordPress plugin** (`allagio-wp/`). The system scans blog posts, detects existing affiliate links, recommends relevant affiliate programs, and enables one-click link insertion with FTC disclosure.
 
 **Core flow:** Scan → Detect → Recommend → Insert → Track
 
@@ -10,7 +10,7 @@ Allagio is an AI-powered affiliate monetization tool for WordPress. The Go modul
 
 ```
 allagio/
-├── affilio-api/                    # Go backend (Gin + PostgreSQL)
+├── allagio-api/                    # Go backend (Gin + PostgreSQL)
 │   ├── cmd/server/main.go          # Entry point
 │   ├── internal/
 │   │   ├── config/                 # Env-driven configuration
@@ -24,7 +24,7 @@ allagio/
 │   ├── docker-compose.yml          # Local dev (PostgreSQL + API)
 │   └── docker-compose.test.yml     # Test DB
 │
-├── affilio-wp/                     # WordPress plugin (PHP)
+├── allagio-wp/                     # WordPress plugin (PHP)
 │   ├── affilio.php                 # Plugin entry point
 │   ├── includes/                   # PHP classes (API, Admin, Scanner, Inserter, Tracker)
 │   ├── admin/build/                # Compiled JS (dashboard, sidebar, discovery)
@@ -38,7 +38,7 @@ allagio/
 ├── docs/internal/MVP_CHECKLIST.md  # Feature checklist (P0-P4)
 ├── docs/internal/proof/            # Saved screenshots and check logs
 ├── AGENTS.md                       # Agent development instructions
-└── DEPLOYMENT.md                   # Production runbook (in affilio-api/)
+└── DEPLOYMENT.md                   # Production runbook (in allagio-api/)
 ```
 
 ## Tech Stack
@@ -58,7 +58,7 @@ allagio/
 ### Backend (Go API)
 
 ```bash
-cd affilio-api
+cd allagio-api
 docker compose up -d                # Start PostgreSQL on :5432
 # Apply migrations in order: 001_initial.sql through 009_scale_fraud_trust.sql
 go run ./cmd/server                 # Starts API on :8080
@@ -69,7 +69,7 @@ go run ./cmd/server                 # Starts API on :8080
 | Variable           | Required | Default                                         | Description                    |
 |--------------------|----------|--------------------------------------------------|--------------------------------|
 | `PORT`             | No       | `8080`                                           | API listen port                |
-| `DATABASE_URL`     | No       | `postgresql://affilio:password@localhost:5432/affilio` | PostgreSQL connection string   |
+| `DATABASE_URL`     | No       | `postgresql://allagio:password@localhost:5432/allagio` | PostgreSQL connection string   |
 | `CLAUDE_API_KEY`   | Yes*     | (empty)                                          | Anthropic API key for AI features |
 | `CLAUDE_MODEL`     | No       | `claude-sonnet-4-5-20250929`                    | Claude model to use            |
 | `ALLOWED_ORIGINS`  | No       | `*`                                              | CORS allowlist (comma-separated) |
@@ -86,7 +86,7 @@ go run ./cmd/server                 # Starts API on :8080
 
 ### WordPress Plugin
 
-1. Place `affilio-wp/` in WordPress plugins directory
+1. Place `allagio-wp/` in WordPress plugins directory
 2. Activate the plugin
 3. Open the plugin's Settings page → set API key
 4. Dashboard → "Scan All Posts" to begin
@@ -96,7 +96,7 @@ go run ./cmd/server                 # Starts API on :8080
 ### Unit & Integration Tests (Go)
 
 ```bash
-cd affilio-api
+cd allagio-api
 make test-db-up     # Start test PostgreSQL on :5433
 make test           # Run handler tests
 make ci-test        # Run all tests with 25% coverage gate
@@ -108,20 +108,20 @@ make test-db-down   # Teardown test DB
 ### E2E Tests (Playwright)
 
 ```bash
-cd affilio-wp/e2e
+cd allagio-wp/e2e
 npm install
 WP_ADMIN_USER=admin WP_ADMIN_PASS=password \
-  AFFILIO_E2E_API_KEY=<key> npm test
+  ALLAGIO_E2E_API_KEY=<key> npm test
 ```
 
 ### CI Pipeline
 
-GitHub Actions (`.github/workflows/affilio-api-tests.yml`):
-- Triggers on changes to `affilio-api/**`
+GitHub Actions (`.github/workflows/allagio-api-tests.yml`):
+- Triggers on changes to `allagio-api/**`
 - Spins up PostgreSQL 15 service
 - Runs `make ci-test` with coverage gate
 - Uploads coverage artifact
-- Branch protection requires `affilio-api-tests` to pass
+- Branch protection requires `allagio-api-tests` to pass
 
 ## Architecture
 
@@ -180,7 +180,7 @@ GitHub Actions (`.github/workflows/affilio-api-tests.yml`):
 
 PostgreSQL with pgcrypto extension. Key tables: `affiliate_programs`, `sites`, `articles`, `recommendations`, `clicks`, `link_detections`, `user_programs`, `scan_jobs`, `program_discovery_queue`, `program_discovery_reviews`. Allagio tables: `makers`, `products`, `readiness_assessments`, `offers`, `campaigns`, `conversions`, `ledger_entries`, `payouts`, `webhook_events`.
 
-Migrations are in `affilio-api/internal/migrations/` and must be applied in numeric order (001-009).
+Migrations are in `allagio-api/internal/migrations/` and must be applied in numeric order (001-009).
 
 ## Conventions
 
@@ -225,22 +225,22 @@ Migrations are in `affilio-api/internal/migrations/` and must be applied in nume
 
 | File | Purpose |
 |------|---------|
-| `affilio-api/cmd/server/main.go` | API entry point, route registration |
-| `affilio-api/internal/config/config.go` | Environment variable loading |
-| `affilio-api/internal/database/queries.go` | All SQL queries |
-| `affilio-api/internal/handlers/scan.go` | Article scanning handler |
-| `affilio-api/internal/handlers/recommendations.go` | Recommendation CRUD |
-| `affilio-api/internal/services/matcher.go` | Program matching/scoring logic |
-| `affilio-api/internal/services/ai_classifier.go` | Claude-powered link classification |
-| `affilio-api/internal/services/ai_generator.go` | Claude content generation |
-| `affilio-api/internal/services/scorer.go` | Monetization scoring |
-| `affilio-api/internal/middleware/auth.go` | API key authentication |
-| `affilio-wp/affilio.php` | WordPress plugin entry |
-| `affilio-wp/includes/class-affilio-api.php` | PHP API client |
-| `affilio-wp/includes/class-affilio-admin.php` | Admin dashboard |
-| `affilio-wp/includes/class-affilio-inserter.php` | Link insertion logic |
+| `allagio-api/cmd/server/main.go` | API entry point, route registration |
+| `allagio-api/internal/config/config.go` | Environment variable loading |
+| `allagio-api/internal/database/queries.go` | All SQL queries |
+| `allagio-api/internal/handlers/scan.go` | Article scanning handler |
+| `allagio-api/internal/handlers/recommendations.go` | Recommendation CRUD |
+| `allagio-api/internal/services/matcher.go` | Program matching/scoring logic |
+| `allagio-api/internal/services/ai_classifier.go` | Claude-powered link classification |
+| `allagio-api/internal/services/ai_generator.go` | Claude content generation |
+| `allagio-api/internal/services/scorer.go` | Monetization scoring |
+| `allagio-api/internal/middleware/auth.go` | API key authentication |
+| `allagio-wp/affilio.php` | WordPress plugin entry |
+| `allagio-wp/includes/class-affilio-api.php` | PHP API client |
+| `allagio-wp/includes/class-affilio-admin.php` | Admin dashboard |
+| `allagio-wp/includes/class-affilio-inserter.php` | Link insertion logic |
 
-## Makefile Targets (affilio-api/)
+## Makefile Targets (allagio-api/)
 
 ```
 make test-db-up      # Start test PostgreSQL (port 5433)

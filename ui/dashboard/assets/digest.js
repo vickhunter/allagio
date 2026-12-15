@@ -1,4 +1,4 @@
-/* Offer Rails D-032 digest: every project (maker) and site (publisher) on one page.
+/* Allagio D-032 digest: every project (maker) and site (publisher) on one page.
    Data in : JSON in #or-digest-data (Go template) or fixtures/digest-<fixture>.json,
              or in real mode (?api=real) GET /v1/account/digest + GET /v1/digest (PR #21 fb493f0; paused comes with the digest).
    Server  : POST /v1/account/pause | /v1/account/resume {scope:"all"}; placements via <digest-item>.
@@ -187,7 +187,7 @@
   function wireEmpty() {
     var b = $('#copy-scan'); if (!b) return;
     b.addEventListener('click', function () {
-      var cmd = 'npx offer-rails', note = $('#copy-note');
+      var cmd = 'npx allagio', note = $('#copy-note');
       function ok() { note.textContent = 'Copied: ' + cmd + '. Paste it into your terminal or agent to run a scan.'; }
       function fallback() {
         var ta = document.createElement('textarea'); ta.value = cmd; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';

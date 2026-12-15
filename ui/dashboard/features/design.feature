@@ -62,7 +62,7 @@ Feature: v7 design system on the D-032 screens (DESIGN.md)
 
   Scenario: Empty digest points to the next step                  # empty_state_action, digest_empty
     Then I see "All clear. Your next digest arrives …", BLIP, and exactly one action
-    And "Copy the scan command" copies "npx offer-rails" and says so
+    And "Copy the scan command" copies "npx allagio" and says so
     And BLIP appears nowhere else
 
   Scenario: Undo and kill-switch messages say what was and wasn't reverted   # undo_message_text

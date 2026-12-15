@@ -1,8 +1,8 @@
-# DESIGN.md: the Offer Rails design system (reusable template)
+# DESIGN.md: the Allagio design system (reusable template)
 
-Version 1, 10 Oct 2026. These are the defaults for every project, starting with Offer Rails D-032 (setup, digest, approval modes).
+Version 1, 10 Oct 2026. These are the defaults for every project, starting with Allagio D-032 (setup, digest, approval modes).
 To start a new project, copy this file, keep the rules, and change only the hues and the voice examples. Tokens live in
-`assets/offer-rails.css` (`:root`), and the shared behaviour lives in `assets/ui-kit.js` (palette, help, panel, modal, key map, BLIP).
+`assets/allagio.css` (`:root`), and the shared behaviour lives in `assets/ui-kit.js` (palette, help, panel, modal, key map, BLIP).
 
 Sources: `/workspace/shared/resources/inspo/README.md` §4 (8 ideas from a PostHog and Amp study, approved by Victor 10 Oct 2026),
 lessons 2, 3 and 5 of `/workspace/shared/resources/inspo/ampcode/offer-rails-lessons.md`, and `/workspace/shared/design-rules.md`.
@@ -150,13 +150,13 @@ real totals have the same width, offset and column count.
 
 ## 8. BLIP (the mascot)
 BLIP is the team mascot: a blinking text cursor. Here it is drawn as an I-beam bar in the digest accent, with two dot eyes. It is an inline SVG
-(`OR.ui.blip()`, about 40×56, `role=img`, label "BLIP, the Offer Rails cursor, waiting").
+(`OR.ui.blip()`, about 40×56, `role=img`, label "BLIP, the Allagio cursor, waiting").
 - **Empty states only.** Never next to money, totals, errors, refusals or confirms. Never more than one per screen.
 - The blink (opacity 1 → .2 on a 1.1s step cycle, like a text cursor) is off under reduced motion.
 - It is original artwork, so a new project may recolour it with its accent but must not swap in another company's character.
 
 ## 9. Landing hero (spec for later; there is no landing page in this repo)
-Idea 4. Not built here, because this repo has only the D-032 dashboard screens. For the future Offer Rails page:
+Idea 4. Not built here, because this repo has only the D-032 dashboard screens. For the future Allagio page:
 - **Real content in ambient motion**: 8–12 *real example decisions* ("Box approved on ‹post›: matched your rules", "Listing undone in 1 tap")
   as pills around the headline at three depths (far ones are smaller and blurred, near ones sharp), drifting slowly. *Or* one dash-offset
   "rail" line along which an offer travels into an approval check. **Use one loop only.**

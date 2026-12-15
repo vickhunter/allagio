@@ -1,4 +1,4 @@
-/* Offer Rails D-032 setup page. Data in: JSON in #or-setup-data (Go template) or
+/* Allagio D-032 setup page. Data in: JSON in #or-setup-data (Go template) or
    fixtures/setup-<fixture>.json. Data out: CustomEvent "offerrails:setup-submit"
    on document (see INTERFACE.md). Saving: window.OfferRails.saveSetup(payload)
    returns a Promise; the host replaces it with the real API call.
@@ -34,7 +34,7 @@
   ];
   var CURRENCIES = ['EUR', 'USD', 'GBP'];
   // install_path values from PR #21 (cli, cursor, connector, grok, chatgpt_dir, claude_dir) + the earlier source names.
-  var SOURCE_NAMES = { cli: 'npx offer-rails', mcp: 'MCP', cursor: 'Cursor', claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok',
+  var SOURCE_NAMES = { cli: 'npx allagio', mcp: 'MCP', cursor: 'Cursor', claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok',
     connector: 'a connector', chatgpt_dir: 'ChatGPT', claude_dir: 'Claude' };
   var RETURN_TO = { cli: 'your terminal', mcp: 'your agent', cursor: 'Cursor', claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok',
     connector: 'your agent', chatgpt_dir: 'ChatGPT', claude_dir: 'Claude' };

@@ -56,7 +56,7 @@ test('the homepage keeps Copy and adds a separate setup link', () => {
 
 test('the no-JS home shell keeps both setup destinations and the public prompt', () => {
   const stamp = readFileSync(resolve(root, 'scripts/stamp-hosted.mjs'), 'utf8')
-  const md = readFileSync(resolve(root, '../../affilio-wp/admin/build/landing-v9/home.md'), 'utf8')
+  const md = readFileSync(resolve(root, '../../allagio-wp/admin/build/landing-v9/home.md'), 'utf8')
   assert.match(stamp, /return_to=%2Fowner%3Fsetup%3Dmaker/)
   assert.match(stamp, /href="\/owner\/settings"/)
   assert.match(stamp, /setupHref/)

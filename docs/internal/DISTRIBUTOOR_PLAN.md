@@ -78,7 +78,7 @@ Distributoor Agent Plugin     plugin.json + skills/ + mcp.json   (Agent Plugins 
 DCP — Distribution Context Protocol    entities · verbs · attribution semantics · discovery
       │  implemented by
       ▼
-Distributoor network (affilio-api)     ←→   future third-party DCP endpoints
+Distributoor network (allagio-api)     ←→   future third-party DCP endpoints
       │  delivers into
       ▼
 Distribution surfaces          WordPress plugin today · newsletters/communities later
@@ -129,9 +129,9 @@ if they were already public, so extraction is a documentation task, not a redesi
 
 ---
 
-## 3. Core decision: extend affilio-api, don't build a second service
+## 3. Core decision: extend allagio-api, don't build a second service
 
-Distributoor ships **inside `affilio-api`** as new packages, handlers, and
+Distributoor ships **inside `allagio-api`** as new packages, handlers, and
 migrations — a modular monolith — not as a separate service.
 
 Rationale:
@@ -513,7 +513,7 @@ advertised in `/.well-known/dcp.json`). Auth via `DISTRIBUTOOR_API_KEY` (maker k
 - `distributoor-launch` — offer terms guidance, creative assets, publisher
   invitations.
 
-### CLI — `affilio-api/cmd/distributoor`
+### CLI — `allagio-api/cmd/distributoor`
 
 Kept for CI pipelines and non-agent use; same API client underneath:
 
@@ -638,7 +638,7 @@ standalone.
 ## 12. New files at a glance
 
 ```
-affilio-api/
+allagio-api/
 ├── cmd/
 │   ├── distributoor/main.go            # maker CLI
 │   └── distributoor-mcp/main.go        # DCP MCP server (stdio + hosted HTTP)

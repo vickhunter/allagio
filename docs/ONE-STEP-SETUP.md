@@ -7,7 +7,7 @@ connection; its skill directs checkout edits, tests, assessment and reporting.
 
 ## Builders
 
-`packages/distributoor-setup` runs locally or from an npm archive. It has no
+`packages/allagio-setup` runs locally or from an npm archive. It has no
 runtime dependencies and requires Node 20+. The MVP image packages the installer for direct download from its own origin. The npm registry package is unpublished; use the direct archive command documented in [MVP-DELIVERY.md](MVP-DELIVERY.md). Online installation requires configured owner sign-in.
 
 Online setup verifies maker OAuth discovery before writing. Codex uses temporary
@@ -28,9 +28,9 @@ installer verification.
 
 ## WordPress publishers
 
-Fresh activation opens **Affilio → Settings**. **Connect and find opportunities**
+Fresh activation opens **Allagio → Settings**. **Connect and find opportunities**
 creates the site account, verifies the API and schedules published-post analysis
-in batches of ten. This action explains which content goes to Affilio. No posts
+in batches of ten. This action explains which content goes to Allagio. No posts
 are uploaded before it, no signup or API-key copying is needed, and insertion
 remains an owner action.
 
