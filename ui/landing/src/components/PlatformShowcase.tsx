@@ -155,15 +155,22 @@ export function PlatformShowcase() {
         </div>
         <div data-default-feed-slot data-channel={platform.id} hidden={drawnCard ? true : undefined}>
           {posts.length > 0 && !drawnCard ? (
-            <DefaultFeed
-              channel={platform.id}
-              channelName={platform.name}
-              posts={posts}
-              seed={seed}
-              pairings={pairings}
-              pending={offersPending}
-              offerCta={t.preview.wire.offerCta}
-            />
+            <>
+              <div className="mb-4 mt-8 flex items-center gap-4">
+                <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                <span className="text-[13px] font-semibold uppercase tracking-[0.12em] text-t2">{t.showcase.feedLabel}</span>
+                <span className="h-px flex-1 bg-line" aria-hidden="true" />
+              </div>
+              <DefaultFeed
+                channel={platform.id}
+                channelName={platform.name}
+                posts={posts}
+                seed={seed}
+                pairings={pairings}
+                pending={offersPending}
+                offerCta={t.preview.wire.offerCta}
+              />
+            </>
           ) : null}
         </div>
       </div>

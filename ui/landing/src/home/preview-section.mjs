@@ -25,6 +25,7 @@ export const offerSlotLabel = 'Offer slot'
 export const showcaseCopy = {
   tabsLabel: 'Channels',
   slotNote: 'Your agent picks the offer. You approve it before it goes on the post.',
+  feedLabel: 'Public posts your agent can check',
   emptyPrompt: 'Paste a link above to see your post here',
   unsupported: "This channel can't be read yet.",
   unsupportedNext: 'Paste a public post from X, YouTube, a newsletter, a blog, or a podcast.',
@@ -84,7 +85,7 @@ export const previewWireCopy = {
   fallbackBlurb: fallbackBlurbCopy,
   errors: previewIssueCopy,
   mismatchMessage: 'This link fits the {tab} tab.',
-  mismatchNext: 'Switch to {tab} and paste it there.',
+  mismatchNext: 'Switch to {tab}.',
   tabs: {
     x: 'X',
     youtube: 'YouTube',
@@ -120,6 +121,7 @@ export function buildShowcaseCopy(overrides = {}) {
   return {
     tabsLabel: copyValue(overrides, 'tabsLabel', showcaseCopy.tabsLabel),
     slotNote: copyValue(overrides, 'slotNote', showcaseCopy.slotNote),
+    feedLabel: copyValue(overrides, 'feedLabel', showcaseCopy.feedLabel),
     emptyPrompt: copyValue(overrides, 'emptyPrompt', showcaseCopy.emptyPrompt),
     unsupported: copyValue(overrides, 'unsupported', showcaseCopy.unsupported),
     unsupportedNext: copyValue(overrides, 'unsupportedNext', showcaseCopy.unsupportedNext),

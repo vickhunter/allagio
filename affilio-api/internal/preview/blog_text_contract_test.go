@@ -1,10 +1,46 @@
 package preview
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"unicode/utf8"
 )
+
+func TestBotChallengeInterstitialIsUnreadable(t *testing.T) {
+	raw := `<html><head><title>One moment, please…</title></head><body><main><p>Please wait while your request is being verified…</p></main></body></html>`
+	if _, err := pageFromHTML(raw); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("pageFromHTML anti-bot interstitial error = %v, want %v", err, ErrUnreadable)
+	}
+}
+
+func TestBotChallengeHeadingAndMessageIsUnreadable(t *testing.T) {
+	raw := `<html><head><title>One moment, please…</title></head><body><main><h1>One moment, please…</h1><p>Please wait while your request is being verified…</p></main></body></html>`
+	if _, err := pageFromHTML(raw); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("pageFromHTML anti-bot interstitial error = %v, want %v", err, ErrUnreadable)
+	}
+}
+
+func TestArticleMentioningVerificationIsReadable(t *testing.T) {
+	raw := `<html><head><title>How request verification works</title><meta property="og:type" content="article"></head><body><article><p>Please wait while your request is being verified is a bad loading message. This article explains better copy for public pages and gives enough detail to stand as real article text.</p></article></body></html>`
+	if _, err := pageFromHTML(raw); err != nil {
+		t.Fatalf("pageFromHTML article error = %v", err)
+	}
+}
+
+func TestArticleTitledJustAMomentIsReadable(t *testing.T) {
+	raw := `<html><head><title>Just a moment</title><meta property="og:type" content="article"></head><body><article><p>This complete article explains why pause matters in negotiation. It has enough real article text to be useful preview copy for readers.</p></article></body></html>`
+	if _, err := pageFromHTML(raw); err != nil {
+		t.Fatalf("pageFromHTML full article titled Just a moment error = %v", err)
+	}
+}
+
+func TestShortPostQuotingBrowserCheckIsReadable(t *testing.T) {
+	raw := `<html><head><title>Microcopy note</title><meta property="og:type" content="article"></head><body><article><p>Bad loading copy often says checking your browser when it should explain the wait.</p></article></body></html>`
+	if _, err := pageFromHTML(raw); err != nil {
+		t.Fatalf("pageFromHTML short post quoting browser check error = %v", err)
+	}
+}
 
 func TestBlogPreviewTextMetaPreference(t *testing.T) {
 	tests := []struct {

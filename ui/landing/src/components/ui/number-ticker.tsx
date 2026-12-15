@@ -1,4 +1,4 @@
-import { useInView, useMotionValue, useSpring } from "motion/react"
+import { useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react"
 import { useEffect, useRef } from "react"
 import type { ComponentPropsWithoutRef } from "react"
 
@@ -25,18 +25,25 @@ export function NumberTicker({
   suffix?: string
 }) {
   const ref = useRef<HTMLSpanElement>(null)
-  const motionValue = useMotionValue(direction === "down" ? value : startValue)
+  const reduced = useReducedMotion()
+  const finalValue = direction === "down" ? startValue : value
+  const initialValue = reduced ? finalValue : direction === "down" ? value : startValue
+  const motionValue = useMotionValue(initialValue)
   const springValue = useSpring(motionValue, { damping: 60, stiffness: 100 })
   const isInView = useInView(ref, { once: true, margin: "0px" })
 
   useEffect(() => {
     if (isInView) {
+      if (reduced) {
+        motionValue.set(finalValue)
+        return
+      }
       const timer = setTimeout(() => {
-        motionValue.set(direction === "down" ? startValue : value)
+        motionValue.set(finalValue)
       }, delay * 1000)
       return () => clearTimeout(timer)
     }
-  }, [motionValue, isInView, delay, value, direction, startValue])
+  }, [motionValue, isInView, delay, finalValue, reduced])
 
   useEffect(
     () =>
@@ -61,7 +68,7 @@ export function NumberTicker({
       {...props}
     >
       {prefix}
-      {startValue.toFixed(decimalPlaces)}
+      {initialValue.toFixed(decimalPlaces)}
       {suffix}
     </span>
   )

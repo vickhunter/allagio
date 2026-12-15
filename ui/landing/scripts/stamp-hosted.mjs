@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { howLead, makerBenefit, publisherBenefit, railsAutonomy, railsHeading, railsIntro, railsSteps } from '../src/home/desk-copy.mjs'
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
-import { agentBlockHeading, comingLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSampleLabel, heroSupport, mcpSnippet, manualSetup, tokenNote, tokenSnippet, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, trustAfter, trustBefore, trustHref, trustLinkLabel, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
+import { agentBlockHeading, comingLine, compatibilityLine, ctaMakerHref, ctaMakerLabel, ctaPublisherHref, ctaPublisherLabel, heroH1, heroSupport, mcpSnippet, manualSetup, tokenNote, tokenSnippet, noSignIn, pathAgent, pathAgentNote, pathBearer, pathBearerNote, pathCaption, pathMcp, pathSend, pathWait, peaceLine, setupHref, staticSetupSteps, testedClientsAfter, testedClientsBefore, testedClientsHref, testedClientsLink, tryHref, tryLabel } from '../src/home/hero-copy.mjs'
 import { whyCards, whyHeading, whyTrust } from '../src/home/why-copy.mjs'
 import { agentDoesLead, publishStepParagraph, youKeep } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
@@ -38,30 +38,30 @@ const homeShell = `<div id="static-landing">
       <section id="hero">
         <h1>${heroH1}</h1>
         <p>${heroSupport}</p>
-        <p><a data-primary-action href="${tryHref}" style="display:inline-flex;min-height:44px;align-items:center">${tryLabel}</a></p>
         <p>${peaceLine}</p>
-        <p>${trustBefore}<a href="${trustHref}">${trustLinkLabel}</a>${trustAfter}</p>
-        <p>${heroSampleLabel}</p>
+        <h2>${agentBlockHeading}</h2>
+        <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
+        <p><a data-primary-action href="${setupHref}" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
+        <p><a href="${tryHref}" style="display:inline-flex;min-height:44px;align-items:center">${tryLabel}</a></p>
+        <p>${compatibilityLine}</p>
+        <p><a href="#how" style="display:inline-flex;min-height:44px;align-items:center">See how it works</a></p>
+        <details id="join">
+          <summary>Setup commands</summary>
+          <p>1. Create a 24-hour agent token.</p>
+          <pre>${tokenSnippet}</pre>
+          <p>2. Add the server to your MCP client.</p>
+          <pre>${mcpSnippet}</pre>
+          <p>${tokenNote}</p>
+          <p>${joinLead}</p>
+          <p>${joinPrompt}</p>
+          <p><a href="/llms.txt" style="display:inline-flex;min-height:44px;align-items:center">llms.txt</a></p>
+          ${staticSetupSteps()}
+          <p>${noSignIn}</p>
+        </details>
+        <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
+        <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
+        <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       </section>
-      <h2>${agentBlockHeading}</h2>
-      <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
-      <p><a href="${setupHref}" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
-      <details id="join">
-        <summary>Setup commands</summary>
-        <p>1. Create a 24-hour agent token.</p>
-        <pre>${tokenSnippet}</pre>
-        <p>2. Add the server to your MCP client.</p>
-        <pre>${mcpSnippet}</pre>
-        <p>${tokenNote}</p>
-        <p>${joinLead}</p>
-        <p>${joinPrompt}</p>
-        <p><a href="/llms.txt" style="display:inline-flex;min-height:44px;align-items:center">llms.txt</a></p>
-        ${staticSetupSteps()}
-        <p>${noSignIn}</p>
-      </details>
-      <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
-      <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
-      <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       <section id="why">
         <h2>${whyHeading}</h2>
         ${whyCards.map((card) => `<h3>${card.title}</h3>\n        <p>${card.body}</p>`).join('\n        ')}
@@ -164,6 +164,27 @@ const referenceShell = `<div id="static-landing">
     </main>
   </div>`
 
+
+const agentsShell = `<div id="static-landing">
+    <a class="skip" href="#static-main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="static-main">
+      <h1>Connect your agent to Allagio.</h1>
+      <p>Connect your agent to the Allagio MCP server to find offers and prepare a placement for review.</p>
+      <p>${compatibilityLine}</p>
+      <h2>1. Create a 24-hour agent token.</h2>
+      <pre>${tokenSnippet}</pre>
+      <h2>2. Add the server to your MCP client.</h2>
+      <pre>${mcpSnippet}</pre>
+      <p>${tokenNote}</p>
+      <h2>Give your agent this line to start</h2>
+      <p>${joinLead}</p>
+      <p>${joinPrompt}</p>
+      ${staticSetupSteps()}
+      <p>${noSignIn}</p>
+      <p><a href="/llms.txt" style="display:inline-flex;min-height:44px;align-items:center">llms.txt</a></p>
+    </main>
+  </div>`
+
 const setupShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
@@ -246,7 +267,7 @@ writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/i
 writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
 writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
 const agentsFile = resolve(assets, 'agents/index.html')
-writeFileSync(agentsFile, readFileSync(agentsFile, 'utf8').replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))
+writeFileSync(agentsFile, stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))
 const missingShell = `<div id="static-landing">
     <header>
       <a href="/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Allagio</a>
