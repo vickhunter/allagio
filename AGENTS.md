@@ -10,13 +10,13 @@ Build Allagio: a WordPress plugin + Go backend that scans posts, detects affilia
 - Recommendations must include a reason and relevance score; max 5 per article.
 
 ## Repository Layout
-- `affilio-api/` (Go backend)
-- `affilio-wp/` (WordPress plugin)
+- `allagio-api/` (Go backend)
+- `allagio-wp/` (WordPress plugin)
 
 ## Implementation Conventions
 - Backend endpoints use `X-API-Key` for sites and `X-Admin-Key` for discovery queue.
-- Use PostgreSQL migrations in `affilio-api/internal/migrations/`.
-- Keep all new UI changes in `affilio-wp/admin/build/` (compiled JS for now).
+- Use PostgreSQL migrations in `allagio-api/internal/migrations/`.
+- Keep all new UI changes in `allagio-wp/admin/build/` (compiled JS for now).
 
 ## Work Style
 - Do not remove existing functionality unless explicitly requested.

@@ -91,7 +91,7 @@ test('blocked user-agent explained', async () => {
   assert.match(harness.stderr(), /A library-default User-Agent is refused and never reaches Allagio/);
   assert.match(harness.stderr(), /Send a named User-Agent, such as AllagioCLI\/0\.1\.0 \(\+https:\/\/allagio\.dev\)/);
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const reference = readFileSync(new URL('../../affilio-wp/admin/build/landing-v9/reference.md', import.meta.url), 'utf8');
+  const reference = readFileSync(new URL('../../allagio-wp/admin/build/landing-v9/reference.md', import.meta.url), 'utf8');
   for (const doc of [readme, reference]) {
     assert.match(doc, /Cloudflare error 1010/);
     assert.match(doc, /library-default User-Agent/);

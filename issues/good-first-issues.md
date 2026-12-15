@@ -14,7 +14,7 @@ Drafts only. These are not open on GitHub. Each one is a small change in this tr
 
 **Context.** `ui/landing/src/agents/facts.test.mjs` rejects `marketplace` and `listed` in the public agent docs. `ui/landing/public/llms.txt` still contains those words, so the test fails.
 
-**Files.** `ui/landing/public/llms.txt`, `ui/landing/src/agents/facts.test.mjs`, and the stamped twin in `affilio-wp/admin/build/landing-v9/llms.txt` if the source changes.
+**Files.** `ui/landing/public/llms.txt`, `ui/landing/src/agents/facts.test.mjs`, and the stamped twin in `allagio-wp/admin/build/landing-v9/llms.txt` if the source changes.
 
 **Acceptance.** `node --test src/agents/facts.test.mjs` passes, and the cold-agent doc twin tests still pass.
 
@@ -22,7 +22,7 @@ Drafts only. These are not open on GitHub. Each one is a small change in this tr
 
 **Context.** The README names `https://allagio.dev` as the live host. `config.DefaultPublicBaseURL` is still `https://offer-rails.onrender.com`, and empty `PUBLIC_BASE_URL` expands document links to that host.
 
-**Files.** `affilio-api/internal/config/public_base.go`, and the handler tests that expect the Render host when the base URL is empty.
+**Files.** `allagio-api/internal/config/public_base.go`, and the handler tests that expect the Render host when the base URL is empty.
 
 **Acceptance.** An empty base expands to `https://allagio.dev`. Schema `$id` values stay on `orp.SchemaIDHost`. The handler tests that expand `{{PUBLIC_BASE_URL}}` expect the new origin.
 
@@ -30,7 +30,7 @@ Drafts only. These are not open on GitHub. Each one is a small change in this tr
 
 **Context.** `GET /api/preview/img` writes the body without a length. Go then chunk-encodes a body larger than its 2048-byte buffer. Jack’s avatar is under that size. The Fable avatar and the video poster are not.
 
-**Files.** `affilio-api/internal/handlers/preview_image.go` and `preview_x_test.go`.
+**Files.** `allagio-api/internal/handlers/preview_image.go` and `preview_x_test.go`.
 
 **Acceptance.** A JPEG larger than 2048 bytes is returned with `Content-Length` equal to the body, including the cached second hit. The image content type stays `image/jpeg`.
 
@@ -58,6 +58,6 @@ Done in the ORP spec packaging change. The catalog, the protocol page, and the s
 
 **Context.** `joinedOffer` returns no offer for a Victor URL that is not in the curated map and does not clear the relevance floor. The map test covers the five feed URLs. A short extra case for one more unmatched Victor post would lock that rule.
 
-**Files.** `affilio-api/internal/handlers/preview_map_test.go`.
+**Files.** `allagio-api/internal/handlers/preview_map_test.go`.
 
 **Acceptance.** The test pastes a Victor URL that is not one of the five feed posts, the page text does not match a joined program, and the offer is null.

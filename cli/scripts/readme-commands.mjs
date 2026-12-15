@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const REQUIRED_COMMANDS = [
-  'node cli/bin/offer-rails.mjs login',
-  'node cli/bin/offer-rails.mjs scan .',
-  'node cli/bin/offer-rails.mjs list',
-  'node cli/bin/offer-rails.mjs digest',
-  'node cli/bin/offer-rails.mjs undo',
-  'node cli/bin/offer-rails.mjs kill',
+  'node cli/bin/allagio.mjs login',
+  'node cli/bin/allagio.mjs scan .',
+  'node cli/bin/allagio.mjs list',
+  'node cli/bin/allagio.mjs digest',
+  'node cli/bin/allagio.mjs undo',
+  'node cli/bin/allagio.mjs kill',
 ];
 
 export function readmeCommands(text) {

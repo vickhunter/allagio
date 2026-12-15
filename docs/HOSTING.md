@@ -72,7 +72,7 @@ Stripe connection on the owner page is test mode only. Live secret and restricte
 
 ## Check and verify
 
-From a clean, pushed commit whose `onboarding`, `affilio-api-tests`, and `mvp-release-package` checks are green:
+From a clean, pushed commit whose `onboarding`, `allagio-api-tests`, and `mvp-release-package` checks are green:
 
 ```bash
 python3 scripts/mvp_release.py check --host generic --env-file path/to/render.env

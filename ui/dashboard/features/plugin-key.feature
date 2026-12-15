@@ -10,7 +10,7 @@ Feature: Plugin key, shown once
     When the save succeeds
     Then the page asks the server for a new key with POST /v1/sites/:id/plugin-key
     And shows it in a monospace field with a Copy button
-    And says "We won't show this key again." and where to paste it: Affilio › Settings › Plugin key
+    And says "We won't show this key again." and where to paste it: Allagio › Settings › Plugin key
     And the keycap Continue stays disabled
     When they press Copy
     Then the button reads "Copied ✓", the clipboard holds the key and Continue unlocks

@@ -17,8 +17,8 @@ const copyPaths = [
   'ui/landing/src/directory/prompt.mjs',
   'ui/landing/src/directory/Directory.tsx',
   'ui/landing/src/components/join-prompt.mjs',
-  'affilio-api/internal/handlers/llms_archive.go',
-  'affilio-wp/admin/build/landing-v9/llms-full.txt',
+  'allagio-api/internal/handlers/llms_archive.go',
+  'allagio-wp/admin/build/landing-v9/llms-full.txt',
   'cli/README.md',
 ]
 
@@ -56,7 +56,7 @@ test('untested clients not named in copy', () => {
 })
 
 test('docs/mcp.md has a dated list', () => {
-  assert.equal(dated, read('affilio-api/internal/handlers/mcp_tested_clients.md'))
+  assert.equal(dated, read('allagio-api/internal/handlers/mcp_tested_clients.md'))
   assert.match(dated, /## Tested clients/)
   assert.match(dated, /\| date \| client \| version \| snippet source \| result \| tool count seen \|/)
   for (const client of record.clients.filter((item) => item.result === 'tools/list succeeded')) {

@@ -257,7 +257,7 @@ test('front door names only the paste-tested clients', () => {
     readmePath,
     resolve(landing, 'index.html'),
     resolve(landing, 'scripts/stamp-hosted.mjs'),
-    resolve(repo, 'affilio-wp/admin/build/landing-v9/home.md'),
+    resolve(repo, 'allagio-wp/admin/build/landing-v9/home.md'),
     ...walk(resolve(landing, 'src'), (name, path) => {
       if (!/\.(mjs|ts|tsx)$/.test(name) || name.endsWith('.test.mjs')) return false
       const rel = relative(resolve(landing, 'src'), path)
@@ -270,7 +270,7 @@ test('front door names only the paste-tested clients', () => {
     'ui/landing/src/components/hero-2.tsx',
     'ui/landing/src/components/client-strip.tsx',
     'ui/landing/scripts/stamp-hosted.mjs',
-    'affilio-wp/admin/build/landing-v9/home.md',
+    'allagio-wp/admin/build/landing-v9/home.md',
   ])
   const hits = []
   for (const path of files) {
@@ -284,7 +284,7 @@ test('front door names only the paste-tested clients', () => {
   assert.ok(readFileSync(resolve(landing, 'src/home/hero-copy.mjs'), 'utf8').includes(testedClientsLine))
   assert.match(readFileSync(resolve(landing, 'src/i18n/en.ts'), 'utf8'), /heading: testedClientsLine/)
   assert.ok(visibleCopy(readFileSync(readmePath, 'utf8')).includes(testedClientsLine))
-  assert.ok(readFileSync(resolve(repo, 'affilio-wp/admin/build/landing-v9/home.md'), 'utf8').includes(testedClientsLine))
+  assert.ok(readFileSync(resolve(repo, 'allagio-wp/admin/build/landing-v9/home.md'), 'utf8').includes(testedClientsLine))
 })
 
 test('og image 1280x640', async () => {

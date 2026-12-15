@@ -17,7 +17,7 @@ Result: the local technical POC passes. Commercial effectiveness and real provid
 | Local report credential scan / MCP config permissions | No credentials in report; config owner-readable only |
 | Browser preview | Relevant email content matched; gardening context returned no suitable offer |
 
-Tests use the dedicated disposable database on port 55439; the runnable demo has a separate container and `affilio_poc` database on port 55440. No production database was accessed.
+Tests use the dedicated disposable database on port 55439; the runnable demo has a separate container and `allagio_poc` database on port 55440. No production database was accessed.
 
 ## Behavioral evidence
 

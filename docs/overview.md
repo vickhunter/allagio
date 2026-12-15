@@ -30,9 +30,9 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 
 | Path | What |
 |---|---|
-| `affilio-api/` | Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
-| `affilio-wp/` | WordPress plugin "Offer Rails" + owner dashboard (`admin/build/`) |
-| `ui/landing/` | React + Vite marketing site (stamped into `affilio-wp/admin/build/`) |
+| `allagio-api/` | Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
+| `allagio-wp/` | WordPress plugin "Allagio" + owner dashboard (`admin/build/`) |
+| `ui/landing/` | React + Vite marketing site (stamped into `allagio-wp/admin/build/`) |
 | `cli/` | Allagio CLI (`npx --yes --package=file:$PWD/allagio-0.1.0.tgz allagio`) |
 | `docs/protocol/` | Temporary compatibility copy of the ORP spec, schemas, and catalog |
 | `STATUS.md` | Running changelog — update it with any feature/behavior change |
@@ -40,7 +40,7 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 ## Run it
 
 ```bash
-cd affilio-api
+cd allagio-api
 docker compose up -d          # PostgreSQL on :5432
 go run ./cmd/server           # API on :8080
 ```
@@ -48,7 +48,7 @@ go run ./cmd/server           # API on :8080
 Tests (needs the test Postgres on :5433):
 
 ```bash
-cd affilio-api
+cd allagio-api
 make test-db-up && make test
 ```
 

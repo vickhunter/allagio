@@ -63,4 +63,4 @@ Last Updated: February 06, 2026
 - [x] Test DB compose + make target
 - [x] Status command (`make status`)
 - [x] [P4] Production deployment notes
-- [x] [P4] Branch protection requiring `affilio-api-tests`
+- [x] [P4] Branch protection requiring `allagio-api-tests`

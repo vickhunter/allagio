@@ -7,7 +7,7 @@ import { defaultFeed, feedFor, feedOffer, parseDefaultOffers } from './default-f
 
 const landing = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = join(landing, '../..')
-const build = join(repo, 'affilio-wp/admin/build')
+const build = join(repo, 'allagio-wp/admin/build')
 
 const applyLiterals = [
   'https://www.brevo.com/partners/affiliates/',

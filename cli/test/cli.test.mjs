@@ -11,7 +11,7 @@ import { handleMcpMessage, toolDefs } from '../lib/mcp.mjs';
 import { run } from '../lib/main.mjs';
 
 function tempIO(extra = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'offer-rails-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-'));
   const stdout = [];
   const stderr = [];
   const calls = [];
@@ -28,7 +28,7 @@ function tempIO(extra = {}) {
     }),
     dir,
   };
-  io.env.OFFER_RAILS_CONFIG = extra.config || path.join(dir, 'config.json');
+  io.env.ALLAGIO_CONFIG = extra.config || path.join(dir, 'config.json');
   return { io, stdout: () => stdout.join(''), stderr: () => stderr.join(''), calls, dir };
 }
 
@@ -111,7 +111,7 @@ test('login --agent logs that an agent alone created the account', async () => {
 });
 
 test('scan sends only the card, signals, and score', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'offer-rails-src-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-src-'));
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
     name: 'Paste Widget',
     description: 'A small tool for the fixture.',
@@ -162,7 +162,7 @@ test('scan sends only the card, signals, and score', async () => {
 });
 
 test('scan drops a summary that looks like an env line, a private key, or a token', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'offer-rails-secret-summary-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-secret-summary-'));
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
     name: 'Safe Widget',
     description: 'SECRET=hunter2\n-----BEGIN OPENSSH PRIVATE KEY-----\nxoxb-1234567890',
@@ -184,7 +184,7 @@ test('scan drops a summary that looks like an env line, a private key, or a toke
 });
 
 test('an empty answer does not upload the scan', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'offer-rails-empty-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-empty-'));
   fs.writeFileSync(path.join(root, 'README.md'), '# Empty\n');
   const { io, stdout, calls } = tempIO({ cwd: root, readLine: async () => '' });
   const result = await run(['scan', '.'], io);
@@ -225,20 +225,20 @@ test('a url scan does not upload the page body', async () => {
 
 test('session-only commands do not call the API', async () => {
   for (const command of ['loosen', 'raise-cap', 'resume', 'account-key', 'plugin-key', 'restore']) {
-    const { io, stdout, calls } = tempIO({ env: { OFFER_RAILS_API_URL: 'https://offer-rails.example' } });
+    const { io, stdout, calls } = tempIO({ env: { ALLAGIO_URL: 'https://allagio.example' } });
     const result = await run([command], io);
     assert.equal(result.exitCode, 0, command);
     const text = stdout();
     assert.match(text.toLowerCase(), /sign in again/);
-    assert.match(text, /https:\/\/offer-rails\.example\/owner/);
+    assert.match(text, /https:\/\/allagio\.example\/owner/);
     assert.equal(calls.length, 0, command);
   }
 });
 
 test('mcp session-only tools return a sign-in link and scan does not upload without confirm', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'offer-rails-mcp-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-mcp-'));
   fs.writeFileSync(path.join(root, 'app.js'), 'sk_live_should_not_leave func hidden() {}\n');
-  const { io, calls } = tempIO({ cwd: root, env: { OFFER_RAILS_API_URL: 'http://127.0.0.1:9' } });
+  const { io, calls } = tempIO({ cwd: root, env: { ALLAGIO_URL: 'http://127.0.0.1:9' } });
   const listed = await handleMcpMessage(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }), io);
   const names = listed.result.tools.map((item) => item.name);
   for (const name of ['login', 'scan', 'list', 'status', 'digest', 'undo', 'kill', 'restore_placement', 'loosen_mode', 'raise_cap', 'resume', 'account_key', 'plugin_key']) {
@@ -264,7 +264,7 @@ test('mcp session-only tools return a sign-in link and scan does not upload with
 
 function projectIO(offer, routes) {
   const { io, stdout, calls } = tempIO({
-    env: { OFFER_RAILS_API_URL: 'http://127.0.0.1:9' },
+    env: { ALLAGIO_URL: 'http://127.0.0.1:9' },
     fetch: async (url, opts = {}) => {
       const method = opts.method || 'GET';
       const pathname = new URL(url).pathname;
@@ -468,17 +468,17 @@ test('the readme paste block is the six CLI lines', () => {
   const block = readme.split('<!-- paste:begin -->')[1].split('<!-- paste:end -->')[0];
   const lines = block.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('node '));
   assert.deepEqual(lines, [
-    'node cli/bin/offer-rails.mjs login',
-    'node cli/bin/offer-rails.mjs scan .',
-    'node cli/bin/offer-rails.mjs list',
-    'node cli/bin/offer-rails.mjs digest',
-    'node cli/bin/offer-rails.mjs undo',
-    'node cli/bin/offer-rails.mjs kill',
+    'node cli/bin/allagio.mjs login',
+    'node cli/bin/allagio.mjs scan .',
+    'node cli/bin/allagio.mjs list',
+    'node cli/bin/allagio.mjs digest',
+    'node cli/bin/allagio.mjs undo',
+    'node cli/bin/allagio.mjs kill',
   ]);
   assert.match(readme, /\.cursor\/mcp\.json/);
-  assert.match(readme, /node cli\/bin\/offer-rails\.mjs mcp/);
+  assert.match(readme, /node cli\/bin\/allagio\.mjs mcp/);
   assert.match(readme, /"command": "node"/);
-  assert.match(readme, /"cli\/bin\/offer-rails\.mjs", "mcp"/);
+  assert.match(readme, /"cli\/bin\/allagio\.mjs", "mcp"/);
   assert.match(readme, /in review/);
   assert.match(readme, /review_reason/);
   assert.match(readme, /does not set an approval mode/);

@@ -5,7 +5,7 @@ script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 repo_root=$(dirname "$script_dir")
 today=$(date '+%B %d, %Y')
 
-echo "Affilio MVP status summary"
+echo "Allagio MVP status summary"
 echo "Date: $today"
 echo
 
@@ -30,14 +30,14 @@ else
   echo "Status doc: missing"
 fi
 
-if [ -f "$repo_root/affilio-api/Makefile" ]; then
-  echo "Test target: affilio-api/Makefile (make test)"
+if [ -f "$repo_root/allagio-api/Makefile" ]; then
+  echo "Test target: allagio-api/Makefile (make test)"
 else
   echo "Test target: missing"
 fi
 
-if [ -f "$repo_root/affilio-api/docker-compose.test.yml" ]; then
-  echo "Test DB compose: affilio-api/docker-compose.test.yml"
+if [ -f "$repo_root/allagio-api/docker-compose.test.yml" ]; then
+  echo "Test DB compose: allagio-api/docker-compose.test.yml"
 else
   echo "Test DB compose: missing"
 fi

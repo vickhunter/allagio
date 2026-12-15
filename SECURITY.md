@@ -12,8 +12,8 @@ it gets fixed before disclosure; credit is given if you want it.
 ## Scope
 
 - The hosted service at `allagio.dev` (API, MCP, ORP host, owner dashboard).
-- This repository when self-hosted: `affilio-api/` (Go backend) and
-  `affilio-wp/` (WordPress plugin).
+- This repository when self-hosted: `allagio-api/` (Go backend) and
+  `allagio-wp/` (WordPress plugin).
 
 Out of scope: vulnerabilities in third-party dependencies that have no exploit
 path through Allagio, and issues requiring you to already hold an admin key.

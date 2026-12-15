@@ -14,7 +14,7 @@ for (const page of ['privacy', 'terms']) {
     const html = readFileSync(join(landing, page, 'index.html'), 'utf8')
     assert.equal(html.includes(robots), false, page + ' html still blocks indexing')
     assert.equal(html.includes(draftLine), false, page + ' html still shows the draft line')
-    const built = readFileSync(join(repo, 'affilio-wp/admin/build/landing-v9', page, 'index.html'), 'utf8')
+    const built = readFileSync(join(repo, 'allagio-wp/admin/build/landing-v9', page, 'index.html'), 'utf8')
     assert.equal(built.includes(draftLine), false, page + ' built html still shows the draft line')
     assert.equal(built.includes(robots), false, page + ' built html still blocks indexing')
     const app = readFileSync(join(landing, 'src', page, 'App.tsx'), 'utf8')

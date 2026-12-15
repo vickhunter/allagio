@@ -1,0 +1,14 @@
+version: "3.8"
+services:
+  db_test:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: allagio_test
+      POSTGRES_USER: allagio
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"
+    volumes:
+      - allagio_pg_test:/var/lib/postgresql/data
+volumes:
+  allagio_pg_test:

@@ -101,7 +101,7 @@ export async function scanCommand(target, io, options = {}) {
     return { exitCode: 0, payload, sent: false };
   }
   const config = loadConfig(io);
-  let send = options.confirm === true || io.env.OFFER_RAILS_YES === '1' || config.upload_confirmed === true;
+  let send = options.confirm === true || io.env.ALLAGIO_YES === '1' || io.env.OFFER_RAILS_YES === '1' || config.upload_confirmed === true;
   if (!send) {
     io.stdout('Send this listing card? [y/N]\n');
     const line = String(await io.readLine() || '').trim().toLowerCase();

@@ -1,6 +1,6 @@
 # Agent revenue POC
 
-Implemented in Affilio on `feat/agent-revenue-poc`, 2026-09-30. Go remains 1.23. The deliverable is a working local technical proof, with a portable MCP workflow and one financial ledger.
+Implemented on `feat/agent-revenue-poc`, 2026-09-30. Go remains 1.23. The deliverable is a working local technical proof, with a portable MCP workflow and one financial ledger.
 
 ## Run it
 
@@ -10,7 +10,7 @@ Requires Go, Docker Compose and Python 3. From the repository root:
 ./scripts/run-agent-poc.sh
 ```
 
-Open <http://127.0.0.1:8086/pilot>. The script creates a dedicated PostgreSQL container on `127.0.0.1:55440`, rebuilds **only its disposable `affilio_poc` schema**, builds the API and MCP binary, and runs two separately keyed MCP processes. Keep the terminal running; Ctrl+C stops the API. Remove the demo container with `docker compose -f docker-compose.poc.yml down`.
+Open <http://127.0.0.1:8086/pilot>. The script creates a dedicated PostgreSQL container on `127.0.0.1:55440`, rebuilds **only its disposable `allagio_poc` schema**, builds the API and MCP binary, and runs two separately keyed MCP processes. Keep the terminal running; Ctrl+C stops the API. Remove the demo container with `docker compose -f docker-compose.poc.yml down`.
 
 Outputs in ignored `.local/agent-poc/`:
 
@@ -43,7 +43,7 @@ sequenceDiagram
     R-->>P: Held / cleared / reserved / reported / received
 ```
 
-The public preview and relevance filter use the existing deterministic topical matcher, capped at five offers. The user's agent supplies context and copy. Weak fit returns `no_match`; the service does not generate claims or rank by commission. First supported surface: an HTTPS article on the publisher's registered domain. Imported programs retain Affilio's existing personal-link workflow; this new broker does not enroll users or verify external-network payouts.
+The public preview and relevance filter use the existing deterministic topical matcher, capped at five offers. The user's agent supplies context and copy. Weak fit returns `no_match`; the service does not generate claims or rank by commission. First supported surface: an HTTPS article on the publisher's registered domain. Imported programs retain Allagio's existing personal-link workflow; this new broker does not enroll users or verify external-network payouts.
 
 ## Authority
 

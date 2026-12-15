@@ -217,21 +217,18 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("affilio-wp/public/css/placement.css", names)
             self.assertEqual(
                 archive.read("affilio-wp/public/css/placement.css"),
-                (release.ROOT / "affilio-wp/public/css/placement.css").read_bytes(),
+                (release.PLUGIN_SOURCE / "public/css/placement.css").read_bytes(),
             )
         release.validate_plugin(data)
         self.assert_zip_php_omits_seams(data)
         tracked = subprocess.run(
-            ["git", "ls-files", "-z", "--", "affilio-wp"],
+            ["git", "ls-files", "-z", "--", "allagio-wp"],
             cwd=release.ROOT,
             capture_output=True,
             check=True,
         )
-        expected = sorted(
-            name.decode()
-            for name in tracked.stdout.split(b"\0")
-            if name and not release.omit_from_plugin_zip(name.decode())
-        )
+        packaged = (release.packaged_name(name.decode()) for name in tracked.stdout.split(b"\0") if name)
+        expected = sorted(name for name in packaged if not release.omit_from_plugin_zip(name))
         self.assertEqual(sorted(names), expected)
 
     def test_missing_oidc_stops_deployment_without_exposing_values(self):
@@ -418,13 +415,13 @@ class ReleaseTests(unittest.TestCase):
             "home.html", "agent-poc.html", "protocol.html", "publishers-setup.html", "setup-controls.js", "use-cases.html", "marketplace.html",
             "THIRD_PARTY_NOTICES.md", "package.json", "package-lock.json",
         }
-        admin = release.ROOT / "affilio-wp/includes/class-affilio-admin.php"
-        needed, outside = release.referenced_plugin_files(str(admin.relative_to(release.ROOT)), admin.read_text())
+        admin = release.PLUGIN_SOURCE / "includes/class-affilio-admin.php"
+        needed, outside = release.referenced_plugin_files(release.packaged_name(str(admin.relative_to(release.ROOT))), admin.read_text())
         self.assertEqual(outside, [])
         self.assertNotIn("setup-controls.js", admin.read_text())
         for relative in needed:
             self.assertFalse(release.hosted_build_file(Path(relative).name), relative)
-        header = (release.ROOT / "affilio-wp/affilio.php").read_text()
+        header = (release.PLUGIN_SOURCE / "affilio.php").read_text()
         found = re.search(r"(?m)^[ \t]*\*[ \t]*Version:[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", header)
         self.assertIsNotNone(found)
         version = found.group(1)
@@ -462,7 +459,7 @@ class ReleaseTests(unittest.TestCase):
         return plugin
 
     def test_fresh_admin_bundle_matches_source(self):
-        release.validate_built_admin_js(release.ROOT / "affilio-wp")
+        release.validate_built_admin_js(release.PLUGIN_SOURCE)
         source = "export const label = 'Analisi in corso';\n"
         release.validate_plugin(plugin_archive(
             extra=("affilio-wp/admin/src/dashboard.js", source),
@@ -475,7 +472,7 @@ class ReleaseTests(unittest.TestCase):
     def test_stale_admin_bundle_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             dest = Path(directory) / "affilio-wp"
-            shutil.copytree(release.ROOT / "affilio-wp", dest, ignore=shutil.ignore_patterns("node_modules"))
+            shutil.copytree(release.PLUGIN_SOURCE, dest, ignore=shutil.ignore_patterns("node_modules"))
             bundle = dest / "admin/build/landing-scene.bundle.js"
             bundle.write_bytes(bundle.read_bytes() + b"\n/* stale */\n")
             with self.assertRaisesRegex(release.ReleaseError, r"admin/build/landing-scene\.bundle\.js"):

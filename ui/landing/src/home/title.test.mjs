@@ -10,7 +10,7 @@ const title = `Allagio · ${heroH1}`
 
 test('home title and description name the marketing-deals implementation and ORP foundation', () => {
   const html = readFileSync(resolve(landing, 'index.html'), 'utf8')
-  const md = readFileSync(resolve(landing, '../../affilio-wp/admin/build/landing-v9/home.md'), 'utf8')
+  const md = readFileSync(resolve(landing, '../../allagio-wp/admin/build/landing-v9/home.md'), 'utf8')
   assert.equal(html.includes(`<title>${title}</title>`), true)
   assert.equal(html.includes(`content="${outcomeDescription}"`), true)
   assert.equal(outcomeDescription, `${heroSupport} Test mode, no money moves.`)

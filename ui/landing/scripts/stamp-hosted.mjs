@@ -12,7 +12,7 @@ const protocolSite = 'https://orp.dailystarapp.workers.dev'
 const protocolRepo = 'https://github.com/vickhunter/orp'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
-const build = resolve(root, '../../affilio-wp/admin/build')
+const build = resolve(root, '../../allagio-wp/admin/build')
 const assets = resolve(build, 'landing-v9')
 
 const meta = `<meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
@@ -267,4 +267,4 @@ const missingShell = `<div id="static-landing">
   </div>`
 writeFileSync(resolve(assets, 'not-found/index.html'), stamp(resolve(dist, 'not-found/index.html'), missingShell))
 writeFileSync(resolve(assets, 'profile/index.html'), stamp(resolve(dist, 'profile/index.html'), missingShell))
-console.log('stamped landing v9 into affilio-wp/admin/build')
+console.log('stamped landing v9 into allagio-wp/admin/build')

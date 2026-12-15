@@ -42,7 +42,7 @@ The isolated Railway project is `distributoor-mvp`:
 Application origin: `https://distributoor-production.up.railway.app`.
 PostgreSQL 15 is running with persistent storage. The app image built on Railway,
 but startup failed closed because `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are
-missing. The URL is **not yet a usable release**. Existing Affilio production
+missing. The URL is **not yet a usable release**. Existing legacy production
 was not changed.
 
 To activate real owner sign-in:
@@ -64,19 +64,19 @@ To activate real owner sign-in:
 ## Install and ship
 
 Build from repository root with `Dockerfile.mvp`. It bundles the Go API, canonical
-UI under `affilio-wp/admin/build/`, installer archive and WordPress ZIP. Production
+UI under `allagio-wp/admin/build/`, installer archive and WordPress ZIP. Production
 uses `AUTO_MIGRATE=true` only on the isolated, history-tracked database. Migration
 files are immutable after application; add a new numbered migration for changes.
 
 When the service is healthy, run inside a builder's product repository:
 
 ```sh
-npx --yes --package=https://distributoor-production.up.railway.app/downloads/allagio-0.1.0.tgz offer-rails --api-url https://distributoor-production.up.railway.app
+npx --yes --package=https://distributoor-production.up.railway.app/downloads/allagio-0.1.0.tgz allagio --api-url https://distributoor-production.up.railway.app
 ```
 
 Publishers download `/downloads/affilio.zip` from that same origin, upload and
-activate it in WordPress, open **Affilio → Settings** to connect, then open
-**Affilio → Distribution**. The ZIP is the 0.1.10 package rooted at
+activate it in WordPress, open **Allagio → Settings** to connect, then open
+**Allagio → Distribution**. The ZIP is the 0.1.10 package rooted at
 `affilio-wp/affilio.php`. It does not contain a `railway.app` host. Set the API
 URL in Settings; the plugin does not bake one in.
 The private GitHub repository need not become public. The npm registry and
@@ -91,7 +91,7 @@ python3 scripts/mvp_release.py deploy
 
 The preflight reads Railway variables privately, reports missing names without
 printing values, and refuses to upload an uncommitted, unpushed or failing
-revision. Required checks are `affilio-api-tests`, `onboarding` and
+revision. Required checks are `allagio-api-tests`, `onboarding` and
 `mvp-release-package`. The package check builds `Dockerfile.mvp`, verifies its
 runtime assets, notices and archives, and runs the packaged installer in a fresh
 product directory. It does not publish the internal WordPress ZIP: the public
@@ -137,7 +137,7 @@ connection, owner handoff, offer matching, exact approval, insertion into a
 published article, persisted backend publication receipt and a reader referral
 redirect with a placement-attributed click. The fixture uses
 local HTTPS and isolated owner sessions; no customer article was published.
-Set `AFFILIO_WORKSPACE_DOWNLOADS` to the extracted image's downloads directory
+Set `ALLAGIO_WORKSPACE_DOWNLOADS` to the extracted image's downloads directory
 when running `TestWordPressDistributionBrowser` to install the actual HTTP-served
 ZIP and verify it is folder `affilio-wp/` at 0.1.10 with no `railway.app` host.
 Its isolated WP-CLI container must mount
@@ -161,7 +161,7 @@ The landing page uses original illustration work inspired by Blume's visual clar
 `landing.js` imports `./landing-scene.bundle.js`. That bundle and `landing-scene.bundle.js.LEGAL.txt` are committed, and the hosted image copies those files into `/app/assets`. The image does not rebuild them, so a checkout and the release contain the same scene. When `landing-scene.js` changes, regenerate both files and commit them:
 
 ```sh
-cd affilio-wp/admin/build
+cd allagio-wp/admin/build
 npm ci --ignore-scripts
 npm run build
 ```

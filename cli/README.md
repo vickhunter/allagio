@@ -7,14 +7,14 @@ Local CLI and stdio MCP server for Allagio. The package name and the command are
 The npm package is not published. Nothing is registered. Run from the repo.
 
 ```bash
-node cli/bin/offer-rails.mjs try https://x.com/jack/status/20
+node cli/bin/allagio.mjs try https://x.com/jack/status/20
 ```
 
 `try` asks https://allagio.dev to read one public post. It prints a sponsored offer, or that the post has none. It says `test mode, no money moves`. It does not ask for a signup or a key.
 
 A library-default User-Agent never reaches Allagio. The edge answers HTTP 403 with Cloudflare error 1010. `try` prints that, and the fix is to send a named User-Agent, such as `AllagioCLI/0.1.0 (+https://allagio.dev)`. The same sentence is in the reference: an empty or library-default User-Agent is blocked at the edge with Cloudflare error 1010.
 
-`login` stores a project-scoped key in `./.offer-rails/config.json` (file mode 0600). It prints whether a person approved the device code or an agent alone created the account. The key itself is not printed.
+`login` stores a project-scoped key in `./.allagio/config.json` (file mode 0600). It prints whether a person approved the device code or an agent alone created the account. The key itself is not printed.
 
 `scan` reads the project on this machine. It does not read `.env` files, key or certificate files, or paths ignored by git. The API receives the listing card, the pass/fail signals, and the score. The CLI prints that JSON and asks before the first upload. Say yes once. Page text and source stay local.
 
@@ -26,16 +26,16 @@ These actions are not available here: loosen the approval mode, raise a cap or l
 
 <!-- paste:begin -->
 ```bash
-node cli/bin/offer-rails.mjs login
-node cli/bin/offer-rails.mjs scan .
-node cli/bin/offer-rails.mjs list
-node cli/bin/offer-rails.mjs digest
-node cli/bin/offer-rails.mjs undo
-node cli/bin/offer-rails.mjs kill
+node cli/bin/allagio.mjs login
+node cli/bin/allagio.mjs scan .
+node cli/bin/allagio.mjs list
+node cli/bin/allagio.mjs digest
+node cli/bin/allagio.mjs undo
+node cli/bin/allagio.mjs kill
 ```
 <!-- paste:end -->
 
-`scan` prints the payload and asks `Send this listing card? [y/N]` the first time. An agent-only account, with no person approving a device code, is `node cli/bin/offer-rails.mjs login --agent --role maker --name "Example" --email you@example.com`.
+`scan` prints the payload and asks `Send this listing card? [y/N]` the first time. An agent-only account, with no person approving a device code, is `node cli/bin/allagio.mjs login --agent --role maker --name "Example" --email you@example.com`.
 
 ## Cursor
 
@@ -46,7 +46,7 @@ Copy this into `.cursor/mcp.json`:
   "mcpServers": {
     "allagio": {
       "command": "node",
-      "args": ["cli/bin/offer-rails.mjs", "mcp"]
+      "args": ["cli/bin/allagio.mjs", "mcp"]
     }
   }
 }
@@ -55,7 +55,7 @@ Copy this into `.cursor/mcp.json`:
 ## Claude Code
 
 ```bash
-claude mcp add allagio -- node cli/bin/offer-rails.mjs mcp
+claude mcp add allagio -- node cli/bin/allagio.mjs mcp
 ```
 
 JSON form, for `.mcp.json` or `~/.claude.json`:
@@ -65,10 +65,10 @@ JSON form, for `.mcp.json` or `~/.claude.json`:
   "mcpServers": {
     "allagio": {
       "command": "node",
-      "args": ["cli/bin/offer-rails.mjs", "mcp"]
+      "args": ["cli/bin/allagio.mjs", "mcp"]
     }
   }
 }
 ```
 
-`node cli/bin/offer-rails.mjs mcp` speaks MCP over stdio. The npm package is coming soon. The tools are the same commands. `scan` uploads only when `confirm` is true. `restore_placement` and the other session-only tools return a sign-in link and do not call the API.
+`node cli/bin/allagio.mjs mcp` speaks MCP over stdio. The npm package is coming soon. The tools are the same commands. `scan` uploads only when `confirm` is true. `restore_placement` and the other session-only tools return a sign-in link and do not call the API.

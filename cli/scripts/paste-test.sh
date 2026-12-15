@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Publish offer-rails to a local Verdaccio and run the README lines against
+# Publish allagio to a local Verdaccio and run the README lines against
 # this branch's API. The registry environment is the only difference.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CLI="$ROOT/cli"
-API_DIR="$ROOT/affilio-api"
-WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/offer-rails-paste.XXXXXX")"
+API_DIR="$ROOT/allagio-api"
+WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/allagio-paste.XXXXXX")"
 API_PORT="$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
 VERD_PORT="$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
-PGHOST="${OFFER_RAILS_PGHOST:-127.0.0.1}"
-PGPORT="${OFFER_RAILS_PGPORT:-5432}"
-PGUSER="${OFFER_RAILS_PGUSER:-affilio}"
-PGPASSWORD="${OFFER_RAILS_PGPASSWORD:-password}"
+PGHOST="${ALLAGIO_PGHOST:-127.0.0.1}"
+PGPORT="${ALLAGIO_PGPORT:-5432}"
+PGUSER="${ALLAGIO_PGUSER:-allagio}"
+PGPASSWORD="${ALLAGIO_PGPASSWORD:-password}"
 export PGPASSWORD
 BASE="http://127.0.0.1:${API_PORT}"
 API_PID=""
@@ -43,25 +43,25 @@ if ! psql_base -d postgres -c 'SELECT 1' >/dev/null; then
 fi
 
 psql_base -d postgres <<'SQL'
-SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'affilio_paste' AND pid <> pg_backend_pid();
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'allagio_paste' AND pid <> pg_backend_pid();
 SQL
-psql_base -d postgres -c 'DROP DATABASE IF EXISTS affilio_paste'
-psql_base -d postgres -c 'CREATE DATABASE affilio_paste'
+psql_base -d postgres -c 'DROP DATABASE IF EXISTS allagio_paste'
+psql_base -d postgres -c 'CREATE DATABASE allagio_paste'
 
 (
   cd "$API_DIR"
-  GOTOOLCHAIN="${GOTOOLCHAIN:-auto}" go build -o "$WORKDIR/offer-rails-api" ./cmd/server
+  GOTOOLCHAIN="${GOTOOLCHAIN:-auto}" go build -o "$WORKDIR/allagio-api" ./cmd/server
 )
 
 API_KEY_SECRET="$(openssl rand -hex 24)"
-DATABASE_URL="postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/affilio_paste" \
+DATABASE_URL="postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/allagio_paste" \
   AUTO_MIGRATE=true \
-  OFFER_RAILS_CI_SESSION=1 \
+  ALLAGIO_CI_SESSION=1 \
   CLAIMS_CHECK=stub \
   HOST=127.0.0.1 \
   PORT="$API_PORT" \
   API_KEY_SECRET="$API_KEY_SECRET" \
-  "$WORKDIR/offer-rails-api" >"$WORKDIR/api.log" 2>&1 &
+  "$WORKDIR/allagio-api" >"$WORKDIR/api.log" 2>&1 &
 API_PID=$!
 
 for _ in $(seq 1 60); do
@@ -112,7 +112,7 @@ MAKER_KEY="$(node -e 'console.log(JSON.parse(process.argv[1]).makerKey)' "$SEED"
 SUBJECT="$(node -e 'console.log(JSON.parse(process.argv[1]).subject)' "$SEED")"
 EMAIL="$(node -e 'console.log(JSON.parse(process.argv[1]).email)' "$SEED")"
 
-OFFER_ID="$(psql_base -d affilio_paste -At <<SQL
+OFFER_ID="$(psql_base -d allagio_paste -At <<SQL
 WITH maker AS (
   INSERT INTO makers (api_key_hash, api_key_prefix, email, name, trusted)
   VALUES (encode(digest('${MAKER_KEY}','sha256'),'hex'), LEFT('${MAKER_KEY}',8), '${EMAIL}', 'Paste Forge', true)
@@ -127,7 +127,7 @@ WITH maker AS (
   RETURNING id
 ), owner AS (
   INSERT INTO owners (issuer, subject, email, name, source, maker_id, agent_only, human_login)
-  SELECT 'https://offer-rails.paste', '${SUBJECT}', '${EMAIL}', 'Paste Owner', 'cli', maker_id, false, false FROM product
+  SELECT 'https://allagio.paste', '${SUBJECT}', '${EMAIL}', 'Paste Owner', 'cli', maker_id, false, false FROM product
   RETURNING id
 ), session AS (
   INSERT INTO owner_sessions (token_hash, owner_id, csrf, expires_at)
@@ -166,7 +166,7 @@ NODE
   maker_key="$(node -e 'console.log(JSON.parse(process.argv[1]).makerKey)' "$seed")"
   subject="$(node -e 'console.log(JSON.parse(process.argv[1]).subject)' "$seed")"
   email="$(node -e 'console.log(JSON.parse(process.argv[1]).email)' "$seed")"
-  offer="$(psql_base -d affilio_paste -At <<SQL
+  offer="$(psql_base -d allagio_paste -At <<SQL
 WITH maker AS (
   INSERT INTO makers (api_key_hash, api_key_prefix, email, name, trusted)
   VALUES (encode(digest('${maker_key}','sha256'),'hex'), LEFT('${maker_key}',8), '${email}', '${product_name}', false)
@@ -181,7 +181,7 @@ WITH maker AS (
   RETURNING id
 ), owner AS (
   INSERT INTO owners (issuer, subject, email, name, source, maker_id, agent_only, human_login)
-  SELECT 'https://offer-rails.paste', '${subject}', '${email}', '${product_name} Owner', 'cli', maker_id, false, false FROM product
+  SELECT 'https://allagio.paste', '${subject}', '${email}', '${product_name} Owner', 'cli', maker_id, false, false FROM product
   RETURNING id
 ), session AS (
   INSERT INTO owner_sessions (token_hash, owner_id, csrf, expires_at)
@@ -219,7 +219,7 @@ fi
 
 (
   cd "$CLI"
-  OFFER_RAILS_INTEGRATION=1 OFFER_RAILS_API_URL="$BASE" node --test test/integration.test.mjs
+  ALLAGIO_INTEGRATION=1 ALLAGIO_URL="$BASE" node --test test/integration.test.mjs
 )
 
 mkdir -p "$WORKDIR/verdaccio"
@@ -308,7 +308,7 @@ bind_installed() {
   mkdir -p "$dir"
   ln -sfn "$INSTALLED_ROOT" "$dir/cli"
   node "$CLI/scripts/installed-root.mjs" \
-    --entry "$dir/cli/bin/offer-rails.mjs" \
+    --entry "$dir/cli/bin/allagio.mjs" \
     --lib "$dir/cli/lib/commands.mjs" \
     --installed "$INSTALLED_ROOT" \
     --source "$SOURCE_ROOT"
@@ -329,7 +329,7 @@ probe_installed_package() {
   bind_installed "$probe"
   mv "$CLI" "$WORKDIR/source-hidden"
   local code=0
-  (cd "$probe" && node cli/bin/offer-rails.mjs help >"$WORKDIR/probe-help.out" 2>"$WORKDIR/probe-help.err") || code=$?
+  (cd "$probe" && node cli/bin/allagio.mjs help >"$WORKDIR/probe-help.out" 2>"$WORKDIR/probe-help.err") || code=$?
   mv "$WORKDIR/source-hidden" "$CLI"
   if [[ "$code" -ne 0 ]] || ! grep -q 'allagio commands:' "$WORKDIR/probe-help.out"; then
     echo "intact installed package failed while source was absent" >&2
@@ -337,7 +337,7 @@ probe_installed_package() {
     exit 1
   fi
   echo "intact installed help exit 0 with source absent"
-  echo "installed entry: $(realpath "$probe/cli/bin/offer-rails.mjs")"
+  echo "installed entry: $(realpath "$probe/cli/bin/allagio.mjs")"
   echo "installed commands: $(realpath "$probe/cli/lib/commands.mjs")"
 
   local broken_pkg="$WORKDIR/broken-pkg"
@@ -348,7 +348,7 @@ probe_installed_package() {
   mkdir -p "$broken"
   ln -sfn "$broken_pkg" "$broken/cli"
   code=0
-  (cd "$broken" && node cli/bin/offer-rails.mjs help >"$WORKDIR/broken-help.out" 2>"$WORKDIR/broken-help.err") || code=$?
+  (cd "$broken" && node cli/bin/allagio.mjs help >"$WORKDIR/broken-help.out" 2>"$WORKDIR/broken-help.err") || code=$?
   if [[ "$code" -eq 0 ]] || ! grep -q 'ERR_MODULE_NOT_FOUND' "$WORKDIR/broken-help.err"; then
     echo "broken installed package did not fail closed (exit ${code})" >&2
     cat "$WORKDIR/broken-help.err" >&2
@@ -366,7 +366,7 @@ export HOME="$CLEAN/home"
 export npm_config_cache="$WORKDIR/npm-cache"
 export npm_config_registry="http://127.0.0.1:${VERD_PORT}"
 export CI=true
-export OFFER_RAILS_API_URL="$BASE"
+export ALLAGIO_URL="$BASE"
 unset NPM_CONFIG_USERCONFIG || true
 cd "$CLEAN"
 
@@ -493,11 +493,11 @@ run_list() {
 
 device_login "$WORKDIR/live" "$LIVE_TOKEN" "$LIVE_CSRF" "$LIVE_OFFER" live
 run_list "$WORKDIR/live" live
-LIVE_STATUS="$(psql_base -d affilio_paste -At -c "SELECT status FROM offers WHERE id='${LIVE_OFFER}'")"
+LIVE_STATUS="$(psql_base -d allagio_paste -At -c "SELECT status FROM offers WHERE id='${LIVE_OFFER}'")"
 
 device_login "$WORKDIR/relevance" "$RELEVANCE_TOKEN" "$RELEVANCE_CSRF" "$RELEVANCE_OFFER" relevance
 run_list "$WORKDIR/relevance" relevance
-RELEVANCE_STATUS="$(psql_base -d affilio_paste -At -c "SELECT status FROM offers WHERE id='${RELEVANCE_OFFER}'")"
+RELEVANCE_STATUS="$(psql_base -d allagio_paste -At -c "SELECT status FROM offers WHERE id='${RELEVANCE_OFFER}'")"
 
 fail=0
 grep -q 'A person approved the device code.' "$WORKDIR/login.out" || fail=1
@@ -563,8 +563,8 @@ if [[ "$fail" -ne 0 ]]; then
 fi
 
 echo "=== mcp stdio ==="
-if ! OFFER_RAILS_MCP_SPAWN=1 OFFER_RAILS_PASTE_DB=affilio_paste \
-  OFFER_RAILS_INSTALLED_ROOT="$INSTALLED_ROOT" OFFER_RAILS_SOURCE_ROOT="$SOURCE_ROOT" \
+if ! ALLAGIO_MCP_SPAWN=1 ALLAGIO_PASTE_DB=allagio_paste \
+  ALLAGIO_INSTALLED_ROOT="$INSTALLED_ROOT" ALLAGIO_SOURCE_ROOT="$SOURCE_ROOT" \
   node --test "$CLI/test/mcp-stdio.test.mjs" >"$WORKDIR/mcp.out" 2>"$WORKDIR/mcp.err"; then
   echo "mcp stdio failed" >&2
   cat "$WORKDIR/mcp.out" "$WORKDIR/mcp.err" >&2
