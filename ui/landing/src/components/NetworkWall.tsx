@@ -87,7 +87,7 @@ export function NetworkWall() {
   const roles = copy.roles as Record<string, string>
   const rows = Array.isArray(deals) ? deals : []
   return (
-    <section id="network" aria-labelledby="network-h" className="border-t border-line bg-s2/40">
+    <section id="network" aria-labelledby="network-h" className="scroll-mt-24 border-t border-line bg-s2/40">
       <div className="mx-auto max-w-6xl px-5 py-16 md:py-20">
         <p className="kicker">{copy.kicker}</p>
         <h2 id="network-h" className="h-display mt-3 text-3xl sm:text-4xl">{copy.heading}</h2>

@@ -13,6 +13,7 @@ export const previewCopyByLocale = {
     showcase: {
       tabsLabel: 'Canales',
       slotNote: 'Tu agente elige la oferta. Tú la apruebas antes de que aparezca en la publicación.',
+      feedLabel: 'Publicaciones públicas que tu agente puede revisar',
       emptyPrompt: 'Pega un enlace arriba para ver tu publicación aquí',
       unsupported: 'Este canal aún no se puede leer.',
       unsupportedNext: 'Pega una publicación pública de X, YouTube, un boletín, una bitácora o un pódcast.',
@@ -35,7 +36,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: 'La vista previa no se cargó.', next: 'Prueba el mismo enlace otra vez.' },
       },
       mismatchMessage: 'Este enlace corresponde a la pestaña {tab}.',
-      mismatchNext: 'Cambia a {tab} y pégalo allí.',
+      mismatchNext: 'Cambia a la pestaña {tab}.',
     },
   }),
   fr: buildPreviewCopy({
@@ -50,6 +51,7 @@ export const previewCopyByLocale = {
     showcase: {
       tabsLabel: 'Canaux',
       slotNote: 'Votre agent choisit l’offre. Vous l’approuvez avant qu’elle apparaisse sur la publication.',
+      feedLabel: 'Publications publiques que votre agent peut vérifier',
       emptyPrompt: 'Collez un lien ci-dessus pour voir votre publication ici',
       unsupported: 'Ce canal ne peut pas encore être lu.',
       unsupportedNext: 'Collez une publication publique de X, de YouTube, d’une infolettre, d’une blogue ou d’un balado.',
@@ -72,7 +74,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: 'L’aperçu ne s’est pas chargé.', next: 'Réessayez avec le même lien.' },
       },
       mismatchMessage: 'Ce lien correspond à l’onglet {tab}.',
-      mismatchNext: 'Passez à {tab} et collez-le là-bas.',
+      mismatchNext: 'Passez à l’onglet {tab}.',
     },
   }),
   hi: buildPreviewCopy({
@@ -87,6 +89,7 @@ export const previewCopyByLocale = {
     showcase: {
       tabsLabel: 'चैनल',
       slotNote: 'आपका एजेंट ऑफ़र चुनता है। पोस्ट पर लगाने से पहले आप उसे मंज़ूर करते हैं।',
+      feedLabel: 'सार्वजनिक पोस्ट जिन्हें आपका एजेंट जाँच सकता है',
       emptyPrompt: 'अपनी पोस्ट यहाँ देखने के लिए ऊपर एक लिंक चिपकाएँ',
       unsupported: 'इस चैनल को अभी पढ़ा नहीं जा सकता।',
       unsupportedNext: 'X, YouTube, न्यूज़लेटर, ब्लॉग या पॉडकास्ट से सार्वजनिक पोस्ट चिपकाएँ।',
@@ -109,7 +112,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: 'पूर्वावलोकन लोड नहीं हुआ।', next: 'वही लिंक फिर से आज़माएँ।' },
       },
       mismatchMessage: 'यह लिंक {tab} टैब के लिए है।',
-      mismatchNext: '{tab} पर जाएँ और उसे वहाँ चिपकाएँ।',
+      mismatchNext: '{tab} टैब पर जाएँ।',
     },
   }),
   zh: buildPreviewCopy({
@@ -124,6 +127,7 @@ export const previewCopyByLocale = {
     showcase: {
       tabsLabel: '频道',
       slotNote: '你的代理选择报价。发布到帖子前由你批准。',
+      feedLabel: '你的代理可以检查的公开帖子',
       emptyPrompt: '在上方粘贴链接，在这里查看你的帖子',
       unsupported: '此频道暂时无法读取。',
       unsupportedNext: '粘贴来自 X、YouTube、通讯、博客或播客的公开帖子。',
@@ -146,7 +150,7 @@ export const previewCopyByLocale = {
         preview_failed: { message: '预览没有加载成功。', next: '再次尝试同一个链接。' },
       },
       mismatchMessage: '这个链接适合“{tab}”标签页。',
-      mismatchNext: '切换到“{tab}”并在那里粘贴。',
+      mismatchNext: '切换到“{tab}”标签页。',
     },
   }),
 }

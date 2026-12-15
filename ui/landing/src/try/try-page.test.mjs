@@ -255,8 +255,8 @@ test('a private or unreadable post names the next step and draws no card', { tim
 })
 
 const shareDir = join(root, 'public/share')
-const painLine = 'Paste a post. See the sponsor that fits. Nothing goes live without your yes.'
-const yesLine = 'Test mode · No money moves'
+const painLine = 'Agents close marketing deals for you.'
+const yesLine = 'Nothing publishes without your approval · Test mode · No money moves'
 const ctaLine = 'Paste a public post. See what your agent would offer.'
 
 function decodeQr(name) {

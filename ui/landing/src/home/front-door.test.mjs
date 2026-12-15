@@ -51,14 +51,11 @@ function strayClients(text) {
 }
 
 function githubHtml(markdown) {
-  const light = readFileSync(resolve(repo, 'docs/media/hero-light.png')).toString('base64')
-  const dark = readFileSync(resolve(repo, 'docs/media/hero-dark.png')).toString('base64')
+  const gif = readFileSync(resolve(repo, 'docs/media/hero.gif')).toString('base64')
   const parts = []
   for (const line of markdown.split('\n')) {
     if (line.startsWith('# ')) parts.push(`<h1>${line.slice(2)}</h1>`)
-    else if (line.startsWith('<')) parts.push(line
-      .replaceAll('docs/media/hero-dark.png', `data:image/png;base64,${dark}`)
-      .replaceAll('docs/media/hero-light.png', `data:image/png;base64,${light}`))
+    else if (line.startsWith('<')) parts.push(line.replaceAll('docs/media/hero.gif', `data:image/gif;base64,${gif}`))
     else if (line.trim()) parts.push(`<p>${visibleCopy(line)}</p>`)
     if (line.includes('Any MCP client should work.')) break
   }
@@ -86,11 +83,9 @@ test('README line 1 is the pain line, GIF within 5 lines, readable at 390 and de
   assert.equal(lines[1], `<p>${laneLine}</p>`)
   assert.equal(lines[2], `<p>${peaceLine}</p>`)
   const head = lines.slice(0, 5).join('\n')
-  assert.match(head, /docs\/media\/hero-light\.png/)
-  assert.match(head, /docs\/media\/hero-dark\.png/)
+  assert.match(head, /docs\/media\/hero\.gif/)
   assert.match(head, /prefers-color-scheme:\s*dark/)
-  assert.equal(head.split('Test mode').length - 1, 1)
-  assert.ok(markdown.indexOf(shortLine) > markdown.indexOf('hero-light.png'))
+  assert.ok(markdown.indexOf(shortLine) > markdown.indexOf('hero.gif'))
   assert.equal(strayClients(head), false)
   assert.ok(visibleCopy(markdown).includes(testedClientsLine))
   assert.match(markdown, /\]\(docs\/mcp\.md\)/)
@@ -155,13 +150,12 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       const hero = page.locator('#hero')
       assert.equal(await hero.getByRole('heading', { level: 1 }).innerText(), painLine)
       assert.match(await hero.innerText(), new RegExp(laneLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-      assert.match(await hero.innerText(), /Nothing is published without your approval/)
+      assert.match(await hero.innerText(), /Nothing publishes without your approval/)
       assert.equal(await hero.getByRole('link', { name: 'Try it on your own post', exact: true }).getAttribute('href'), tryHref)
-      assert.equal(await hero.locator('[data-primary-action]').getAttribute('href'), '/try')
+      assert.equal(await hero.getByRole('link', { name: 'See how it works', exact: true }).getAttribute('href'), '#how')
       assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).count(), 0)
       assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).count(), 0)
-      assert.match(await hero.innerText(), /Works with Claude Code, Cursor CLI and MCP-compatible agents\./)
-      assert.equal((await hero.innerText()).split('Test mode').length - 1, 1)
+      assert.match(await hero.innerText(), /Works with Claude Code, Cursor CLI, and MCP-compatible agents\./)
       assert.equal(await page.locator('#clients').innerText(), expectClients(await page.locator('#clients').innerText()))
       assert.match(await page.locator('#clients').innerText(), new RegExp(testedClientsLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
       const localOrigin = new URL(base).origin
@@ -173,10 +167,7 @@ test('landing uses the same pain line', { timeout: 90_000 }, async () => {
       assert.doesNotMatch(await hero.innerText(), /curl -fsS|mcpServers/)
       assert.equal(await hero.getByRole('link', { name: 'Inspect the commands', exact: true }).count(), 0)
       await page.screenshot({ path: join(artifacts, `d184-hero-${width}.png`) })
-      const connect = page.locator('[data-connection-card]').getByRole('button', { name: /Connect your agent/ })
-      const connectBox = await connect.boundingBox()
-      const viewportHeight = width === 390 ? 844 : width === 768 ? 1024 : 900
-      assert.ok(connectBox && connectBox.y >= viewportHeight, `${width} connect stays below the fold`)
+      const connect = hero.getByRole('button', { name: /Connect your agent/ })
       await connect.focus()
       assert.equal(await connect.evaluate((node) => node === document.activeElement), true)
       await page.keyboard.press('Enter')
@@ -250,6 +241,7 @@ test('open source only where true, copy lint green', () => {
 test('front door names only the paste-tested clients', () => {
   const skip = new Set([
     'src/agents/facts.mjs',
+    'src/agents/connect-lines.mjs',
     'src/components/join-prompt.mjs',
     'src/home/default-feed.mjs',
   ])
