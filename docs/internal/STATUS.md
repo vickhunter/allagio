@@ -2,6 +2,8 @@
 
 The homepage and README now lead with finding a sponsor for an existing WordPress tutorial. The homepage makes the no-signup tutorial demo the primary action, keeps approval and test-mode copy visible, and links makers to pay-per-sale offer setup.
 
+The homepage menu links to the Allagio repository on GitHub so visitors can star it.
+
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.
 
 `POST /api/funnel/demo` counts walkthrough completions. Placement proposal creation and live payouts marked paid count separately; simulated receipts never count towards either. Migration `073_funnel_stage_counts.sql` adds the stages and the `linkedin`, `blog`, and `reddit` refs. `GET /v1/launch-metrics` retains the raw counts and waitlist totals and adds external and team funnel totals, with team traffic identified by caller type or `ref=test`. See [What we count](../WHAT-WE-COUNT.md) for the stage definitions and team-test header.

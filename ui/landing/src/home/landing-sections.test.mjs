@@ -26,11 +26,28 @@ test('landing sections stay anchored, labelled, and numerically coherent', { tim
     for (const viewport of [
       { width: 390, height: 844, name: 'mobile' },
       { width: 768, height: 1024, name: 'tablet' },
+      { width: 1280, height: 900, name: 'desktop breakpoint' },
       { width: 1440, height: 900, name: 'desktop' },
     ]) {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce', colorScheme: 'light', deviceScaleFactor: 1 })
       const page = await context.newPage()
       await page.goto(base, { waitUntil: 'networkidle' })
+      const menu = page.locator('[aria-controls="site-menu"]')
+      if (await menu.isVisible()) await menu.click()
+      const github = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Star Allagio on GitHub' })
+      assert.equal(await github.getAttribute('href'), 'https://github.com/vickhunter/allagio')
+      assert.equal(await github.getAttribute('target'), '_blank')
+      assert.equal(await github.getAttribute('rel'), 'noopener noreferrer')
+      const githubBox = await github.boundingBox()
+      assert.ok(githubBox && githubBox.height >= 44 && githubBox.x >= 0 && githubBox.x + githubBox.width <= viewport.width, `${viewport.name} GitHub target fits the menu`)
+      const menuFits = await page.locator('#site-menu').evaluate((nav) => nav.scrollWidth <= nav.clientWidth)
+      assert.ok(menuFits, `${viewport.name} menu does not overflow horizontally`)
+      if (!(await menu.isVisible())) {
+        const clearance = await page.locator('#site-menu').evaluate((nav) =>
+          nav.nextElementSibling.firstElementChild.getBoundingClientRect().left - nav.getBoundingClientRect().right)
+        assert.ok(clearance >= 0, `${viewport.name} menu overlaps the header actions by ${-clearance}px`)
+      }
+      if (await menu.isVisible()) await menu.click()
       await page.getByRole('button', { name: /Connect your agent/ }).click()
       const popover = page.locator('.dropdown__popover').first()
       await popover.waitFor()
