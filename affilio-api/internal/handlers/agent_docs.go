@@ -542,15 +542,19 @@ Spec: §14 (outcomes and payouts) in ` + "`/orp/spec`" + `.
 `
 
 func servedMCPTestedClients() string {
-	text := mcpTestedClients
-	for _, replacement := range [][2]string{
-		{"POST https://allagio.dev/v1/agent-tokens", "POST {{PUBLIC_BASE_URL}}/v1/agent-tokens"},
-		{"allagio https://allagio.dev/mcp --header", "allagio {{PUBLIC_BASE_URL}}/mcp --header"},
-		{"\"url\":\"https://allagio.dev/mcp\"", "\"url\":\"{{PUBLIC_BASE_URL}}/mcp\""},
-	} {
-		text = strings.ReplaceAll(text, replacement[0], replacement[1])
+	head := mcpTestedClients
+	tail := ""
+	if at := strings.Index(mcpTestedClients, "## Tested clients"); at >= 0 {
+		head = mcpTestedClients[:at]
+		tail = mcpTestedClients[at:]
 	}
-	return text
+	for _, replacement := range [][2]string{
+		{"https://allagio.dev/v1/agent-tokens", "{{PUBLIC_BASE_URL}}/v1/agent-tokens"},
+		{"https://allagio.dev/mcp", "{{PUBLIC_BASE_URL}}/mcp"},
+	} {
+		head = strings.ReplaceAll(head, replacement[0], replacement[1])
+	}
+	return head + tail
 }
 
 var mcpDoc = `# MCP
