@@ -12,7 +12,7 @@ const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
 // Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Agents close marketing deals for you.';
+const approvedH1 = 'Find a sponsor for your WordPress tutorial.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
@@ -74,9 +74,12 @@ async function assertHydratedHome(page) {
     await expect(page.locator('details a[href="/llms.txt"]')).toHaveCount(1);
     const hero = page.locator('#hero');
     await expect(hero).toBeVisible();
-    await expect(hero.getByRole('button', { name: /Connect your agent/ })).toBeVisible();
-    await expect(hero.locator('[data-primary-action] img')).toHaveCount(3);
-    await expect(hero.getByRole('link', { name: 'Try it on your own post', exact: true })).toHaveAttribute('href', '/try');
+    const connect = hero.getByRole('button', { name: /Connect your agent/ });
+    await expect(connect).toBeVisible();
+    await expect(connect.locator('img')).toHaveCount(3);
+    const walkthrough = hero.getByRole('link', { name: 'Try a tutorial — no signup', exact: true });
+    await expect(walkthrough).toHaveAttribute('href', '/try');
+    await expect(walkthrough).toHaveAttribute('data-primary-action');
     await expect(hero).toContainText('Nothing publishes without your approval · Test mode · No money moves');
     await expect(hero).toContainText('Works with Claude Code, Cursor CLI, and MCP-compatible agents.');
 }
@@ -186,7 +189,7 @@ async function journey() {
     await screenshot(builder, 'home-desktop-1440x900');
     await noHorizontalOverflow(builder);
     await builder.emulateMedia({ reducedMotion: 'reduce' });
-    // Reduced motion keeps the headline and the primary connect action readable.
+    // Reduced motion keeps the headline and the primary walkthrough action readable.
     await expect(builder.locator('#hero-h')).toBeVisible();
     await expect(builder.locator('#hero [data-primary-action]')).toBeVisible();
     await revealSignIn(builder);
