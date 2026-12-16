@@ -4,6 +4,10 @@
 
 `POST /api/funnel/demo` counts walkthrough completions. Placement proposal creation and live payouts marked paid count separately; simulated receipts never count towards either. Migration `073_funnel_stage_counts.sql` adds the stages and the `linkedin`, `blog`, and `reddit` refs. `GET /v1/launch-metrics` retains the raw counts and waitlist totals and adds external and team funnel totals, with team traffic identified by caller type or `ref=test`. See [What we count](../WHAT-WE-COUNT.md) for the stage definitions and team-test header.
 
+## Homepage GitHub link
+
+The homepage menu links to the Allagio repository on GitHub so visitors can star it. At desktop widths, the menu leaves room for the home link and right-side actions in all supported languages.
+
 ## D-224 — README and first-screen text say Allagio
 
 The README first screen, quick start and install steps say Allagio only; one "Former names" note at the bottom lists affilio, Offer Rails and Distributoor. The try command is `node cli/bin/allagio.mjs try <x-post-url>`; `cli/bin/offer-rails.mjs` stays as an alias with the same content, and the package `allagio` bin points at `bin/allagio.mjs`. The WordPress plugin header name and author are Allagio (text domain stays `affilio-wp`). The API workflow display name is "Allagio API Tests"; its file name and the `affilio-api-tests` check name are unchanged because branch protection requires that check. AGENTS.md and CLAUDE.md titles say Allagio. The README example prompt uses `/allagio:allagio-onboard` to read `/llms.txt` in test mode. `docs/mcp.md` (and its served twin) has a Tool reference table of the 28 tools in the `/llms-full.txt` Tools section; `TestMCPToolTableMatchesLLMSFullTools` fails when the two lists drift. No folder rename, no endpoint change, no deploy.
