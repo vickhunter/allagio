@@ -3,6 +3,9 @@ package handlers
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
+	"io"
+	"mime"
 	"net/http"
 	"regexp"
 	"strings"
@@ -58,6 +61,21 @@ func LaunchDemo(db *database.DB, limiter *IPRateLimiter) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if limiter != nil && !limiter.Allow(c.ClientIP()) {
 			c.Status(http.StatusTooManyRequests)
+			return
+		}
+		contentType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
+		if err != nil || contentType != "application/json" {
+			c.Status(http.StatusUnsupportedMediaType)
+			return
+		}
+		var completion struct {
+			TutorialID string `json:"tutorial_id"`
+			ElapsedMS  *int64 `json:"elapsed_ms"`
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 4096))
+		if err != nil || json.Unmarshal(body, &completion) != nil ||
+			strings.TrimSpace(completion.TutorialID) == "" || completion.ElapsedMS == nil || *completion.ElapsedMS < 0 {
+			c.Status(http.StatusBadRequest)
 			return
 		}
 		noteLaunchCount(c, db, "demo")

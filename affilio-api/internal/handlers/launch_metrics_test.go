@@ -225,6 +225,39 @@ FROM launch_counters`).Scan(&stored)
 	})
 }
 
+func TestLaunchFunnelDemoRejectsInvalidRequests(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	router := gin.New()
+	router.GET("/v1/launch-metrics", (&LaunchMetrics{DB: db, AdminKey: "test-admin"}).Get)
+	router.POST("/api/funnel/demo", LaunchDemo(db, nil))
+	for _, tc := range []struct {
+		name, contentType, body string
+		status                  int
+	}{
+		{"form", "application/x-www-form-urlencoded", "tutorial_id=wp-staging&elapsed_ms=0", http.StatusUnsupportedMediaType},
+		{"plain JSON", "text/plain", `{"tutorial_id":"wp-staging","elapsed_ms":0}`, http.StatusUnsupportedMediaType},
+		{"empty", "application/json", "", http.StatusBadRequest},
+		{"malformed", "application/json", "{", http.StatusBadRequest},
+		{"blank tutorial", "application/json", `{"tutorial_id":" ","elapsed_ms":0}`, http.StatusBadRequest},
+		{"non-string tutorial", "application/json", `{"tutorial_id":1,"elapsed_ms":0}`, http.StatusBadRequest},
+		{"missing elapsed", "application/json", `{"tutorial_id":"wp-staging"}`, http.StatusBadRequest},
+		{"negative elapsed", "application/json", `{"tutorial_id":"wp-staging","elapsed_ms":-1}`, http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/funnel/demo", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", tc.contentType)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+		})
+	}
+	assertFunnel(t, getMetrics(t, router), funnelCounts{}, funnelCounts{})
+}
+
 func TestLaunchFunnelDemo(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, cleanup := setupTestDB(t)
@@ -357,7 +390,7 @@ func TestLaunchFunnelRealHooks(t *testing.T) {
 	if _, err := db.Pool.Exec(context.Background(), `ALTER TABLE launch_counters RENAME TO unavailable_launch_counters`); err != nil {
 		t.Fatal(err)
 	}
-	if rec, _ := postJSON(t, router, http.MethodPost, "/api/funnel/demo", nil, nil); rec.Code != http.StatusNoContent {
+	if rec, _ := postJSON(t, router, http.MethodPost, "/api/funnel/demo", gin.H{"tutorial_id": "wp-staging", "elapsed_ms": 0}, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("metrics failure affected demo: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec, _ := markPaid(insertPaidPayout(t, db, siteID, makerID, "pending", "live"), "reddit"); rec.Code != http.StatusOK {
