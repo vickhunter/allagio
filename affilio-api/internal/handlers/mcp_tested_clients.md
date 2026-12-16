@@ -34,7 +34,7 @@ A request without the bearer is HTTP 401. Revoke the token with `POST /v1/agent-
 
 - Official MCP registry entry: [`dev.allagio/allagio` (latest)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio/versions/latest).
 - Product repository and Claude Code skills marketplace: [`vickhunter/allagio`](https://github.com/vickhunter/allagio) (currently published registry metadata still links [`vickhunter/allagio-plugin`](https://github.com/vickhunter/allagio-plugin); `server.json` at the root of `vickhunter/allagio` tracks the product repo).
-- Publisher workflow: see the versioned [`allagio-revenue` skill](../allagio-plugin/skills/allagio-revenue/SKILL.md) and the [WordPress tutorial recipe](recipes/wordpress-tutorial.md).
+- Publisher workflow: see the versioned [`allagio-revenue` skill](https://github.com/vickhunter/allagio/blob/main/allagio-plugin/skills/allagio-revenue/SKILL.md) and the [WordPress tutorial recipe](https://github.com/vickhunter/allagio/blob/main/docs/recipes/wordpress-tutorial.md).
 
 ## Tool reference
 
