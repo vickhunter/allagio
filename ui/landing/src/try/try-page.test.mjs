@@ -290,6 +290,20 @@ async function advanceToApproval(page) {
   await page.getByRole('button', { name: 'Continue to approval pause' }).click()
 }
 
+test('English walkthrough instructions retain their language on a French page', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  try {
+    await page.goto(base + 'try/?lang=fr')
+    await page.waitForFunction(() => document.documentElement.lang === 'fr')
+    await advanceToApproval(page)
+    const stage = await assertStage(page, 'Stage 3 — Approval pause')
+    assert.equal(await stage.getByRole('button', { name: 'Approve placement' }).evaluate((button) => button.closest('[lang]').lang), 'en')
+    assert.equal(await page.locator('#try-h').evaluate((heading) => heading.closest('[lang]').lang), 'en')
+  } finally {
+    await page.context().close()
+  }
+})
+
 test('no-signup tutorial walkthrough progresses through four simulated stages at 390 and 1440', { timeout: 120_000 }, async () => {
   for (const width of [390, 1440]) {
     const height = width === 390 ? 844 : 900

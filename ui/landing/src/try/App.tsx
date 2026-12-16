@@ -57,7 +57,7 @@ export function App() {
 
   return (
     <Page page="try">
-      <section id="try" aria-labelledby="try-h" className="mx-auto max-w-3xl px-4 pb-10 pt-5 sm:px-6 sm:pb-16 sm:pt-10">
+      <section id="try" lang="en" aria-labelledby="try-h" className="mx-auto max-w-3xl px-4 pb-10 pt-5 sm:px-6 sm:pb-16 sm:pt-10">
         <h1 id="try-h" className="try-heading h-display text-balance">{tryHeading}</h1>
         <p className="try-promise mt-2 max-w-2xl text-t2 sm:mt-4">{tryPromise}</p>
         <p data-test-mode className="mt-2 text-sm font-semibold text-t1">{testModeLine}</p>
