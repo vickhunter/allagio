@@ -90,6 +90,30 @@ test('landing sections stay anchored, labelled, and numerically coherent', { tim
       assert.equal(await page.getByText('Public posts your agent can check', { exact: true }).count(), 1)
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
       assert.ok(scrollWidth <= viewport.width, `${viewport.name} horizontal overflow ${scrollWidth}`)
+      if (viewport.width === 1280) {
+        const language = page.locator('.site-bar select:visible')
+        for (const locale of await language.locator('option').evaluateAll((options) => options.map((option) => option.value))) {
+          await language.selectOption(locale)
+          await page.waitForFunction((lang) => document.documentElement.lang === lang, locale)
+          const layout = await page.locator('.site-bar').evaluate(async (bar) => {
+            await document.fonts.ready
+            const logo = bar.firstElementChild
+            const nav = bar.querySelector('#site-menu')
+            const actions = bar.lastElementChild
+            const logoBox = logo.getBoundingClientRect()
+            const navBox = nav.getBoundingClientRect()
+            const actionsBox = actions.getBoundingClientRect()
+            return {
+              logoClearance: navBox.left - logoBox.right,
+              actionsClearance: actionsBox.left - navBox.right,
+              rightClearance: bar.getBoundingClientRect().right - actionsBox.right,
+              logoReceivesClick: logo.contains(document.elementFromPoint(logoBox.right - 2, (logoBox.top + logoBox.bottom) / 2)),
+            }
+          })
+          assert.ok(layout.logoClearance >= 0 && layout.logoReceivesClick, `${locale} menu covers the wordmark: ${JSON.stringify(layout)}`)
+          assert.ok(layout.actionsClearance >= 0 && layout.rightClearance >= 0, `${locale} header actions do not fit: ${JSON.stringify(layout)}`)
+        }
+      }
       await context.close()
     }
   } finally {

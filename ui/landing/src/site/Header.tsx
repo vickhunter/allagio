@@ -58,7 +58,7 @@ export function Header({ page }: { page: PageKey }) {
   )
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-s0">
-      <div className="site-bar">
+      <div className={page === 'home' ? 'site-bar site-bar-home' : 'site-bar'}>
         <Logo />
         <button ref={menuRef} type="button" className="site-menu-btn" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen((value) => !value)}>
           {open ? t.chrome.menuClose : t.chrome.menu}
@@ -103,7 +103,7 @@ export function Header({ page }: { page: PageKey }) {
             <LangSwitcher />
           </span>
         </nav>
-        <div className={`flex min-w-0 items-center gap-1.5 sm:shrink-0 sm:gap-2 ${page === 'home' ? 'xl:min-w-max' : ''}`}>
+        <div className="flex min-w-0 items-center gap-1.5 sm:shrink-0 sm:gap-2">
           <LangSwitcher className="hidden sm:inline-flex" />
           <CommandPalette commands={commands.map((command) => ({ ...command, href: command.href.startsWith('#') ? command.href : withSource(command.href, source) }))} />
           <a href={signInHref('/owner', source)} data-track="nav_signin" className="hidden min-h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold text-t2 transition-colors duration-150 hover:bg-s2 hover:text-t1 sm:inline-flex">{t.chrome.signIn}</a>

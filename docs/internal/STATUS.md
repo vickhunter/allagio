@@ -2,7 +2,7 @@
 
 The homepage and README now lead with finding a sponsor for an existing WordPress tutorial. The homepage makes the no-signup tutorial demo the primary action, keeps approval and test-mode copy visible, and links makers to pay-per-sale offer setup.
 
-The homepage menu links to the Allagio repository on GitHub so visitors can star it.
+The homepage menu links to the Allagio repository on GitHub so visitors can star it. The desktop menu leaves room for the home link and right-side actions across supported languages.
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.
 
