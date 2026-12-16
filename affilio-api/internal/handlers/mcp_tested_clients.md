@@ -4,13 +4,13 @@ Each one-command setup mints a 24-hour keyless bearer token via `POST https://al
 
 Claude Code (user scope — available in every directory):
 
-```sh
+```bash
 set -o pipefail; token=$(curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])') && { claude mcp remove allagio --scope user || true; } && claude mcp add --transport http allagio https://allagio.dev/mcp --scope user --header "Authorization: Bearer $token" && claude mcp list && curl -fsS -X POST https://allagio.dev/mcp -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
 Cursor (merges `allagio` into `~/.cursor/mcp.json` atomically without touching other servers, enables it, and lists tools):
 
-```sh
+```bash
 set -o pipefail; curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'exec("import json,os,sys,tempfile\ntoken=json.load(sys.stdin).get(\"access_token\")\nif not isinstance(token,str) or token==\"\": sys.exit(1)\npath=os.path.expanduser(\"~/.cursor/mcp.json\")\ndata={\"mcpServers\":{}}\nif os.path.exists(path):\n try:\n  data=json.load(open(path,encoding=\"utf-8\"))\n except json.JSONDecodeError:\n  sys.stderr.write(\"mcp.json is not valid JSON; left unchanged\\n\"); sys.exit(1)\nif not isinstance(data,dict):\n sys.stderr.write(\"mcp.json is not an object; left unchanged\\n\"); sys.exit(1)\nservers=data.get(\"mcpServers\")\nif servers is None:\n servers={}\n data[\"mcpServers\"]=servers\nif not isinstance(servers,dict):\n sys.stderr.write(\"mcpServers is not an object; left unchanged\\n\"); sys.exit(1)\nservers[\"allagio\"]={\"url\":sys.argv[1],\"headers\":{\"Authorization\":\"Bearer \"+token}}\ndirectory=os.path.dirname(path) or \".\"\nos.makedirs(directory,exist_ok=True)\nfd,tmp=tempfile.mkstemp(dir=directory,prefix=\".mcp.json.\")\nout=os.fdopen(fd,\"w\")\njson.dump(data,out)\nout.write(\"\\n\")\nout.flush()\nos.fsync(out.fileno())\nout.close()\nos.replace(tmp,path)")' https://allagio.dev/mcp && agent mcp enable allagio && agent mcp list-tools allagio
 ```
 
