@@ -26,11 +26,28 @@ test('landing sections stay anchored, labelled, and numerically coherent', { tim
     for (const viewport of [
       { width: 390, height: 844, name: 'mobile' },
       { width: 768, height: 1024, name: 'tablet' },
+      { width: 1280, height: 900, name: 'desktop breakpoint' },
       { width: 1440, height: 900, name: 'desktop' },
     ]) {
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce', colorScheme: 'light', deviceScaleFactor: 1 })
       const page = await context.newPage()
       await page.goto(base, { waitUntil: 'networkidle' })
+      const menu = page.locator('[aria-controls="site-menu"]')
+      if (await menu.isVisible()) await menu.click()
+      const github = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Star Allagio on GitHub' })
+      assert.equal(await github.getAttribute('href'), 'https://github.com/vickhunter/allagio')
+      assert.equal(await github.getAttribute('target'), '_blank')
+      assert.equal(await github.getAttribute('rel'), 'noopener noreferrer')
+      const githubBox = await github.boundingBox()
+      assert.ok(githubBox && githubBox.height >= 44 && githubBox.x >= 0 && githubBox.x + githubBox.width <= viewport.width, `${viewport.name} GitHub target fits the menu`)
+      const menuFits = await page.locator('#site-menu').evaluate((nav) => nav.scrollWidth <= nav.clientWidth)
+      assert.ok(menuFits, `${viewport.name} menu does not overflow horizontally`)
+      if (!(await menu.isVisible())) {
+        const clearance = await page.locator('#site-menu').evaluate((nav) =>
+          nav.nextElementSibling.firstElementChild.getBoundingClientRect().left - nav.getBoundingClientRect().right)
+        assert.ok(clearance >= 0, `${viewport.name} menu overlaps the header actions by ${-clearance}px`)
+      }
+      if (await menu.isVisible()) await menu.click()
       await page.getByRole('button', { name: /Connect your agent/ }).click()
       const popover = page.locator('.dropdown__popover').first()
       await popover.waitFor()
@@ -73,6 +90,30 @@ test('landing sections stay anchored, labelled, and numerically coherent', { tim
       assert.equal(await page.getByText('Public posts your agent can check', { exact: true }).count(), 1)
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
       assert.ok(scrollWidth <= viewport.width, `${viewport.name} horizontal overflow ${scrollWidth}`)
+      if (viewport.width === 1280) {
+        const language = page.locator('.site-bar select:visible')
+        for (const locale of await language.locator('option').evaluateAll((options) => options.map((option) => option.value))) {
+          await language.selectOption(locale)
+          await page.waitForFunction((lang) => document.documentElement.lang === lang, locale)
+          const layout = await page.locator('.site-bar').evaluate(async (bar) => {
+            await document.fonts.ready
+            const logo = bar.firstElementChild
+            const nav = bar.querySelector('#site-menu')
+            const actions = bar.lastElementChild
+            const logoBox = logo.getBoundingClientRect()
+            const navBox = nav.getBoundingClientRect()
+            const actionsBox = actions.getBoundingClientRect()
+            return {
+              logoClearance: navBox.left - logoBox.right,
+              actionsClearance: actionsBox.left - navBox.right,
+              rightClearance: bar.getBoundingClientRect().right - actionsBox.right,
+              logoReceivesClick: logo.contains(document.elementFromPoint(logoBox.right - 2, (logoBox.top + logoBox.bottom) / 2)),
+            }
+          })
+          assert.ok(layout.logoClearance >= 0 && layout.logoReceivesClick, `${locale} menu covers the wordmark: ${JSON.stringify(layout)}`)
+          assert.ok(layout.actionsClearance >= 0 && layout.rightClearance >= 0, `${locale} header actions do not fit: ${JSON.stringify(layout)}`)
+        }
+      }
       await context.close()
     }
   } finally {
