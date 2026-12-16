@@ -4900,6 +4900,16 @@
         }
       }
     },
+    "/api/funnel/demo": {
+      "post": {
+        "tags": ["Tracking"],
+        "summary": "Count a simulated walkthrough completion",
+        "responses": {
+          "204": { "description": "Completion accepted" },
+          "429": { "description": "Too many requests" }
+        }
+      }
+    },
     "/api/preview": {
       "post": {
         "tags": [
@@ -6723,7 +6733,15 @@
                       }
                     },
                     "waitlist_total": { "type": "integer" },
-                    "waitlist_by_ref": { "type": "object" }
+                    "waitlist_by_ref": { "type": "object" },
+                    "funnel": {
+                      "type": "object",
+                      "description": "Totals by stage: team_test includes the team_test caller type or the test ref.",
+                      "properties": {
+                        "external": { "$ref": "#/components/schemas/LaunchFunnelStages" },
+                        "team_test": { "$ref": "#/components/schemas/LaunchFunnelStages" }
+                      }
+                    }
                   }
                 }
               }
@@ -7585,6 +7603,15 @@
       }
     },
     "schemas": {
+      "LaunchFunnelStages": {
+        "type": "object",
+        "required": ["demo", "proposal", "payment"],
+        "properties": {
+          "demo": { "type": "integer" },
+          "proposal": { "type": "integer" },
+          "payment": { "type": "integer" }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "ORP problem document",

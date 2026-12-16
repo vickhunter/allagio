@@ -39,10 +39,11 @@ const homeShell = `<div id="static-landing">
         <h1>${heroH1}</h1>
         <p>${heroSupport}</p>
         <p>${peaceLine}</p>
+        <p><a data-primary-action href="${tryHref}" style="display:inline-flex;min-height:44px;align-items:center">${tryLabel}</a></p>
+        <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
         <h2>${agentBlockHeading}</h2>
         <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
-        <p><a data-primary-action href="${setupHref}" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
-        <p><a href="${tryHref}" style="display:inline-flex;min-height:44px;align-items:center">${tryLabel}</a></p>
+        <p><a href="${setupHref}" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
         <p>${compatibilityLine}</p>
         <p><a href="#how" style="display:inline-flex;min-height:44px;align-items:center">See how it works</a></p>
         <details id="join">
@@ -58,7 +59,6 @@ const homeShell = `<div id="static-landing">
           ${staticSetupSteps()}
           <p>${noSignIn}</p>
         </details>
-        <p><a href="${ctaMakerHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaMakerLabel}</a></p>
         <p><a href="${ctaPublisherHref}" style="display:inline-flex;min-height:44px;align-items:center">${ctaPublisherLabel}</a></p>
         <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
       </section>

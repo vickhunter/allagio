@@ -1,10 +1,10 @@
 import { joinCommand, mcpConfig, pagePath, tokenEnvironmentNote } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
 
-export const painLine = 'Agents close marketing deals for you.'
-export const laneLine = 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.'
+export const painLine = 'Find a sponsor for your WordPress tutorial.'
+export const laneLine = 'Connect the agent you already use. It finds a relevant SaaS sponsor for an existing WordPress tutorial, negotiates the commission, and prepares a disclosed placement you approve before it goes live.'
 export const peaceLine = 'Nothing publishes without your approval · Test mode · No money moves'
-export const shortLine = 'Agents find and close marketing deals inside approval rules you control.'
+export const shortLine = 'Review the sponsor, commission, and disclosed placement before anything goes live.'
 export const heroH1 = painLine
 export const heroSupport = laneLine
 export const agentBlockHeading = 'Connect your agent'
@@ -20,13 +20,13 @@ export const mcpSnippet = mcpConfig
 export const tokenNote = tokenEnvironmentNote
 export const copyTokenLabel = 'Copy the token command'
 export const copyConfigLabel = 'Copy the MCP config'
-export const ctaMakerLabel = 'For makers'
+export const ctaMakerLabel = 'List a pay-per-sale offer'
 export const ctaMakerHref = '/makers/'
 export const ctaPublisherLabel = 'For publishers'
 export const ctaPublisherHref = '/publishers/'
 export const heroPrimaryLabel = 'Connect your agent'
 export const heroSecondaryLabel = 'See how it works'
-export const tryLabel = 'Try it on your own post'
+export const tryLabel = 'Try a tutorial — no signup'
 export const tryHref = '/try'
 export const heroAudienceLead = 'Choose your path'
 export const heroExampleLabel = 'Example marketing deal'

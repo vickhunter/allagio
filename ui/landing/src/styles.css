@@ -472,19 +472,17 @@ body{margin:0;font-weight:500}
 }
 @media (max-width:430px){
   .try-page footer{display:none}
-  #try [data-x-preview-label]{display:none}
-  #try article{padding:8px 10px}
-  #try [data-x-media]{max-height:64px;margin-top:4px}
-  #try [data-card-text]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
-  #try [data-x-actions]{margin-top:0}
-  #try [data-x-metric]{padding-top:0;padding-bottom:0}
-  #try [data-x-card] article>a{min-height:28px}
-  #try [data-x-offer]{margin-top:4px;padding:6px 10px}
-  #try [data-x-offer] a{min-height:32px}
-  #try details{display:none}
-  #try[data-try-state="card"] #try-status:empty{display:none;margin:0}
-  #try [data-pasted-card]>img{max-height:64px;margin-bottom:8px;object-fit:cover}
-  #try[data-try-state="card"] .try-promise{display:none}
+  #public-post-preview [data-x-preview-label]{display:none}
+  #public-post-preview article{padding:8px 10px}
+  #public-post-preview [data-x-media]{max-height:64px;margin-top:4px}
+  #public-post-preview [data-card-text]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
+  #public-post-preview [data-x-actions]{margin-top:0}
+  #public-post-preview [data-x-metric]{padding-top:0;padding-bottom:0}
+  #public-post-preview [data-x-card] article>a{min-height:28px}
+  #public-post-preview [data-x-offer]{margin-top:4px;padding:6px 10px}
+  #public-post-preview [data-x-offer] a{min-height:32px}
+  #public-post-preview[data-try-state="card"] #try-status:empty{display:none;margin:0}
+  #public-post-preview [data-pasted-card]>img{max-height:64px;margin-bottom:8px;object-fit:cover}
 }
 .try-reveal{animation:try-in .35s ease both}
 @keyframes try-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -500,12 +498,4 @@ body{margin:0;font-weight:500}
 }
 @media(max-width:480px){
   .tabs__tab{min-width:auto;padding-inline:12px;font-size:13px}
-}
-
-/* Hero connect uses the neutral ink action rather than the blue setup accent. */
-.connect-trigger{
-  --button-bg:rgb(var(--rgb-surface-inv));
-  --button-bg-hover:rgb(35 39 32 / .9);
-  --button-bg-pressed:rgb(35 39 32 / .86);
-  --button-fg:rgb(var(--rgb-text-inv));
 }

@@ -13,12 +13,13 @@ const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bi
 
 test('agent-connect hero stays clear and usable on mobile, tablet, and desktop', { timeout: 90_000 }, async () => {
   assert.ok(chrome, 'chrome is required')
-  assert.equal(heroH1, 'Agents close marketing deals for you.')
-  assert.equal(heroSupport, 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.')
+  assert.equal(heroH1, 'Find a sponsor for your WordPress tutorial.')
+  assert.equal(heroSupport, 'Connect the agent you already use. It finds a relevant SaaS sponsor for an existing WordPress tutorial, negotiates the commission, and prepares a disclosed placement you approve before it goes live.')
   assert.equal(peaceLine, 'Nothing publishes without your approval · Test mode · No money moves')
   assert.equal(compatibilityLine, 'Works with Claude Code, Cursor CLI, and MCP-compatible agents.')
   assert.equal(heroPrimaryLabel, 'Connect your agent')
   assert.equal(tryHref, '/try')
+  assert.equal(tryLabel, 'Try a tutorial — no signup')
 
   const server = await createServer({
     root: landing,
@@ -60,12 +61,13 @@ test('agent-connect hero stays clear and usable on mobile, tablet, and desktop',
 
       const tryLink = hero.getByRole('link', { name: tryLabel, exact: true })
       assert.equal(await tryLink.getAttribute('href'), tryHref)
+      assert.equal(await hero.locator('[data-primary-action]').getAttribute('href'), tryHref)
       const tryBox = await tryLink.boundingBox()
       assert.ok(tryBox && tryBox.y + tryBox.height < viewport.height, `${viewport.name} try action is above the fold`)
       assert.ok(tryBox.height >= 48, `${viewport.name} try target height`)
 
       const headingBox = await hero.getByRole('heading', { level: 1 }).boundingBox()
-      assert.ok(headingBox && headingBox.y + headingBox.height < connectBox.y, `${viewport.name} heading sits before the primary action`)
+      assert.ok(headingBox && headingBox.y + headingBox.height < tryBox.y, `${viewport.name} heading sits before the primary action`)
       assert.ok(headingBox.y + headingBox.height < viewport.height, `${viewport.name} heading is visible`)
 
       const visibleCode = await page.evaluate((height) => [...document.querySelectorAll('pre, code')]

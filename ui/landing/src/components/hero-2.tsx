@@ -139,13 +139,21 @@ export function Hero({ source }: { source: string }) {
           className="mt-7 flex w-full max-w-xl flex-col items-center gap-3 sm:w-auto"
         >
           <div className="flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
+            <a
+              className="inline-flex min-h-13 w-full items-center justify-center rounded-full bg-t1 px-7 py-2 text-center text-base font-semibold text-s0 transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md sm:w-auto"
+              href={withSource(tryHref, source)}
+              data-primary-action
+              data-track="hero_cta"
+              data-track-to="try"
+            >
+              {t.hero.tryCta}
+            </a>
             <Dropdown>
               <Button
                 type="button"
-                variant="primary"
+                variant="outline"
                 size="lg"
-                className="connect-trigger min-h-12 w-full whitespace-nowrap rounded-full py-2 pl-2 pr-5 text-base font-semibold sm:w-auto"
-                data-primary-action
+                className="min-h-13 w-full whitespace-nowrap rounded-full py-2 pl-2 pr-5 text-base font-semibold sm:w-auto"
                 data-track="hero_cta"
                 data-track-to="connect"
               >
@@ -183,21 +191,18 @@ ${tokenNote}`
                 </Dropdown.Menu>
               </Dropdown.Popover>
             </Dropdown>
-            <a
-              className="inline-flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-full border border-line bg-s0/85 px-7 text-base font-semibold text-t1 backdrop-blur transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md sm:w-auto"
-              href={withSource(tryHref, source)}
-              data-track="hero_cta"
-              data-track-to="try"
-            >
-              {t.hero.tryCta}
-            </a>
           </div>
           <p role="status" aria-live="polite" className="sr-only">{copiedLabel}</p>
           {copiedLabel ? <p aria-hidden="true" className="text-sm text-t2">{copiedLabel}</p> : null}
           <p className="text-sm font-medium text-t2">{t.hero.compatibility}</p>
-          <a className="inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4 hover:no-underline" href="#how" data-track="hero_cta" data-track-to="how">
-            {t.hero.secondary}
-          </a>
+          <div className="flex flex-wrap justify-center gap-x-5">
+            <a className="inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4 hover:no-underline" href={withSource(t.hero.ctaMakerHref, source)} data-track="hero_cta" data-track-to="maker">
+              {t.hero.ctaMaker}
+            </a>
+            <a className="inline-flex min-h-11 items-center text-sm font-semibold text-t1 underline underline-offset-4 hover:no-underline" href="#how" data-track="hero_cta" data-track-to="how">
+              {t.hero.secondary}
+            </a>
+          </div>
         </motion.div>
       </div>
 

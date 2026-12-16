@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core'
 import AxeBuilder from '@axe-core/playwright'
 import { PNG } from 'pngjs'
 import jsQR from 'jsqr'
-import { feedbackHref, feedbackLabel, tryPosts } from './copy.mjs'
+import { feedbackHref, feedbackLabel, tryPosts, tutorials } from './copy.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const artifacts = process.env.LANDING_TEST_ARTIFACTS || '/opt/cursor/artifacts'
@@ -104,9 +104,16 @@ test.after(async () => {
   await server?.close()
 })
 
-async function openTry(width, height = 900) {
+async function openTry(width, height = 900, { preview = true, failFunnel = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' })
   const page = await context.newPage()
+  const completions = []
+  await page.route('**/api/funnel/demo', async (route) => {
+    const request = route.request()
+    completions.push({ method: request.method(), contentType: request.headers()['content-type'], body: request.postDataJSON() })
+    if (failFunnel) await route.abort()
+    else await route.fulfill({ status: 204 })
+  })
   let resume = () => {}
   page.route('**/api/preview/img**', (route) => {
     const target = route.request().url()
@@ -133,7 +140,12 @@ async function openTry(width, height = 900) {
   })
   await page.goto(base + 'try/', { waitUntil: 'networkidle' })
   await page.locator('#try-h').waitFor()
-  return { context, page, resume() { resume() } }
+  if (preview) await openPreview(page)
+  return { context, page, completions, resume() { resume() } }
+}
+
+function openPreview(page) {
+  return page.getByText('Check your own public post URL', { exact: true }).click()
 }
 
 async function painted(page) {
@@ -165,7 +177,7 @@ test('the paste box, three chips, and both widths stay clear', { timeout: 180_00
 
 test('Enter and the three chips draw the card, the second post, and the no-offer state', { timeout: 180_000 }, async () => {
   const { context, page } = await openTry(1440)
-  const section = page.locator('#try')
+  const section = page.locator('#public-post-preview')
   await section.locator('#try-url').fill(fable.url)
   await section.locator('#try-url').press('Enter')
   await section.locator('[data-x-card]').waitFor()
@@ -265,43 +277,102 @@ function decodeQr(name) {
   return { width: png.width, height: png.height, data: code ? code.data : '' }
 }
 
-test('try is one-handed at 390', { timeout: 180_000 }, async () => {
-  const { context, page } = await openTry(390, 844)
-  const input = page.locator('#try-url')
-  const submit = page.locator('#try button[type=submit]')
-  const inputBox = await input.boundingBox()
-  const submitBox = await submit.boundingBox()
-  assert.ok(inputBox && submitBox)
-  assert.equal(await page.evaluate(() => window.scrollY), 0)
-  assert.ok(inputBox.y + inputBox.height <= 844, `input bottom ${inputBox.y + inputBox.height}`)
-  assert.ok(submitBox.y + submitBox.height <= 844, `submit bottom ${submitBox.y + submitBox.height}`)
-  const fontSize = await input.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-  assert.ok(fontSize >= 16, `input font ${fontSize}`)
-  assert.ok(inputBox.height >= 44, `input height ${inputBox.height}`)
-  assert.ok(submitBox.height >= 44, `submit height ${submitBox.height}`)
-  await page.screenshot({ path: join(artifacts, 'd185-try-390-empty.png') })
-  await page.locator('[data-try-chip="fable"]').click()
-  await page.locator('[data-try-card]').waitFor()
-  await painted(page)
-  const fit = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollHeight,
-    view: document.documentElement.clientHeight,
-    y: window.scrollY,
-  }))
-  assert.equal(fit.y, 0)
-  assert.ok(fit.scroll <= fit.view + 1, `result scroll ${fit.scroll} view ${fit.view}`)
-  const card = await page.locator('[data-try-card]').boundingBox()
-  assert.ok(card && card.y + card.height <= fit.view + 1, `card bottom ${card && card.y + card.height}`)
-  await page.screenshot({ path: join(artifacts, 'd185-try-390-result.png') })
-  await context.close()
+async function assertStage(page, name) {
+  const heading = page.getByRole('heading', { name, exact: true })
+  await heading.waitFor()
+  const stage = page.getByRole('region', { name, exact: true })
+  assert.equal(await stage.getByText('Simulated', { exact: true }).isVisible(), true)
+  return stage
+}
 
-  const wide = await openTry(1440, 900)
-  await wide.page.screenshot({ path: join(artifacts, 'd185-try-1440-empty.png') })
-  await wide.page.locator('[data-try-chip="fable"]').click()
-  await wide.page.locator('[data-try-card]').waitFor()
-  await painted(wide.page)
-  await wide.page.locator('#try').screenshot({ path: join(artifacts, 'd185-try-1440-result.png') })
-  await wide.context.close()
+async function advanceToApproval(page) {
+  await page.getByRole('button', { name: 'Continue to counteroffer' }).click()
+  await page.getByRole('button', { name: 'Continue to approval pause' }).click()
+}
+
+test('no-signup tutorial walkthrough progresses through four simulated stages at 390 and 1440', { timeout: 120_000 }, async () => {
+  for (const width of [390, 1440]) {
+    const height = width === 390 ? 844 : 900
+    const { context, page, completions } = await openTry(width, height, { preview: false })
+    const start = Date.now()
+    const match = await assertStage(page, 'Stage 1 — Match')
+    assert.equal(await page.getByText(/under 60 seconds\. No signup required/).isVisible(), true)
+    assert.equal(await page.locator('#try-url').isVisible(), false)
+    assert.equal(await page.locator('#try input:visible, #try form:visible').count(), 0)
+    const choice = match.getByRole('combobox')
+    assert.equal(await choice.inputValue(), tutorials[0].id)
+    assert.equal(await match.getByText(tutorials[0].product, { exact: true }).isVisible(), true)
+    assert.match(await match.innerText(), /20% commission per sale/)
+    assert.match(await match.innerText(), /one-time Stripe product/)
+    assert.match(await match.innerText(), /Why it fits/)
+    const next = match.getByRole('button', { name: 'Continue to counteroffer' })
+    const buttonBox = await next.boundingBox()
+    assert.ok(buttonBox && buttonBox.height >= 44 && buttonBox.y + buttonBox.height <= height)
+    assert.equal(await page.evaluate(() => window.scrollY), 0)
+    assert.equal(await page.getByRole('heading', { name: 'ORP placement receipt' }).count(), 0)
+    const selected = width === 390 ? tutorials[0] : tutorials[1]
+    if (selected !== tutorials[0]) await choice.selectOption(selected.id)
+    assert.equal(await match.getByText(selected.product, { exact: true }).isVisible(), true)
+    assert.deepEqual((await new AxeBuilder({ page }).include('#try').analyze()).violations, [])
+
+    await next.click()
+    const counteroffer = await assertStage(page, 'Stage 2 — Counteroffer')
+    assert.match(await counteroffer.innerText(), /20% to 25%/)
+    assert.match(await counteroffer.innerText(), /accepts updated ORP terms/)
+    await counteroffer.getByRole('button', { name: 'Continue to approval pause' }).click()
+
+    const approval = await assertStage(page, 'Stage 3 — Approval pause')
+    assert.match(await approval.innerText(), /Nothing publishes without your approval/)
+    assert.match(await approval.innerText(), /FTC disclosure above the link/)
+    assert.ok((await approval.locator('blockquote').innerText()).includes(selected.placement))
+    assert.equal(await page.getByRole('heading', { name: 'ORP placement receipt' }).count(), 0)
+    assert.deepEqual(completions, [])
+    const request = page.waitForRequest('**/api/funnel/demo')
+    await approval.getByRole('button', { name: 'Approve placement' }).click()
+    await request
+
+    const receipt = await assertStage(page, 'Stage 4 — Receipt')
+    assert.equal(await receipt.getByRole('heading', { name: 'ORP placement receipt' }).isVisible(), true)
+    const receiptText = await receipt.innerText()
+    assert.match(receiptText, /nothing was published and no money moved/)
+    assert.match(receiptText, /Receipt ID\s+SIM-/)
+    assert.match(receiptText, /Elapsed time\s+\d+\.\d seconds/)
+    assert.match(receiptText, /Approved terms[\s\S]*25%/)
+    assert.match(receiptText, /Disclosure verified/)
+    assert.ok(receiptText.includes(selected.link))
+    assert.equal(await page.getByRole('link', { name: 'Set up your agent for real deals' }).getAttribute('href'), '/agents/')
+    assert.equal(await page.getByRole('link', { name: 'See real publisher use cases' }).getAttribute('href'), '/publishers/')
+    assert.ok(Date.now() - start < 60_000)
+    assert.deepEqual((await new AxeBuilder({ page }).include('#try').analyze()).violations, [])
+    assert.equal(completions.length, 1)
+    assert.equal(completions[0].method, 'POST')
+    assert.equal(completions[0].contentType, 'application/json')
+    assert.equal(completions[0].body.tutorial_id, selected.id)
+    assert.ok(Number.isInteger(completions[0].body.elapsed_ms) && completions[0].body.elapsed_ms >= 0 && completions[0].body.elapsed_ms < 60_000)
+    await context.close()
+  }
+})
+
+test('declining never reaches the receipt or counts, and a failed event cannot block a receipt', { timeout: 60_000 }, async () => {
+  const { context, page, completions } = await openTry(390, 844, { preview: false, failFunnel: true })
+  await advanceToApproval(page)
+  await page.getByRole('button', { name: 'Decline' }).click()
+  assert.equal(await page.getByText(/Placement declined\. No receipt was created/).isVisible(), true)
+  assert.equal(await page.getByRole('button', { name: 'Approve placement' }).count(), 0)
+  assert.equal(await page.getByRole('heading', { name: 'ORP placement receipt' }).count(), 0)
+  assert.deepEqual(completions, [])
+  await page.getByRole('button', { name: 'Start over' }).click()
+  for (let run = 1; run <= 2; run++) {
+    await advanceToApproval(page)
+    const failed = page.waitForEvent('requestfailed', { predicate: (request) => request.url().endsWith('/api/funnel/demo') })
+    await page.getByRole('button', { name: 'Approve placement' }).click()
+    await failed
+    await assertStage(page, 'Stage 4 — Receipt')
+    assert.equal(completions.length, run)
+    await page.getByRole('button', { name: 'Try another walkthrough' }).click()
+    await assertStage(page, 'Stage 1 — Match')
+  }
+  await context.close()
 })
 
 test('padova share link or QR opens /try?ref=padova', { timeout: 120_000 }, async () => {
@@ -322,6 +393,7 @@ test('padova share link or QR opens /try?ref=padova', { timeout: 120_000 }, asyn
   await page.locator('#try-h').waitFor()
   const url = new URL(page.url())
   assert.equal(url.searchParams.get('ref'), 'padova')
+  await openPreview(page)
   assert.equal(await page.locator('#try-url').isVisible(), true)
   assert.equal(await page.locator('#try button[type=submit]').isVisible(), true)
   assert.equal(await page.evaluate(() => sessionStorage.getItem('or_source')), 'padova')
@@ -355,6 +427,7 @@ test('ambassador 9:16 and A5 use ref=amb', { timeout: 60_000 }, async () => {
   await page.goto(base + 'try/?ref=amb', { waitUntil: 'networkidle' })
   await page.locator('#try-h').waitFor()
   assert.equal(new URL(page.url()).searchParams.get('ref'), 'amb')
+  await openPreview(page)
   assert.equal(await page.locator('#try-url').isVisible(), true)
   assert.equal(await page.evaluate(() => sessionStorage.getItem('or_source')), 'amb')
   await context.close()

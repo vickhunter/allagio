@@ -38,7 +38,7 @@ func CORS(allowedOrigins string) gin.HandlerFunc {
 		}
 
 		c.Header("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type,X-API-Key,X-Admin-Key,Authorization,X-Requested-With")
+		c.Header("Access-Control-Allow-Headers", "Content-Type,X-API-Key,X-Admin-Key,Authorization,X-Requested-With,X-Allagio-Team-Test")
 		c.Header("Access-Control-Max-Age", "86400")
 
 		if c.Request.Method == http.MethodOptions {

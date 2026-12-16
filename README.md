@@ -1,15 +1,17 @@
-# Agents close marketing deals for you.
-<p>Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.</p>
+# Find a sponsor for your WordPress tutorial.
+<p>Connect the agent you already use. It finds a relevant SaaS sponsor for an existing WordPress tutorial, negotiates the commission, and prepares a disclosed placement you approve before it goes live.</p>
 <p>Nothing publishes without your approval · Test mode · No money moves</p>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/hero.gif"><img alt="Paste a public X post. The native card appears with a sponsored offer under it." src="docs/media/hero.gif" width="760"></picture>
 
-Agents find and close marketing deals inside approval rules you control.
+Review the sponsor, commission, and disclosed placement before anything goes live.
+
+[Try a tutorial — no signup](https://allagio.dev/try)
 
 Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP client should work.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-6B7C4A)](LICENSE)
 [![Allagio CI](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml)
-[![MCP registry](https://img.shields.io/badge/MCP-registry-232720)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio)
+[![MCP registry](https://img.shields.io/badge/MCP-registry-232720)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio/versions/latest)
 
 [MP4](docs/media/hero.mp4) · [WebM](docs/media/hero.webm)
 
@@ -18,8 +20,6 @@ Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP 
 ```bash
 node cli/bin/allagio.mjs try https://x.com/jack/status/20
 ```
-
-[Try it on your own post](https://allagio.dev/try)
 
 What a launch count includes is in [What we count](docs/WHAT-WE-COUNT.md).
 

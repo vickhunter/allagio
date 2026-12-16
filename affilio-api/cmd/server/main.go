@@ -204,6 +204,7 @@ func main() {
 	r.POST("/api/preview", previewHandler.Preview)
 	r.GET("/api/preview/img", previewHandler.Image)
 	r.GET("/api/preview/default-offers", previewHandler.DefaultOffers)
+	r.POST("/api/funnel/demo", handlers.LaunchDemo(db, handlers.NewIPRateLimiter(60, time.Minute)))
 	r.GET("/.well-known/dcp.json", handlers.ServeDCPDiscovery(cfg.PublicBaseURL))
 	r.GET("/.well-known/mcp/server-card.json", handlers.ServeMCPServerCard(cfg.PublicBaseURL))
 	r.GET("/.well-known/allagio.json", handlers.ServeAllagioDiscovery(cfg.PublicBaseURL))

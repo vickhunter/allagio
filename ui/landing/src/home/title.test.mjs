@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { heroSupport } from './hero-copy.mjs'
 
 const landing = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const title = 'Allagio · Agents close marketing deals for you.'
+const title = 'Allagio · Find a sponsor for your WordPress tutorial.'
 
-test('home title and description name the marketing-deals implementation and ORP foundation', () => {
+test('home title and description name WordPress tutorial sponsorship', () => {
   const html = readFileSync(resolve(landing, 'index.html'), 'utf8')
   const md = readFileSync(resolve(landing, '../../affilio-wp/admin/build/landing-v9/home.md'), 'utf8')
   assert.equal(html.includes(`<title>${title}</title>`), true)

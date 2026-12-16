@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/subtle"
 	"net/http"
 	"regexp"
@@ -23,13 +24,16 @@ var launchRefPattern = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 // matches the pattern and is not in this set is other. An empty or invalid
 // value is direct, which is the visit with no ref.
 var launchRefBuckets = map[string]struct{}{
-	"padova": {},
-	"amb":    {},
-	"hn":     {},
-	"x":      {},
-	"mcp":    {},
-	"direct": {},
-	"test":   {},
+	"padova":   {},
+	"amb":      {},
+	"hn":       {},
+	"x":        {},
+	"mcp":      {},
+	"direct":   {},
+	"test":     {},
+	"linkedin": {},
+	"blog":     {},
+	"reddit":   {},
 }
 
 // teamTestUserAgentPrefixes are excluded from the real caller buckets.
@@ -50,6 +54,17 @@ type LaunchMetrics struct {
 	Owner    gin.HandlerFunc
 }
 
+func LaunchDemo(db *database.DB, limiter *IPRateLimiter) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if limiter != nil && !limiter.Allow(c.ClientIP()) {
+			c.Status(http.StatusTooManyRequests)
+			return
+		}
+		noteLaunchCount(c, db, "demo")
+		c.Status(http.StatusNoContent)
+	}
+}
+
 func (h *LaunchMetrics) Get(c *gin.Context) {
 	if !launchAdminOK(c, h.AdminKey) {
 		if h.Owner == nil {
@@ -67,6 +82,8 @@ func (h *LaunchMetrics) Get(c *gin.Context) {
 		return
 	}
 	rows := make([]gin.H, 0, len(report.Counts))
+	external := map[string]int64{"demo": 0, "proposal": 0, "payment": 0}
+	teamTest := map[string]int64{"demo": 0, "proposal": 0, "payment": 0}
 	for _, row := range report.Counts {
 		rows = append(rows, gin.H{
 			"date":        row.Day,
@@ -75,11 +92,19 @@ func (h *LaunchMetrics) Get(c *gin.Context) {
 			"caller_type": row.CallerType,
 			"count":       row.Count,
 		})
+		if _, funnelStage := external[row.Event]; funnelStage {
+			if row.CallerType == "team_test" || row.Ref == "test" {
+				teamTest[row.Event] += row.Count
+			} else {
+				external[row.Event] += row.Count
+			}
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"counts":          rows,
 		"waitlist_total":  report.WaitlistTotal,
 		"waitlist_by_ref": report.WaitlistByRef,
+		"funnel":          gin.H{"external": external, "team_test": teamTest},
 	})
 }
 
@@ -123,9 +148,14 @@ func launchRef(c *gin.Context) string {
 	return bucketLaunchRef(cookie)
 }
 
-// launchCaller classifies a User-Agent. The string itself is not stored.
+// launchCaller classifies the request. The User-Agent itself is not stored.
 // team_test is decided first, so a team prefix never lands in browser, cli, or bot.
-func launchCaller(userAgent string) string {
+func launchCaller(c *gin.Context) string {
+	teamTest := strings.TrimSpace(c.GetHeader("X-Allagio-Team-Test"))
+	if teamTest == "1" || strings.EqualFold(teamTest, "true") {
+		return "team_test"
+	}
+	userAgent := c.Request.UserAgent()
 	low := strings.ToLower(strings.TrimSpace(userAgent))
 	for _, prefix := range teamTestUserAgentPrefixes {
 		if strings.HasPrefix(low, prefix) {
@@ -175,10 +205,55 @@ func rememberLaunchRef(c *gin.Context) {
 }
 
 func (h *PreviewHandler) noteLaunch(c *gin.Context) {
-	if h == nil || h.DB == nil {
+	if h != nil {
+		noteLaunchCount(c, h.DB, launchEvent(c))
+	}
+}
+
+func noteLaunchCount(c *gin.Context, db *database.DB, event string) {
+	if db == nil {
 		return
 	}
-	_ = h.DB.AddLaunchCount(c.Request.Context(), time.Now().UTC(), launchEvent(c), launchRef(c), launchCaller(c.Request.UserAgent()))
+	_ = db.AddLaunchCount(c.Request.Context(), time.Now().UTC(), event, launchRef(c), launchCaller(c))
+}
+
+func noteLaunchProposal(c *gin.Context, db *database.DB, siteID string) {
+	noteLaunchWhen(c, db, "proposal", `SELECT NOT demo FROM sites WHERE id=$1`, siteID)
+}
+
+func noteLaunchPayment(c *gin.Context, db *database.DB, payoutID string) {
+	noteLaunchPaymentFor(c, db, payoutID, launchRef(c), launchCaller(c))
+}
+
+func noteLaunchPaymentFor(c *gin.Context, db *database.DB, payoutID, ref, caller string) {
+	recordLaunchWhen(c, db, "payment", ref, caller, `SELECT payment_mode='live'
+		AND NOT EXISTS (SELECT 1 FROM sites WHERE id=payouts.site_id AND demo)
+		FROM payouts WHERE id=$1`, payoutID)
+}
+
+func noteLaunchWhen(c *gin.Context, db *database.DB, event, query, id string) {
+	recordLaunchWhen(c, db, event, launchRef(c), launchCaller(c), query, id)
+}
+
+func recordLaunchWhen(c *gin.Context, db *database.DB, event, ref, caller, query, id string) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), time.Second)
+	defer cancel()
+	var eligible bool
+	if err := db.Pool.QueryRow(ctx, query, id).Scan(&eligible); err == nil && eligible {
+		_ = db.AddLaunchCount(ctx, time.Now().UTC(), event, ref, caller)
+	}
+}
+
+func payoutLaunchSource(c *gin.Context, payload map[string]any) (ref, caller string) {
+	ref, _ = payload["launch_ref"].(string)
+	caller, _ = payload["launch_caller"].(string)
+	if requestRef := launchRef(c); ref == "" || requestRef == "test" {
+		ref = requestRef
+	}
+	if requestCaller := launchCaller(c); caller == "" || requestCaller == "team_test" {
+		caller = requestCaller
+	}
+	return ref, caller
 }
 
 // recordOwnerSignup writes a signup row when this sign-in created the owner.
@@ -187,5 +262,5 @@ func (h *HostedHandler) recordOwnerSignup(c *gin.Context, created bool) {
 	if !created || h == nil || h.DB == nil {
 		return
 	}
-	_ = h.DB.RecordLaunchSignup(c.Request.Context(), launchRef(c), launchCaller(c.Request.UserAgent()), time.Now().UTC())
+	_ = h.DB.RecordLaunchSignup(c.Request.Context(), launchRef(c), launchCaller(c), time.Now().UTC())
 }
