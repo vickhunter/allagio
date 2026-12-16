@@ -201,6 +201,8 @@ func approvePayout(c *gin.Context, db *database.DB, siteID string, payload map[s
 		if err != nil || !ok {
 			return nil, errors.New("payout not pending")
 		}
+		refBucket, caller := payoutLaunchSource(c, payload)
+		noteLaunchPaymentFor(c, db, payoutID, refBucket, caller)
 		return map[string]any{"status": "paid", "payout_id": payoutID}, nil
 	case "save_profile":
 		instructions, _ := payload["instructions"].(string)
@@ -216,6 +218,8 @@ func approvePayout(c *gin.Context, db *database.DB, siteID string, payload map[s
 		if err != nil || !ok {
 			return nil, errors.New("payout not pending")
 		}
+		refBucket, caller := payoutLaunchSource(c, payload)
+		noteLaunchPaymentFor(c, db, payoutID, refBucket, caller)
 		return map[string]any{"status": "payment_reported", "payout_id": payoutID}, nil
 	case "batch":
 		currency, _ := payload["currency"].(string)

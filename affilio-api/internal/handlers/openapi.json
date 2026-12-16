@@ -4900,6 +4900,33 @@
         }
       }
     },
+    "/api/funnel/demo": {
+      "post": {
+        "tags": ["Tracking"],
+        "summary": "Count a simulated walkthrough completion",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tutorial_id", "elapsed_ms"],
+                "properties": {
+                  "tutorial_id": { "type": "string", "minLength": 1 },
+                  "elapsed_ms": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Completion accepted" },
+          "400": { "description": "Invalid completion payload" },
+          "415": { "description": "Content-Type must be application/json" },
+          "429": { "description": "Too many requests" }
+        }
+      }
+    },
     "/api/preview": {
       "post": {
         "tags": [
@@ -6723,7 +6750,15 @@
                       }
                     },
                     "waitlist_total": { "type": "integer" },
-                    "waitlist_by_ref": { "type": "object" }
+                    "waitlist_by_ref": { "type": "object" },
+                    "funnel": {
+                      "type": "object",
+                      "description": "Totals by stage: team_test includes the team_test caller type or the test ref.",
+                      "properties": {
+                        "external": { "$ref": "#/components/schemas/LaunchFunnelStages" },
+                        "team_test": { "$ref": "#/components/schemas/LaunchFunnelStages" }
+                      }
+                    }
                   }
                 }
               }
@@ -7585,6 +7620,15 @@
       }
     },
     "schemas": {
+      "LaunchFunnelStages": {
+        "type": "object",
+        "required": ["demo", "proposal", "payment"],
+        "properties": {
+          "demo": { "type": "integer" },
+          "proposal": { "type": "integer" },
+          "payment": { "type": "integer" }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "ORP problem document",
