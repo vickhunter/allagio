@@ -68,6 +68,27 @@ func TestLoginAcceptsPublicPageReturn(t *testing.T) {
 	}
 }
 
+func TestLoginAcceptsDealPerformancePageReturn(t *testing.T) {
+	h := &HostedHandler{BaseURL: "http://127.0.0.1:8080"}
+	r := gin.New()
+	h.Mount(r)
+	const page = "/owner/deal-performance?from=2026-12-01&to=2026-12-15&group_by=category"
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, page, nil))
+	wantLoginURL := "/auth/login?return_to=" + url.QueryEscape(page)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != wantLoginURL {
+		t.Fatalf("signed-out report: %d %q, want redirect to %q", rec.Code, rec.Header().Get("Location"), wantLoginURL)
+	}
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, wantLoginURL, nil))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "sign-in is starting") {
+		t.Fatalf("HTML report return path did not reach login: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, ok := loginReturnPathAllowed("/owner/api/deal-performance"); ok {
+		t.Fatal("API report must not be an allowed login return path")
+	}
+}
+
 func TestPublicPagesIgnoreBadReturnTo(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := &HostedHandler{
