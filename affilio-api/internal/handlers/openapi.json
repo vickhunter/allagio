@@ -1566,6 +1566,249 @@
         ]
       }
     },
+    "/orp/offer-board": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Browse publicly listed standing ORP 0.3 offers",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public summaries only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "offer_id",
+                          "owner_public_ref",
+                          "terms_summary",
+                          "negotiable_fields"
+                        ],
+                        "properties": {
+                          "offer_id": {
+                            "type": "string"
+                          },
+                          "owner_public_ref": {
+                            "type": "string"
+                          },
+                          "terms_summary": {
+                            "type": "object"
+                          },
+                          "negotiable_fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "uniqueItems": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orp/offers/{id}/negotiable-fields": {
+      "put": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Declare negotiable fields on your standing ORP 0.3 offer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "negotiable_fields"
+                ],
+                "properties": {
+                  "negotiable_fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated declaration"
+          },
+          "400": {
+            "description": "Invalid or unsupported field paths"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "404": {
+            "description": "Offer not found for this owner"
+          }
+        }
+      }
+    },
+    "/orp/offers/{id}/proposals": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Propose different terms in a private deal linked to the standing offer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "changes"
+                ],
+                "properties": {
+                  "changes": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "description": "Map each declared negotiable field path to its replacement value."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private proposed deal"
+          },
+          "400": {
+            "description": "Invalid or undeclared changes"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "403": {
+            "description": "Cannot negotiate your own offer or placement publishing is off"
+          },
+          "404": {
+            "description": "Listed offer not found"
+          },
+          "409": {
+            "description": "Offer changed or an open deal already exists"
+          }
+        }
+      }
+    },
+    "/orp/deals/{id}/counter": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Counter a private proposed deal against its current terms hash",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "base_terms_hash",
+                  "terms"
+                ],
+                "properties": {
+                  "base_terms_hash": {
+                    "type": "string"
+                  },
+                  "terms": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private proposed deal with revised terms"
+          },
+          "400": {
+            "description": "Invalid or missing inputs"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "404": {
+            "description": "Deal not found for this party"
+          },
+          "409": {
+            "description": "Stale terms or deal is not proposed"
+          }
+        }
+      }
+    },
     "/orp/deals/{id}": {
       "get": {
         "tags": [

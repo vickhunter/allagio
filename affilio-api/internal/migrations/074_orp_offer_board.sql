@@ -1,0 +1,3 @@
+ALTER TABLE orp_offers
+    ADD COLUMN IF NOT EXISTS negotiable_fields TEXT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
