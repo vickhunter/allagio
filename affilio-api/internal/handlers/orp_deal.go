@@ -277,10 +277,10 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 		return
 	}
+	if h.serveStandingReplay(c, dns, party, grant, deal) {
+		return
+	}
 	if deal.State != "awaiting" {
-		if h.serveStandingReplay(c, dns, party, grant, deal) {
-			return
-		}
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 		return
 	}

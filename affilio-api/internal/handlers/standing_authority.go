@@ -97,7 +97,7 @@ func marketingSpend(deal database.ORPDeal, waiting map[string]any) (database.Sta
 }
 
 func (h *ORPHost) serveStandingReplay(c *gin.Context, dns, party string, grant *database.AgentGrant, deal database.ORPDeal) bool {
-	if deal.State == "awaiting" || c.Query("terms_hash") != deal.TermsHash {
+	if hash := c.Query("terms_hash"); hash == "" || hash != deal.TermsHash {
 		return false
 	}
 	approval, err := h.Entry.DB.StandingApproval(c.Request.Context(), deal.ID, deal.TermsHash, grant.ID)
