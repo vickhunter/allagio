@@ -1,6 +1,7 @@
 package orp
 
 import (
+	"encoding/json"
 	"net/url"
 	"regexp"
 	"strings"
@@ -1055,4 +1056,316 @@ func CatalogTerms(candidate Candidate) (map[string]any, string, bool) {
 		return nil, "", false
 	}
 	return terms, TermsHash(terms), true
+}
+
+// Money is a currency-tagged minor-unit amount (e.g. 50000 USD = $500.00).
+type Money struct {
+	AmountMinor int64  `json:"amount_minor"`
+	Currency    string `json:"currency"`
+}
+
+// LiabilitySummary is a non-binding computed upper bound across pay
+// obligations in an ORP 0.3 terms object. It is advisory for drafting and
+// review; spending enforcement belongs to standing authority policy.
+type LiabilitySummary struct {
+	Binding                   bool             `json:"binding"`
+	Bounded                   bool             `json:"bounded"`
+	MaxLiability              *Money           `json:"max_liability,omitempty"`
+	TotalsByCurrency          map[string]int64 `json:"totals_by_currency,omitempty"`
+	UnboundedObligations      []string         `json:"unbounded_obligations,omitempty"`
+	StandingAuthorityEligible bool             `json:"standing_authority_eligible"`
+	Note                      string           `json:"note"`
+}
+
+// ComputeLiability computes a non-binding upper bound on pay obligations in
+// terms. Variable rates (rate_bps) and variable-volume pay (per click or per
+// conversion) require a finite cap to be bounded and eligible for standing
+// authority.
+func ComputeLiability(terms map[string]any) LiabilitySummary {
+	raw, _ := terms["obligations"].([]any)
+	var placeObligationCount int64
+	for _, item := range raw {
+		obj, _ := item.(map[string]any)
+		if obj == nil || obj["action"] != "place" {
+			continue
+		}
+		placeObligationCount++
+	}
+
+	totals := map[string]int64{}
+	var unbounded []string
+	for _, item := range raw {
+		obj, _ := item.(map[string]any)
+		if obj == nil || obj["action"] != "pay" {
+			continue
+		}
+		id, _ := obj["id"].(string)
+		per, _ := obj["per"].(string)
+		_, hasRate := obj["rate_bps"]
+		amountMinor, amountCur, hasAmount := moneyFields(obj["amount"])
+		capMinor, capCur, hasCap := moneyFields(obj["cap"])
+
+		variable := hasRate || per == "click" || per == "conversion"
+		if variable {
+			if !hasCap {
+				unbounded = append(unbounded, id)
+				continue
+			}
+			totals[capCur] += capMinor
+			continue
+		}
+
+		switch per {
+		case "deal":
+			if hasAmount {
+				totals[amountCur] += amountMinor
+			} else if hasCap {
+				totals[capCur] += capMinor
+			} else {
+				unbounded = append(unbounded, id)
+			}
+		case "placement":
+			mult := int64(1)
+			if after, _ := obj["after"].(string); after == "" && placeObligationCount > 0 {
+				mult = placeObligationCount
+			}
+			if hasAmount {
+				totals[amountCur] += amountMinor * mult
+			} else if hasCap {
+				totals[capCur] += capMinor
+			} else {
+				unbounded = append(unbounded, id)
+			}
+		default:
+			if hasCap {
+				totals[capCur] += capMinor
+			} else {
+				unbounded = append(unbounded, id)
+			}
+		}
+	}
+
+	bounded := len(unbounded) == 0
+	summary := LiabilitySummary{
+		Binding:                   false,
+		Bounded:                   bounded,
+		StandingAuthorityEligible: bounded,
+	}
+	if len(totals) > 0 {
+		summary.TotalsByCurrency = totals
+	}
+	if bounded && len(totals) == 1 {
+		for cur, amt := range totals {
+			summary.MaxLiability = &Money{AmountMinor: amt, Currency: cur}
+		}
+	}
+	if !bounded {
+		summary.UnboundedObligations = unbounded
+		summary.Note = "Non-binding summary: one or more variable pay obligations have no finite cap. Add a finite cap before invoking standing authority; owner approval is still required."
+	} else {
+		summary.Note = "Non-binding computed maximum liability across pay obligations. Owner approval is still required; this does not authorize or initiate payment."
+	}
+	return summary
+}
+
+func moneyFields(value any) (int64, string, bool) {
+	obj, ok := value.(map[string]any)
+	if !ok {
+		return 0, "", false
+	}
+	minor, ok := whole64(obj["amount_minor"])
+	if !ok || minor < 0 {
+		return 0, "", false
+	}
+	cur, _ := obj["currency"].(string)
+	if !currencyPattern.MatchString(cur) {
+		return 0, "", false
+	}
+	return minor, cur, true
+}
+
+func whole64(value any) (int64, bool) {
+	switch v := value.(type) {
+	case int:
+		return int64(v), true
+	case int64:
+		return v, true
+	case float64:
+		if v != float64(int64(v)) || v < -1e12 || v > 1e12 {
+			return 0, false
+		}
+		return int64(v), true
+	case json.Number:
+		n, err := v.Int64()
+		if err != nil {
+			return 0, false
+		}
+		return n, true
+	default:
+		return 0, false
+	}
+}
+
+// DirectedPlacementDraftInput holds guided fields for building one directed
+// ORP 0.3 placement deal draft paired with a pay obligation.
+type DirectedPlacementDraftInput struct {
+	Title           string   `json:"title"`
+	Kind            string   `json:"kind,omitempty"`
+	SpaceID         string   `json:"space_id,omitempty"`
+	SpaceKind       string   `json:"space_kind,omitempty"`
+	Destination     string   `json:"destination,omitempty"`
+	Count           int      `json:"count,omitempty"`
+	Due             string   `json:"due,omitempty"`
+	Keep            string   `json:"keep,omitempty"`
+	Proof           []string `json:"proof,omitempty"`
+	Brief           string   `json:"brief,omitempty"`
+	IncludeLink     *bool    `json:"include_link,omitempty"`
+	DisclosureLabel string   `json:"disclosure_label,omitempty"`
+	DisclosureLang  string   `json:"disclosure_lang,omitempty"`
+	Categories      []string `json:"categories,omitempty"`
+	Per             string   `json:"per,omitempty"`
+	AmountMinor     *int64   `json:"amount_minor,omitempty"`
+	Currency        string   `json:"currency,omitempty"`
+	RateBPS         int      `json:"rate_bps,omitempty"`
+	CapMinor        *int64   `json:"cap_minor,omitempty"`
+	CapCurrency     string   `json:"cap_currency,omitempty"`
+	PayDue          string   `json:"pay_due,omitempty"`
+	Hold            string   `json:"hold,omitempty"`
+	Window          string   `json:"window,omitempty"`
+	Rail            string   `json:"rail,omitempty"`
+}
+
+// BuildDirectedPlacementDraft constructs and validates a closed ORP 0.3 terms
+// object for one directed placement paired with a pay obligation referencing
+// after:"placement", returning the terms, canonical terms_hash, and non-binding
+// maximum liability summary.
+func BuildDirectedPlacementDraft(in DirectedPlacementDraftInput) (map[string]any, string, LiabilitySummary, Problem, bool) {
+	kind := strings.TrimSpace(in.Kind)
+	if kind == "" {
+		kind = "sponsored"
+	}
+	label := strings.TrimSpace(in.DisclosureLabel)
+	if label == "" {
+		label = "Sponsored"
+	}
+	disclosure := map[string]any{"label": label}
+	if lang := strings.TrimSpace(in.DisclosureLang); lang != "" {
+		disclosure["lang"] = lang
+	}
+
+	proof := make([]any, 0, len(in.Proof))
+	if len(in.Proof) == 0 {
+		proof = []any{"link"}
+	} else {
+		for _, p := range in.Proof {
+			proof = append(proof, strings.TrimSpace(p))
+		}
+	}
+
+	place := map[string]any{
+		"id":     "placement",
+		"by":     "acceptor",
+		"action": "place",
+		"proof":  proof,
+	}
+	spaceID := strings.TrimSpace(in.SpaceID)
+	spaceKind := strings.TrimSpace(in.SpaceKind)
+	if spaceID != "" || spaceKind != "" {
+		space := map[string]any{}
+		if spaceID != "" {
+			space["id"] = spaceID
+		}
+		if spaceKind != "" {
+			space["kinds"] = []any{spaceKind}
+		}
+		place["space"] = space
+	}
+	if dest := strings.TrimSpace(in.Destination); dest != "" {
+		place["destination"] = dest
+	}
+	if in.Count != 0 {
+		place["count"] = in.Count
+	}
+	if due := strings.TrimSpace(in.Due); due != "" {
+		place["due"] = due
+	}
+	if keep := strings.TrimSpace(in.Keep); keep != "" {
+		place["keep"] = keep
+	}
+	brief := strings.TrimSpace(in.Brief)
+	if brief != "" || in.IncludeLink != nil {
+		content := map[string]any{}
+		if in.IncludeLink != nil {
+			content["link"] = *in.IncludeLink
+		}
+		if brief != "" {
+			content["brief"] = brief
+		}
+		place["content"] = content
+	}
+
+	per := strings.TrimSpace(in.Per)
+	if per == "" {
+		per = "deal"
+	}
+	pay := map[string]any{
+		"id":     "payment",
+		"by":     "offerer",
+		"action": "pay",
+		"per":    per,
+	}
+	if per == "deal" || per == "placement" {
+		pay["after"] = "placement"
+	}
+	currency := strings.TrimSpace(in.Currency)
+	if in.AmountMinor != nil {
+		pay["amount"] = map[string]any{
+			"amount_minor": *in.AmountMinor,
+			"currency":     currency,
+		}
+	}
+	if in.RateBPS != 0 {
+		pay["rate_bps"] = in.RateBPS
+	}
+	if in.CapMinor != nil {
+		capCur := strings.TrimSpace(in.CapCurrency)
+		if capCur == "" {
+			capCur = currency
+		}
+		pay["cap"] = map[string]any{
+			"amount_minor": *in.CapMinor,
+			"currency":     capCur,
+		}
+	}
+	if payDue := strings.TrimSpace(in.PayDue); payDue != "" {
+		pay["due"] = payDue
+	}
+	if hold := strings.TrimSpace(in.Hold); hold != "" {
+		pay["hold"] = hold
+	}
+	if window := strings.TrimSpace(in.Window); window != "" {
+		pay["window"] = window
+	}
+	if rail := strings.TrimSpace(in.Rail); rail != "" {
+		pay["rail"] = rail
+	}
+
+	terms := map[string]any{
+		"title":       strings.TrimSpace(in.Title),
+		"kind":        kind,
+		"disclosure":  disclosure,
+		"obligations": []any{place, pay},
+	}
+	if len(in.Categories) > 0 {
+		cats := make([]any, len(in.Categories))
+		for i, c := range in.Categories {
+			cats[i] = strings.TrimSpace(c)
+		}
+		terms["categories"] = cats
+	}
+
+	if problem, bad := CheckTerms(terms, "/terms"); bad {
+		return nil, "", LiabilitySummary{}, problem, true
+	}
+	return terms, TermsHash(terms), ComputeLiability(terms), Problem{}, false
 }
