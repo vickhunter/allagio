@@ -194,6 +194,6 @@ VALUES($1,NULLIF($2,''),$3,$4,$5,$6,$7,'hash','completed',$8,$9,$9)`,
 	get("/marketplace/"+draft, 404)
 	exec(`UPDATE orp_deals SET obligations='[{"id":"place","state":"failed","method":"proof_url"}]' WHERE id='live-deal'`)
 	check("")
-	addDeal("legacy-verified", offerID, publisher, terms, `[{"id":"place","state":"verified","method":"link"}]`, recent)
-	check(stamp)
+	addDeal("legacy-verified", offerID, publisher, terms, `[{"id":"place","state":"verified","method":"link"}]`, now)
+	check("")
 }

@@ -103,15 +103,8 @@ func placementProofs(deal ORPDeal, public map[string]bool, cutoff, now time.Time
 		if row.ID == "" || row.State != "verified" || row.Method == "attestation" || row.TestFixture {
 			continue
 		}
-		at := deal.UpdatedAt
-		if row.VerifiedAt != "" {
-			var err error
-			at, err = time.Parse(time.RFC3339, row.VerifiedAt)
-			if err != nil {
-				continue
-			}
-		}
-		if at.Before(cutoff) || at.After(now) {
+		at, err := time.Parse(time.RFC3339, row.VerifiedAt)
+		if err != nil || at.Before(cutoff) || at.After(now) {
 			continue
 		}
 		add(deal.OfferID, row.ID, at)

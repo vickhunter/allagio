@@ -1,6 +1,6 @@
 ## Public verified placement history
 
-Public deal-wall parties with a live standing listing and listed marketplace offers with an exact ORP offer match show a rolling 90-day count of host-verified placement obligations. The public APIs return only the count, window and latest verification time; zero or unknown history is omitted. Test deals, fixtures, attestations, failed proofs and publisher-reported WordPress receipts do not count. The marketplace and network wall show the count without exposing proof links or deal identifiers.
+Public deal-wall parties with a live standing listing and listed marketplace offers with an exact ORP offer match show a rolling 90-day count of host-verified placement obligations. The public APIs return only the count, window and latest verification time; zero or unknown history is omitted. Test deals, fixtures, attestations, failed proofs, obligations without a verification timestamp, and publisher-reported WordPress receipts do not count. The marketplace and network wall show the count without exposing proof links or deal identifiers.
 
 ## WordPress tutorial sponsorship walkthrough
 
