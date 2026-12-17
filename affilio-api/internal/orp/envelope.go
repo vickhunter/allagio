@@ -643,6 +643,8 @@ func whole(value any) (int, bool) {
 		return int(v), true
 	case int:
 		return v, true
+	case int64:
+		return int(v), true
 	case json.Number:
 		n, err := v.Int64()
 		if err != nil {

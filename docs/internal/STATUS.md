@@ -4,6 +4,10 @@ The workspace Deals page links to `/owner/deal-performance`, where a signed-in p
 
 The report shows recorded human clicks from deal tracking, payout-backed commission by mint date, and settled payout amounts by verification date. Both money amounts include only payouts received by the signed-in owner; outgoing payments are not earnings. Money rolls up separately per currency; non-currency clicks are shown once for deals with multiple currencies. Tracked zero clicks are different from missing tracking. Verified conversions, measured marketing spend, attributed net revenue, and ROAS remain unavailable until deal-linked sources exist. Settlement is not verified merchant revenue or profit. No homepage change.
 
+## Guided directed placement draft and non-binding max liability
+
+Added `orp.ComputeLiability` and `orp.BuildDirectedPlacementDraft` in `affilio-api/internal/orp/terms.go`, plus the read-only `draft_placement_deal` MCP tool in `affilio-api/internal/dcp/orp_tools.go`. Agents can build a validated, closed ORP 0.3 directed placement draft (e.g. a newsletter placement with link proof and disclosure paired with `pay: {per: "deal", amount: {amount_minor: 50000, currency: "USD"}, after: "placement"}`) and inspect its canonical `terms_hash` and non-binding computed maximum liability before calling `propose_deal`. Variable-rate or variable-volume pay obligations (`rate_bps`, `per: "click"`, `per: "conversion"`) are flagged as unbounded and ineligible for standing authority until a finite `cap` is set. Drafting creates no deal or payment and preserves owner approval gates.
+
 ## WordPress tutorial sponsorship walkthrough
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.
