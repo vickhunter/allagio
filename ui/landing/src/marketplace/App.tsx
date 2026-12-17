@@ -11,7 +11,7 @@ import {
   filterPublic, filterVerified, formatChecked, howAgentHeading, howAgentNote, joinedLabel, joinedNote,
   lastCheckedLabel, limitErrorLine, loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel,
   makerHeading, makerVerifyReturn, moreErrorLine, offerHref, offerIdFromPath, offerMissing, offersHomeHref,
-  pageTitle, productPageLabel, programPageLabel, quoteHeading, quotedFromLabel, refundLabel, retryLabel,
+  pageTitle, placementHistoryLine, productPageLabel, programPageLabel, quoteHeading, quotedFromLabel, refundLabel, retryLabel,
   searchButton, searchLabel, showingLine, termsHeading, trustFromSearch, unverifiedTag, verifiedLabel,
   type CatalogOffer, type ListingTrust,
 } from '@/marketplace/trust.mjs'
@@ -78,6 +78,11 @@ function Checked({ value }: { value: string }) {
   return <p className="text-sm text-t2">{lastCheckedLabel} <time dateTime={dateTime}>{label}</time></p>
 }
 
+function PlacementHistory({ history }: { history: CatalogOffer['placement_history'] }) {
+  const label = placementHistoryLine(history)
+  return label ? <p className="text-sm font-medium text-t2">{label}</p> : null
+}
+
 function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; source: string; primaryApply: boolean }) {
   const claimHref = signInHref(makerVerifyReturn(offer.id), source)
   return (
@@ -87,6 +92,7 @@ function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; sourc
           <a data-offer-link href={offerHref(offer.id)} className="underline underline-offset-4">{offer.name}</a>
         </h2>
         <TrustBadge trust={offer.listing_trust} />
+        <PlacementHistory history={offer.placement_history} />
       </div>
       {offer.tagline ? <p className="text-sm leading-relaxed text-t2">{offer.tagline}</p> : null}
       {offer.listing_trust === 'joined' ? <p className="text-sm leading-relaxed text-t1">{joinedNote}</p> : null}
@@ -172,7 +178,10 @@ function OfferPage({ id }: { id: string }) {
         {view === 'ready' && offer ? (
           <article className="mt-4 max-w-3xl">
             <h1 className="h-display text-3xl sm:text-4xl">{offer.name}</h1>
-            <div className="mt-3"><TrustBadge trust={offer.listing_trust} /></div>
+            <div className="mt-3 flex flex-col items-start gap-2">
+              <TrustBadge trust={offer.listing_trust} />
+              <PlacementHistory history={offer.placement_history} />
+            </div>
             {offer.maker ? <p className="mt-4 text-base leading-relaxed text-t1"><span className="font-semibold">{makerHeading}. </span>{offer.maker}</p> : null}
             {offer.tagline ? <p className="mt-2 max-w-3xl text-base leading-relaxed text-t2">{offer.tagline}</p> : null}
             {categoryName ? <p className="mt-2 text-sm text-t2">{categoryName}</p> : null}

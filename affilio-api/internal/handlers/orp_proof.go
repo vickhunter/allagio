@@ -401,10 +401,13 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 					row["receipt"] = receiptID
 					row["method"] = method
 					row["url"] = proofURL
-					if verdict.result == "verified" && !keepUntil.IsZero() {
-						next := recheckSchedule(now, keepUntil, true)
-						row["next_check"] = next.UTC().Format(time.RFC3339)
-						row["keep_until"] = keepUntil.UTC().Format(time.RFC3339)
+					if verdict.result == "verified" {
+						row["verified_at"] = at
+						if !keepUntil.IsZero() {
+							next := recheckSchedule(now, keepUntil, true)
+							row["next_check"] = next.UTC().Format(time.RFC3339)
+							row["keep_until"] = keepUntil.UTC().Format(time.RFC3339)
+						}
 					}
 					if verdict.testFixture {
 						row["test_fixture"] = true
@@ -680,6 +683,7 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 		row["receipt"] = receiptID
 		if missing == "" {
 			body["result"] = "verified"
+			row["verified_at"] = at
 			nextCheck := recheckSchedule(now, keepUntil, false)
 			if !keepUntil.IsZero() && now.Before(keepUntil) && nextCheck.After(now) {
 				row["next_check"] = nextCheck.UTC().Format(time.RFC3339)

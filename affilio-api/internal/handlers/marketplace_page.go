@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"html/template"
@@ -18,6 +19,7 @@ import (
 )
 
 const marketResultsMarker = "<!--market-results-->"
+const marketTrustMarker = "<!--market-trust-->"
 
 func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 	name := "marketplace.html"
@@ -26,7 +28,12 @@ func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 		h.writeLandingUnavailable(c, name)
 		return
 	}
-	body, err := executeLandingTemplate(name, src, h.landingView())
+	view := h.landingView()
+	view["MarketResultsMarker"] = template.HTML(marketResultsMarker)
+	view["MarketTrustMarker"] = template.HTML(marketTrustMarker)
+	src = bytes.Replace(src, []byte(marketResultsMarker), []byte("{{.MarketResultsMarker}}"), 1)
+	src = bytes.Replace(src, []byte(marketTrustMarker), []byte("{{.MarketTrustMarker}}"), 1)
+	body, err := executeLandingTemplate(name, src, view)
 	if err != nil {
 		h.writeLandingUnavailable(c, name)
 		return
@@ -121,7 +128,7 @@ func applyMarketQuery(html, q, category, trust string) string {
 	if trust == "verified" || trust == "joined" || trust == "unverified" {
 		hidden = `<input type="hidden" name="trust" value="` + trust + `">`
 	}
-	return strings.Replace(html, "<!--market-trust-->", hidden, 1)
+	return strings.Replace(html, marketTrustMarker, hidden, 1)
 }
 
 func marketEmptyCopy(q, category, trust string) string {
@@ -175,6 +182,13 @@ func marketOfferHTML(offer database.MarketplaceOffer) string {
 	}
 	if label := categoryLabel(offer.Category); label != "" {
 		fmt.Fprintf(&b, `<p>%s</p>`, template.HTMLEscapeString(label))
+	}
+	if history := offer.PlacementHistory; history != nil && history.VerifiedPlacements90d > 0 {
+		noun := "placements"
+		if history.VerifiedPlacements90d == 1 {
+			noun = "placement"
+		}
+		fmt.Fprintf(&b, `<p>%d verified %s in the last %d days</p>`, history.VerifiedPlacements90d, noun, history.WindowDays)
 	}
 	commission := offerCommissionLine(offer)
 	cookie := dayPhrase(offer.CookieDurationDays)

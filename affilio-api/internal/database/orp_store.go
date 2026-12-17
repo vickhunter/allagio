@@ -1193,6 +1193,10 @@ func linkReceipt(termsRaw, obligationsRaw []byte, clicks []any, obligation, clas
 		return "", nil, nil
 	}
 	found := false
+	if at.IsZero() {
+		at = time.Now().UTC()
+	}
+	verifiedAt := at.UTC().Format(time.RFC3339)
 	for i := range rows {
 		if rows[i]["id"] != obligation {
 			continue
@@ -1204,6 +1208,7 @@ func linkReceipt(termsRaw, obligationsRaw []byte, clicks []any, obligation, clas
 		found = true
 		rows[i]["state"] = "verified"
 		rows[i]["receipt"] = newReceiptID()
+		rows[i]["verified_at"] = verifiedAt
 		receiptID, _ = rows[i]["receipt"].(string)
 		break
 	}
@@ -1214,14 +1219,11 @@ func linkReceipt(termsRaw, obligationsRaw []byte, clicks []any, obligation, clas
 	if err != nil {
 		return "", nil, nil
 	}
-	if at.IsZero() {
-		at = time.Now().UTC()
-	}
 	body = map[string]any{
 		"obligation": obligation,
 		"result":     "verified",
 		"method":     "link",
-		"at":         at.UTC().Format(time.RFC3339),
+		"at":         verifiedAt,
 		"found":      map[string]any{"link": true, "clicks": humans},
 	}
 	return receiptID, raw, body
