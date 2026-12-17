@@ -127,11 +127,15 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	if !ok {
 		return
 	}
-	limit, q, after, ok := offerPage(c, trust, category)
+	filters := database.PublicOfferFilters{Query: strings.TrimSpace(c.Query("q")), Trust: trust, Category: category}
+	if !publicOfferBuyerFilters(c, &filters) {
+		return
+	}
+	limit, after, ok := offerPage(c, filters)
 	if !ok {
 		return
 	}
-	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), limit+1, q, trust, category, after)
+	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), limit+1, filters, after)
 	if err != nil {
 		c.Status(500)
 		return
@@ -139,14 +143,29 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	var next any
 	if len(offers) > limit {
 		offers = offers[:limit]
-		next = encodeOfferCursor(trust, q, category, offers[len(offers)-1])
+		next = encodeOfferCursor(filters, offers[len(offers)-1])
 	}
 	out := make([]gin.H, 0, len(offers))
 	for _, offer := range offers {
 		out = append(out, publicOfferJSON(offer))
 	}
+	body := gin.H{"offers": out, "next_cursor": next}
+	if c.Query("related") == "1" && after == nil {
+		related, err := findRelatedOffers(c.Request.Context(), h.DB, filters)
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			return
+		}
+		items := make([]gin.H, 0, len(related))
+		for _, offer := range related {
+			item := publicOfferJSON(offer)
+			item["reason"] = relatedOfferReason
+			items = append(items, item)
+		}
+		body["related_offers"] = items
+	}
 	c.Header("Cache-Control", "public, max-age=60")
-	c.JSON(200, gin.H{"offers": out, "next_cursor": next})
+	c.JSON(200, body)
 }
 
 func publicOfferJSON(offer database.MarketplaceOffer) gin.H {
@@ -165,11 +184,40 @@ func publicOfferJSON(offer database.MarketplaceOffer) gin.H {
 		"refund_window_days":   offer.RefundWindowDays,
 		"terms":                offer.Terms,
 		"maker_name":           offer.MakerName,
+		"product":              publicOfferProductJSON(offer),
 	}
 	for k, v := range listingFields(offer) {
 		item[k] = v
 	}
 	return item
+}
+
+func publicOfferProductJSON(offer database.MarketplaceOffer) gin.H {
+	kind, amount := offer.PricingKind, offer.PricingAmountMinor
+	if kind == "" {
+		kind, amount = "unknown", nil
+	}
+	source := offer.PricingSourceURL
+	if source == "" {
+		source = offer.PricingURL
+	}
+	optional := func(s string) any {
+		if s == "" {
+			return nil
+		}
+		return s
+	}
+	return gin.H{
+		"summary":         offer.BuyerSummary,
+		"audience_tags":   offer.AudienceTags,
+		"product_url":     offer.WebsiteURL,
+		"buyer_terms_url": optional(offer.BuyerTermsURL),
+		"pricing": gin.H{
+			"kind": kind, "amount_minor": amount, "currency": optional(offer.PricingCurrency),
+			"billing_period": optional(offer.PricingBillingPeriod), "source_url": optional(source),
+			"checked_at": offer.PricingCheckedAt,
+		},
+	}
 }
 
 // PublicOffer is GET /v1/offers/:id — one listed offer for the offer page.

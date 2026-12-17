@@ -14,7 +14,7 @@ import (
 )
 
 func TestORPBoardBackfillsStandingOfferExpiry(t *testing.T) {
-	db, cleanup := setupTestDBThrough(t, "", "073_funnel_stage_counts.sql")
+	db, cleanup := setupTestDBThrough(t, "", "074_product_buyer_fields.sql")
 	defer cleanup()
 	entry := &AgentEntry{DB: db, BaseURL: "http://127.0.0.1:8080", AddressKey: testAddressKey}
 	host := &ORPHost{Entry: entry}
@@ -40,7 +40,7 @@ VALUES($1,$2,$3,$4,$5,$6,true)`, offerID, ownerOfParty(party), party, raw, hash,
 	}, database.ORPEffect{}); err != nil {
 		t.Fatal(err)
 	}
-	migration, err := os.ReadFile("../migrations/074_orp_offer_board.sql")
+	migration, err := os.ReadFile("../migrations/075_orp_offer_board.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
