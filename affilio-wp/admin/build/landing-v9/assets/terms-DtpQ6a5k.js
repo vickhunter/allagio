@@ -1,1 +1,0 @@
-import{d as e,p as t}from"./Page-Djc_PxFL.js";import{r as n,t as r}from"./Document-Dy95s7WP.js";var i=t();function a(){return(0,i.jsx)(r,{title:n.title,lede:n.lede,sections:n.sections,otherHref:`/privacy`,otherLabel:`Read the privacy draft`})}e(`terms`,(0,i.jsx)(a,{}));

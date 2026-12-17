@@ -274,6 +274,7 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 		writeNamedConflict(c, "offer_unavailable")
 		return
 	}
+	noteLaunchProposal(c, h.DB, site.ID)
 	h.finishPublish(c, ownerID, site.ID, p, score)
 }
 

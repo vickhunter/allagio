@@ -80,6 +80,9 @@ func newHostedMCPServer(grant *database.AgentGrant, loopbackURL, baseURL, bearer
 			client := dcp.NewClient(loopbackURL, "")
 			client.Bearer = bearer
 			client.Context = ctx
+			if tool.Name == "prepare_placement" && req.Extra != nil {
+				client.LaunchHeaders = req.Extra.Header
+			}
 			client.HTTP = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 			out, err := dcp.CallTool(client, tool.Name, args)
 			if err != nil {
