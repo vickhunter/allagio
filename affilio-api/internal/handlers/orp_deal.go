@@ -23,6 +23,7 @@ func mountORPDeals(h *ORPHost, r gin.IRouter) {
 	r.GET("/orp/inbox", h.Inbox)
 	r.GET("/orp/deals/:id", h.Deal)
 	r.POST("/orp/deals/:id/activate", h.Activate)
+	mountORPOfferBoard(h, r)
 	r.GET("/orp/proof/:id", h.Proof)
 	r.GET("/orp/proof/:id/test/:obligation", h.TestProof)
 	r.GET("/orp/approve/:id", h.Approve)
@@ -272,7 +273,7 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 		return
 	}
-	accepted, err := h.Entry.DB.ORPAcceptStored(c.Request.Context(), deal.AcceptorParty, deal.ID)
+	accepted, err := h.Entry.DB.ORPAcceptStored(c.Request.Context(), deal)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
@@ -534,7 +535,7 @@ func (h *ORPHost) acceptReady(c *gin.Context, deal database.ORPDeal) (bool, erro
 	if deal.State != "awaiting" || deal.AcceptorParty == "" {
 		return false, nil
 	}
-	return h.Entry.DB.ORPAcceptStored(c.Request.Context(), deal.AcceptorParty, deal.ID)
+	return h.Entry.DB.ORPAcceptStored(c.Request.Context(), deal)
 }
 
 // trackingDoc03 mints the 0.3 tracked-link doc when a deal first reaches
@@ -648,8 +649,11 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 	if note, _ := msg.Body["note"].(string); note != "" {
 		body["note"] = note
 	}
+	var expiresAt *time.Time
 	if expires, _ := msg.Body["expires"].(string); expires != "" {
 		body["expires"] = expires
+		at, _ := time.Parse(time.RFC3339, expires)
+		expiresAt = &at
 	}
 	// list follows placement publish. A new party has no saved row, so the
 	// mode is ask, which is what join advertises. The offer waits and is not
@@ -674,7 +678,7 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 	h.finishRaw(c, msg, hash, http.StatusOK, docRaw, database.ORPEffect{
 		Offer: &database.ORPOffer{
 			ID: offerID, OwnerID: ownerID, Party: msg.From, Terms: termsRaw,
-			TermsHash: hashOfTerms, Limit: limit, CreatedAt: now.UTC(), Listed: listed,
+			TermsHash: hashOfTerms, Limit: limit, CreatedAt: now.UTC(), Listed: listed, ExpiresAt: expiresAt,
 		},
 		Inbox: []database.ORPInboxItem{{OwnerID: ownerID, Message: docRaw}},
 	})
@@ -723,7 +727,7 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 	// SPEC opens a directed offer as proposed. awaiting starts when the
 	// counterparty accept is stored, so the offerer cannot activate alone.
 	deal.State = "proposed"
-	h.commitDeal(c, dns, msg, hash, deal, now)
+	h.commitDeal(c, dns, msg, hash, deal, now, nil)
 }
 
 func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
@@ -799,7 +803,7 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 	waiting := waitingOn(msg.From, "accept", holdReasons(mode, orp.Places(terms, "acceptor")), origin, now)
 	bound := []any{mandate(offererParty, offeredAt)}
 	deal := newTestDeal(offerID, offererOwner, ownerID, offererParty, msg.From, terms, termsHash, waiting, bound, now)
-	h.commitDeal(c, dns, msg, hash, deal, now)
+	h.commitDeal(c, dns, msg, hash, deal, now, nil)
 }
 
 func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
@@ -861,6 +865,8 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		effect.UpdateDealID = deal.ID
 		effect.UpdateState = "awaiting"
 		effect.UpdateFrom = []string{"proposed"}
+		effect.ExpectTermsHash = given
+		effect.ExpectWaiting = deal.Waiting
 		effect.UpdatedAt = deal.UpdatedAt
 	}
 	doc, err := h.dealMessage(dns, party, msg.ID, deal, now)
@@ -882,7 +888,7 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 // terms_hash (a stale accept then fails terms_mismatch), and counts a round —
 // the host caps a deal at 20 rounds per the spec. Many-party deals are out of
 // scope: 0.4 amendments go through their own flow.
-func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
+func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, ownerID, base string) {
 	deal, found, err := h.Entry.DB.GetORPDeal(c.Request.Context(), msg.Deal)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
@@ -901,6 +907,18 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "Only a proposed deal can be countered."}), database.ORPEffect{})
 		return
 	}
+	if base == "" && deal.OfferID != "" {
+		h.finish(c, msg, hash, http.StatusBadRequest, h.errorDoc(dns, msg, orp.Invalid("base_terms_hash is required for a board deal.", "")), database.ORPEffect{})
+		return
+	}
+	if base == "" {
+		base = deal.TermsHash
+	}
+	if base != deal.TermsHash {
+		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "base_terms_hash does not match the current terms."}), database.ORPEffect{})
+		return
+	}
+	expectedWaiting := deal.Waiting
 	terms, ok := msg.Body["terms"].(map[string]any)
 	if !ok {
 		h.finish(c, msg, hash, http.StatusBadRequest, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusBadRequest, Code: "bad_request", Message: "terms is required."}), database.ORPEffect{})
@@ -952,6 +970,9 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 	deal.Terms = termsRaw
 	deal.TermsHash = hashOfTerms
 	deal.Waiting = waitingRaw
+	deal.Bound = nil
+	deal.Obligations, _ = json.Marshal(orp.PendingObligations(terms))
+	deal.UpdatedAt = now.UTC()
 	doc, err := h.dealMessage(dns, party, msg.ID, deal, now)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
@@ -963,14 +984,17 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 		return
 	}
 	h.finishRaw(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
-		UpdateDealID:    deal.ID,
-		UpdateState:     "proposed",
-		UpdateFrom:      []string{"proposed"},
-		UpdateWaiting:   waitingRaw,
-		UpdateTerms:     termsRaw,
-		UpdateTermsHash: hashOfTerms,
-		UpdatedAt:       now.UTC(),
-		Inbox:           h.dealInbox(dns, msg.ID, deal, now),
+		UpdateDealID:     deal.ID,
+		UpdateState:      "proposed",
+		UpdateFrom:       []string{"proposed"},
+		UpdateWaiting:    waitingRaw,
+		UpdateTerms:      termsRaw,
+		UpdateTermsHash:  hashOfTerms,
+		ExpectTermsHash:  base,
+		ExpectWaiting:    expectedWaiting,
+		ResetObligations: deal.Obligations,
+		UpdatedAt:        deal.UpdatedAt,
+		Inbox:            h.dealInbox(dns, msg.ID, deal, now),
 	})
 }
 
@@ -1088,7 +1112,7 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 	})
 }
 
-func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, now time.Time) {
+func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, now time.Time, source *database.ORPBoardOffer) {
 	doc, err := h.dealMessage(dns, msg.From, msg.ID, deal, now)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
@@ -1100,10 +1124,15 @@ func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash s
 		return
 	}
 	saved, err := h.store(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
-		Deal:  &deal,
-		Inbox: h.dealInbox(dns, msg.ID, deal, now),
+		Deal:        &deal,
+		BoardSource: source,
+		Inbox:       h.dealInbox(dns, msg.ID, deal, now),
 	})
 	if err != nil {
+		if errors.Is(err, database.ErrORPState) {
+			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The board offer changed. Read it again before proposing terms."}, false)
+			return
+		}
 		if isUnique(err) {
 			h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This party already has a deal for this offer."}), database.ORPEffect{})
 			return
