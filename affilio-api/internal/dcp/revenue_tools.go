@@ -71,9 +71,12 @@ func browseOffersPath(args map[string]interface{}) string {
 		}
 	}
 	if raw := args["price_max_minor"]; raw != nil {
-		if n, ok := raw.(float64); ok {
+		switch n := raw.(type) {
+		case float64:
 			q.Set("price_max_minor", strconv.FormatFloat(n, 'f', -1, 64))
-		} else {
+		case json.Number:
+			q.Set("price_max_minor", integerQueryNumber(n))
+		default:
 			q.Set("price_max_minor", fmt.Sprint(raw))
 		}
 	}
@@ -86,8 +89,7 @@ func browseOffersPath(args map[string]interface{}) string {
 		case int64:
 			q.Set("limit", strconv.FormatInt(n, 10))
 		case json.Number:
-			f, _ := n.Float64()
-			q.Set("limit", strconv.FormatFloat(f, 'f', -1, 64))
+			q.Set("limit", integerQueryNumber(n))
 		case string:
 			if strings.TrimSpace(n) != "" {
 				q.Set("limit", strings.TrimSpace(n))
@@ -100,6 +102,50 @@ func browseOffersPath(args map[string]interface{}) string {
 		return "/v1/offers?" + enc
 	}
 	return "/v1/offers"
+}
+
+func integerQueryNumber(n json.Number) string {
+	raw := n.String()
+	if value, err := n.Int64(); err == nil {
+		return strconv.FormatInt(value, 10)
+	}
+	mantissa := raw
+	exponent := 0
+	if i := strings.IndexAny(raw, "eE"); i >= 0 {
+		var err error
+		exponent, err = strconv.Atoi(raw[i+1:])
+		if err != nil {
+			return raw
+		}
+		mantissa = raw[:i]
+	}
+	mantissa, negative := strings.CutPrefix(mantissa, "-")
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	if digits == "" && whole != "" {
+		return "0"
+	}
+	if exponent < len(fraction) {
+		withoutTrailingZeros := strings.TrimRight(digits, "0")
+		if exponent < len(fraction)-(len(digits)-len(withoutTrailingZeros)) {
+			return raw
+		}
+		digits = digits[:len(digits)-(len(fraction)-exponent)]
+	} else {
+		zeros := exponent - len(fraction)
+		if zeros > 19-len(digits) {
+			return raw
+		}
+		digits += strings.Repeat("0", zeros)
+	}
+	if negative {
+		digits = "-" + digits
+	}
+	value, err := strconv.ParseInt(digits, 10, 64)
+	if err != nil {
+		return raw
+	}
+	return strconv.FormatInt(value, 10)
 }
 
 var RevenueTools = []Tool{

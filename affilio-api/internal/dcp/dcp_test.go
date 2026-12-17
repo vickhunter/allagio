@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -217,6 +218,31 @@ func TestBrowseOffersForwardsBuyerFilters(t *testing.T) {
 	if err := json.Unmarshal([]byte(content), &output); err != nil ||
 		len(output.Offers) != 1 || output.Offers[0].Product.Pricing.AmountMinor != 9223372036854775807 {
 		t.Fatalf("inexact buyer price: %s", content)
+	}
+}
+
+func TestBrowseOffersNormalizesWholeJSONNumbers(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"500.0", "500"},
+		{"5e2", "500"},
+		{"5000e-1", "500"},
+		{"9223372036854775807.0", "9223372036854775807"},
+		{"500.5", "500.5"},
+		{"9007199254740992.5", "9007199254740992.5"},
+		{"1e1000000000", "1e1000000000"},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			n := json.Number(tc.input)
+			path, err := url.Parse(browseOffersPath(map[string]any{"price_max_minor": n, "limit": n}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"price_max_minor", "limit"} {
+				if got := path.Query().Get(key); got != tc.want {
+					t.Errorf("%s = %q, want %q", key, got, tc.want)
+				}
+			}
+		})
 	}
 }
 
