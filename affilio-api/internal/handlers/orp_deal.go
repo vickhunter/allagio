@@ -225,6 +225,7 @@ func stripPrivateObligationFields(value any) {
 		if ok {
 			delete(row, "test_fixture")
 			delete(row, "verified_at")
+			delete(row, "verified_by")
 		}
 	}
 }
@@ -1057,7 +1058,7 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		var rows []map[string]any
 		if err := json.Unmarshal(obligations, &rows); err == nil {
 			origin, _ := h.origin(c)
-			next, body, receiptID := h.verifyProof(c.Request.Context(), origin, deal, obligation, terms, proofURL, rows, now)
+			next, body, receiptID := h.verifyProof(c.Request.Context(), origin, deal, obligation, terms, proofURL, obligor, rows, now)
 			if next != nil {
 				obligations = next
 				parties, version := dealProofParties(deal)

@@ -544,6 +544,9 @@ func TestORPKeepRecheck(t *testing.T) {
 	if row["state"] != "verified" || row["next_check"] == "" || row["keep_until"] == "" {
 		t.Fatalf("place %v", row)
 	}
+	if row["verified_by"] != publisher {
+		t.Fatalf("verified_by = %v, want %s", row["verified_by"], publisher)
+	}
 	histories, err := entry.DB.PublicPlacementHistory(context.Background(), nil, []string{publisher}, time.Now())
 	if err != nil {
 		t.Fatal(err)

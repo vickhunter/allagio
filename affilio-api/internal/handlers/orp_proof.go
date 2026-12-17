@@ -345,7 +345,7 @@ func normalizeHref(raw string) string {
 // a fetchable method, the execute carried proof_url, and the fetch and page
 // checks produce a receipt body plus the next obligation rows. It returns
 // nil when this execute stays a bare claim.
-func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.ORPDeal, obligation, terms map[string]any, proofURL string, obligations []map[string]any, now time.Time) (json.RawMessage, map[string]any, string) {
+func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.ORPDeal, obligation, terms map[string]any, proofURL, obligor string, obligations []map[string]any, now time.Time) (json.RawMessage, map[string]any, string) {
 	if proofURL == "" {
 		return nil, nil, ""
 	}
@@ -403,6 +403,7 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 					row["url"] = proofURL
 					if verdict.result == "verified" {
 						row["verified_at"] = at
+						row["verified_by"] = obligor
 						if !keepUntil.IsZero() {
 							next := recheckSchedule(now, keepUntil, true)
 							row["next_check"] = next.UTC().Format(time.RFC3339)

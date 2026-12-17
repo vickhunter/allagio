@@ -34,6 +34,7 @@ WHERE updated_at >= $3
        OR EXISTS (
            SELECT 1 FROM unnest($2::text[]) AS p(id)
            WHERE parties->'seats' @> jsonb_build_array(jsonb_build_object('id',p.id))
+              OR obligations @> jsonb_build_array(jsonb_build_object('state','verified','verified_by',p.id))
        ))`, offerIDs, partyIDs, cutoff)
 	if err != nil {
 		return nil, err
@@ -80,6 +81,7 @@ func placementProofs(deal ORPDeal, public map[string]bool, cutoff, now time.Time
 		Method      string `json:"method"`
 		TestFixture bool   `json:"test_fixture"`
 		VerifiedAt  string `json:"verified_at"`
+		VerifiedBy  string `json:"verified_by"`
 	}
 	if json.Unmarshal(deal.Obligations, &obligations) != nil {
 		return nil
@@ -113,11 +115,15 @@ func placementProofs(deal ORPDeal, public map[string]bool, cutoff, now time.Time
 			continue
 		}
 		add(deal.OfferID, row.ID, at)
-		by := row.By
-		if by == "" {
-			by, _ = orp.ObligationMap(terms, row.ID)["by"].(string)
+		party := row.VerifiedBy
+		if party == "" {
+			by := row.By
+			if by == "" {
+				by, _ = orp.ObligationMap(terms, row.ID)["by"].(string)
+			}
+			party = placementObligor(deal, many, by)
 		}
-		add(placementObligor(deal, many, by), row.ID, at)
+		add(party, row.ID, at)
 	}
 	return proofs
 }

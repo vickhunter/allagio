@@ -1049,7 +1049,8 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 		clicks = append(clicks, one)
 	}
 	stored["clicks"] = clicks
-	receiptID, nextObligations, receiptBody := linkReceipt(termsRaw, obligationsRaw, clicks, entry.Obligation, class, state, at)
+	deal := ORPDeal{OffererParty: oneStr(offererParty), AcceptorParty: oneStr(acceptorParty), Parties: parties}
+	receiptID, nextObligations, receiptBody := linkReceipt(deal, termsRaw, obligationsRaw, clicks, entry.Obligation, class, state, at)
 	if receiptID != "" {
 		receipts, _ := stored["link_receipts"].([]any)
 		stored["link_receipts"] = append(receipts, map[string]any{
@@ -1162,7 +1163,7 @@ func repeatClass(clicks []json.RawMessage, obligation, class string, at time.Tim
 // target. The default target is the first human click. The deal must be
 // active, and the stored obligation must be pending or claimed. failed,
 // partial, verified, and any other state stay as they are, with no receipt.
-func linkReceipt(termsRaw, obligationsRaw []byte, clicks []any, obligation, class, dealState string, at time.Time) (receiptID string, obligations json.RawMessage, body map[string]any) {
+func linkReceipt(deal ORPDeal, termsRaw, obligationsRaw []byte, clicks []any, obligation, class, dealState string, at time.Time) (receiptID string, obligations json.RawMessage, body map[string]any) {
 	if class != "human" || dealState != "active" {
 		return "", nil, nil
 	}
@@ -1197,6 +1198,8 @@ func linkReceipt(termsRaw, obligationsRaw []byte, clicks []any, obligation, clas
 		at = time.Now().UTC()
 	}
 	verifiedAt := at.UTC().Format(time.RFC3339)
+	many, _ := orp.DecodeMany(deal.Parties)
+	by, _ := spec["by"].(string)
 	for i := range rows {
 		if rows[i]["id"] != obligation {
 			continue
@@ -1209,6 +1212,7 @@ func linkReceipt(termsRaw, obligationsRaw []byte, clicks []any, obligation, clas
 		rows[i]["state"] = "verified"
 		rows[i]["receipt"] = newReceiptID()
 		rows[i]["verified_at"] = verifiedAt
+		rows[i]["verified_by"] = placementObligor(deal, many, by)
 		receiptID, _ = rows[i]["receipt"].(string)
 		break
 	}

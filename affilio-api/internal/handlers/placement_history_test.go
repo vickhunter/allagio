@@ -12,6 +12,41 @@ import (
 	"time"
 )
 
+func TestPlacementHistoryKeepsCreditWhenSeatIsReplaced(t *testing.T) {
+	entry, r := proofHost(t, nil)
+	ctx := context.Background()
+	_, maker := joinParty(t, r)
+	_, publisher := joinParty(t, r)
+	_, replacement := joinParty(t, r)
+	now := time.Now().UTC().Truncate(time.Second)
+	terms := `{"title":"A placement","obligations":[{"id":"place","action":"place","by":"publisher"}]}`
+	obligations := fmt.Sprintf(`[{"id":"place","state":"verified","verified_at":%q,"verified_by":%q}]`, now.Format(time.RFC3339), publisher)
+	seats := func(party string) string {
+		return fmt.Sprintf(`{"seats":[{"id":%q,"role":"offerer"},{"id":%q,"role":"publisher"}]}`, maker, party)
+	}
+	if _, err := entry.DB.Pool.Exec(ctx, `
+INSERT INTO orp_deals(id,offerer_owner,acceptor_owner,offerer_party,acceptor_party,terms,terms_hash,state,obligations,parties,created_at,updated_at)
+VALUES('replacement-deal',$1,$2,$3,$4,$5,'hash','active',$6,$7,$8,$8)`,
+		ownerOfParty(maker), ownerOfParty(replacement), maker, replacement, terms, obligations, seats(publisher), now); err != nil {
+		t.Fatal(err)
+	}
+	assertCredit := func() {
+		t.Helper()
+		histories, err := entry.DB.PublicPlacementHistory(ctx, nil, []string{publisher, replacement}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if history := histories[publisher]; history == nil || history.VerifiedPlacements90d != 1 || histories[replacement] != nil {
+			t.Fatalf("credit must stay with the original publisher: %+v", histories)
+		}
+	}
+	assertCredit()
+	if _, err := entry.DB.Pool.Exec(ctx, `UPDATE orp_deals SET parties=$1 WHERE id='replacement-deal'`, seats(replacement)); err != nil {
+		t.Fatal(err)
+	}
+	assertCredit()
+}
+
 func TestPublicPlacementHistory(t *testing.T) {
 	entry, r := proofHost(t, nil)
 	ctx := context.Background()
