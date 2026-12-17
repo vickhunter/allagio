@@ -21,7 +21,8 @@ func TestOwnerDealPerformance(t *testing.T) {
 	h.Mount(r)
 	owner, cookie := testOwnerSession(t, h, "performance", "performance@example.com")
 	_, outsider := testOwnerSession(t, h, "other", "other@example.com")
-	partner := insertDealOwner(t, db, "partner@example.com", "")
+	payer, payerCookie := testOwnerSession(t, h, "partner", "partner@example.com")
+	partner := payer.ID
 	ctx := context.Background()
 	addDeal := func(id, terms string) {
 		t.Helper()
@@ -110,9 +111,9 @@ VALUES ($1, $2, $1, $3, 'payer', $4, 'payee', $5, $6, $7, $8 || ':' || md5($1) |
 			t.Errorf("%s: %d, want 400", query, rec.Code)
 		}
 	}
-	read := func(group string) []database.DealPerformanceRow {
+	read := func(group string, session *http.Cookie) []database.DealPerformanceRow {
 		t.Helper()
-		rec := get(window+"&group_by="+group, cookie)
+		rec := get(window+"&group_by="+group, session)
 		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("report: %d %s", rec.Code, rec.Body.String())
 		}
@@ -150,7 +151,7 @@ VALUES ($1, $2, $1, $3, 'payer', $4, 'payee', $5, $6, $7, $8 || ':' || md5($1) |
 			}
 		}
 	}
-	deals := read("deal")
+	deals := read("deal", cookie)
 	if len(deals) != 6 {
 		t.Fatalf("got %d deal rows, want 6: %+v", len(deals), deals)
 	}
@@ -161,7 +162,7 @@ VALUES ($1, $2, $1, $3, 'payer', $4, 'payee', $5, $6, $7, $8 || ':' || md5($1) |
 	check(deals[4], "uncategorized", "uncategorized", "USD", -1, 0, 0)
 	check(deals[5], "many", "writing", "USD", -1, -1, 400)
 
-	categories := read("category")
+	categories := read("category", cookie)
 	if len(categories) != 5 {
 		t.Fatalf("got %d category rows, want 5: %+v", len(categories), categories)
 	}
@@ -170,4 +171,22 @@ VALUES ($1, $2, $1, $3, 'payer', $4, 'payee', $5, $6, $7, $8 || ':' || md5($1) |
 	check(categories[2], "", "marketing", "", 2, -1, -1)
 	check(categories[3], "", "uncategorized", "USD", -1, 0, 0)
 	check(categories[4], "", "writing", "USD", -1, -1, 400)
+
+	t.Run("payer", func(t *testing.T) {
+		for _, group := range []string{"deal", "category"} {
+			rows := read(group, payerCookie)
+			wantRows := 5
+			if group == "category" {
+				wantRows = 4
+			}
+			if len(rows) != wantRows {
+				t.Fatalf("%s: got %d rows, want %d", group, len(rows), wantRows)
+			}
+			for _, row := range rows {
+				if row.CommissionEarnedMinor != nil || row.PayoutSettledMinor != nil {
+					t.Errorf("%s: payer saw outgoing payout values on %s/%s", group, row.DealID, row.Category)
+				}
+			}
+		}
+	})
 }

@@ -5626,7 +5626,7 @@
       "get": {
         "tags": ["Owner (OIDC session)"],
         "summary": "Report performance for the signed-in owner's live deals",
-        "description": "Only participant deals with verified Base mainnet settlement are eligible. Test deals and reversed or failed payouts are excluded. Money rolls up by currency. Unavailable measurements are null, not zero.",
+        "description": "Only participant deals with verified Base mainnet settlement are eligible. Test deals and reversed or failed payouts are excluded. Earnings and settled amounts cover payouts to the signed-in owner only and roll up by currency. Unavailable measurements are null, not zero.",
         "parameters": [
           {
             "name": "from",

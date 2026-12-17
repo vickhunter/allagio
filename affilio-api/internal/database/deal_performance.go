@@ -37,8 +37,10 @@ WITH deals AS (
 ),
 money AS (
 	SELECT d.id, p.currency,
-		SUM(p.amount_minor) FILTER (WHERE p.created_at >= $2 AND p.created_at < $3) AS earned,
-		SUM(p.amount_minor) FILTER (WHERE p.chain_checked_at >= $2 AND p.chain_checked_at < $3) AS settled,
+		SUM(p.amount_minor) FILTER (WHERE p.payee_owner=$1 AND p.created_at >= $2 AND p.created_at < $3) AS earned,
+		SUM(p.amount_minor) FILTER (WHERE p.payee_owner=$1 AND p.chain_checked_at >= $2 AND p.chain_checked_at < $3) AS settled,
+		BOOL_OR((p.created_at >= $2 AND p.created_at < $3)
+			OR (p.chain_checked_at >= $2 AND p.chain_checked_at < $3)) AS in_period,
 		COUNT(*) OVER (PARTITION BY d.id) AS currencies
 	FROM deals d
 	JOIN orp_payouts p ON p.deal_id=d.id
@@ -65,13 +67,13 @@ report AS (
 	FROM money m
 	JOIN deals d ON d.id=m.id
 	LEFT JOIN traffic t ON t.id=m.id
-	WHERE m.earned IS NOT NULL OR m.settled IS NOT NULL OR (m.currencies=1 AND t.clicks > 0)
+	WHERE m.in_period OR (m.currencies=1 AND t.clicks > 0)
 	UNION ALL
 	SELECT t.id, t.category, NULL, t.clicks, NULL, NULL
 	FROM traffic t
 	WHERE EXISTS (
 		SELECT 1 FROM money m WHERE m.id=t.id AND m.currencies>1
-			AND (t.clicks > 0 OR m.earned IS NOT NULL OR m.settled IS NOT NULL)
+			AND (t.clicks > 0 OR m.in_period)
 	)
 )
 SELECT CASE WHEN $4::boolean THEN '' ELSE id END AS deal_id, category, currency,
