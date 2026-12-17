@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"affilio-api/internal/database"
 	"github.com/gin-gonic/gin"
@@ -16,16 +18,29 @@ type ProductsHandler struct {
 }
 
 type productPayload struct {
-	Name            *string  `json:"name"`
-	Tagline         *string  `json:"tagline"`
-	WebsiteURL      *string  `json:"website_url"`
-	DocsURL         *string  `json:"docs_url"`
-	PricingURL      *string  `json:"pricing_url"`
-	ProductType     *string  `json:"product_type"`
-	PaymentProvider *string  `json:"payment_provider"`
-	PrimaryCategory *string  `json:"primary_category"`
-	Tags            []string `json:"tags"`
-	Keywords        []string `json:"keywords"`
+	Name            *string         `json:"name"`
+	Tagline         *string         `json:"tagline"`
+	WebsiteURL      *string         `json:"website_url"`
+	DocsURL         *string         `json:"docs_url"`
+	PricingURL      *string         `json:"pricing_url"`
+	ProductType     *string         `json:"product_type"`
+	PaymentProvider *string         `json:"payment_provider"`
+	PrimaryCategory *string         `json:"primary_category"`
+	Tags            []string        `json:"tags"`
+	Keywords        []string        `json:"keywords"`
+	BuyerSummary    *string         `json:"buyer_summary"`
+	AudienceTags    []string        `json:"audience_tags"`
+	BuyerTermsURL   *string         `json:"buyer_terms_url"`
+	Pricing         *pricingPayload `json:"pricing"`
+}
+
+type pricingPayload struct {
+	Kind          string `json:"kind"`
+	AmountMinor   *int64 `json:"amount_minor"`
+	Currency      string `json:"currency"`
+	BillingPeriod string `json:"billing_period"`
+	SourceURL     string `json:"source_url"`
+	CheckedAt     string `json:"checked_at"`
 }
 
 var validProductTypes = map[string]bool{
@@ -197,7 +212,89 @@ func applyProductPayload(p *database.Product, req *productPayload) error {
 			p.Keywords = keywords
 		}
 	}
+	if req.BuyerSummary != nil {
+		p.BuyerSummary = strings.TrimSpace(*req.BuyerSummary)
+		if utf8.RuneCountInString(p.BuyerSummary) > 1000 {
+			return errors.New("buyer_summary too long")
+		}
+	}
+	if req.AudienceTags != nil {
+		p.AudienceTags = make([]string, 0, len(req.AudienceTags))
+		seen := make(map[string]bool)
+		for _, tag := range trimStrings(req.AudienceTags) {
+			tag = strings.ToLower(tag)
+			if !seen[tag] {
+				p.AudienceTags = append(p.AudienceTags, tag)
+				seen[tag] = true
+			}
+		}
+	}
+	if req.BuyerTermsURL != nil {
+		u, err := normalizeOptionalHTTPURL(*req.BuyerTermsURL)
+		if err != nil {
+			return errors.New("buyer_terms_url must be a valid http(s) url")
+		}
+		p.BuyerTermsURL = u
+	}
+	if req.Pricing != nil {
+		return applyProductPricing(&p.BuyerFields, req.Pricing)
+	}
 	return nil
+}
+
+func applyProductPricing(p *database.BuyerFields, req *pricingPayload) error {
+	kind := strings.ToLower(strings.TrimSpace(req.Kind))
+	currency, validCurrency := normalizePricingCurrency(req.Currency)
+	if currency != "" && !validCurrency {
+		return errors.New("pricing.currency must be a three-letter code")
+	}
+	amount := req.AmountMinor
+	if amount != nil && *amount < 0 {
+		return errors.New("pricing.amount_minor cannot be negative")
+	}
+	switch kind {
+	case "", "quote":
+		if amount != nil {
+			return errors.New("pricing.amount_minor is not allowed for unknown or quote pricing")
+		}
+	case "free":
+		if amount != nil && *amount != 0 {
+			return errors.New("pricing.amount_minor must be zero or null for free pricing")
+		}
+	case "fixed", "from":
+		if amount == nil || !validCurrency {
+			return errors.New("pricing.amount_minor and pricing.currency are required for fixed or from pricing")
+		}
+	default:
+		return errors.New("invalid pricing.kind")
+	}
+	source, err := normalizeOptionalHTTPURL(req.SourceURL)
+	if err != nil {
+		return errors.New("pricing.source_url must be a valid http(s) url")
+	}
+	var checkedAt *time.Time
+	if raw := strings.TrimSpace(req.CheckedAt); raw != "" {
+		t, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return errors.New("pricing.checked_at must be an RFC3339 timestamp")
+		}
+		t = t.UTC()
+		checkedAt = &t
+	}
+	p.PricingKind, p.PricingAmountMinor, p.PricingCurrency = kind, amount, currency
+	p.PricingBillingPeriod = strings.TrimSpace(req.BillingPeriod)
+	p.PricingSourceURL, p.PricingCheckedAt = source, checkedAt
+	return nil
+}
+
+func normalizePricingCurrency(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	for _, c := range raw {
+		if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') {
+			return raw, false
+		}
+	}
+	return strings.ToUpper(raw), len(raw) == 3
 }
 
 func productJSON(p *database.Product) gin.H {
@@ -213,6 +310,13 @@ func productJSON(p *database.Product) gin.H {
 		"primary_category": p.PrimaryCategory,
 		"tags":             p.Tags,
 		"keywords":         p.Keywords,
+		"buyer_summary":    p.BuyerSummary,
+		"audience_tags":    p.AudienceTags,
+		"buyer_terms_url":  p.BuyerTermsURL,
+		"pricing": gin.H{
+			"kind": p.PricingKind, "amount_minor": p.PricingAmountMinor, "currency": p.PricingCurrency,
+			"billing_period": p.PricingBillingPeriod, "source_url": p.PricingSourceURL, "checked_at": p.PricingCheckedAt,
+		},
 		"readiness_score":  p.ReadinessScore,
 		"readiness_status": p.ReadinessStatus,
 		"created_at":       p.CreatedAt,

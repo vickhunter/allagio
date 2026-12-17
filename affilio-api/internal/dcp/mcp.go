@@ -1,6 +1,7 @@
 package dcp
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/url"
 	"strings"
@@ -32,8 +33,8 @@ type rpcResponse struct {
 }
 
 type toolCallParams struct {
-	Name      string                 `json:"name"`
-	Arguments map[string]interface{} `json:"arguments"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
 }
 
 // HandleMessage processes one JSON-RPC message and returns the encoded
@@ -79,7 +80,12 @@ func HandleMessage(client *Client, raw []byte) []byte {
 			resp.Error = &rpcError{Code: -32602, Message: "invalid params"}
 			break
 		}
-		result, err := CallTool(client, params.Name, params.Arguments)
+		args, err := DecodeToolArguments(params.Name, params.Arguments)
+		if err != nil {
+			resp.Error = &rpcError{Code: -32602, Message: "invalid params"}
+			break
+		}
+		result, err := CallTool(client, params.Name, args)
 		content, isError := toolResultContent(result, err)
 		resp.Result = map[string]interface{}{
 			"content": []map[string]interface{}{{"type": "text", "text": content}},
@@ -124,6 +130,19 @@ func HandleMessage(client *Client, raw []byte) []byte {
 		return nil
 	}
 	return encoded
+}
+
+func DecodeToolArguments(name string, raw json.RawMessage) (map[string]any, error) {
+	var args map[string]any
+	if len(raw) == 0 {
+		return args, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	if name == "browse_offers" {
+		decoder.UseNumber()
+	}
+	err := decoder.Decode(&args)
+	return args, err
 }
 
 // resourcePath maps an orp:// resource URI to its loopback API path.
