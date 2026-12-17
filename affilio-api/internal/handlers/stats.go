@@ -54,13 +54,21 @@ func (h *AgentEntry) PublicDeals(c *gin.Context) {
 	for id := range ownerIDs {
 		ids = append(ids, id)
 	}
-	faces, err := h.DB.PublicPartyFaces(c.Request.Context(), ids)
+	now := time.Now()
+	faces, err := h.DB.PublicPartyFaces(c.Request.Context(), ids, now)
 	if err != nil {
 		c.Status(http.StatusServiceUnavailable)
 		return
 	}
-	now := time.Now()
 	out := make([]gin.H, 0, len(deals))
+	listed := make(map[string][]gin.H)
+	projectParty := func(party, owner string) gin.H {
+		face := partyFace(party, owner, faces, local)
+		if face["listed"] == true && party != "" {
+			listed[party] = append(listed[party], face)
+		}
+		return face
+	}
 	for _, deal := range deals {
 		terms, _ := decodeObject(deal.Terms)
 		kind, _ := terms["kind"].(string)
@@ -73,16 +81,30 @@ func (h *AgentEntry) PublicDeals(c *gin.Context) {
 		// to name, so the right side stays anonymous.
 		acceptor := gin.H{"listed": false, "role": "agent"}
 		if deal.AcceptorParty != "" {
-			acceptor = partyFace(deal.AcceptorParty, deal.AcceptorOwner, faces, local, now)
+			acceptor = projectParty(deal.AcceptorParty, deal.AcceptorOwner)
 		}
 		out = append(out, gin.H{
 			"kind":       kind,
 			"state":      deal.State,
 			"updated_at": deal.UpdatedAt.UTC().Format(time.RFC3339),
 			"parties":    parties,
-			"offerer":    partyFace(deal.OffererParty, deal.OffererOwner, faces, local, now),
+			"offerer":    projectParty(deal.OffererParty, deal.OffererOwner),
 			"acceptor":   acceptor,
 		})
+	}
+	partyIDs := make([]string, 0, len(listed))
+	for id := range listed {
+		partyIDs = append(partyIDs, id)
+	}
+	histories, err := h.DB.PublicPlacementHistory(c.Request.Context(), nil, partyIDs, now)
+	if err != nil {
+		c.Status(http.StatusServiceUnavailable)
+		return
+	}
+	for id, history := range histories {
+		for _, face := range listed[id] {
+			face["placement_history"] = history
+		}
 	}
 	c.Header("Cache-Control", "public, max-age=60")
 	c.JSON(http.StatusOK, gin.H{"deals": out})
@@ -90,7 +112,7 @@ func (h *AgentEntry) PublicDeals(c *gin.Context) {
 
 // partyFace turns one deal party into the label the wall may show. A listed
 // offer names the party; foreign parties stay "an agent" with their host.
-func partyFace(party, ownerID string, faces map[string]database.PublicPartyFace, local string, now time.Time) gin.H {
+func partyFace(party, ownerID string, faces map[string]database.PublicPartyFace, local string) gin.H {
 	if host, _, ok := orp.SplitParty(party); ok && host != "" && host != local {
 		return gin.H{"listed": false, "role": "agent", "host": host}
 	}
@@ -98,7 +120,7 @@ func partyFace(party, ownerID string, faces map[string]database.PublicPartyFace,
 	if !known {
 		return gin.H{"listed": false, "role": "agent"}
 	}
-	if terms, err := decodeObject(face.ListedTerms); err == nil && len(terms) > 0 && !orp.OfferExpired(terms, now) {
+	if terms, err := decodeObject(face.ListedTerms); err == nil {
 		if title := orp.TermsTitle(terms); title != "" {
 			// Listed parties are named only — validated terms carry no url and
 			// the directory itself exposes titles without links.
@@ -188,6 +210,9 @@ func publicOfferJSON(offer database.MarketplaceOffer) gin.H {
 	}
 	for k, v := range listingFields(offer) {
 		item[k] = v
+	}
+	if history := offer.PlacementHistory; history != nil && history.VerifiedPlacements90d > 0 {
+		item["placement_history"] = history
 	}
 	return item
 }
