@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
 	"affilio-api/internal/seedcatalog"
@@ -67,13 +68,23 @@ type opportunity struct {
 // relevanceThreshold is the same bar DryRunMatch uses. An offer below it is not a match.
 const relevanceThreshold = services.RelevanceFloor
 
+const opportunityLimit = 5
+
+type adjacentOpportunity struct {
+	OfferID      string `json:"offer_id"`
+	Reason       string `json:"reason"`
+	Relationship string `json:"relationship"`
+	Relevance    int    `json:"relevance"`
+}
+
 type opportunitySearch struct {
 	items     []opportunity
+	adjacent  []adjacentOpportunity
 	reason    string
 	bestScore int
 }
 
-func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (opportunitySearch, error) {
+func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string, includeAdjacent bool) (opportunitySearch, error) {
 	siteID := siteIDFrom(c)
 	if siteID == "" {
 		siteID = "00000000-0000-0000-0000-000000000000"
@@ -88,6 +99,10 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (o
 	}
 	profile := services.BuildSiteProfile([]string{contextText}, nil)
 	found := opportunitySearch{items: []opportunity{}, bestScore: -1}
+	var adjacent services.AdjacentProfile
+	if includeAdjacent {
+		adjacent = services.BuildAdjacentProfile(contextText)
+	}
 	sawEligible := false
 	for _, o := range offers {
 		if !eligible[o.OfferID] {
@@ -99,6 +114,19 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (o
 			found.bestScore = score
 		}
 		if score < relevanceThreshold {
+			if !includeAdjacent {
+				continue
+			}
+			category := o.Category
+			if category == "" {
+				category = catalogtax.ResolveCategory(o.PrimaryCategory)
+			}
+			if relationship, ok := adjacent.Fit(category, score); ok {
+				found.adjacent = append(found.adjacent, adjacentOpportunity{
+					OfferID: o.OfferID, Relevance: score, Relationship: relationship,
+					Reason: fmt.Sprintf("Related topic (%d/100 lexical fit); review only, not eligible for placement on this content.", score),
+				})
+			}
 			continue
 		}
 		found.items = append(found.items, opportunity{OfferID: o.OfferID, ProductName: o.ProductName, Relevance: score,
@@ -109,8 +137,12 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (o
 			CommissionText: o.CommissionText, CommissionSource: o.CommissionSource, ApplyURL: o.ApplyURL})
 	}
 	sort.SliceStable(found.items, func(i, j int) bool { return found.items[i].Relevance > found.items[j].Relevance })
-	if len(found.items) > 5 {
-		found.items = found.items[:5]
+	if len(found.items) > opportunityLimit {
+		found.items = found.items[:opportunityLimit]
+	}
+	sort.SliceStable(found.adjacent, func(i, j int) bool { return found.adjacent[i].Relevance > found.adjacent[j].Relevance })
+	if remaining := opportunityLimit - len(found.items); len(found.adjacent) > remaining {
+		found.adjacent = found.adjacent[:remaining]
 	}
 	if len(found.items) == 0 {
 		if sawEligible {
@@ -124,35 +156,48 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string) (o
 
 func (h *PlacementsHandler) Find(c *gin.Context) {
 	var req struct {
-		Context    string `json:"context"`
-		SurfaceURL string `json:"surface_url"`
+		Context         string `json:"context"`
+		SurfaceURL      string `json:"surface_url"`
+		IncludeAdjacent bool   `json:"include_adjacent"`
 	}
 	if bindBoundedJSON(c, &req) != nil || len(strings.TrimSpace(req.Context)) < 10 || len(req.Context) > 12000 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "context must contain 10–12000 characters"})
 		return
 	}
 	if siteID := siteIDFrom(c); siteID != "" {
-		if holdStep(c, h.DB, database.StepOfferMatch, ownerForSite(c, h.DB, siteID), siteID, map[string]any{"context": req.Context, "surface_url": req.SurfaceURL}) {
+		payload := map[string]any{"context": req.Context, "surface_url": req.SurfaceURL}
+		if req.IncludeAdjacent {
+			payload["include_adjacent"] = true
+		}
+		if holdStep(c, h.DB, database.StepOfferMatch, ownerForSite(c, h.DB, siteID), siteID, payload) {
 			return
 		}
 	}
-	out, err := h.opportunities(c, req.Context)
+	out, err := h.opportunities(c, req.Context, req.IncludeAdjacent)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "opportunity search failed"})
 		return
 	}
-	status := "matched"
-	body := gin.H{"status": status, "opportunities": out.items, "preview_only": siteIDFrom(c) == "", "payment_scope": "first paid Stripe checkout; USD/EUR/GBP"}
+	body := out.response()
+	body["preview_only"] = siteIDFrom(c) == ""
+	body["payment_scope"] = "first paid Stripe checkout; USD/EUR/GBP"
+	c.JSON(http.StatusOK, body)
+}
+
+func (out opportunitySearch) response() gin.H {
+	body := gin.H{"status": "matched", "opportunities": out.items}
+	if len(out.adjacent) > 0 {
+		body["adjacent_opportunities"] = out.adjacent
+	}
 	if len(out.items) == 0 {
-		status = "no_match"
-		body["status"] = status
+		body["status"] = "no_match"
 		body["reason"] = out.reason
 		if out.reason == "below_relevance" {
 			body["best_score"] = out.bestScore
 			body["threshold"] = relevanceThreshold
 		}
 	}
-	c.JSON(http.StatusOK, body)
+	return body
 }
 
 func (h *PlacementsHandler) requireLinkedPublisher(c *gin.Context) bool {
@@ -211,7 +256,7 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": problem})
 		return
 	}
-	matched, err := h.opportunities(c, req.Context)
+	matched, err := h.opportunities(c, req.Context, false)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "opportunity search failed"})
 		return

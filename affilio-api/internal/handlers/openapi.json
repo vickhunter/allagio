@@ -2629,7 +2629,7 @@
         "summary": "Find placement opportunities for a piece of content",
         "responses": {
           "200": {
-            "description": "Ranked opportunities",
+            "description": "Ranked exact opportunities, with optional review-only adjacent_opportunities. The combined cap is five; adjacent results do not change no_match or qualify for placement.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2646,11 +2646,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "article_id": {
+                  "context": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 12000
+                  },
+                  "surface_url": {
                     "type": "string"
                   },
-                  "content": {
-                    "type": "string"
+                  "include_adjacent": {
+                    "type": "boolean",
+                    "default": false
                   }
                 }
               }
@@ -5622,6 +5628,71 @@
         ]
       }
     },
+    "/owner/api/deal-performance": {
+      "get": {
+        "tags": ["Owner (OIDC session)"],
+        "summary": "Report performance for the signed-in owner's live deals",
+        "description": "Only participant deals with verified Base mainnet settlement are eligible. Test deals and reversed or failed payouts are excluded. Earnings and settled amounts cover payouts to the signed-in owner only and roll up by currency. Unavailable measurements are null, not zero.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Inclusive UTC date, defaulting to 30 days before to.",
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Exclusive UTC date, defaulting to tomorrow.",
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["deal", "category"], "default": "deal"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deal or category performance for the requested period.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["from", "to", "group_by", "rows"],
+                  "properties": {
+                    "from": {"type": "string", "format": "date"},
+                    "to": {"type": "string", "format": "date"},
+                    "group_by": {"type": "string", "enum": ["deal", "category"]},
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "deal_id": {"type": "string", "description": "Omitted for category rows."},
+                          "category": {"type": "string"},
+                          "currency": {"type": ["string", "null"], "description": "Null for currency-neutral counts."},
+                          "clicks": {"type": ["integer", "null"]},
+                          "verified_conversions": {"type": ["integer", "null"]},
+                          "commission_earned_minor": {"type": ["integer", "null"]},
+                          "payout_settled_minor": {"type": ["integer", "null"]},
+                          "marketing_spend_minor": {"type": ["integer", "null"]},
+                          "attributed_net_revenue_minor": {"type": ["integer", "null"]},
+                          "roas": {"type": ["number", "null"]}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "302": {"description": "Redirect to sign in."},
+          "400": {"description": "Invalid date range or group_by."}
+        },
+        "security": [{"cookieAuth": []}]
+      }
+    },
     "/owner/api/human-approval": {
       "get": {
         "tags": [
@@ -7183,6 +7254,16 @@
               "type": "string"
             },
             "description": "Taxonomy slug. An unknown slug is HTTP 400 category_unknown."
+          },
+          {
+            "name": "related",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            },
+            "description": "Opt in to up to three review-only related_offers on the first page, respecting trust, audience and price filters. Exact offers, category and the exact cursor are unchanged."
           },
           {
             "name": "audience",

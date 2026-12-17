@@ -134,7 +134,11 @@ export async function fetchOfferPage(fetchImpl = fetch, search, cursor) {
   }
   if (!res.ok) throw new OfferPageError('server', 'The offer list could not load.', res.status)
   if (!body || !Array.isArray(body.offers)) throw new OfferPageError('json', 'The offer list could not load.', res.status)
-  return { offers: adaptOffers(body.offers), nextCursor: nextCursorOf(body) }
+  const relatedOffers = Array.isArray(body.related_offers) ? body.related_offers.flatMap((row) => {
+    const offer = adaptOffer(row)
+    return offer && typeof row.reason === 'string' ? [{ offer, reason: row.reason }] : []
+  }) : []
+  return { offers: adaptOffers(body.offers), nextCursor: nextCursorOf(body), relatedOffers }
 }
 
 export function retryableOfferError(error) {

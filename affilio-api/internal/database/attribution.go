@@ -141,6 +141,18 @@ func (d *DB) ListPublicOffers(ctx context.Context, limit int) ([]MarketplaceOffe
 }
 
 func (d *DB) SearchPublicOffers(ctx context.Context, limit int, filters PublicOfferFilters, after *PublicOfferCursor) ([]MarketplaceOffer, error) {
+	return d.searchPublicOffers(ctx, limit, filters, after, nil)
+}
+
+func (d *DB) SearchRelatedPublicOffers(ctx context.Context, limit int, filters PublicOfferFilters, categories []string) ([]MarketplaceOffer, error) {
+	if len(categories) == 0 {
+		return nil, nil
+	}
+	filters.Category = ""
+	return d.searchPublicOffers(ctx, limit, filters, nil, categories)
+}
+
+func (d *DB) searchPublicOffers(ctx context.Context, limit int, filters PublicOfferFilters, after *PublicOfferCursor, relatedCategories []string) ([]MarketplaceOffer, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -179,13 +191,14 @@ WHERE o.status='listed'
   AND ($11 = '' OR EXISTS (SELECT 1 FROM unnest(p.audience_tags) tag WHERE lower(tag) = lower($11)))
   AND ($12::bigint IS NULL OR p.pricing_kind = 'free'
        OR (p.pricing_kind IN ('fixed', 'from') AND p.pricing_currency = $13 AND p.pricing_amount_minor <= $12))
-  AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
+  AND ($14::text[] IS NULL OR o.category = ANY($14))
+  AND ($3 = '' OR ($14::text[] IS NULL) = (p.name ILIKE $3 ESCAPE '\'
        OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(o.terms,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(m.name,'') ILIKE $3 ESCAPE '\'
-       OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
+       OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\')))
   AND (
     NOT $4::bool
     OR (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) > $5
@@ -217,7 +230,7 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
          o.last_checked DESC NULLS LAST,
          o.id ASC
 LIMIT $1`, limit, filters.Trust, likePattern(filters.Query), has, rank, date, id, filters.Category, rowCategory, terms,
-		filters.Audience, filters.PriceMaxMinor, filters.Currency)
+		filters.Audience, filters.PriceMaxMinor, filters.Currency, relatedCategories)
 	if err != nil {
 		return nil, err
 	}

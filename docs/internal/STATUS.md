@@ -2,6 +2,16 @@
 
 Public deal-wall parties with a live standing listing and listed marketplace offers with an exact ORP offer match show a rolling 90-day count of host-verified placement obligations. The public APIs return only the count, window and latest verification time; zero or unknown history is omitted. Test deals, fixtures, attestations, failed proofs, obligations without a verification timestamp, and publisher-reported WordPress receipts do not count. The marketplace and network wall show the count without exposing proof links or deal identifiers.
 
+## Owner deal performance
+
+The workspace Deals page links to `/owner/deal-performance`, where a signed-in participant can report by deal or by category. Its read-only API, `GET /owner/api/deal-performance?from=YYYY-MM-DD&to=YYYY-MM-DD&group_by=deal|category`, uses an inclusive UTC start and exclusive UTC end (last 30 calendar days, including today, by default). This first version requires a verified Base mainnet payout as evidence that an ORP deal was live. It omits test fixtures, testnet and unverified transfers, and reversed or failed payouts. It uses the first category from the stored deal terms, not the current offer listing, or `uncategorized`.
+
+The report shows recorded human clicks from deal tracking, payout-backed commission by mint date, and settled payout amounts by verification date. Both money amounts include only payouts received by the signed-in owner; outgoing payments are not earnings. Money rolls up separately per currency; non-currency clicks are shown once for deals with multiple currencies. Tracked zero clicks are different from missing tracking. Verified conversions, measured marketing spend, attributed net revenue, and ROAS remain unavailable until deal-linked sources exist. Settlement is not verified merchant revenue or profit. No homepage change.
+
+## Related offers in opportunity search and the marketplace
+
+`find_opportunities` accepts `include_adjacent: true` for review-only suggestions in `adjacent_opportunities`. Exact opportunities come first and the combined cap stays five. The opt-in survives an offer-match approval; suggestions do not change `no_match` or qualify for placement. When the offer has no category of its own, related matching recognizes a taxonomy slug, label, or alias in the product category. Marketplace searches and category filters offer a separate **Explore related categories** action (`related=1`), which shows up to three related listings on the first page without changing the exact results, trust filter, or cursor. Related search recognizes topic aliases within longer queries, such as `newsletter` in `newsletter tools`.
+
 ## Buyer fields on public offers
 
 Makers can save a buyer summary, audience tags, buyer terms URL, and sourced pricing through the product API (migration `074_product_buyer_fields.sql`). Anonymous `GET /v1/offers`, `GET /v1/offers/:id`, and MCP `browse_offers` return those fields under `product`, separate from publisher commission and terms. Browse by `audience` or pair `price_max_minor` with `currency`; budget filters include free and comparable fixed or starting prices, never quote or unknown prices. Cursors are tied to all active filters.

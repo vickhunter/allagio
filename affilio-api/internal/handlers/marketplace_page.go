@@ -18,8 +18,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const marketResultsMarker = "<!--market-results-->"
-const marketTrustMarker = "<!--market-trust-->"
+const (
+	marketResultsMarker = "<!--market-results-->"
+	marketTrustMarker   = "<!--market-trust-->"
+	marketResultsSlot   = "<template data-market-results></template>"
+	marketTrustSlot     = "<template data-market-trust></template>"
+)
 
 func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 	name := "marketplace.html"
@@ -28,22 +32,20 @@ func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 		h.writeLandingUnavailable(c, name)
 		return
 	}
-	view := h.landingView()
-	view["MarketResultsMarker"] = template.HTML(marketResultsMarker)
-	view["MarketTrustMarker"] = template.HTML(marketTrustMarker)
-	src = bytes.Replace(src, []byte(marketResultsMarker), []byte("{{.MarketResultsMarker}}"), 1)
-	src = bytes.Replace(src, []byte(marketTrustMarker), []byte("{{.MarketTrustMarker}}"), 1)
-	body, err := executeLandingTemplate(name, src, view)
+	src = bytes.ReplaceAll(src, []byte(marketResultsMarker), []byte(marketResultsSlot))
+	src = bytes.ReplaceAll(src, []byte(marketTrustMarker), []byte(marketTrustSlot))
+	body, err := executeLandingTemplate(name, src, h.landingView())
 	if err != nil {
 		h.writeLandingUnavailable(c, name)
 		return
 	}
 	html := string(body)
 	status := http.StatusOK
-	if strings.Contains(html, marketResultsMarker) {
+	if strings.Contains(html, marketResultsSlot) {
 		block, code := h.marketBlock(c, offerID)
 		status = code
-		html = strings.Replace(html, marketResultsMarker, block, 1)
+		html = strings.Replace(html, marketResultsSlot, block, 1)
+		html = strings.Replace(html, marketTrustSlot, marketTrustMarker, 1)
 		html = applyMarketQuery(html, strings.TrimSpace(c.Query("q")), strings.TrimSpace(c.Query("category")), marketTrust(c.Query("trust")))
 	}
 	c.Data(status, "text/html; charset=utf-8", stampLandingLinks([]byte(html), landingSourceFrom(c)))
@@ -72,6 +74,7 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 		return "", http.StatusOK
 	}
 	next := ""
+	includeRelated := c.Query("related") == "1"
 	if len(offers) > 50 {
 		offers = offers[:50]
 		cursor := encodeOfferCursor(filters, offers[len(offers)-1])
@@ -87,10 +90,24 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 				v.Set("trust", trust)
 			}
 			v.Set("cursor", cursor)
+			if includeRelated {
+				v.Set("related", "1")
+			}
 			next = "/marketplace/?" + v.Encode()
 		}
 	}
-	return marketListHTML(offers, q, category, trust, next), http.StatusOK
+	block := marketListHTML(offers, q, category, trust, next)
+	if after == nil {
+		var related []database.MarketplaceOffer
+		if includeRelated {
+			related, err = findRelatedOffers(c.Request.Context(), h.DB, filters)
+			if err != nil {
+				return block, http.StatusOK
+			}
+		}
+		block += marketRelatedHTML(related, q, category, trust, includeRelated)
+	}
+	return block, http.StatusOK
 }
 
 func (h *HostedHandler) marketOfferBlock(c *gin.Context, id string) (string, int) {
