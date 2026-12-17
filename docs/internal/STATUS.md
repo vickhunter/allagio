@@ -6,6 +6,10 @@ The first slice covers ORP 0.3 directed bilateral test deals where the offerer i
 
 An ORP 0.3 confirmation fails with a state conflict if the pending step changed after the host read it; a revocation hold is not overwritten by a stale confirmation. Retrying a committed standing activation with the same grant and terms hash returns the current deal without confirming a later revocation hold.
 
+## Guided directed placement draft and non-binding max liability
+
+Added `orp.ComputeLiability` and `orp.BuildDirectedPlacementDraft` in `affilio-api/internal/orp/terms.go`, plus the read-only `draft_placement_deal` MCP tool in `affilio-api/internal/dcp/orp_tools.go`. Agents can build a validated, closed ORP 0.3 directed placement draft (e.g. a newsletter placement with link proof and disclosure paired with `pay: {per: "deal", amount: {amount_minor: 50000, currency: "USD"}, after: "placement"}`) and inspect its canonical `terms_hash` and non-binding computed maximum liability before calling `propose_deal`. Variable-rate or variable-volume pay obligations (`rate_bps`, `per: "click"`, `per: "conversion"`) are flagged as unbounded and ineligible for standing authority until a finite `cap` is set. Drafting creates no deal or payment and preserves owner approval gates.
+
 ## WordPress tutorial sponsorship walkthrough
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.

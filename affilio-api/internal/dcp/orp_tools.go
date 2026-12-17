@@ -57,12 +57,48 @@ var ORPTools = []Tool{
 		},
 	},
 	{
+		Name:        "draft_placement_deal",
+		Description: "Build a guided, non-binding ORP 0.3 draft for one directed placement paired with a pay obligation (e.g. a newsletter placement due on a date with link proof and disclosure plus pay:{per:\"deal\",amount:{amount_minor:50000,currency:\"USD\"},after:\"placement\"}). Returns validated terms, canonical terms_hash, and a non-binding computed maximum liability summary; variable rates (rate_bps or per click/conversion) require a finite cap before invoking standing authority. Does not send an offer, create a payment, or bypass owner approval.",
+		InputSchema: schema([]string{"title"}, map[string]interface{}{
+			"title":            str("Deal title (<= 120 chars, no personal data)"),
+			"amount_minor":     num("Fixed payment amount in minor units (e.g. 50000 for $500.00 USD)"),
+			"currency":         str("3-letter ISO currency code for amount_minor (e.g. USD)"),
+			"per":              str("Pay basis: deal (default), placement, click, or conversion"),
+			"rate_bps":         num("Optional variable rate in basis points (1-10000)"),
+			"cap_minor":        num("Optional finite cap in minor units; required for variable rates before invoking standing authority"),
+			"cap_currency":     str("3-letter ISO currency code for cap_minor (defaults to currency)"),
+			"space_kind":       str("Optional placement space kind (e.g. newsletter.issue, newsletter.dedicated, web.article)"),
+			"space_id":         str("Optional counterparty space id"),
+			"destination":      str("Optional HTTPS destination URL for the placement"),
+			"count":            num("Optional placement count (1-100)"),
+			"due":              str("Optional placement deadline: RFC3339 timestamp or ISO-8601 duration (e.g. 2026-12-31T23:59:59Z or P14D)"),
+			"keep":             str("Optional ISO-8601 duration to keep the placement live (e.g. P30D)"),
+			"proof":            strList("Optional proof methods (default [\"link\"]; valid: link, proof_url, platform_check, attestation, witness, provider)"),
+			"disclosure_label": str("Optional disclosure label (default \"Sponsored\")"),
+			"disclosure_lang":  str("Optional BCP-47 language tag for disclosure (e.g. en)"),
+			"brief":            str("Optional placement brief (<= 1000 chars)"),
+			"include_link":     map[string]interface{}{"type": "boolean", "description": "Optional content.link flag"},
+			"categories":       strList("Optional ORP category slugs (max 5)"),
+			"kind":             str("Optional ORP deal kind (default sponsored)"),
+			"pay_due":          str("Optional payment deadline: RFC3339 timestamp or ISO-8601 duration"),
+			"hold":             str("Optional ISO-8601 payout hold duration"),
+			"window":           str("Optional ISO-8601 attribution window duration"),
+			"rail":             str("Optional external settlement rail identifier (Allagio records obligations; money moves on external rails)"),
+			"party":            str("Optional offerer party id to include in ready-to-send propose_deal_args"),
+			"to":               str("Optional counterparty party id to include in ready-to-send propose_deal_args"),
+			"note":             str("Optional offer note to include in ready-to-send propose_deal_args"),
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return draftPlacementDeal(args)
+		},
+	},
+	{
 		Name:        "propose_deal",
-		Description: "Send an ORP offer message: propose deal terms to a counterparty, or publish a standing offer when `to` is omitted. terms is the deal terms object (obligations, disclosure, settlement); the host stores a hash and the counterparty sees it in check_deals. A directed offer opens state proposed; the counterparty's respond_to_offer moves it to awaiting.",
+		Description: "Send an ORP offer message: propose deal terms to a counterparty, or publish a standing offer when `to` is omitted. Use draft_placement_deal first for a guided directed placement + payment draft with a non-binding max liability summary. terms is the closed ORP 0.3 deal terms object (title, kind, obligations, disclosure); the host stores a hash and the counterparty sees it in check_deals. A directed offer opens state proposed, creates no payment, and preserves owner approval; the counterparty's respond_to_offer moves it to awaiting.",
 		InputSchema: schema([]string{"party", "terms"}, map[string]interface{}{
 			"party":   str("Your party id from join_agent"),
 			"to":      str("Counterparty party id for a directed offer (omit for a standing offer)"),
-			"terms":   map[string]interface{}{"type": "object", "description": "Deal terms: obligations, disclosure, settlement"},
+			"terms":   map[string]interface{}{"type": "object", "description": "Closed ORP 0.3 deal terms: title, kind, obligations, disclosure (from draft_placement_deal or hand-built)"},
 			"note":    str("Optional note shown with the offer"),
 			"expires": str("Optional RFC3339 expiry"),
 			"limit":   num("Optional cap on accepts (default 5)"),
@@ -239,4 +275,179 @@ func orpEnvelope(c *Client, typ string, extra map[string]interface{}, body map[s
 		}
 	}
 	return c.Do(http.MethodPost, "/orp", msg)
+}
+
+func draftPlacementDeal(args map[string]interface{}) (map[string]interface{}, error) {
+	strArg := func(key string) string {
+		v, _ := args[key].(string)
+		return v
+	}
+	int64Arg := func(key string) (*int64, error) {
+		raw, present := args[key]
+		if !present || raw == nil {
+			return nil, nil
+		}
+		switch v := raw.(type) {
+		case int:
+			n := int64(v)
+			return &n, nil
+		case int64:
+			n := v
+			return &n, nil
+		case float64:
+			if v != float64(int64(v)) {
+				return nil, fmt.Errorf("%s must be a whole number", key)
+			}
+			n := int64(v)
+			return &n, nil
+		default:
+			return nil, fmt.Errorf("%s must be a whole number", key)
+		}
+	}
+	strListArg := func(key string) ([]string, error) {
+		raw, present := args[key]
+		if !present || raw == nil {
+			return nil, nil
+		}
+		switch v := raw.(type) {
+		case []string:
+			return v, nil
+		case []interface{}:
+			out := make([]string, 0, len(v))
+			for _, item := range v {
+				s, ok := item.(string)
+				if !ok {
+					return nil, fmt.Errorf("%s must be a list of strings", key)
+				}
+				out = append(out, s)
+			}
+			return out, nil
+		default:
+			return nil, fmt.Errorf("%s must be a list of strings", key)
+		}
+	}
+
+	amountMinor, err := int64Arg("amount_minor")
+	if err != nil {
+		return nil, err
+	}
+	capMinor, err := int64Arg("cap_minor")
+	if err != nil {
+		return nil, err
+	}
+	countPtr, err := int64Arg("count")
+	if err != nil {
+		return nil, err
+	}
+	ratePtr, err := int64Arg("rate_bps")
+	if err != nil {
+		return nil, err
+	}
+	proof, err := strListArg("proof")
+	if err != nil {
+		return nil, err
+	}
+	categories, err := strListArg("categories")
+	if err != nil {
+		return nil, err
+	}
+	var includeLink *bool
+	if raw, present := args["include_link"]; present && raw != nil {
+		b, ok := raw.(bool)
+		if !ok {
+			return nil, fmt.Errorf("include_link must be a boolean")
+		}
+		includeLink = &b
+	}
+
+	in := orp.DirectedPlacementDraftInput{
+		Title:           strArg("title"),
+		Kind:            strArg("kind"),
+		SpaceID:         strArg("space_id"),
+		SpaceKind:       strArg("space_kind"),
+		Destination:     strArg("destination"),
+		Due:             strArg("due"),
+		Keep:            strArg("keep"),
+		Proof:           proof,
+		Brief:           strArg("brief"),
+		IncludeLink:     includeLink,
+		DisclosureLabel: strArg("disclosure_label"),
+		DisclosureLang:  strArg("disclosure_lang"),
+		Categories:      categories,
+		Per:             strArg("per"),
+		AmountMinor:     amountMinor,
+		Currency:        strArg("currency"),
+		CapMinor:        capMinor,
+		CapCurrency:     strArg("cap_currency"),
+		PayDue:          strArg("pay_due"),
+		Hold:            strArg("hold"),
+		Window:          strArg("window"),
+		Rail:            strArg("rail"),
+	}
+	if countPtr != nil {
+		in.Count = int(*countPtr)
+	}
+	if ratePtr != nil {
+		in.RateBPS = int(*ratePtr)
+	}
+
+	terms, termsHash, liability, problem, bad := orp.BuildDirectedPlacementDraft(in)
+	if bad {
+		if problem.Field != "" {
+			return nil, fmt.Errorf("%s (%s)", problem.Message, problem.Field)
+		}
+		return nil, fmt.Errorf("%s", problem.Message)
+	}
+
+	liabilityOut := map[string]interface{}{
+		"binding":                     liability.Binding,
+		"bounded":                     liability.Bounded,
+		"standing_authority_eligible": liability.StandingAuthorityEligible,
+		"note":                        liability.Note,
+	}
+	if liability.MaxLiability != nil {
+		liabilityOut["max_liability"] = map[string]interface{}{
+			"amount_minor": liability.MaxLiability.AmountMinor,
+			"currency":     liability.MaxLiability.Currency,
+		}
+	}
+	if len(liability.TotalsByCurrency) > 0 {
+		totals := map[string]interface{}{}
+		for cur, amt := range liability.TotalsByCurrency {
+			totals[cur] = amt
+		}
+		liabilityOut["totals_by_currency"] = totals
+	}
+	if len(liability.UnboundedObligations) > 0 {
+		unbounded := make([]interface{}, len(liability.UnboundedObligations))
+		for i, id := range liability.UnboundedObligations {
+			unbounded[i] = id
+		}
+		liabilityOut["unbounded_obligations"] = unbounded
+	}
+
+	out := map[string]interface{}{
+		"draft":                   true,
+		"terms":                   terms,
+		"terms_hash":              termsHash,
+		"liability":               liabilityOut,
+		"payment_created":         false,
+		"owner_approval_required": true,
+		"settlement_note":         "Allagio records settlement obligations; money moves on external rails after verified proof and owner approval.",
+		"next_step":               "Review the terms and non-binding max liability with the owner, then call propose_deal with party, to, and terms.",
+	}
+	party := strings.TrimSpace(strArg("party"))
+	to := strings.TrimSpace(strArg("to"))
+	if party != "" && to != "" {
+		proposeArgs := map[string]interface{}{
+			"party": party,
+			"to":    to,
+			"terms": terms,
+		}
+		if note := strings.TrimSpace(strArg("note")); note != "" {
+			proposeArgs["note"] = note
+		}
+		out["propose_deal_args"] = proposeArgs
+	}
+	return out, nil
 }
