@@ -1083,21 +1083,13 @@ type LiabilitySummary struct {
 // authority.
 func ComputeLiability(terms map[string]any) LiabilitySummary {
 	raw, _ := terms["obligations"].([]any)
-	placeCounts := map[string]int64{}
-	var totalPlaceCount int64
+	var placeObligationCount int64
 	for _, item := range raw {
 		obj, _ := item.(map[string]any)
 		if obj == nil || obj["action"] != "place" {
 			continue
 		}
-		count := int64(1)
-		if n, ok := whole64(obj["count"]); ok && n > 0 {
-			count = n
-		}
-		if id, _ := obj["id"].(string); id != "" {
-			placeCounts[id] = count
-		}
-		totalPlaceCount += count
+		placeObligationCount++
 	}
 
 	totals := map[string]int64{}
@@ -1134,12 +1126,8 @@ func ComputeLiability(terms map[string]any) LiabilitySummary {
 			}
 		case "placement":
 			mult := int64(1)
-			if after, _ := obj["after"].(string); after != "" {
-				if c, ok := placeCounts[after]; ok {
-					mult = c
-				}
-			} else if totalPlaceCount > 0 {
-				mult = totalPlaceCount
+			if after, _ := obj["after"].(string); after == "" && placeObligationCount > 0 {
+				mult = placeObligationCount
 			}
 			if hasAmount {
 				totals[amountCur] += amountMinor * mult

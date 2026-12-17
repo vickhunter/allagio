@@ -142,8 +142,9 @@ func TestComputeLiabilityVariableRatesAndCaps(t *testing.T) {
 		t.Fatalf("unexpected capped summary: %+v", cappedSummary)
 	}
 
-	perPlacement := map[string]any{
-		"title":      "Three newsletter mentions",
+	// PlanPayouts pays per verified obligation (not multiplied by place.count).
+	perPlacementAfter := map[string]any{
+		"title":      "Three newsletter mentions in one obligation",
 		"disclosure": map[string]any{"label": "Sponsored"},
 		"obligations": []any{
 			map[string]any{"id": "placement", "by": "acceptor", "action": "place", "count": 3, "proof": []any{"link"}},
@@ -153,9 +154,26 @@ func TestComputeLiabilityVariableRatesAndCaps(t *testing.T) {
 			},
 		},
 	}
-	ppSummary := ComputeLiability(perPlacement)
-	if !ppSummary.Bounded || ppSummary.MaxLiability == nil || ppSummary.MaxLiability.AmountMinor != 45000 || ppSummary.MaxLiability.Currency != "USD" {
-		t.Fatalf("unexpected per-placement summary: %+v", ppSummary)
+	ppAfterSummary := ComputeLiability(perPlacementAfter)
+	if !ppAfterSummary.Bounded || ppAfterSummary.MaxLiability == nil || ppAfterSummary.MaxLiability.AmountMinor != 15000 || ppAfterSummary.MaxLiability.Currency != "USD" {
+		t.Fatalf("per-placement with after should pay once per verified obligation (15000): %+v", ppAfterSummary)
+	}
+
+	perPlacementMultiOb := map[string]any{
+		"title":      "Two separate placement obligations",
+		"disclosure": map[string]any{"label": "Sponsored"},
+		"obligations": []any{
+			map[string]any{"id": "placement-1", "by": "acceptor", "action": "place", "count": 3, "proof": []any{"link"}},
+			map[string]any{"id": "placement-2", "by": "acceptor", "action": "place", "count": 2, "proof": []any{"link"}},
+			map[string]any{
+				"id": "payment", "by": "offerer", "action": "pay", "per": "placement",
+				"amount": map[string]any{"amount_minor": 15000, "currency": "USD"},
+			},
+		},
+	}
+	ppMultiSummary := ComputeLiability(perPlacementMultiOb)
+	if !ppMultiSummary.Bounded || ppMultiSummary.MaxLiability == nil || ppMultiSummary.MaxLiability.AmountMinor != 30000 || ppMultiSummary.MaxLiability.Currency != "USD" {
+		t.Fatalf("per-placement without after should pay once per place obligation (30000): %+v", ppMultiSummary)
 	}
 
 	// Fixed per-deal payout is not clamped by a lower cap because PlanPayouts pays amount_minor.
