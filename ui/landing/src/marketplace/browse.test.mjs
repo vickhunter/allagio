@@ -169,7 +169,10 @@ async function open(browser, origin, viewport) {
         offers: matching(url),
         next_cursor: null,
         ...(url.searchParams.get('related') === '1' && {
-          related_offers: [{ ...rows[1], reason: 'Related, not an exact match' }],
+          related_offers: [
+            { ...rows[1], reason: 'Related, not an exact match' },
+            { ...rows[1], offer_id: 'mail-2', product_name: 'Maple Mail', reason: 'Related, not an exact match' },
+          ],
         }),
       }),
     })
@@ -201,10 +204,15 @@ test('exploring related categories leaves the original filter in place', { timeo
       await page.waitForURL((url) => url.searchParams.get('category') === 'dev-tools' && url.searchParams.get('related') === '1')
       const related = page.getByRole('region', { name: 'Related offers' })
       await related.getByRole('link', { name: 'Cedar Mail' }).waitFor()
-      assert.equal(await related.getByText('Related, not an exact match').count(), 1)
+      const labels = related.getByText('Related, not an exact match')
+      assert.equal(await labels.count(), 2)
+      const firstCard = await related.locator('[data-offer-card]').first().boundingBox()
+      const secondLabel = await labels.nth(1).boundingBox()
+      assert.ok(secondLabel.y > firstCard.y + firstCard.height, 'the next label clears the preceding card')
       assert.equal(await page.getByRole('link', { name: 'Harbor Hosting' }).count(), 1)
       assert.equal(await related.getByRole('link', { name: 'Harbor Hosting' }).count(), 0)
       await fits(page, 'marketplace related offers')
+      await shot(page, 'qa-225-390-related-layout')
     } finally {
       await context.close()
     }

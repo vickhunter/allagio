@@ -84,7 +84,7 @@ function Checked({ value }: { value: string }) {
 function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; source: string; primaryApply: boolean }) {
   const claimHref = signInHref(makerVerifyReturn(offer.id), source)
   return (
-    <div tabIndex={-1} data-offer-card data-offer-id={offer.id} data-trust={offer.listing_trust} className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-s1 p-5 text-t1">
+    <div tabIndex={-1} data-offer-card data-offer-id={offer.id} data-trust={offer.listing_trust} className="flex grow flex-col gap-3 rounded-2xl border border-line bg-s1 p-5 text-t1">
       <div className="flex flex-col items-start gap-2">
         <h2 className="font-display text-lg font-semibold tracking-tight">
           <a data-offer-link href={offerHref(offer.id)} className="underline underline-offset-4">{offer.name}</a>
@@ -379,7 +379,7 @@ function OfferList() {
             {offers.map((offer) => {
               const primaryApply = offer.listing_trust === 'unverified' && Boolean(offer.apply_url) && !primaryAssigned
               if (primaryApply) primaryAssigned = true
-              return <li key={offer.id}><OfferCard offer={offer} source={source} primaryApply={primaryApply} /></li>
+              return <li key={offer.id} className="flex flex-col"><OfferCard offer={offer} source={source} primaryApply={primaryApply} /></li>
             })}
           </ul>
         ) : null}
@@ -411,8 +411,8 @@ function OfferList() {
             <h2 id="related-offers-h" className="h-display text-2xl">Related offers</h2>
             <ul className="mt-4 grid gap-3 lg:grid-cols-3">
               {relatedOffers.map(({ offer, reason }) => (
-                <li key={offer.id}>
-                  <p className="mb-2 text-sm font-semibold text-t2">{reason}</p>
+                <li key={offer.id} className="flex flex-col gap-2">
+                  <p className="text-sm font-semibold text-t2">{reason}</p>
                   <OfferCard offer={offer} source={source} primaryApply={false} />
                 </li>
               ))}
