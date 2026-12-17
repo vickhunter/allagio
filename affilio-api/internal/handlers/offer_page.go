@@ -20,12 +20,15 @@ const offerCursorVersion = 2
 
 // offerCursorPayload is the opaque GET /v1/offers cursor. It carries the sort
 // position and every query filter that produced the page, so a cursor cannot
-// be resumed under a different q, trust, or category.
+// be resumed under different filters.
 type offerCursorPayload struct {
 	V           int    `json:"v"`
 	Trust       string `json:"trust"`
 	Q           string `json:"q"`
 	Category    string `json:"category"`
+	Audience    string `json:"audience,omitempty"`
+	PriceMax    *int64 `json:"price_max_minor,omitempty"`
+	Currency    string `json:"currency,omitempty"`
 	Rank        int    `json:"rank"`
 	RowCategory string `json:"row_category"`
 	Terms       int    `json:"terms"`
@@ -33,18 +36,44 @@ type offerCursorPayload struct {
 	ID          string `json:"id"`
 }
 
-func offerPage(c *gin.Context, trust, category string) (int, string, *database.PublicOfferCursor, bool) {
+func offerPage(c *gin.Context, filters database.PublicOfferFilters) (int, *database.PublicOfferCursor, bool) {
 	limit, ok := offerPageLimit(c)
 	if !ok {
-		return 0, "", nil, false
+		return 0, nil, false
 	}
-	q := strings.TrimSpace(c.Query("q"))
-	after, code := decodeOfferCursor(c.Query("cursor"), trust, q, category)
+	after, code := decodeOfferCursor(c.Query("cursor"), filters)
 	if code != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": code, "error": offerCursorError(code)})
-		return 0, "", nil, false
+		return 0, nil, false
 	}
-	return limit, q, after, true
+	return limit, after, true
+}
+
+func publicOfferBuyerFilters(c *gin.Context, filters *database.PublicOfferFilters) bool {
+	filters.Audience = strings.ToLower(strings.TrimSpace(c.Query("audience")))
+	price, hasPrice := c.GetQuery("price_max_minor")
+	currency, hasCurrency := c.GetQuery("currency")
+	if hasPrice {
+		max, err := strconv.ParseInt(strings.TrimSpace(price), 10, 64)
+		if err != nil || max < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": "price_max_invalid", "error": "price_max_minor must be a non-negative integer"})
+			return false
+		}
+		filters.PriceMaxMinor = &max
+	}
+	if hasCurrency {
+		normalized, valid := normalizePricingCurrency(currency)
+		if !valid {
+			c.JSON(http.StatusBadRequest, gin.H{"code": "currency_invalid", "error": "currency must be a three-letter code"})
+			return false
+		}
+		filters.Currency = normalized
+	}
+	if hasPrice != hasCurrency {
+		c.JSON(http.StatusBadRequest, gin.H{"code": "pricing_filter_invalid", "error": "price_max_minor and currency must be provided together"})
+		return false
+	}
+	return true
 }
 
 func offerPageLimit(c *gin.Context) (int, bool) {
@@ -62,17 +91,20 @@ func offerPageLimit(c *gin.Context) (int, bool) {
 
 func offerCursorError(code string) string {
 	if code == "cursor_filter" {
-		return "cursor does not match the q, trust, or category filter"
+		return "cursor does not match the offer filters"
 	}
 	return "cursor is not valid"
 }
 
-func encodeOfferCursor(trust, q, category string, offer database.MarketplaceOffer) string {
+func encodeOfferCursor(filters database.PublicOfferFilters, offer database.MarketplaceOffer) string {
 	payload := offerCursorPayload{
 		V:           offerCursorVersion,
-		Trust:       trust,
-		Q:           q,
-		Category:    category,
+		Trust:       filters.Trust,
+		Q:           filters.Query,
+		Category:    filters.Category,
+		Audience:    filters.Audience,
+		PriceMax:    filters.PriceMaxMinor,
+		Currency:    filters.Currency,
 		Rank:        trustRank(offer.ListingTrust),
 		RowCategory: offer.Category,
 		Terms:       termsRank(offer.CommissionText),
@@ -86,7 +118,7 @@ func encodeOfferCursor(trust, q, category string, offer database.MarketplaceOffe
 	return base64.RawURLEncoding.EncodeToString(encoded)
 }
 
-func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCursor, string) {
+func decodeOfferCursor(raw string, filters database.PublicOfferFilters) (*database.PublicOfferCursor, string) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, ""
@@ -104,7 +136,8 @@ func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCur
 			return nil, "cursor_invalid"
 		}
 	}
-	if payload.Trust != trust || payload.Q != q || payload.Category != category {
+	if payload.Trust != filters.Trust || payload.Q != filters.Query || payload.Category != filters.Category ||
+		payload.Audience != filters.Audience || payload.Currency != filters.Currency || !samePriceMax(payload.PriceMax, filters.PriceMaxMinor) {
 		return nil, "cursor_filter"
 	}
 	if payload.Terms != 0 && payload.Terms != 1 {
@@ -117,6 +150,13 @@ func decodeOfferCursor(raw, trust, q, category string) (*database.PublicOfferCur
 		Date:     payload.Date,
 		ID:       payload.ID,
 	}, ""
+}
+
+func samePriceMax(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func validOfferID(id string) bool {

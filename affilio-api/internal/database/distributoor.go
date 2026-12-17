@@ -14,6 +14,7 @@ type Maker struct {
 }
 
 type Product struct {
+	BuyerFields
 	ID              string
 	MakerID         string
 	Name            string
@@ -30,6 +31,23 @@ type Product struct {
 	ReadinessStatus string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+}
+
+type BuyerFields struct {
+	BuyerSummary         string
+	AudienceTags         []string
+	BuyerTermsURL        string
+	PricingKind          string
+	PricingAmountMinor   *int64
+	PricingCurrency      string
+	PricingBillingPeriod string
+	PricingSourceURL     string
+	PricingCheckedAt     *time.Time
+}
+
+func (b *BuyerFields) scanDestinations() []any {
+	return []any{&b.BuyerSummary, &b.AudienceTags, &b.BuyerTermsURL, &b.PricingKind, &b.PricingAmountMinor,
+		&b.PricingCurrency, &b.PricingBillingPeriod, &b.PricingSourceURL, &b.PricingCheckedAt}
 }
 
 type Offer struct {
@@ -119,17 +137,21 @@ WHERE id=$1`, makerID, newKeyHash, gracePeriod, newKeyPrefix)
 func (d *DB) CreateProduct(ctx context.Context, p *Product) (string, error) {
 	var id string
 	err := d.Pool.QueryRow(ctx, `
-INSERT INTO products (maker_id, name, tagline, website_url, docs_url, pricing_url, product_type, payment_provider, primary_category, tags, keywords)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-RETURNING id`, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingURL, p.ProductType, p.PaymentProvider, p.PrimaryCategory, p.Tags, p.Keywords).Scan(&id)
+INSERT INTO products (maker_id, name, tagline, website_url, docs_url, pricing_url, product_type, payment_provider, primary_category, tags, keywords,
+    buyer_summary, audience_tags, buyer_terms_url, pricing_kind, pricing_amount_minor, pricing_currency, pricing_billing_period, pricing_source_url, pricing_checked_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13::text[],'{}'),$14,$15,$16,$17,$18,$19,$20)
+RETURNING id`, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingURL, p.ProductType, p.PaymentProvider, p.PrimaryCategory, p.Tags, p.Keywords,
+		p.BuyerSummary, p.AudienceTags, p.BuyerTermsURL, p.PricingKind, p.PricingAmountMinor, p.PricingCurrency, p.PricingBillingPeriod, p.PricingSourceURL, p.PricingCheckedAt).Scan(&id)
 	return id, err
 }
 
-const productColumns = `id, maker_id, name, COALESCE(tagline,''), website_url, COALESCE(docs_url,''), COALESCE(pricing_url,''), product_type, COALESCE(payment_provider,''), COALESCE(primary_category,''), COALESCE(tags,'{}'), COALESCE(keywords,'{}'), readiness_score, readiness_status, created_at, updated_at`
+const productColumns = `id, maker_id, name, COALESCE(tagline,''), website_url, COALESCE(docs_url,''), COALESCE(pricing_url,''), product_type, COALESCE(payment_provider,''), COALESCE(primary_category,''), COALESCE(tags,'{}'), COALESCE(keywords,'{}'), readiness_score, readiness_status, created_at, updated_at,
+	buyer_summary, audience_tags, buyer_terms_url, pricing_kind, pricing_amount_minor, pricing_currency, pricing_billing_period, pricing_source_url, pricing_checked_at`
 
 func scanProduct(row interface{ Scan(...interface{}) error }) (*Product, error) {
 	var p Product
-	if err := row.Scan(&p.ID, &p.MakerID, &p.Name, &p.Tagline, &p.WebsiteURL, &p.DocsURL, &p.PricingURL, &p.ProductType, &p.PaymentProvider, &p.PrimaryCategory, &p.Tags, &p.Keywords, &p.ReadinessScore, &p.ReadinessStatus, &p.CreatedAt, &p.UpdatedAt); err != nil {
+	fields := []any{&p.ID, &p.MakerID, &p.Name, &p.Tagline, &p.WebsiteURL, &p.DocsURL, &p.PricingURL, &p.ProductType, &p.PaymentProvider, &p.PrimaryCategory, &p.Tags, &p.Keywords, &p.ReadinessScore, &p.ReadinessStatus, &p.CreatedAt, &p.UpdatedAt}
+	if err := row.Scan(append(fields, p.scanDestinations()...)...); err != nil {
 		return nil, err
 	}
 	return &p, nil
@@ -162,8 +184,11 @@ func (d *DB) UpdateProduct(ctx context.Context, p *Product) error {
 UPDATE products
 SET name=$3, tagline=$4, website_url=$5, docs_url=$6, pricing_url=$7,
     product_type=$8, payment_provider=$9, primary_category=$10, tags=$11, keywords=$12,
+    buyer_summary=$13, audience_tags=COALESCE($14::text[],'{}'), buyer_terms_url=$15, pricing_kind=$16, pricing_amount_minor=$17,
+    pricing_currency=$18, pricing_billing_period=$19, pricing_source_url=$20, pricing_checked_at=$21,
     updated_at=NOW()
-WHERE id=$1 AND maker_id=$2`, p.ID, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingURL, p.ProductType, p.PaymentProvider, p.PrimaryCategory, p.Tags, p.Keywords)
+WHERE id=$1 AND maker_id=$2`, p.ID, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingURL, p.ProductType, p.PaymentProvider, p.PrimaryCategory, p.Tags, p.Keywords,
+		p.BuyerSummary, p.AudienceTags, p.BuyerTermsURL, p.PricingKind, p.PricingAmountMinor, p.PricingCurrency, p.PricingBillingPeriod, p.PricingSourceURL, p.PricingCheckedAt)
 	return err
 }
 

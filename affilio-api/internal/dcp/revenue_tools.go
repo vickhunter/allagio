@@ -1,6 +1,7 @@
 package dcp
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -34,13 +35,16 @@ var PreviewTools = []Tool{{
 	},
 }, {
 	Name:        "browse_offers",
-	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. Optional category filters to one taxonomy slug. An unknown slug is HTTP 400 category_unknown. Every row includes category, null when the row has none. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. The cursor carries the q, trust, and category filters. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q, trust, or category is HTTP 400 cursor_filter.",
+	Description: "Browse the listed offers any agent can see without a key — the public supply feed (GET /v1/offers). Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. Optional category filters to one taxonomy slug. An unknown slug is HTTP 400 category_unknown. Every row includes category, null when the row has none. trust=verified with no verified listings returns an empty list. Buyer fields in product are separate from publisher commissions and terms. Optional audience matches one audience tag case-insensitively. Supply price_max_minor and currency together to find free products and fixed or starting prices within budget in that currency; quote and unknown pricing are excluded. Order is verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. Optional limit is 1 to 100 (default 50). Optional cursor continues the previous page. The result includes next_cursor, null on the last page. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with different filters is HTTP 400 cursor_filter.",
 	InputSchema: schema(nil, map[string]interface{}{
-		"q":        str("Optional search text, such as newsletter tools"),
-		"trust":    str("Optional listing_trust filter: verified, joined, or unverified"),
-		"category": str("Optional taxonomy slug, such as ai-video"),
-		"limit":    num("Page size from 1 to 100. Default 50."),
-		"cursor":   str("Opaque cursor from next_cursor. Reuse it with the same q, trust, and category."),
+		"q":               str("Optional search text, such as newsletter tools"),
+		"trust":           str("Optional listing_trust filter: verified, joined, or unverified"),
+		"category":        str("Optional taxonomy slug, such as ai-video"),
+		"audience":        str("Optional case-insensitive audience tag"),
+		"price_max_minor": map[string]interface{}{"type": "integer", "minimum": 0, "description": "Optional maximum buyer price in minor currency units. Requires currency."},
+		"currency":        str("Three-letter buyer currency code. Requires price_max_minor."),
+		"limit":           num("Page size from 1 to 100. Default 50."),
+		"cursor":          str("Opaque cursor from next_cursor. Reuse it with the same filters."),
 	}),
 	call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 		return c.Do(http.MethodGet, browseOffersPath(args), nil)
@@ -61,6 +65,18 @@ func browseOffersPath(args map[string]interface{}) string {
 	if s, _ := args["cursor"].(string); strings.TrimSpace(s) != "" {
 		q.Set("cursor", strings.TrimSpace(s))
 	}
+	for _, key := range []string{"audience", "currency"} {
+		if s, _ := args[key].(string); strings.TrimSpace(s) != "" {
+			q.Set(key, strings.TrimSpace(s))
+		}
+	}
+	if raw := args["price_max_minor"]; raw != nil {
+		if n, ok := raw.(float64); ok {
+			q.Set("price_max_minor", strconv.FormatFloat(n, 'f', -1, 64))
+		} else {
+			q.Set("price_max_minor", fmt.Sprint(raw))
+		}
+	}
 	if raw, ok := args["limit"]; ok && raw != nil {
 		switch n := raw.(type) {
 		case float64:
@@ -69,6 +85,9 @@ func browseOffersPath(args map[string]interface{}) string {
 			q.Set("limit", strconv.Itoa(n))
 		case int64:
 			q.Set("limit", strconv.FormatInt(n, 10))
+		case json.Number:
+			f, _ := n.Float64()
+			q.Set("limit", strconv.FormatFloat(f, 'f', -1, 64))
 		case string:
 			if strings.TrimSpace(n) != "" {
 				q.Set("limit", strings.TrimSpace(n))

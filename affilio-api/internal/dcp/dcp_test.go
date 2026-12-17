@@ -29,6 +29,8 @@ func stubAPI(t *testing.T) (*httptest.Server, *http.Request, *[]byte) {
 		case r.URL.Path == "/v1/maker/offers/offer-1/submit":
 			w.WriteHeader(http.StatusConflict)
 			w.Write([]byte(`{"error":"product has not passed readiness assessment"}`))
+		case r.URL.Path == "/v1/offers":
+			w.Write([]byte(`{"offers":[{"product":{"pricing":{"amount_minor":9223372036854775807}}}],"next_cursor":null}`))
 		case r.URL.Path == "/orp/join":
 			w.WriteHeader(http.StatusCreated)
 			w.Write([]byte(`{"access_token":"joined-agent-token","member":"orp:allagio.dev/party-1","token_type":"Bearer"}`))
@@ -188,6 +190,34 @@ func rpc(t *testing.T, client *Client, message string) map[string]interface{} {
 		t.Fatalf("decode: %v", err)
 	}
 	return out
+}
+
+func TestBrowseOffersForwardsBuyerFilters(t *testing.T) {
+	server, lastReq, _ := stubAPI(t)
+	client := NewClient(server.URL, "")
+	resp := rpc(t, client, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"browse_offers","arguments":{"audience":"solo creators","price_max_minor":9223372036854775807,"currency":"USD"}}}`)
+	if resp["error"] != nil || resp["result"].(map[string]any)["isError"] != false {
+		t.Fatalf("browse_offers: %v", resp)
+	}
+	values := lastReq.URL.Query()
+	if lastReq.URL.Path != "/v1/offers" || values.Get("audience") != "solo creators" ||
+		values.Get("price_max_minor") != "9223372036854775807" || values.Get("currency") != "USD" {
+		t.Fatalf("request URL: %s", lastReq.URL)
+	}
+	content := resp["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	var output struct {
+		Offers []struct {
+			Product struct {
+				Pricing struct {
+					AmountMinor int64 `json:"amount_minor"`
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(content), &output); err != nil ||
+		len(output.Offers) != 1 || output.Offers[0].Product.Pricing.AmountMinor != 9223372036854775807 {
+		t.Fatalf("inexact buyer price: %s", content)
+	}
 }
 
 func TestMCPHandshakeAndToolFlow(t *testing.T) {
