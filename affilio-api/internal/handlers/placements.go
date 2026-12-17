@@ -113,7 +113,11 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string, in
 			found.bestScore = score
 		}
 		if score < relevanceThreshold {
-			if relationship, ok := adjacent.Fit(o.Category, score); ok {
+			category := o.Category
+			if category == "" {
+				category = o.PrimaryCategory
+			}
+			if relationship, ok := adjacent.Fit(category, score); ok {
 				found.adjacent = append(found.adjacent, adjacentOpportunity{
 					OfferID: o.OfferID, Relevance: score, Relationship: relationship,
 					Reason: fmt.Sprintf("Related topic (%d/100 lexical fit); review only, not eligible for placement on this content.", score),

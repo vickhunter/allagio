@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
 )
 
@@ -93,5 +94,43 @@ func TestAdjacentOpportunitiesAreOptInAndReviewOnly(t *testing.T) {
 	capped := search()
 	if capped["status"] != "matched" || len(capped["opportunities"].([]any)) != 4 || len(capped["adjacent_opportunities"].([]any)) != 1 {
 		t.Fatalf("expected four exact and one adjacent: %v", capped)
+	}
+}
+
+func TestAdjacentMakerOfferUsesProductCategory(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	_, r := newStepModeRouter(db, entry.LiveClaimChecker{})
+	_, _, key := signupPublisher(t, r, "maker-adjacent@example.com", "maker-adjacent.example")
+	maker := insertPublisherMaker(t, db)
+	product, err := db.CreateProduct(ctx, &database.Product{
+		MakerID: maker, Name: "InboxPilot", Tagline: "email inbox tool",
+		WebsiteURL: "https://inboxpilot.example.com", ProductType: "saas",
+		PaymentProvider: "none", PrimaryCategory: "email-newsletter",
+		Keywords: []string{"templates", "productivity"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer, err := db.CreateOffer(ctx, &database.Offer{
+		ProductID: product, CommissionType: "percentage", CommissionValue: 30, CommissionCurrency: "USD",
+		CookieDurationDays: 30, RefundWindowDays: 30, LandingURL: "https://inboxpilot.example.com",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.UpdateOfferStatus(ctx, offer, "listed"); err != nil {
+		t.Fatal(err)
+	}
+	rec, body := doSiteJSON(t, r, http.MethodPost, "/v1/revenue/opportunities", key, map[string]any{
+		"context": "A tutorial on email marketing for small businesses", "include_adjacent": true,
+	})
+	suggestions, _ := body["adjacent_opportunities"].([]any)
+	if rec.Code != http.StatusOK || body["status"] != "no_match" || len(suggestions) != 1 {
+		t.Fatalf("expected a review-only suggestion for the maker offer: %d %v", rec.Code, body)
+	}
+	if item := suggestions[0].(map[string]any); item["offer_id"] != offer || item["relationship"] != "topic_alias" {
+		t.Fatalf("unexpected suggestion: %v", item)
 	}
 }
