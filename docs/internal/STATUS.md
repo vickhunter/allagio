@@ -2,6 +2,10 @@
 
 `find_opportunities` accepts `include_adjacent: true` for review-only suggestions in `adjacent_opportunities`. Exact opportunities come first and the combined cap stays five. The opt-in survives an offer-match approval; suggestions do not change `no_match` or qualify for placement. When the offer has no category of its own, related matching recognizes a taxonomy slug, label, or alias in the product category. Marketplace searches and category filters offer a separate **Explore related categories** action (`related=1`), which shows up to three related listings on the first page without changing the exact results, trust filter, or cursor. Related search recognizes topic aliases within longer queries, such as `newsletter` in `newsletter tools`.
 
+## Guided directed placement draft and non-binding max liability
+
+Added `orp.ComputeLiability` and `orp.BuildDirectedPlacementDraft` in `affilio-api/internal/orp/terms.go`, plus the read-only `draft_placement_deal` MCP tool in `affilio-api/internal/dcp/orp_tools.go`. Agents can build a validated, closed ORP 0.3 directed placement draft (e.g. a newsletter placement with link proof and disclosure paired with `pay: {per: "deal", amount: {amount_minor: 50000, currency: "USD"}, after: "placement"}`) and inspect its canonical `terms_hash` and non-binding computed maximum liability before calling `propose_deal`. Variable-rate or variable-volume pay obligations (`rate_bps`, `per: "click"`, `per: "conversion"`) are flagged as unbounded and ineligible for standing authority until a finite `cap` is set. Drafting creates no deal or payment and preserves owner approval gates.
+
 ## WordPress tutorial sponsorship walkthrough
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.
