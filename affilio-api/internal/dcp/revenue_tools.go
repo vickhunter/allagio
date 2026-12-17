@@ -86,8 +86,11 @@ func browseOffersPath(args map[string]interface{}) string {
 var RevenueTools = []Tool{
 	{
 		Name:        "find_opportunities",
-		Description: "Find up to five relevant native offers for supplied content. Returns no_match when fit is weak. A configured connection is not proof that checkout tracking has passed a live test.",
-		InputSchema: schema([]string{"context"}, map[string]interface{}{"context": str("Article or tutorial context, 10–12000 characters")}),
+		Description: "Find up to five relevant native offers for supplied content. Returns no_match when fit is weak. Opt in to adjacent_opportunities for related, review-only suggestions; they cannot be used to prepare a placement. A configured connection is not proof that checkout tracking has passed a live test.",
+		InputSchema: schema([]string{"context"}, map[string]interface{}{
+			"context":          str("Article or tutorial context, 10–12000 characters"),
+			"include_adjacent": map[string]interface{}{"type": "boolean", "description": "Include review-only suggestions after exact opportunities, within the same five-result cap."},
+		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.DoSite(http.MethodPost, "/v1/revenue/opportunities", args)
 		},

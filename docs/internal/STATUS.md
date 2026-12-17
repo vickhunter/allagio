@@ -1,3 +1,7 @@
+## Related offers in opportunity search and the marketplace
+
+`find_opportunities` accepts `include_adjacent: true` for review-only suggestions in `adjacent_opportunities`. Exact opportunities come first and the combined cap stays five. The opt-in survives an offer-match approval; suggestions do not change `no_match` or qualify for placement. Marketplace searches and category filters offer a separate **Explore related categories** action (`related=1`), which shows up to three related listings on the first page without changing the exact results, trust filter, or cursor.
+
 ## WordPress tutorial sponsorship walkthrough
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.

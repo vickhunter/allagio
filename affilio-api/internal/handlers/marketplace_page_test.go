@@ -3,6 +3,10 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -63,6 +67,88 @@ func TestMarketEmptyCopyNamesTheFilter(t *testing.T) {
 	}
 	if got := marketEmptyCopy("", "", "joined"); got != "No joined offers." {
 		t.Fatal(got)
+	}
+}
+
+func TestRelatedPublicOffersKeepExactFiltersAndPaging(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	maker := insertPublisherMaker(t, db)
+	add := func(name, category, trust, status string) string {
+		t.Helper()
+		_, offer := insertPublisherOffer(t, db, maker, "none", "percentage", "USD", name, nil)
+		if _, err := db.Pool.Exec(ctx, `UPDATE offers SET category=$2, listing_trust=$3, status=$4,
+			last_checked=CURRENT_DATE, source_url='https://catalog.example/program' WHERE id=$1`, offer, category, trust, status); err != nil {
+			t.Fatal(err)
+		}
+		return offer
+	}
+	exact := add("Email Marketing Editor", "email-newsletter", "verified", "listed")
+	otherExact := add("Email Marketing Metrics", "marketing-seo", "verified", "listed")
+	related := add("Traffic Desk", "analytics", "verified", "listed")
+	add("Campaign Planner", "marketing-seo", "joined", "listed")
+	add("Unlisted Traffic Tool", "analytics", "verified", "draft")
+
+	r := publicOfferRouter(db)
+	hosted := &HostedHandler{DB: db, AssetsPath: t.TempDir()}
+	shell := `<input id="offer-q" name="q" type="search" value=""><!--market-trust--><!--market-results-->`
+	if err := os.WriteFile(filepath.Join(hosted.AssetsPath, "marketplace.html"), []byte(shell), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r.GET("/related-market", hosted.Marketplace)
+	api := func(query string) map[string]any {
+		t.Helper()
+		rec, body := doJSON(t, r, http.MethodGet, "/v1/offers?"+query, "", nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("offers: %d %v", rec.Code, body)
+		}
+		return body
+	}
+	check := func(body map[string]any, field string, want string) map[string]any {
+		t.Helper()
+		items, _ := body[field].([]any)
+		if len(items) != 1 {
+			t.Fatalf("expected one %s: %v", field, body)
+		}
+		item := items[0].(map[string]any)
+		if item["offer_id"] != want {
+			t.Fatalf("wrong %s: %v", field, item)
+		}
+		return item
+	}
+	const query = "q=email+marketing&trust=verified&limit=1"
+	before := api(query)
+	withRelated := api(query + "&related=1")
+	if got := check(withRelated, "related_offers", related); got["reason"] != relatedOfferReason {
+		t.Fatalf("unlabeled relationship: %v", got)
+	}
+	check(withRelated, "offers", exact)
+	delete(withRelated, "related_offers")
+	if !reflect.DeepEqual(before, withRelated) {
+		t.Fatalf("related changed the exact page: %v vs %v", before, withRelated)
+	}
+	next := api(query + "&related=1&cursor=" + url.QueryEscape(before["next_cursor"].(string)))
+	check(next, "offers", otherExact)
+	if next["next_cursor"] != nil || next["related_offers"] != nil {
+		t.Fatalf("unexpected results on final page: %v", next)
+	}
+
+	const category = "category=email-newsletter&trust=verified"
+	filtered := api(category)
+	check(filtered, "offers", exact)
+	if filtered["related_offers"] != nil {
+		t.Fatalf("category was silently relaxed: %v", filtered)
+	}
+	page, _ := doJSON(t, r, http.MethodGet, "/related-market?"+category, "", nil)
+	if html := page.Body.String(); !strings.Contains(html, "Explore related categories") ||
+		!strings.Contains(html, `name="trust" value="verified"`) || strings.Contains(html, "Traffic Desk") {
+		t.Fatalf("unexpected default HTML: %s", html)
+	}
+	page, _ = doJSON(t, r, http.MethodGet, "/related-market?"+category+"&related=1", "", nil)
+	if html := page.Body.String(); !strings.Contains(html, "Email Marketing Editor") || !strings.Contains(html, "Traffic Desk") ||
+		!strings.Contains(html, relatedOfferReason) || strings.Contains(html, "Campaign Planner") || strings.Contains(html, "Unlisted Traffic Tool") {
+		t.Fatalf("unexpected related HTML: %s", html)
 	}
 }
 

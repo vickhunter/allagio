@@ -121,6 +121,17 @@ func (d *DB) ListPublicOffers(ctx context.Context, limit int) ([]MarketplaceOffe
 }
 
 func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust, category string, after *PublicOfferCursor) ([]MarketplaceOffer, error) {
+	return d.searchPublicOffers(ctx, limit, query, trust, category, after, nil)
+}
+
+func (d *DB) SearchRelatedPublicOffers(ctx context.Context, limit int, query, trust string, categories []string) ([]MarketplaceOffer, error) {
+	if len(categories) == 0 {
+		return nil, nil
+	}
+	return d.searchPublicOffers(ctx, limit, query, trust, "", nil, categories)
+}
+
+func (d *DB) searchPublicOffers(ctx context.Context, limit int, query, trust, category string, after *PublicOfferCursor, relatedCategories []string) ([]MarketplaceOffer, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -156,13 +167,14 @@ LEFT JOIN makers m ON m.id = p.maker_id
 WHERE o.status='listed'
   AND ($2 = '' OR o.listing_trust = $2)
   AND ($8 = '' OR o.category = $8)
-  AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
+  AND ($11::text[] IS NULL OR o.category = ANY($11))
+  AND ($3 = '' OR ($11::text[] IS NULL) = (p.name ILIKE $3 ESCAPE '\'
        OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(o.commission_text,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(o.terms,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(m.name,'') ILIKE $3 ESCAPE '\'
-       OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\'))
+       OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\')))
   AND (
     NOT $4::bool
     OR (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) > $5
@@ -193,7 +205,7 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
          CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END,
          o.last_checked DESC NULLS LAST,
          o.id ASC
-LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowCategory, terms)
+LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowCategory, terms, relatedCategories)
 	if err != nil {
 		return nil, err
 	}

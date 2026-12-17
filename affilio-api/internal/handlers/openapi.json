@@ -2629,7 +2629,7 @@
         "summary": "Find placement opportunities for a piece of content",
         "responses": {
           "200": {
-            "description": "Ranked opportunities",
+            "description": "Ranked exact opportunities, with optional review-only adjacent_opportunities. The combined cap is five; adjacent results do not change no_match or qualify for placement.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2646,11 +2646,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "article_id": {
+                  "context": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 12000
+                  },
+                  "surface_url": {
                     "type": "string"
                   },
-                  "content": {
-                    "type": "string"
+                  "include_adjacent": {
+                    "type": "boolean",
+                    "default": false
                   }
                 }
               }
@@ -7183,6 +7189,16 @@
               "type": "string"
             },
             "description": "Taxonomy slug. An unknown slug is HTTP 400 category_unknown."
+          },
+          {
+            "name": "related",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            },
+            "description": "Opt in to up to three review-only related_offers on the first page. Exact offers, category and the exact cursor are unchanged."
           }
         ],
         "responses": {

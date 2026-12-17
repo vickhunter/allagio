@@ -17,6 +17,7 @@ import {
 } from '@/marketplace/trust.mjs'
 
 type View = 'loading' | 'error' | 'empty' | 'ready'
+type RelatedOffer = { offer: CatalogOffer; reason: string }
 
 const filters: { trust: ListingTrust | null; label: string }[] = [
   { trust: null, label: filterAll },
@@ -31,6 +32,7 @@ function readFilters() {
     q: (params.get('q') || '').trim(),
     category: (params.get('category') || '').trim(),
     trust: trustFromSearch(window.location.search),
+    related: params.get('related') === '1',
   }
 }
 
@@ -38,6 +40,7 @@ function filterHref(trust: ListingTrust | null) {
   const params = new URLSearchParams(window.location.search)
   if (trust) params.set('trust', trust)
   else params.delete('trust')
+  params.delete('cursor')
   const query = params.toString()
   return query ? `?${query}` : window.location.pathname
 }
@@ -226,11 +229,15 @@ function OfferList() {
   const source = useSource()
   const [view, setView] = useState<View>('loading')
   const [offers, setOffers] = useState<CatalogOffer[]>([])
+  const [relatedOffers, setRelatedOffers] = useState<RelatedOffer[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<OfferPageError | null>(null)
   const [more, setMore] = useState<More>(idleMore)
   const [tick, setTick] = useState(0)
-  const { q, category, trust: requested } = readFilters()
+  const { q, category, trust: requested, related } = readFilters()
+  const relatedParams = new URLSearchParams(window.location.search)
+  relatedParams.set('related', '1')
+  relatedParams.delete('cursor')
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -258,6 +265,7 @@ function OfferList() {
         const active = readFilters()
         const filtering = Boolean(active.q || active.category || active.trust)
         setOffers(page.offers)
+        setRelatedOffers(page.relatedOffers ?? [])
         setNextCursor(page.nextCursor)
         setLoadError(null)
         setView(page.offers.length || filtering ? 'ready' : 'empty')
@@ -281,6 +289,7 @@ function OfferList() {
           if (result.kind === 'page') {
             if (result.restarted) {
               setOffers(result.page.offers)
+              setRelatedOffers(result.page.relatedOffers ?? [])
               focusId = result.page.offers[0]?.id ?? null
             } else {
               setOffers((current) => {
@@ -390,6 +399,25 @@ function OfferList() {
               </div>
             ) : null}
           </div>
+        ) : null}
+        {view === 'ready' && Boolean(q || category) && !related ? (
+          <p className="mt-6"><a className="keycap" href={`?${relatedParams}`}><span>Explore related categories</span></a></p>
+        ) : null}
+        {view === 'ready' && Boolean(q || category) && related && relatedOffers.length === 0 ? (
+          <p className="mt-6 text-t2" role="status">No related offers found.</p>
+        ) : null}
+        {view === 'ready' && relatedOffers.length > 0 ? (
+          <section className="mt-8 border-t border-line pt-6" aria-labelledby="related-offers-h">
+            <h2 id="related-offers-h" className="h-display text-2xl">Related offers</h2>
+            <ul className="mt-4 grid gap-3 lg:grid-cols-3">
+              {relatedOffers.map(({ offer, reason }) => (
+                <li key={offer.id}>
+                  <p className="mb-2 text-sm font-semibold text-t2">{reason}</p>
+                  <OfferCard offer={offer} source={source} primaryApply={false} />
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
       </div>
     </Page>

@@ -165,7 +165,13 @@ async function open(browser, origin, viewport) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ offers: matching(url), next_cursor: null }),
+      body: JSON.stringify({
+        offers: matching(url),
+        next_cursor: null,
+        ...(url.searchParams.get('related') === '1' && {
+          related_offers: [{ ...rows[1], reason: 'Related, not an exact match' }],
+        }),
+      }),
     })
   })
   return { context, page }
@@ -181,6 +187,31 @@ async function fits(page, label) {
   const width = page.viewportSize().width
   assert.ok(scroll <= width, `${label} scrollWidth ${scroll} > ${width}`)
 }
+
+test('exploring related categories leaves the original filter in place', { timeout: 180_000 }, async () => {
+  const session = await boot()
+  try {
+    const { context, page } = await open(session.browser, session.origin, viewports[0])
+    try {
+      await page.goto(`${session.origin}/landing-v9/marketplace/?category=dev-tools`)
+      const explore = page.getByRole('link', { name: 'Explore related categories' })
+      await explore.waitFor()
+      assert.equal(await page.getByRole('link', { name: 'Cedar Mail' }).count(), 0)
+      await explore.click()
+      await page.waitForURL((url) => url.searchParams.get('category') === 'dev-tools' && url.searchParams.get('related') === '1')
+      const related = page.getByRole('region', { name: 'Related offers' })
+      await related.getByRole('link', { name: 'Cedar Mail' }).waitFor()
+      assert.equal(await related.getByText('Related, not an exact match').count(), 1)
+      assert.equal(await page.getByRole('link', { name: 'Harbor Hosting' }).count(), 1)
+      assert.equal(await related.getByRole('link', { name: 'Harbor Hosting' }).count(), 0)
+      await fits(page, 'marketplace related offers')
+    } finally {
+      await context.close()
+    }
+  } finally {
+    await session.close()
+  }
+})
 
 test('visitor finds a dev-tools offer by search', { timeout: 180_000 }, async () => {
   const session = await boot()
