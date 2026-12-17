@@ -1325,7 +1325,9 @@ func BuildDirectedPlacementDraft(in DirectedPlacementDraftInput) (map[string]any
 		"by":     "offerer",
 		"action": "pay",
 		"per":    per,
-		"after":  "placement",
+	}
+	if per == "deal" || per == "placement" {
+		pay["after"] = "placement"
 	}
 	currency := strings.TrimSpace(in.Currency)
 	if in.AmountMinor != nil {

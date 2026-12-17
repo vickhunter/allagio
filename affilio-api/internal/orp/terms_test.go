@@ -177,3 +177,38 @@ func TestComputeLiabilityVariableRatesAndCaps(t *testing.T) {
 		t.Fatalf("fixed deal with lower cap should report full amount_minor 50000: %+v", fixedLowerCapSummary)
 	}
 }
+
+func TestBuildDirectedPlacementDraftClickAndConversionDoNotTriggerOnPlacementProof(t *testing.T) {
+	amount := int64(2000)
+	capMinor := int64(50000)
+	for _, per := range []string{"conversion", "click"} {
+		terms, _, liability, problem, bad := BuildDirectedPlacementDraft(DirectedPlacementDraftInput{
+			Title:       "Performance placement — " + per,
+			Per:         per,
+			AmountMinor: &amount,
+			Currency:    "USD",
+			CapMinor:    &capMinor,
+		})
+		if bad {
+			t.Fatalf("%s draft refused: %+v", per, problem)
+		}
+		pay := ObligationMap(terms, "payment")
+		if _, hasAfter := pay["after"]; hasAfter {
+			t.Fatalf("%s draft must not set after=placement: %+v", per, pay)
+		}
+		if !liability.Bounded || liability.MaxLiability == nil || liability.MaxLiability.AmountMinor != 50000 {
+			t.Fatalf("%s draft liability: %+v", per, liability)
+		}
+		rawObs, _ := terms["obligations"].([]any)
+		obs := make([]map[string]any, 0, len(rawObs))
+		for _, item := range rawObs {
+			if m, ok := item.(map[string]any); ok {
+				obs = append(obs, m)
+			}
+		}
+		planned := PlanPayouts(obs, []ObligationState{{ID: "placement", State: "verified"}}, "offerer-1", "acceptor-1")
+		if len(planned) != 0 {
+			t.Fatalf("%s draft planned %d payouts on placement proof alone: %+v", per, len(planned), planned)
+		}
+	}
+}
