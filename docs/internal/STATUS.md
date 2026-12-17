@@ -1,6 +1,6 @@
 ## Related offers in opportunity search and the marketplace
 
-`find_opportunities` accepts `include_adjacent: true` for review-only suggestions in `adjacent_opportunities`. Exact opportunities come first and the combined cap stays five. The opt-in survives an offer-match approval; suggestions do not change `no_match` or qualify for placement. Related matching uses the product category when the offer has no category of its own. Marketplace searches and category filters offer a separate **Explore related categories** action (`related=1`), which shows up to three related listings on the first page without changing the exact results, trust filter, or cursor.
+`find_opportunities` accepts `include_adjacent: true` for review-only suggestions in `adjacent_opportunities`. Exact opportunities come first and the combined cap stays five. The opt-in survives an offer-match approval; suggestions do not change `no_match` or qualify for placement. Related matching uses the product category when the offer has no category of its own. Marketplace searches and category filters offer a separate **Explore related categories** action (`related=1`), which shows up to three related listings on the first page without changing the exact results, trust filter, or cursor. Related search recognizes topic aliases within longer queries, such as `newsletter` in `newsletter tools`.
 
 ## WordPress tutorial sponsorship walkthrough
 

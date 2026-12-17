@@ -19,7 +19,7 @@ func findRelatedOffers(ctx context.Context, db *database.DB, q, category, trust 
 		return db.SearchRelatedPublicOffers(ctx, relatedOfferLimit, "", trust, catalogtax.RelatedCategories(category))
 	}
 	var categories []string
-	for _, topic := range catalogtax.TopicCategories(q, false) {
+	for _, topic := range catalogtax.TopicCategories(q) {
 		categories = append(categories, topic)
 		categories = append(categories, catalogtax.RelatedCategories(topic)...)
 	}

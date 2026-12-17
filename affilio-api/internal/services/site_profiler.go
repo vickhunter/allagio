@@ -113,7 +113,7 @@ const RelevanceFloor = 25
 type AdjacentProfile map[string]string
 
 func BuildAdjacentProfile(context string) AdjacentProfile {
-	topics := catalogtax.TopicCategories(context, true)
+	topics := catalogtax.TopicCategories(context)
 	profile := make(AdjacentProfile)
 	for _, topic := range topics {
 		for _, category := range catalogtax.RelatedCategories(topic) {

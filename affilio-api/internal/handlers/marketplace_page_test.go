@@ -150,6 +150,30 @@ func TestRelatedPublicOffersKeepExactFiltersAndPaging(t *testing.T) {
 		!strings.Contains(html, relatedOfferReason) || strings.Contains(html, "Campaign Planner") || strings.Contains(html, "Unlisted Traffic Tool") {
 		t.Fatalf("unexpected related HTML: %s", html)
 	}
+
+	newsletter := add("Newsletter Tools", "email-newsletter", "verified", "listed")
+	const newsletterQuery = "q=newsletter+tools&trust=verified"
+	newsletterResults := api(newsletterQuery + "&related=1")
+	check(newsletterResults, "offers", newsletter)
+	foundRelated := false
+	for _, row := range newsletterResults["related_offers"].([]any) {
+		switch row.(map[string]any)["offer_id"] {
+		case newsletter:
+			t.Fatal("the exact newsletter offer also appeared in related results")
+		case related:
+			foundRelated = true
+		}
+	}
+	if !foundRelated {
+		t.Fatalf("expected a related offer for the newsletter topic: %v", newsletterResults)
+	}
+	delete(newsletterResults, "related_offers")
+	if exactOnly := api(newsletterQuery); !reflect.DeepEqual(newsletterResults, exactOnly) {
+		t.Fatalf("related changed the exact newsletter results: %v vs %v", newsletterResults, exactOnly)
+	}
+	if unrelated := api("q=newslettermaker+tools&related=1")["related_offers"].([]any); len(unrelated) != 0 {
+		t.Fatalf("matched a topic inside a word: %v", unrelated)
+	}
 }
 
 func TestPublicOfferSearchMatchesMakerAndTerms(t *testing.T) {

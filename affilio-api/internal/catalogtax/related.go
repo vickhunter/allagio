@@ -33,15 +33,15 @@ func topicWords(text string) string {
 	}), " ")
 }
 
-// TopicCategories recognizes whole aliases, or phrases within article text.
-func TopicCategories(text string, phrases bool) []string {
-	words := topicWords(text)
+// TopicCategories recognizes aliases at word boundaries.
+func TopicCategories(text string) []string {
+	words := " " + topicWords(text) + " "
 	var out []string
 	for _, cat := range All() {
 		aliases := append([]string{cat.Slug, cat.Label}, categoryAliases[cat.Slug]...)
 		for _, alias := range aliases {
 			topic := topicWords(alias)
-			if words == topic || (phrases && strings.Contains(" "+words+" ", " "+topic+" ")) {
+			if strings.Contains(words, " "+topic+" ") {
 				out = append(out, cat.Slug)
 				break
 			}
