@@ -195,7 +195,7 @@ func (d *DB) ActivateStandingORPDeal(ctx context.Context, id string, a StandingC
 	if err = reserveStandingAuthority(ctx, tx, id, a); err != nil {
 		return err
 	}
-	changed, err := activateORPDeal(ctx, tx, id, "active", bound, nil, updated, inbox, nil, tracking, a.TermsHash)
+	changed, err := activateORPDeal(ctx, tx, id, "active", bound, nil, updated, inbox, nil, tracking, a.TermsHash, nil)
 	if err != nil {
 		return err
 	}

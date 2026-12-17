@@ -326,6 +326,7 @@ func (h *ORPHost) Activate(c *gin.Context) {
 	if len(tracking) > 0 {
 		deal.Tracking = tracking
 	}
+	expectedWaiting := deal.Waiting
 	deal.State = state
 	deal.Waiting = nil
 	deal.Bound = bound
@@ -361,7 +362,7 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		writeORPBytes(c, http.StatusOK, raw)
 		return
 	}
-	changed, err := h.Entry.DB.ActivateORPDealAtHash(c.Request.Context(), deal.ID, state, bound, obligations, deal.UpdatedAt, inbox, record, tracking, deal.TermsHash)
+	changed, err := h.Entry.DB.ActivateORPDealAtSnapshot(c.Request.Context(), deal.ID, state, bound, obligations, deal.UpdatedAt, inbox, record, tracking, deal.TermsHash, &expectedWaiting)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
@@ -587,6 +588,7 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 			record = &database.DealApproval{OwnerID: deal.AcceptorOwner, Party: party, Step: "activate", By: "owner"}
 		}
 	}
+	expectedWaiting := deal.Waiting
 	deal.State = state
 	deal.Waiting = nil
 	deal.Bound = bound
@@ -595,7 +597,7 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 		deal.Obligations = obligations
 	}
 	deal.UpdatedAt = now.UTC()
-	h.writeActive03(c, dns, party, deal, record, state, obligations)
+	h.writeActive03(c, dns, party, deal, record, state, obligations, expectedWaiting)
 }
 
 // acceptReady is the Activate gate: the deal is awaiting and the accept is stored.
@@ -653,7 +655,7 @@ func (h *ORPHost) stepAskRecord(dns string, deal database.ORPDeal, by string) *d
 	return &database.DealApproval{OwnerID: ownerID, Party: party, Step: step, By: by}
 }
 
-func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal database.ORPDeal, record *database.DealApproval, state string, obligations json.RawMessage) {
+func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal database.ORPDeal, record *database.DealApproval, state string, obligations, expectedWaiting json.RawMessage) {
 	tracking := h.trackingDoc03(dns, deal, state)
 	if len(tracking) > 0 {
 		deal.Tracking = tracking
@@ -668,7 +670,7 @@ func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal databas
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
-	changed, err := h.Entry.DB.ActivateORPDealAtHash(c.Request.Context(), deal.ID, state, deal.Bound, obligations, deal.UpdatedAt, h.dealInbox(dns, "", deal, deal.UpdatedAt), record, tracking, deal.TermsHash)
+	changed, err := h.Entry.DB.ActivateORPDealAtSnapshot(c.Request.Context(), deal.ID, state, deal.Bound, obligations, deal.UpdatedAt, h.dealInbox(dns, "", deal, deal.UpdatedAt), record, tracking, deal.TermsHash, &expectedWaiting)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 
 type standingFixture struct {
 	db                  *database.DB
+	host                *ORPHost
 	orp, ownerAPI       http.Handler
 	payer, publisher    party04
 	cookie, other       *http.Cookie
@@ -42,7 +44,7 @@ func setupStanding(t *testing.T) *standingFixture {
 	}
 	ownerAPI := gin.New()
 	(&HostedHandler{DB: db, BaseURL: base}).Mount(ownerAPI)
-	return &standingFixture{db: db, orp: r, ownerAPI: ownerAPI, payer: payer, publisher: publisher, cookie: cookie, other: other,
+	return &standingFixture{db: db, host: host, orp: r, ownerAPI: ownerAPI, payer: payer, publisher: publisher, cookie: cookie, other: other,
 		csrf: csrf, otherCSRF: otherCSRF, base: base, grant: grant}
 }
 
@@ -112,6 +114,77 @@ func (f *standingFixture) deal(t *testing.T, currency, category string, uncapped
 func (f *standingFixture) activate(t *testing.T, id, hash, bearer string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	return postJSON(t, f.orp, http.MethodPost, "/orp/deals/"+id+"/activate?terms_hash="+url.QueryEscape(hash), nil, bearerHeader(bearer))
+}
+
+func (f *standingFixture) holdRevocation(t *testing.T, id string) {
+	t.Helper()
+	setStepMode(t, f.db, f.publisher.owner, database.StepRevoke, database.ModeAsk)
+	msg := orpEnvelope("revoke", "m_stand_revoke1", f.publisher.party, map[string]any{"scope": "deal", "reason": "owner_request"})
+	msg["deal"] = id
+	rec, snapshot := postJSON(t, f.orp, http.MethodPost, "/orp", msg, bearerHeader(f.publisher.token))
+	if rec.Code != http.StatusOK || docBody(t, snapshot)["state"] != "awaiting" {
+		t.Fatalf("hold revocation: %d %s", rec.Code, rec.Body)
+	}
+	f.assertRevocationHeld(t, id)
+}
+
+func (f *standingFixture) assertRevocationHeld(t *testing.T, id string) {
+	t.Helper()
+	deal, found, err := f.db.GetORPDeal(context.Background(), id)
+	waiting, decodeErr := decodeObject(deal.Waiting)
+	if err != nil || !found || deal.State != "awaiting" || decodeErr != nil || waiting["step"] != "revoke" || waiting["party"] != f.publisher.party {
+		t.Fatalf("revocation not held: state=%s waiting=%s found=%v read=%v decode=%v", deal.State, deal.Waiting, found, err, decodeErr)
+	}
+}
+
+func TestStandingAuthorityOwnerConfirmationPreservesNewRevocationHold(t *testing.T) {
+	f := setupStanding(t)
+	id, hash := f.deal(t, "USD", "software.writing", false)
+	rec, body := f.activate(t, id, hash, f.payer.token)
+	link, _ := body["owner_approval_url"].(string)
+	if rec.Code != http.StatusForbidden || link == "" {
+		t.Fatalf("expected owner confirmation: %d %s", rec.Code, rec.Body)
+	}
+	form := url.Values{"csrf": {f.csrf}, "terms_hash": {hash}}
+	req := httptest.NewRequest(http.MethodPost, strings.TrimPrefix(link, f.base), strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", f.base)
+	req.AddCookie(f.cookie)
+
+	entered, resume, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var paused atomic.Bool
+	f.host.Now = func() time.Time {
+		if paused.CompareAndSwap(false, true) {
+			close(entered)
+			<-resume
+		}
+		return time.Now()
+	}
+	confirmation := httptest.NewRecorder()
+	go func() {
+		f.orp.ServeHTTP(confirmation, req)
+		close(done)
+	}()
+	resumed := false
+	defer func() {
+		if !resumed {
+			close(resume)
+		}
+		<-done
+	}()
+	select {
+	case <-entered:
+	case <-done:
+		t.Fatalf("owner confirmation failed before reading the deal: %d %s", confirmation.Code, confirmation.Body)
+	}
+	f.holdRevocation(t, id)
+	close(resume)
+	resumed = true
+	<-done
+	if confirmation.Code != http.StatusConflict {
+		t.Fatalf("stale owner confirmation: got %d %s; want 409", confirmation.Code, confirmation.Body)
+	}
+	f.assertRevocationHeld(t, id)
 }
 
 func TestStandingAuthorityConcurrentCap(t *testing.T) {

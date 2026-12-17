@@ -4,6 +4,8 @@ Migration `074_standing_authority.sql` adds immutable policy versions and one re
 
 The first slice covers ORP 0.3 directed bilateral test deals where the offerer is the publisher and the waiting acceptor is the sole payer, with one placement and one fixed per-deal payment. With publisher placement and payer payout modes both `auto`, the payer's authorized agent may call `approve_deal` with the exact `terms_hash` (HTTP: `POST /orp/deals/:id/activate?terms_hash=...`). The host locks the policy, reserves against its remaining period cap and binds the mandates in the same transaction. Revocation bars new commitments without cancelling bound deals. Requests without matching authority, current terms or supported finite pricing fall back to the signed-in payer's one-off approval link. Participant deal reads are no-store and return only the committed receipt in `ext["dev.allagio.standing-authority"]`, not private policy limits; the receipt cannot authorize another action. Live payments, variable pricing, other ORP deal shapes, and publication/manual-copy controls are unchanged.
 
+An ORP 0.3 confirmation fails with a state conflict if the pending step changed after the host read it; a revocation hold is not overwritten by a stale confirmation.
+
 ## WordPress tutorial sponsorship walkthrough
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.
