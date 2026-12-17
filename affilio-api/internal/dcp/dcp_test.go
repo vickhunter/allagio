@@ -286,3 +286,54 @@ func TestJoinAgentKeepsBearerForSession(t *testing.T) {
 		t.Fatalf("maker request key %q", got)
 	}
 }
+
+func TestDraftPlacementDealUSD500AndVariableCap(t *testing.T) {
+	server, lastReq, _ := stubAPI(t)
+	client := NewClient(server.URL, "maker-key-1")
+
+	out, err := CallTool(client, "draft_placement_deal", map[string]interface{}{
+		"title":            "Newsletter placement — Acme",
+		"space_kind":       "newsletter.issue",
+		"destination":      "https://acme.example/launch",
+		"due":              "2026-12-31T23:59:59Z",
+		"amount_minor":     float64(50000),
+		"currency":         "USD",
+		"disclosure_label": "Sponsored",
+		"party":            "orp:allagio.dev/party-1",
+		"to":               "orp:allagio.dev/party-2",
+	})
+	if err != nil {
+		t.Fatalf("draft_placement_deal: %v", err)
+	}
+	// Must be purely local / read-only: no HTTP request sent.
+	if lastReq.URL != nil {
+		t.Fatalf("draft_placement_deal unexpectedly sent HTTP %s %s", lastReq.Method, lastReq.URL.Path)
+	}
+	if out["draft"] != true || out["payment_created"] != false || out["owner_approval_required"] != true {
+		t.Fatalf("unexpected draft flags: %+v", out)
+	}
+	if hash, _ := out["terms_hash"].(string); !strings.HasPrefix(hash, "sha256-") {
+		t.Fatalf("expected sha256 terms_hash, got %q", hash)
+	}
+	liability, _ := out["liability"].(map[string]interface{})
+	if liability["binding"] != false || liability["bounded"] != true || liability["standing_authority_eligible"] != true {
+		t.Fatalf("unexpected liability: %+v", liability)
+	}
+	maxL, _ := liability["max_liability"].(map[string]interface{})
+	if maxL["amount_minor"] != int64(50000) || maxL["currency"] != "USD" {
+		t.Fatalf("unexpected max_liability: %+v", maxL)
+	}
+
+	uncapped, err := CallTool(client, "draft_placement_deal", map[string]interface{}{
+		"title":    "Variable commission draft",
+		"per":      "conversion",
+		"rate_bps": float64(1500),
+	})
+	if err != nil {
+		t.Fatalf("uncapped draft_placement_deal: %v", err)
+	}
+	uncappedLiability, _ := uncapped["liability"].(map[string]interface{})
+	if uncappedLiability["bounded"] != false || uncappedLiability["standing_authority_eligible"] != false {
+		t.Fatalf("uncapped variable rate should not be standing_authority_eligible: %+v", uncappedLiability)
+	}
+}

@@ -58,3 +58,103 @@ func TestTermsRejectEmailAndBadDuration(t *testing.T) {
 		t.Fatal("P30D refused")
 	}
 }
+
+func TestBuildDirectedPlacementDraftUSD500(t *testing.T) {
+	amount := int64(50000)
+	terms, hash, liability, problem, bad := BuildDirectedPlacementDraft(DirectedPlacementDraftInput{
+		Title:           "Newsletter placement — Acme",
+		SpaceKind:       "newsletter.issue",
+		Destination:     "https://acme.example/launch",
+		Due:             "2026-12-31T23:59:59Z",
+		Keep:            "P30D",
+		DisclosureLabel: "Sponsored",
+		DisclosureLang:  "en",
+		AmountMinor:     &amount,
+		Currency:        "USD",
+	})
+	if bad {
+		t.Fatalf("draft refused: %+v", problem)
+	}
+	if hash == "" || hash != TermsHash(terms) {
+		t.Fatalf("hash mismatch: got %q want %q", hash, TermsHash(terms))
+	}
+	if problem, bad := CheckTerms(terms, "/body/terms"); bad {
+		t.Fatalf("built terms failed CheckTerms: %+v", problem)
+	}
+	place := ObligationMap(terms, "placement")
+	pay := ObligationMap(terms, "payment")
+	if place == nil || pay == nil {
+		t.Fatalf("missing obligations: place=%v pay=%v", place, pay)
+	}
+	if place["by"] != "acceptor" || place["action"] != "place" || place["due"] != "2026-12-31T23:59:59Z" || place["keep"] != "P30D" {
+		t.Fatalf("unexpected place obligation: %+v", place)
+	}
+	if !ProofAllows(place, "link") {
+		t.Fatalf("expected link proof on place: %+v", place)
+	}
+	if pay["by"] != "offerer" || pay["action"] != "pay" || pay["per"] != "deal" || pay["after"] != "placement" {
+		t.Fatalf("unexpected pay obligation: %+v", pay)
+	}
+	if liability.Binding {
+		t.Fatal("liability must be non-binding")
+	}
+	if !liability.Bounded || !liability.StandingAuthorityEligible {
+		t.Fatalf("expected bounded liability: %+v", liability)
+	}
+	if liability.MaxLiability == nil || liability.MaxLiability.AmountMinor != 50000 || liability.MaxLiability.Currency != "USD" {
+		t.Fatalf("unexpected max liability: %+v", liability)
+	}
+}
+
+func TestComputeLiabilityVariableRatesAndCaps(t *testing.T) {
+	uncapped := map[string]any{
+		"title":      "Affiliate commission",
+		"disclosure": map[string]any{"label": "Affiliate link"},
+		"obligations": []any{
+			map[string]any{"id": "placement", "by": "acceptor", "action": "place", "proof": []any{"link"}},
+			map[string]any{"id": "commission", "by": "offerer", "action": "pay", "per": "conversion", "rate_bps": 1500, "after": "placement"},
+		},
+	}
+	summary := ComputeLiability(uncapped)
+	if summary.Binding || summary.Bounded || summary.StandingAuthorityEligible {
+		t.Fatalf("uncapped variable rate must be unbounded and ineligible: %+v", summary)
+	}
+	if summary.MaxLiability != nil || len(summary.UnboundedObligations) != 1 || summary.UnboundedObligations[0] != "commission" {
+		t.Fatalf("unexpected uncapped summary: %+v", summary)
+	}
+
+	capped := map[string]any{
+		"title":      "Capped affiliate commission",
+		"disclosure": map[string]any{"label": "Affiliate link"},
+		"obligations": []any{
+			map[string]any{"id": "placement", "by": "acceptor", "action": "place", "proof": []any{"link"}},
+			map[string]any{
+				"id": "commission", "by": "offerer", "action": "pay", "per": "conversion",
+				"rate_bps": 1500, "cap": map[string]any{"amount_minor": 50000, "currency": "USD"}, "after": "placement",
+			},
+		},
+	}
+	cappedSummary := ComputeLiability(capped)
+	if cappedSummary.Binding || !cappedSummary.Bounded || !cappedSummary.StandingAuthorityEligible {
+		t.Fatalf("capped variable rate must be bounded: %+v", cappedSummary)
+	}
+	if cappedSummary.MaxLiability == nil || cappedSummary.MaxLiability.AmountMinor != 50000 || cappedSummary.MaxLiability.Currency != "USD" {
+		t.Fatalf("unexpected capped summary: %+v", cappedSummary)
+	}
+
+	perPlacement := map[string]any{
+		"title":      "Three newsletter mentions",
+		"disclosure": map[string]any{"label": "Sponsored"},
+		"obligations": []any{
+			map[string]any{"id": "placement", "by": "acceptor", "action": "place", "count": 3, "proof": []any{"link"}},
+			map[string]any{
+				"id": "payment", "by": "offerer", "action": "pay", "per": "placement",
+				"amount": map[string]any{"amount_minor": 15000, "currency": "USD"}, "after": "placement",
+			},
+		},
+	}
+	ppSummary := ComputeLiability(perPlacement)
+	if !ppSummary.Bounded || ppSummary.MaxLiability == nil || ppSummary.MaxLiability.AmountMinor != 45000 || ppSummary.MaxLiability.Currency != "USD" {
+		t.Fatalf("unexpected per-placement summary: %+v", ppSummary)
+	}
+}
