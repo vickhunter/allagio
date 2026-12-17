@@ -139,16 +139,21 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "approve_deal",
-		Description: "Activate an awaiting ORP deal. The counterparty accept must already be stored. This binds both mandates and moves the deal to active. On a 0.3 deal this is the agent's approval of an ask: POST /orp/approve/{escalation} does not approve a 0.3 deal. A deal still proposed, or one whose accept is not stored, answers state_conflict and does not go active. When the owner turned human approval on, this answers owner_approval and does not bind.",
+		Description: "Activate an awaiting ORP deal. The counterparty accept must already be stored. This binds both mandates and moves the deal to active. Normally POST /orp/approve/{escalation} does not approve a 0.3 deal for an agent. Supported paid test placements require standing authority and the exact terms_hash, or the payer's human approval. A deal still proposed, or one whose accept is not stored, answers state_conflict and does not go active. When human approval is required, this answers owner_approval and does not bind.",
 		InputSchema: schema([]string{"deal_id"}, map[string]interface{}{
-			"deal_id": str("Deal id from check_deals"),
+			"deal_id":    str("Deal id from check_deals"),
+			"terms_hash": str("Exact hash from check_deals; required to use standing authority on a paid placement"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			id, err := pathArg(args, "deal_id")
 			if err != nil {
 				return nil, err
 			}
-			return c.Do(http.MethodPost, "/orp/deals/"+url.PathEscape(id)+"/activate", nil)
+			path := "/orp/deals/" + url.PathEscape(id) + "/activate"
+			if hash, _ := args["terms_hash"].(string); hash != "" {
+				path += "?terms_hash=" + url.QueryEscape(hash)
+			}
+			return c.Do(http.MethodPost, path, nil)
 		},
 	},
 	{

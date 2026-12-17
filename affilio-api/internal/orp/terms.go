@@ -674,6 +674,63 @@ func checkCategories(value any, path string) (Problem, bool) {
 	return Problem{}, false
 }
 
+func ValidCategories(categories []string) bool {
+	if len(categories) < 1 || len(categories) > 5 {
+		return false
+	}
+	for _, category := range categories {
+		if len(category) > 64 || !categoryPattern.MatchString(category) {
+			return false
+		}
+	}
+	return true
+}
+
+// MarketingExposure scopes standing authority to one placement by the offerer
+// and one payment by the acceptor. An unsupported price remains human-only.
+func MarketingExposure(terms map[string]any) (currency string, categories []string, minor int64, scoped bool) {
+	obligations, _ := terms["obligations"].([]any)
+	if len(obligations) != 2 {
+		return
+	}
+	var place, pay map[string]any
+	for _, raw := range obligations {
+		obj, _ := raw.(map[string]any)
+		switch obj["action"] {
+		case "place":
+			place = obj
+		case "pay":
+			pay = obj
+		}
+	}
+	if place["by"] != "offerer" || pay["by"] != "acceptor" {
+		return
+	}
+	scoped = true
+	rawCategories, _ := terms["categories"].([]any)
+	for _, raw := range rawCategories {
+		category, _ := raw.(string)
+		categories = append(categories, category)
+	}
+	// PlanPayouts uses the fixed amount without enforcing a cap. Until the
+	// payout path enforces a cumulative cap, variable terms stay human-only.
+	if pay["per"] != "deal" || pay["rate_bps"] != nil {
+		return
+	}
+	price, _ := pay["amount"].(map[string]any)
+	currency, _ = price["currency"].(string)
+	if n, ok := price["amount_minor"].(float64); ok && n > 0 && n <= 100000000000 && n == float64(int64(n)) {
+		if cap, _ := pay["cap"].(map[string]any); cap != nil {
+			limit, _ := cap["amount_minor"].(float64)
+			if cap["currency"] != currency || limit < n {
+				return
+			}
+		}
+		minor = int64(n)
+	}
+	return
+}
+
 func checkMoney(value any, path string) (Problem, bool) {
 	obj, ok := value.(map[string]any)
 	if !ok {

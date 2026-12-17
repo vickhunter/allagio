@@ -137,10 +137,11 @@ type ORPEffect struct {
 	ClearWaiting  bool
 	// UpdateTerms/UpdateTermsHash replace the deal's terms in the same update;
 	// a counter uses them so a stale accept fails terms_mismatch.
-	UpdateTerms     json.RawMessage
-	UpdateTermsHash string
-	UpdatedAt       time.Time
-	Inbox           []ORPInboxItem
+	UpdateTerms      json.RawMessage
+	UpdateTermsHash  string
+	UpdateExpectHash string
+	UpdatedAt        time.Time
+	Inbox            []ORPInboxItem
 	// Space upserts one space; SpaceWithdraw marks one withdrawn.
 	Space         *ORPSpace
 	SpaceWithdraw *ORPSpaceRef
@@ -388,7 +389,7 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 UPDATE orp_deals SET state=$2, updated_at=$3,
   waiting = CASE WHEN $5 THEN NULL ELSE COALESCE($6, waiting) END,
   terms = COALESCE($7, terms), terms_hash = COALESCE($8, terms_hash)
-WHERE id=$1 AND state=ANY($4)`, effect.UpdateDealID, effect.UpdateState, effect.UpdatedAt, effect.UpdateFrom, effect.ClearWaiting, nullJSON(effect.UpdateWaiting), nullJSON(effect.UpdateTerms), nilOrString(effect.UpdateTermsHash))
+WHERE id=$1 AND state=ANY($4) AND ($9='' OR terms_hash=$9)`, effect.UpdateDealID, effect.UpdateState, effect.UpdatedAt, effect.UpdateFrom, effect.ClearWaiting, nullJSON(effect.UpdateWaiting), nullJSON(effect.UpdateTerms), nilOrString(effect.UpdateTermsHash), effect.UpdateExpectHash)
 		if err != nil {
 			return err
 		}
@@ -1368,15 +1369,27 @@ SELECT EXISTS(
 // a held share claim or obligation revoke lands on approval.
 // changed is false when the row is no longer awaiting.
 func (d *DB) ActivateORPDeal(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage) (bool, error) {
+	return d.ActivateORPDealAtHash(ctx, id, state, bound, obligations, updated, inbox, approval, tracking, "")
+}
+
+func (d *DB) ActivateORPDealAtHash(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage, expectedHash string) (bool, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback(ctx)
+	changed, err := activateORPDeal(ctx, tx, id, state, bound, obligations, updated, inbox, approval, tracking, expectedHash)
+	if err != nil || !changed {
+		return changed, err
+	}
+	return true, tx.Commit(ctx)
+}
+
+func activateORPDeal(ctx context.Context, tx pgx.Tx, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage, expectedHash string) (bool, error) {
 	tag, err := tx.Exec(ctx, `
 UPDATE orp_deals
 SET state=$2, waiting=NULL, bound=$3, updated_at=$4, obligations=COALESCE($5, obligations), tracking=COALESCE($6, tracking)
-WHERE id=$1 AND state='awaiting'`, id, state, JSONList(bound), updated, nullJSON(obligations), nullJSON(tracking))
+WHERE id=$1 AND state='awaiting' AND ($7='' OR terms_hash=$7)`, id, state, JSONList(bound), updated, nullJSON(obligations), nullJSON(tracking), expectedHash)
 	if err != nil {
 		return false, err
 	}
@@ -1393,9 +1406,6 @@ WHERE id=$1 AND state='awaiting'`, id, state, JSONList(bound), updated, nullJSON
 		if _, err = tx.Exec(ctx, `INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, item.OwnerID, item.Message); err != nil {
 			return false, err
 		}
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return false, err
 	}
 	return true, nil
 }

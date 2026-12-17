@@ -83,6 +83,16 @@ func (h *ORPHost) Deal(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
 	}
+	if len(deal.Parties) == 0 && deal.State != "proposed" && deal.State != "awaiting" {
+		approval, err := h.Entry.DB.StandingApproval(c.Request.Context(), deal.ID, deal.TermsHash, "")
+		if err != nil {
+			h.writeProblem(c, dns, party, "", internalProblem(), false)
+			return
+		}
+		if approval != nil {
+			doc["ext"] = map[string]any{standingAuthorityExt: approval}
+		}
+	}
 	writeORP(c, http.StatusOK, doc, false)
 }
 
@@ -248,7 +258,7 @@ func linkObligationVerified(raw json.RawMessage) bool {
 // stored, so neither the offerer nor the acceptor can activate before it.
 // Any other state is state_conflict.
 func (h *ORPHost) Activate(c *gin.Context) {
-	_, dns := h.origin(c)
+	origin, dns := h.origin(c)
 	grant, ok := h.bearer(c, dns)
 	if !ok {
 		return
@@ -268,6 +278,9 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		return
 	}
 	if deal.State != "awaiting" {
+		if h.serveStandingReplay(c, dns, party, grant, deal) {
+			return
+		}
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 		return
 	}
@@ -282,6 +295,20 @@ func (h *ORPHost) Activate(c *gin.Context) {
 	}
 	if h.activateNeedsOwner(c, dns, party, deal) {
 		return
+	}
+	waiting, err := decodeObject(deal.Waiting)
+	if err != nil && len(deal.Waiting) > 0 {
+		h.writeProblem(c, dns, party, "", internalProblem(), false)
+		return
+	}
+	standing, spending := marketingSpend(deal, waiting)
+	if spending {
+		if grant.OwnerID != deal.AcceptorOwner || c.Query("terms_hash") != deal.TermsHash ||
+			standing.AmountMinor == 0 || !orp.ValidCategories(standing.Categories) {
+			spendingApproval(c, origin, waiting)
+			return
+		}
+		standing.GrantID, standing.OwnerID = grant.ID, grant.OwnerID
 	}
 	record := h.stepAskRecord(dns, deal, "agent")
 	now := h.now()
@@ -316,7 +343,25 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
 	}
-	changed, err := h.Entry.DB.ActivateORPDeal(c.Request.Context(), deal.ID, state, bound, obligations, deal.UpdatedAt, h.dealInbox(dns, "", deal, now), record, tracking)
+	inbox := h.dealInbox(dns, "", deal, now)
+	if spending {
+		err = h.Entry.DB.ActivateStandingORPDeal(c.Request.Context(), deal.ID, standing, bound, deal.UpdatedAt, inbox, tracking)
+		if errors.Is(err, database.ErrStandingApprovalRequired) {
+			fresh, found, readErr := h.Entry.DB.GetORPDeal(c.Request.Context(), deal.ID)
+			if readErr == nil && found && h.serveStandingReplay(c, dns, party, grant, fresh) {
+				return
+			}
+			spendingApproval(c, origin, waiting)
+			return
+		}
+		if err != nil {
+			h.writeProblem(c, dns, party, "", internalProblem(), false)
+			return
+		}
+		writeORPBytes(c, http.StatusOK, raw)
+		return
+	}
+	changed, err := h.Entry.DB.ActivateORPDealAtHash(c.Request.Context(), deal.ID, state, bound, obligations, deal.UpdatedAt, inbox, record, tracking, deal.TermsHash)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
@@ -370,7 +415,8 @@ func (h *ORPHost) writeOwnerForm(c *gin.Context, deal database.ORPDeal, terms ma
 		writeHTML(c, http.StatusInternalServerError, "unavailable")
 		return true
 	}
-	if !humanStepOn(steps, waiting) {
+	_, spending := marketingSpend(deal, waiting)
+	if !spending && !humanStepOn(steps, waiting) {
 		return false
 	}
 	if len(deal.Parties) == 0 || string(deal.Parties) == "null" {
@@ -403,7 +449,12 @@ func (h *ORPHost) writeOwnerForm(c *gin.Context, deal database.ORPDeal, terms ma
 		})
 		return true
 	}
-	writeHTML(c, http.StatusOK, orp.OwnerApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), "/orp/approve/"+c.Param("id"), owner.CSRF))
+	action := "/orp/approve/" + c.Param("id")
+	if spending {
+		writeHTML(c, http.StatusOK, orp.OwnerSpendApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), action, owner.CSRF, deal.TermsHash, string(deal.Terms)))
+		return true
+	}
+	writeHTML(c, http.StatusOK, orp.OwnerApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), action, owner.CSRF))
 	return true
 }
 
@@ -440,7 +491,8 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
-	if !humanStepOn(steps, waiting) {
+	_, spending := marketingSpend(deal, waiting)
+	if !spending && !humanStepOn(steps, waiting) {
 		c.JSON(http.StatusForbidden, gin.H{"reason": "forbidden", "message": "This page does not approve."})
 		return
 	}
@@ -461,6 +513,10 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 			"reason":  "forbidden",
 			"message": "This form needs the owner's confirmation.",
 		})
+		return
+	}
+	if spending && c.PostForm("terms_hash") != deal.TermsHash {
+		c.JSON(http.StatusConflict, gin.H{"reason": "terms_mismatch", "message": "Reopen the approval page to review the current terms."})
 		return
 	}
 	terms, err := decodeObject(deal.Terms)
@@ -517,6 +573,20 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 		return
 	}
 	record := h.stepAskRecord(dns, deal, "owner")
+	if waiting, err := decodeObject(deal.Waiting); err == nil {
+		if _, spending := marketingSpend(deal, waiting); spending {
+			mode, err := h.placementMode(c, deal.OffererOwner)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+				return
+			}
+			if mode == database.ModeOff {
+				c.JSON(http.StatusForbidden, gin.H{"reason": "step_off", "message": "Placement publish is turned off."})
+				return
+			}
+			record = &database.DealApproval{OwnerID: deal.AcceptorOwner, Party: party, Step: "activate", By: "owner"}
+		}
+	}
 	deal.State = state
 	deal.Waiting = nil
 	deal.Bound = bound
@@ -598,7 +668,7 @@ func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal databas
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
-	changed, err := h.Entry.DB.ActivateORPDeal(c.Request.Context(), deal.ID, state, deal.Bound, obligations, deal.UpdatedAt, h.dealInbox(dns, "", deal, deal.UpdatedAt), record, tracking)
+	changed, err := h.Entry.DB.ActivateORPDealAtHash(c.Request.Context(), deal.ID, state, deal.Bound, obligations, deal.UpdatedAt, h.dealInbox(dns, "", deal, deal.UpdatedAt), record, tracking, deal.TermsHash)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
@@ -860,6 +930,7 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		effect.UpdateDealID = deal.ID
 		effect.UpdateState = "awaiting"
 		effect.UpdateFrom = []string{"proposed"}
+		effect.UpdateExpectHash = given
 		effect.UpdatedAt = deal.UpdatedAt
 	}
 	doc, err := h.dealMessage(dns, party, msg.ID, deal, now)
