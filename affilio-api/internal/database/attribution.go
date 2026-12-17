@@ -20,6 +20,8 @@ var (
 )
 
 type MarketplaceOffer struct {
+	BuyerFields
+	PricingURL         string
 	OfferID            string
 	ProductName        string
 	ProductTagline     string
@@ -48,6 +50,22 @@ type MarketplaceOffer struct {
 	PlacementHistory   *PlacementHistory
 }
 
+const offerBuyerColumns = `p.buyer_summary, p.audience_tags, p.buyer_terms_url, p.pricing_kind, p.pricing_amount_minor,
+       p.pricing_currency, p.pricing_billing_period, p.pricing_source_url, p.pricing_checked_at, COALESCE(p.pricing_url,'')`
+
+func (m *MarketplaceOffer) scanOffer(row interface{ Scan(...any) error }, withCampaign bool) error {
+	fields := []any{&m.OfferID, &m.ProductName, &m.ProductTagline, &m.WebsiteURL, &m.PrimaryCategory,
+		&m.Keywords, &m.Tags, &m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
+		&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms, &m.ProgramID}
+	if withCampaign {
+		fields = append(fields, &m.TrackingCode, &m.CampaignStatus)
+	}
+	fields = append(fields, &m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource,
+		&m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category, &m.MakerName)
+	fields = append(fields, m.scanDestinations()...)
+	return row.Scan(append(fields, &m.PricingURL)...)
+}
+
 func (d *DB) ListMarketplaceOffers(ctx context.Context, siteID string) ([]MarketplaceOffer, error) {
 	return d.SearchMarketplaceOffers(ctx, siteID, "", "", "")
 }
@@ -61,7 +79,7 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        o.program_id, c.tracking_code, c.status,
        o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
        o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,''),
-       COALESCE(m.name,'')
+       COALESCE(m.name,''), `+offerBuyerColumns+`
 FROM offers o
 JOIN products p ON p.id = o.product_id
 LEFT JOIN makers m ON m.id = p.maker_id
@@ -88,12 +106,7 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
 	out := []MarketplaceOffer{}
 	for rows.Next() {
 		var m MarketplaceOffer
-		if err := rows.Scan(&m.OfferID, &m.ProductName, &m.ProductTagline, &m.WebsiteURL, &m.PrimaryCategory,
-			&m.Keywords, &m.Tags,
-			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
-			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
-			&m.ProgramID, &m.TrackingCode, &m.CampaignStatus,
-			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category, &m.MakerName); err != nil {
+		if err := m.scanOffer(rows, true); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -115,13 +128,19 @@ type PublicOfferCursor struct {
 	ID       string
 }
 
+type PublicOfferFilters struct {
+	Query, Trust, Category string
+	Audience, Currency     string
+	PriceMaxMinor          *int64
+}
+
 // ListPublicOffers returns the listed offers for the public feed: the same
 // offer terms a publisher sees, minus site-scoped fields (ranking, tracking).
 func (d *DB) ListPublicOffers(ctx context.Context, limit int) ([]MarketplaceOffer, error) {
-	return d.SearchPublicOffers(ctx, limit, "", "", "", nil)
+	return d.SearchPublicOffers(ctx, limit, PublicOfferFilters{}, nil)
 }
 
-func (d *DB) SearchPublicOffers(ctx context.Context, limit int, query, trust, category string, after *PublicOfferCursor) ([]MarketplaceOffer, error) {
+func (d *DB) SearchPublicOffers(ctx context.Context, limit int, filters PublicOfferFilters, after *PublicOfferCursor) ([]MarketplaceOffer, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -150,13 +169,16 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        o.program_id,
        o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
        o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,''),
-       COALESCE(m.name,'')
+       COALESCE(m.name,''), `+offerBuyerColumns+`
 FROM offers o
 JOIN products p ON p.id = o.product_id
 LEFT JOIN makers m ON m.id = p.maker_id
 WHERE o.status='listed'
   AND ($2 = '' OR o.listing_trust = $2)
   AND ($8 = '' OR o.category = $8)
+  AND ($11 = '' OR EXISTS (SELECT 1 FROM unnest(p.audience_tags) tag WHERE lower(tag) = lower($11)))
+  AND ($12::bigint IS NULL OR p.pricing_kind = 'free'
+       OR (p.pricing_kind IN ('fixed', 'from') AND p.pricing_currency = $13 AND p.pricing_amount_minor <= $12))
   AND ($3 = '' OR p.name ILIKE $3 ESCAPE '\'
        OR COALESCE(p.tagline,'') ILIKE $3 ESCAPE '\'
        OR COALESCE(p.primary_category,'') ILIKE $3 ESCAPE '\'
@@ -194,7 +216,8 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
          CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END,
          o.last_checked DESC NULLS LAST,
          o.id ASC
-LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowCategory, terms)
+LIMIT $1`, limit, filters.Trust, likePattern(filters.Query), has, rank, date, id, filters.Category, rowCategory, terms,
+		filters.Audience, filters.PriceMaxMinor, filters.Currency)
 	if err != nil {
 		return nil, err
 	}
@@ -202,12 +225,7 @@ LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowC
 	out := []MarketplaceOffer{}
 	for rows.Next() {
 		var m MarketplaceOffer
-		if err := rows.Scan(&m.OfferID, &m.ProductName, &m.ProductTagline, &m.WebsiteURL, &m.PrimaryCategory,
-			&m.Keywords, &m.Tags,
-			&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
-			&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
-			&m.ProgramID,
-			&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category, &m.MakerName); err != nil {
+		if err := m.scanOffer(rows, false); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -233,7 +251,7 @@ LIMIT $1`, limit, trust, likePattern(query), has, rank, date, id, category, rowC
 // GetPublicOffer returns one listed offer for the public offer page.
 func (d *DB) GetPublicOffer(ctx context.Context, id string) (MarketplaceOffer, error) {
 	var m MarketplaceOffer
-	err := d.Pool.QueryRow(ctx, `
+	row := d.Pool.QueryRow(ctx, `
 SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_category,''),
        COALESCE(p.keywords,'{}'), COALESCE(p.tags,'{}'),
        o.commission_type, o.commission_value, o.commission_currency,
@@ -241,17 +259,12 @@ SELECT o.id, p.name, COALESCE(p.tagline,''), p.website_url, COALESCE(p.primary_c
        o.program_id,
        o.listing_trust, COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''),
        o.last_checked, COALESCE(o.apply_url,''), COALESCE(o.placement_scope,''), COALESCE(o.category,''),
-       COALESCE(m.name,'')
+       COALESCE(m.name,''), `+offerBuyerColumns+`
 FROM offers o
 JOIN products p ON p.id = o.product_id
 LEFT JOIN makers m ON m.id = p.maker_id
-WHERE o.id = $1 AND o.status = 'listed'`, id).Scan(
-		&m.OfferID, &m.ProductName, &m.ProductTagline, &m.WebsiteURL, &m.PrimaryCategory,
-		&m.Keywords, &m.Tags,
-		&m.CommissionType, &m.CommissionValue, &m.CommissionCurrency,
-		&m.CookieDurationDays, &m.RefundWindowDays, &m.Terms,
-		&m.ProgramID,
-		&m.ListingTrust, &m.SourceURL, &m.CommissionText, &m.CommissionSource, &m.LastChecked, &m.ApplyURL, &m.PlacementScope, &m.Category, &m.MakerName)
+WHERE o.id = $1 AND o.status = 'listed'`, id)
+	err := m.scanOffer(row, false)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MarketplaceOffer{}, ErrOfferNotFound
 	}

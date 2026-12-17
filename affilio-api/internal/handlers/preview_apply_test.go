@@ -240,20 +240,21 @@ func TestOfferCursorAndLimitProperties(t *testing.T) {
 			ListingTrust: trusts[rng.Intn(len(trusts))],
 			LastChecked:  checked,
 		}
-		cursor := encodeOfferCursor(filter, q, "", offer)
-		got, code := decodeOfferCursor(cursor, filter, q, "")
+		filters := database.PublicOfferFilters{Query: q, Trust: filter}
+		cursor := encodeOfferCursor(filters, offer)
+		got, code := decodeOfferCursor(cursor, filters)
 		if code != "" || got == nil || got.ID != offer.OfferID || got.Rank != trustRank(offer.ListingTrust) || got.Date != listingDate(checked) {
 			t.Fatalf("round trip %+v code %s got %+v", offer, code, got)
 		}
-		if _, code = decodeOfferCursor(cursor, filter, q+"x", ""); code != "cursor_filter" {
+		if _, code = decodeOfferCursor(cursor, database.PublicOfferFilters{Query: q + "x", Trust: filter}); code != "cursor_filter" {
 			t.Fatalf("q mismatch %s", code)
 		}
-		if _, code = decodeOfferCursor(cursor, filter+"x", q, ""); code != "cursor_filter" {
+		if _, code = decodeOfferCursor(cursor, database.PublicOfferFilters{Query: q, Trust: filter + "x"}); code != "cursor_filter" {
 			t.Fatalf("trust mismatch %s", code)
 		}
 	}
 	for _, raw := range []string{"%%%", "not-base64", "eyJ2Ijo5fQ"} {
-		if _, code := decodeOfferCursor(raw, "", "", ""); code != "cursor_invalid" {
+		if _, code := decodeOfferCursor(raw, database.PublicOfferFilters{}); code != "cursor_invalid" {
 			t.Fatalf("%s -> %s", raw, code)
 		}
 	}

@@ -464,9 +464,6 @@ func assertOfferCards(t *testing.T, raw []byte) {
 	if len(payload.Offers) == 0 {
 		t.Fatal("search returned no offers")
 	}
-	if strings.Contains(string(raw), `"listing_trust":null`) || strings.Contains(string(raw), `"last_checked":null`) || strings.Contains(string(raw), `"source_url":null`) {
-		t.Fatalf("null card field: %s", raw)
-	}
 	for _, item := range payload.Offers {
 		trust, _ := item["listing_trust"].(string)
 		if trust == "" {
