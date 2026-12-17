@@ -294,10 +294,25 @@ func (h *ORPHost) proposeDifferentTerms(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
 	}
+	proposerPlaces := orp.Places(terms, "acceptor")
 	if (orp.Places(terms, "offerer") && ownerMode == database.ModeOff) ||
-		(orp.Places(terms, "acceptor") && proposerMode == database.ModeOff) {
+		(proposerPlaces && proposerMode == database.ModeOff) {
 		h.writeProblem(c, dns, party, "", stepOff("negotiate", "A party is not taking this placement."), false)
 		return
+	}
+	if proposerPlaces && proposerMode == database.ModeAsk {
+		steps, err := h.Entry.DB.HumanApprovalSteps(c.Request.Context(), grant.OwnerID)
+		if err != nil {
+			h.writeProblem(c, dns, party, "", internalProblem(), false)
+			return
+		}
+		if humanStepOn(steps, map[string]any{"step": "accept", "reasons": holdReasons(proposerMode, proposerPlaces)}) {
+			h.writeProblem(c, dns, party, "", orp.Problem{
+				Status: http.StatusConflict, Code: "proposer_approval_required",
+				Message: "This placement requires the proposer's human approval. Use the standard approval flow instead.",
+			}, false)
+			return
+		}
 	}
 	msg := orp.Message{ORP: orp.Version, ID: orp.NewMessageID(), From: party}
 	hash := orp.ContentHash(obj)

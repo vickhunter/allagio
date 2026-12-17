@@ -1741,7 +1741,7 @@
             "description": "Listed offer not found"
           },
           "409": {
-            "description": "Offer changed or an open deal already exists"
+            "description": "Offer changed, an open deal already exists, or the placement requires proposer human approval (proposer_approval_required)"
           }
         }
       }

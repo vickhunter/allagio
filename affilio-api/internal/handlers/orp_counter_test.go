@@ -237,6 +237,24 @@ func TestORPOfferBoardPrivateNegotiation(t *testing.T) {
 	if listed := callSessionTool(t, ctx, mcpPub, "list_offer_board", map[string]any{}); !strings.Contains(mustJSON(listed), offer) {
 		t.Fatalf("offer missing from MCP board: %v", listed)
 	}
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "ask")
+	if err := entry.DB.SaveHumanApprovalSteps(ctx, ownerOfParty(publisher), []string{"ask"}); err != nil {
+		t.Fatal(err)
+	}
+	rejected := docBody(t, request(http.MethodPost, path+"/proposals", proposal, pubToken, http.StatusConflict))
+	if rejected["code"] != "proposer_approval_required" || !strings.Contains(mustJSON(rejected), "standard approval flow") {
+		t.Fatalf("unexpected approval error: %v", rejected)
+	}
+	if _, msg, failed := callSessionToolRaw(t, ctx, mcpPub, "propose_different_terms", map[string]any{"offer_id": offer, "changes": changes}); !failed || !strings.Contains(msg, "proposer_approval_required") || !strings.Contains(msg, "standard approval flow") {
+		t.Fatalf("MCP approval error=%v: %s", failed, msg)
+	}
+	var count int
+	if err := entry.DB.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM orp_deals WHERE offer_id=$1`, offer).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("rejected proposal stored %d deals: %v", count, err)
+	}
+	if err := entry.DB.SaveHumanApprovalSteps(ctx, ownerOfParty(publisher), nil); err != nil {
+		t.Fatal(err)
+	}
 	proposed := callSessionTool(t, ctx, mcpPub, "propose_different_terms", map[string]any{"offer_id": offer, "changes": changes})
 	deal, _ := proposed["deal"].(string)
 	initial := proposed["body"].(map[string]any)
