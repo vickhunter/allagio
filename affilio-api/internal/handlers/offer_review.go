@@ -20,7 +20,8 @@ type OfferReviewHandler struct {
 	// claims check as submit: the page checker when real, otherwise the
 	// numeric stub. A "90%" claim that the offer facts do not contain stays
 	// submitted.
-	ClaimsCheck string
+	ClaimsCheck               string
+	RequireVerifiedConnection bool
 }
 
 type offerReviewPayload struct {

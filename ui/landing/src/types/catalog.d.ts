@@ -111,7 +111,11 @@ declare module '@/marketplace/catalog.mjs' {
     code: string
     status: number
   }
-  export interface OfferPage { offers: CatalogOffer[]; nextCursor: string | null }
+  export interface OfferPage {
+    offers: CatalogOffer[]
+    nextCursor: string | null
+    relatedOffers?: { offer: CatalogOffer; reason: string }[]
+  }
   export type OfferContinuation =
     | { kind: 'page'; page: OfferPage; restarted: boolean }
     | { kind: 'error'; error: OfferPageError; restarted: boolean }
