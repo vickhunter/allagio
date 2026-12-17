@@ -336,4 +336,19 @@ func TestDraftPlacementDealUSD500AndVariableCap(t *testing.T) {
 	if uncappedLiability["bounded"] != false || uncappedLiability["standing_authority_eligible"] != false {
 		t.Fatalf("uncapped variable rate should not be standing_authority_eligible: %+v", uncappedLiability)
 	}
+
+	// Supplying party without to must not return send-ready propose_deal_args,
+	// because propose_deal without to publishes a standing offer instead of a directed proposal.
+	recipientless, err := CallTool(client, "draft_placement_deal", map[string]interface{}{
+		"title":        "Directed draft without recipient",
+		"amount_minor": float64(50000),
+		"currency":     "USD",
+		"party":        "orp:allagio.dev/party-1",
+	})
+	if err != nil {
+		t.Fatalf("recipientless draft_placement_deal: %v", err)
+	}
+	if _, hasArgs := recipientless["propose_deal_args"]; hasArgs {
+		t.Fatalf("recipientless draft must omit propose_deal_args: %+v", recipientless["propose_deal_args"])
+	}
 }

@@ -431,16 +431,18 @@ func draftPlacementDeal(args map[string]interface{}) (map[string]interface{}, er
 		"settlement_note":         "Allagio records settlement obligations; money moves on external rails after verified proof and owner approval.",
 		"next_step":               "Review the terms and non-binding max liability with the owner, then call propose_deal with party, to, and terms.",
 	}
-	proposeArgs := map[string]interface{}{"terms": terms}
-	if party := strings.TrimSpace(strArg("party")); party != "" {
-		proposeArgs["party"] = party
+	party := strings.TrimSpace(strArg("party"))
+	to := strings.TrimSpace(strArg("to"))
+	if party != "" && to != "" {
+		proposeArgs := map[string]interface{}{
+			"party": party,
+			"to":    to,
+			"terms": terms,
+		}
+		if note := strings.TrimSpace(strArg("note")); note != "" {
+			proposeArgs["note"] = note
+		}
+		out["propose_deal_args"] = proposeArgs
 	}
-	if to := strings.TrimSpace(strArg("to")); to != "" {
-		proposeArgs["to"] = to
-	}
-	if note := strings.TrimSpace(strArg("note")); note != "" {
-		proposeArgs["note"] = note
-	}
-	out["propose_deal_args"] = proposeArgs
 	return out, nil
 }
