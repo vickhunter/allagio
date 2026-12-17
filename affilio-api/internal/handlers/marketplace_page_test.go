@@ -174,6 +174,24 @@ func TestRelatedPublicOffersKeepExactFiltersAndPaging(t *testing.T) {
 	if unrelated := api("q=newslettermaker+tools&related=1")["related_offers"].([]any); len(unrelated) != 0 {
 		t.Fatalf("matched a topic inside a word: %v", unrelated)
 	}
+
+	team := add("Team Metrics", "analytics", "verified", "listed")
+	if _, err := db.Pool.Exec(ctx, `UPDATE products p SET
+		audience_tags=CASE WHEN o.id=$3 THEN ARRAY['Teams'] ELSE ARRAY['Solo Creators'] END,
+		pricing_kind=CASE WHEN o.id=$4 THEN 'fixed' ELSE 'free' END,
+		pricing_amount_minor=CASE WHEN o.id=$4 THEN 501 END,
+		pricing_currency=CASE WHEN o.id=$4 THEN 'USD' ELSE '' END
+		FROM offers o WHERE p.id=o.product_id AND o.id IN ($1,$2,$3,$4)`, exact, related, team, otherExact); err != nil {
+		t.Fatal(err)
+	}
+	const budget = category + "&audience=solo+creators&price_max_minor=500&currency=USD"
+	withBudget := api(budget + "&related=1")
+	check(withBudget, "offers", exact)
+	check(withBudget, "related_offers", related)
+	delete(withBudget, "related_offers")
+	if exactOnly := api(budget); !reflect.DeepEqual(withBudget, exactOnly) {
+		t.Fatalf("related changed buyer-filtered exact results: %v vs %v", withBudget, exactOnly)
+	}
 }
 
 func TestPublicOfferSearchMatchesMakerAndTerms(t *testing.T) {

@@ -102,7 +102,14 @@ func (c *Client) request(method, path string, payload interface{}, authHeader, a
 	}
 	out := map[string]interface{}{}
 	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &out); err != nil {
+		if method == http.MethodGet && req.URL.Path == "/v1/offers" {
+			decoder := json.NewDecoder(bytes.NewReader(raw))
+			decoder.UseNumber()
+			err = decoder.Decode(&out)
+		} else {
+			err = json.Unmarshal(raw, &out)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("unexpected response (%d): %s", resp.StatusCode, truncate(string(raw), 200))
 		}
 	}

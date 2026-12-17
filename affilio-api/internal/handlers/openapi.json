@@ -7179,7 +7179,7 @@
           "Marketplace & directory"
         ],
         "summary": "Listed public offers",
-        "description": "No key needed. Each row is a maker offer listed for publishers. Optional category is one taxonomy slug.",
+        "description": "No key needed. Each listed offer keeps buyer product information separate from publisher commissions and terms. A cursor must be reused with the same filters.",
         "parameters": [
           {
             "name": "category",
@@ -7198,7 +7198,25 @@
               "type": "string",
               "enum": ["1"]
             },
-            "description": "Opt in to up to three review-only related_offers on the first page. Exact offers, category and the exact cursor are unchanged."
+            "description": "Opt in to up to three review-only related_offers on the first page, respecting trust, audience and price filters. Exact offers, category and the exact cursor are unchanged."
+          },
+          {
+            "name": "audience",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Exact audience tag, matched case-insensitively."
+          },
+          {
+            "name": "price_max_minor",
+            "in": "query",
+            "schema": { "type": "integer", "format": "int64", "minimum": 0 },
+            "description": "Requires currency. Includes free and fixed or starting prices at or below this amount in the supplied currency. Quote and unknown prices are excluded."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": { "type": "string", "pattern": "^[A-Za-z]{3}$" },
+            "description": "Buyer currency code, normalized to uppercase. Requires price_max_minor."
           }
         ],
         "responses": {
@@ -7219,6 +7237,9 @@
                           },
                           "product_name": {
                             "type": "string"
+                          },
+                          "product": {
+                            "$ref": "#/components/schemas/PublicOfferBuyerProduct"
                           },
                           "product_tagline": {
                             "type": "string"
@@ -7262,7 +7283,7 @@
                             "type": "integer"
                           },
                           "terms": {
-                            "type": "object"
+                            "type": "string"
                           }
                         }
                       }
@@ -7282,7 +7303,21 @@
                       "commission_currency": "EUR",
                       "cookie_duration_days": 30,
                       "refund_window_days": 30,
-                      "terms": {}
+                      "terms": "",
+                      "product": {
+                        "summary": "Take and organize notes with your team.",
+                        "audience_tags": ["teams"],
+                        "product_url": "https://acme.example",
+                        "buyer_terms_url": null,
+                        "pricing": {
+                          "kind": "unknown",
+                          "amount_minor": null,
+                          "currency": null,
+                          "billing_period": null,
+                          "source_url": null,
+                          "checked_at": null
+                        }
+                      }
                     }
                   ]
                 }
@@ -7298,7 +7333,7 @@
           "Marketplace & directory"
         ],
         "summary": "One listed offer",
-        "description": "No key needed. Returns one listed offer. A missing or unknown id is HTTP 404.",
+        "description": "No key needed. Returns one listed offer with separate buyer product information. A missing, unknown, or unlisted id is HTTP 404.",
         "parameters": [
           {
             "name": "id",
@@ -7326,6 +7361,9 @@
                         },
                         "product_name": {
                           "type": "string"
+                        },
+                        "product": {
+                          "$ref": "#/components/schemas/PublicOfferBuyerProduct"
                         },
                         "product_tagline": {
                           "type": "string"
@@ -7636,6 +7674,37 @@
       }
     },
     "schemas": {
+      "PublicOfferBuyerProduct": {
+        "type": "object",
+        "required": ["summary", "audience_tags", "product_url", "buyer_terms_url", "pricing"],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "Maker-entered buyer summary, empty when unset."
+          },
+          "audience_tags": { "type": "array", "items": { "type": "string" } },
+          "product_url": { "type": "string", "format": "uri" },
+          "buyer_terms_url": { "type": ["string", "null"], "format": "uri" },
+          "pricing": {
+            "type": "object",
+            "required": ["kind", "amount_minor", "currency", "billing_period", "source_url", "checked_at"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["free", "fixed", "from", "quote", "unknown"] },
+              "amount_minor": {
+                "type": ["integer", "null"], "format": "int64", "minimum": 0,
+                "description": "Amount in minor currency units; null for quote and unknown pricing."
+              },
+              "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+              "billing_period": { "type": ["string", "null"] },
+              "source_url": {
+                "type": ["string", "null"], "format": "uri",
+                "description": "The maker's pricing source, falling back to the product pricing page if set."
+              },
+              "checked_at": { "type": ["string", "null"], "format": "date-time" }
+            }
+          }
+        }
+      },
       "LaunchFunnelStages": {
         "type": "object",
         "required": ["demo", "proposal", "payment"],

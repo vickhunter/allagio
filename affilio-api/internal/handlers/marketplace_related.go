@@ -14,16 +14,17 @@ import (
 const relatedOfferReason = "Related, not an exact match"
 const relatedOfferLimit = 3
 
-func findRelatedOffers(ctx context.Context, db *database.DB, q, category, trust string) ([]database.MarketplaceOffer, error) {
-	if category != "" {
-		return db.SearchRelatedPublicOffers(ctx, relatedOfferLimit, "", trust, catalogtax.RelatedCategories(category))
+func findRelatedOffers(ctx context.Context, db *database.DB, filters database.PublicOfferFilters) ([]database.MarketplaceOffer, error) {
+	if filters.Category != "" {
+		filters.Query = ""
+		return db.SearchRelatedPublicOffers(ctx, relatedOfferLimit, filters, catalogtax.RelatedCategories(filters.Category))
 	}
 	var categories []string
-	for _, topic := range catalogtax.TopicCategories(q) {
+	for _, topic := range catalogtax.TopicCategories(filters.Query) {
 		categories = append(categories, topic)
 		categories = append(categories, catalogtax.RelatedCategories(topic)...)
 	}
-	return db.SearchRelatedPublicOffers(ctx, relatedOfferLimit, q, trust, categories)
+	return db.SearchRelatedPublicOffers(ctx, relatedOfferLimit, filters, categories)
 }
 
 func marketRelatedHTML(offers []database.MarketplaceOffer, q, category, trust string, related bool) string {
