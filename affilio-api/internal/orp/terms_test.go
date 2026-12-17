@@ -157,4 +157,23 @@ func TestComputeLiabilityVariableRatesAndCaps(t *testing.T) {
 	if !ppSummary.Bounded || ppSummary.MaxLiability == nil || ppSummary.MaxLiability.AmountMinor != 45000 || ppSummary.MaxLiability.Currency != "USD" {
 		t.Fatalf("unexpected per-placement summary: %+v", ppSummary)
 	}
+
+	// Fixed per-deal payout is not clamped by a lower cap because PlanPayouts pays amount_minor.
+	fixedLowerCap := map[string]any{
+		"title":      "Fixed deal with lower cap",
+		"disclosure": map[string]any{"label": "Sponsored"},
+		"obligations": []any{
+			map[string]any{"id": "placement", "by": "acceptor", "action": "place", "proof": []any{"link"}},
+			map[string]any{
+				"id": "payment", "by": "offerer", "action": "pay", "per": "deal",
+				"amount": map[string]any{"amount_minor": 50000, "currency": "USD"},
+				"cap":    map[string]any{"amount_minor": 10000, "currency": "USD"},
+				"after":  "placement",
+			},
+		},
+	}
+	fixedLowerCapSummary := ComputeLiability(fixedLowerCap)
+	if !fixedLowerCapSummary.Bounded || fixedLowerCapSummary.MaxLiability == nil || fixedLowerCapSummary.MaxLiability.AmountMinor != 50000 || fixedLowerCapSummary.MaxLiability.Currency != "USD" {
+		t.Fatalf("fixed deal with lower cap should report full amount_minor 50000: %+v", fixedLowerCapSummary)
+	}
 }

@@ -1125,18 +1125,11 @@ func ComputeLiability(terms map[string]any) LiabilitySummary {
 
 		switch per {
 		case "deal":
-			switch {
-			case hasAmount && hasCap && amountCur == capCur:
-				bound := amountMinor
-				if capMinor < bound {
-					bound = capMinor
-				}
-				totals[amountCur] += bound
-			case hasAmount:
+			if hasAmount {
 				totals[amountCur] += amountMinor
-			case hasCap:
+			} else if hasCap {
 				totals[capCur] += capMinor
-			default:
+			} else {
 				unbounded = append(unbounded, id)
 			}
 		case "placement":
@@ -1149,11 +1142,7 @@ func ComputeLiability(terms map[string]any) LiabilitySummary {
 				mult = totalPlaceCount
 			}
 			if hasAmount {
-				bound := amountMinor * mult
-				if hasCap && amountCur == capCur && capMinor < bound {
-					bound = capMinor
-				}
-				totals[amountCur] += bound
+				totals[amountCur] += amountMinor * mult
 			} else if hasCap {
 				totals[capCur] += capMinor
 			} else {
