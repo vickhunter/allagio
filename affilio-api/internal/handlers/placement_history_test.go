@@ -91,7 +91,7 @@ VALUES($1,$2,'percentage',30,'https://merchant.example','verified') RETURNING id
 		exec(`INSERT INTO placement_proposals(site_id,offer_id,surface_url,context,copy,disclosure,reason,terms_snapshot,status,receipt,expires_at)
 VALUES($1,$2,'https://private.example/self-report','','','','','{}','committed','{"publication_status":"publisher_reported"}',$3)`, siteID, id, now)
 	}
-	terms := `{"title":"A placement","kind":"affiliate","obligations":[{"id":"place","by":"acceptor"}]}`
+	terms := `{"title":"A placement","kind":"affiliate","obligations":[{"id":"place","action":"place","by":"acceptor"}]}`
 	verified := fmt.Sprintf(`{"id":"place","state":"verified","method":"proof_url","verified_at":%q,"url":"https://private.example/proof"}`, stamp)
 	addDeal := func(id, offer, acceptor, dealTerms, proofs string, updated time.Time) {
 		t.Helper()
@@ -107,6 +107,10 @@ VALUES($1,NULLIF($2,''),$3,$4,$5,$6,$7,'hash','completed',$8,$9,$9)`,
 	addDeal("old-deal", offerID, publisher, terms, `[{"id":"place","state":"verified","verified_at":"2020-01-01T00:00:00Z"}]`, now)
 	addDeal("bad-time-deal", offerID, publisher, terms, `[{"id":"place","state":"verified","verified_at":"not a timestamp"}]`, now)
 	addDeal("old-fallback", offerID, publisher, terms, `[{"id":"place","state":"verified"}]`, now.Add(-91*24*time.Hour))
+	for _, action := range []string{"comment", "repost"} {
+		socialTerms := strings.Replace(terms, `"action":"place"`, `"action":"`+action+`"`, 1)
+		addDeal("verified-"+action, offerID, publisher, socialTerms, "["+verified+"]", now)
+	}
 	addDeal("private-deal", draft, private, terms, "["+verified+"]", now)
 
 	hosted := &HostedHandler{DB: db, AssetsPath: filepath.Join("..", "..", "..", "affilio-wp", "admin", "build")}

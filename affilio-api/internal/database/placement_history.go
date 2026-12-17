@@ -103,6 +103,10 @@ func placementProofs(deal ORPDeal, public map[string]bool, cutoff, now time.Time
 		if row.ID == "" || row.State != "verified" || row.Method == "attestation" || row.TestFixture {
 			continue
 		}
+		obligation := orp.ObligationMap(terms, row.ID)
+		if obligation["action"] != "place" {
+			continue
+		}
 		at, err := time.Parse(time.RFC3339, row.VerifiedAt)
 		if err != nil || at.Before(cutoff) || at.After(now) {
 			continue
@@ -112,7 +116,7 @@ func placementProofs(deal ORPDeal, public map[string]bool, cutoff, now time.Time
 		if party == "" {
 			by := row.By
 			if by == "" {
-				by, _ = orp.ObligationMap(terms, row.ID)["by"].(string)
+				by, _ = obligation["by"].(string)
 			}
 			party = placementObligor(deal, many, by)
 		}
