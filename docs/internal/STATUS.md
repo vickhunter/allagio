@@ -1,3 +1,9 @@
+## Owner deal performance
+
+The workspace Deals page links to `/owner/deal-performance`, where a signed-in participant can report by deal or by category. Its read-only API, `GET /owner/api/deal-performance?from=YYYY-MM-DD&to=YYYY-MM-DD&group_by=deal|category`, uses an inclusive UTC start and exclusive UTC end (last 30 calendar days, including today, by default). This first version requires a verified Base mainnet payout as evidence that an ORP deal was live. It omits test fixtures, testnet and unverified transfers, and reversed or failed payouts. It uses the first category from the stored deal terms, not the current offer listing, or `uncategorized`.
+
+The report shows recorded human clicks from deal tracking, payout-backed commission by mint date, and settled payout amounts by verification date. Money rolls up separately per currency; non-currency clicks are shown once for deals with multiple currencies. Tracked zero clicks are different from missing tracking. Verified conversions, measured marketing spend, attributed net revenue, and ROAS remain unavailable until deal-linked sources exist. Settlement is not verified merchant revenue or profit. No homepage change.
+
 ## WordPress tutorial sponsorship walkthrough
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.

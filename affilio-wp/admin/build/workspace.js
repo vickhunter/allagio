@@ -713,13 +713,62 @@ function offerRailsFindEmptyState(result, context, surfaceURL) {
             : '';
         return `<section class="deal${deal.waiting_on_you ? ' waiting' : ''}"><div class="row"><h3>${escape(deal.title || 'Untitled deal')}</h3>${pill(deal.state)}</div><p class="caption">${escape(dealRoleLabel(deal))}${deal.kind ? ` · ${escape(deal.kind)}` : ''} · updated ${escape(date.toLocaleString())}</p>${dealParties(deal)}${approve}<details class="deal-events" data-deal="${escape(deal.id)}"><summary>Timeline</summary><div class="deal-timeline"><p class="caption">Loading…</p></div></details></section>`;
     };
+    const dealPerformancePage = async () => {
+        const params = new URLSearchParams(location.search);
+        const data = await api('/deal-performance?' + params);
+        const byDeal = data.group_by === 'deal';
+        const unavailable = '<span class="caption">Unavailable</span>';
+        const count = value => value == null ? unavailable : escape(value.toLocaleString());
+        const minor = (value, currency) => {
+            if (value == null) return unavailable;
+            const format = new Intl.NumberFormat(undefined, {style:'currency',currency});
+            return escape(format.format(value / 10 ** format.resolvedOptions().maximumFractionDigits));
+        };
+        const headings = ['Category','Currency','Human clicks','Verified conversions','Commission earned','Payout settled','Marketing spend','Attributed net revenue','ROAS'];
+        if (byDeal) headings.unshift('Deal');
+        const rows = data.rows.map(row => {
+            const cells = [
+                escape(row.category),
+                row.currency ? escape(row.currency) : 'Not attributed',
+                count(row.clicks),
+                count(row.verified_conversions),
+                minor(row.commission_earned_minor, row.currency),
+                minor(row.payout_settled_minor, row.currency),
+                minor(row.marketing_spend_minor, row.currency),
+                minor(row.attributed_net_revenue_minor, row.currency),
+                row.roas == null ? unavailable : escape(row.roas.toLocaleString(undefined, {maximumFractionDigits:2}) + '×'),
+            ];
+            if (byDeal) cells.unshift(escape(row.deal_id));
+            return cells;
+        });
+        root.innerHTML = `<p><a href="/owner/deals">← Back to deals</a></p>
+            <section><h2>Reporting period</h2>
+            <p>Only your deals with a verified Base mainnet settlement are included. Test deals and failed or reversed payouts are excluded.</p>
+            <form method="get" action="/owner/deal-performance"><div class="form-grid performance-filters">
+            <label>Start date (UTC)<input type="date" name="from" value="${escape(data.from)}" required></label>
+            <label>End date (UTC, exclusive)<input type="date" name="to" value="${escape(data.to)}" required></label>
+            <label>Group by<select name="group_by"><option value="deal"${byDeal ? ' selected' : ''}>Deal</option><option value="category"${byDeal ? '' : ' selected'}>Category</option></select></label>
+            </div><button>Apply filters</button></form></section>
+            <section class="deal-performance"><h2>${byDeal ? 'Performance by deal' : 'Performance by category'}</h2>
+            <p class="caption">Currencies are never combined. Earnings use the date a payout was recorded; settlements use the date it was verified. Unavailable means there is no reportable value, not zero.</p>
+            ${rows.length ? table(headings, rows) : empty('No reportable activity.', 'Try a different date range. Activity appears once a deal has a verified Base mainnet settlement.')}</section>`;
+        const form = root.querySelector('form');
+        const end = form.elements.to;
+        form.addEventListener('input', () => end.setCustomValidity(''));
+        form.addEventListener('submit', event => {
+            if (form.elements.from.value < end.value) return;
+            event.preventDefault();
+            end.setCustomValidity('End date must be after start date.');
+            end.reportValidity();
+        });
+    };
     const dealsPage = async () => {
         const {deals} = await api('/deals');
         const waiting = deals.filter(deal => deal.waiting_on_you);
         const pending = waiting.length
             ? `<section class="deal-pending"><h2>Needs your decision</h2>${waiting.map(dealCard).join('')}</section>`
             : '';
-        root.innerHTML = `<section><h2>Agent deals</h2><p>These are the offers your agent proposed, accepted, or joined through the Allagio protocol. A deal waits on you only when your approval settings say so.</p>${sparkline(deals.map(deal => deal.created_at), 'Deal activity')}</section>${pending}<h2>All deals</h2>${deals.length ? deals.map(dealCard).join('') : empty('No deals yet.','When your agent negotiates a deal it appears here. Start an agent from Setup &amp; agents.')}`;
+        root.innerHTML = `<section><h2>Agent deals</h2><p>These are the offers your agent proposed, accepted, or joined through the Allagio protocol. A deal waits on you only when your approval settings say so.</p><p><a href="/owner/deal-performance">View deal performance →</a></p>${sparkline(deals.map(deal => deal.created_at), 'Deal activity')}</section>${pending}<h2>All deals</h2>${deals.length ? deals.map(dealCard).join('') : empty('No deals yet.','When your agent negotiates a deal it appears here. Start an agent from Setup &amp; agents.')}`;
         const termsMarkup = terms => {
             if (!terms) return '<p class="caption">Terms could not be read for this deal.</p>';
             const obligations = Array.isArray(terms.obligations) ? terms.obligations : [];
@@ -788,7 +837,7 @@ function offerRailsFindEmptyState(result, context, surfaceURL) {
     if (!root) return;
     root.insertAdjacentHTML('beforebegin','<div id="workspace-feedback" class="feedback" role="status" aria-live="polite"></div>');
     root.textContent = 'Loading your workspace…';
-    const pages = {'/owner/products':['Products & offers',productsPage],'/owner/placements':['Placements',placementsPage],'/owner/earnings':['Earnings',earningsPage],'/owner/deals':['Deals',dealsPage],'/owner/settings':['Setup & agents',settingsPage],'/owner/review':['Offer review',reviewPage]};
+    const pages = {'/owner/products':['Products & offers',productsPage],'/owner/placements':['Placements',placementsPage],'/owner/earnings':['Earnings',earningsPage],'/owner/deals':['Deals',dealsPage],'/owner/deal-performance':['Deal performance',dealPerformancePage],'/owner/settings':['Setup & agents',settingsPage],'/owner/review':['Offer review',reviewPage]};
     const [title,render] = pages[location.pathname] || ['Your Allagio workspace',overview];
     document.querySelector('h1').textContent = title;
     const boot = async () => {
