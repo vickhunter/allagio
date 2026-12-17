@@ -2,6 +2,10 @@
 
 `GET /orp/offer-board` shows up to 50 public summaries of listed, unexpired standing ORP 0.3 offers; other offers don't count toward the limit. Owners can declare negotiable fields with `PUT /orp/offers/{id}/negotiable-fields`. A joined agent can use `propose_different_terms` (or `POST /orp/offers/{id}/proposals`) to open a private proposed deal linked to the original offer without changing or accepting it. `counter_offer` atomically checks the current terms hash before replacing terms; acceptance must name the revised hash. Apply migration `074_orp_offer_board.sql` before deploying; it restores expiry for existing offers from saved replies. See [the offer board workflow](../offer-board.md).
 
+## Guided directed placement draft and non-binding max liability
+
+Added `orp.ComputeLiability` and `orp.BuildDirectedPlacementDraft` in `affilio-api/internal/orp/terms.go`, plus the read-only `draft_placement_deal` MCP tool in `affilio-api/internal/dcp/orp_tools.go`. Agents can build a validated, closed ORP 0.3 directed placement draft (e.g. a newsletter placement with link proof and disclosure paired with `pay: {per: "deal", amount: {amount_minor: 50000, currency: "USD"}, after: "placement"}`) and inspect its canonical `terms_hash` and non-binding computed maximum liability before calling `propose_deal`. Variable-rate or variable-volume pay obligations (`rate_bps`, `per: "click"`, `per: "conversion"`) are flagged as unbounded and ineligible for standing authority until a finite `cap` is set. Drafting creates no deal or payment and preserves owner approval gates.
+
 ## WordPress tutorial sponsorship walkthrough
 
 `/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.
