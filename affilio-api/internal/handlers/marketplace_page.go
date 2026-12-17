@@ -55,18 +55,19 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 	if category != "" && !catalogtax.Known(category) {
 		return marketListHTML(nil, q, category, trust, ""), http.StatusOK
 	}
-	after, code := decodeOfferCursor(c.Query("cursor"), trust, q, category)
+	filters := database.PublicOfferFilters{Query: q, Trust: trust, Category: category}
+	after, code := decodeOfferCursor(c.Query("cursor"), filters)
 	if code != "" {
 		after = nil
 	}
-	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), 51, q, trust, category, after)
+	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), 51, filters, after)
 	if err != nil {
 		return "", http.StatusOK
 	}
 	next := ""
 	if len(offers) > 50 {
 		offers = offers[:50]
-		cursor := encodeOfferCursor(trust, q, category, offers[len(offers)-1])
+		cursor := encodeOfferCursor(filters, offers[len(offers)-1])
 		if cursor != "" {
 			v := url.Values{}
 			if q != "" {

@@ -1,0 +1,11 @@
+ALTER TABLE products
+    DROP CONSTRAINT products_buyer_pricing_check,
+    DROP COLUMN buyer_summary,
+    DROP COLUMN audience_tags,
+    DROP COLUMN buyer_terms_url,
+    DROP COLUMN pricing_kind,
+    DROP COLUMN pricing_amount_minor,
+    DROP COLUMN pricing_currency,
+    DROP COLUMN pricing_billing_period,
+    DROP COLUMN pricing_source_url,
+    DROP COLUMN pricing_checked_at;

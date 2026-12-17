@@ -71,11 +71,9 @@ func newHostedMCPServer(grant *database.AgentGrant, loopbackURL, baseURL, bearer
 		destructive := strings.HasPrefix(tool.Name, "update_") || tool.Name == "undo_placement" || tool.Name == "restore_placement"
 		openWorld := tool.Name == "run_assessment"
 		s.AddTool(&mcp.Tool{Name: tool.Name, Title: tool.Title(), Description: tool.Description, InputSchema: tool.InputSchema, OutputSchema: map[string]any{"type": "object"}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, IdempotentHint: readOnly || tool.Name == "commit_placement", DestructiveHint: &destructive, OpenWorldHint: &openWorld}}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			args := map[string]any{}
-			if len(req.Params.Arguments) > 0 {
-				if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-					return nil, err
-				}
+			args, err := dcp.DecodeToolArguments(tool.Name, req.Params.Arguments)
+			if err != nil {
+				return nil, err
 			}
 			client := dcp.NewClient(loopbackURL, "")
 			client.Bearer = bearer
