@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
 	"affilio-api/internal/seedcatalog"
@@ -113,9 +114,12 @@ func (h *PlacementsHandler) opportunities(c *gin.Context, contextText string, in
 			found.bestScore = score
 		}
 		if score < relevanceThreshold {
+			if !includeAdjacent {
+				continue
+			}
 			category := o.Category
 			if category == "" {
-				category = o.PrimaryCategory
+				category = catalogtax.ResolveCategory(o.PrimaryCategory)
 			}
 			if relationship, ok := adjacent.Fit(category, score); ok {
 				found.adjacent = append(found.adjacent, adjacentOpportunity{

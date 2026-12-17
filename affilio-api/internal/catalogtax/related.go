@@ -35,13 +35,25 @@ func topicWords(text string) string {
 
 // TopicCategories recognizes aliases at word boundaries.
 func TopicCategories(text string) []string {
+	return matchTopicCategories(text, true)
+}
+
+// ResolveCategory recognizes a single category slug, label, or alias.
+func ResolveCategory(text string) string {
+	if matches := matchTopicCategories(text, false); len(matches) == 1 {
+		return matches[0]
+	}
+	return ""
+}
+
+func matchTopicCategories(text string, withinText bool) []string {
 	words := " " + topicWords(text) + " "
 	var out []string
 	for _, cat := range All() {
 		aliases := append([]string{cat.Slug, cat.Label}, categoryAliases[cat.Slug]...)
 		for _, alias := range aliases {
-			topic := topicWords(alias)
-			if strings.Contains(words, " "+topic+" ") {
+			topic := " " + topicWords(alias) + " "
+			if words == topic || (withinText && strings.Contains(words, topic)) {
 				out = append(out, cat.Slug)
 				break
 			}

@@ -123,14 +123,21 @@ func TestAdjacentMakerOfferUsesProductCategory(t *testing.T) {
 	if err := db.UpdateOfferStatus(ctx, offer, "listed"); err != nil {
 		t.Fatal(err)
 	}
-	rec, body := doSiteJSON(t, r, http.MethodPost, "/v1/revenue/opportunities", key, map[string]any{
-		"context": "A tutorial on email marketing for small businesses", "include_adjacent": true,
-	})
-	suggestions, _ := body["adjacent_opportunities"].([]any)
-	if rec.Code != http.StatusOK || body["status"] != "no_match" || len(suggestions) != 1 {
-		t.Fatalf("expected a review-only suggestion for the maker offer: %d %v", rec.Code, body)
-	}
-	if item := suggestions[0].(map[string]any); item["offer_id"] != offer || item["relationship"] != "topic_alias" {
-		t.Fatalf("unexpected suggestion: %v", item)
+	for _, category := range []string{"email-newsletter", "email and newsletters", "newsletter"} {
+		t.Run(category, func(t *testing.T) {
+			if _, err := db.Pool.Exec(ctx, "UPDATE products SET primary_category=$2 WHERE id=$1", product, category); err != nil {
+				t.Fatal(err)
+			}
+			rec, body := doSiteJSON(t, r, http.MethodPost, "/v1/revenue/opportunities", key, map[string]any{
+				"context": "A tutorial on email marketing for small businesses", "include_adjacent": true,
+			})
+			suggestions, _ := body["adjacent_opportunities"].([]any)
+			if rec.Code != http.StatusOK || body["status"] != "no_match" || len(suggestions) != 1 {
+				t.Fatalf("expected a review-only suggestion for the maker offer: %d %v", rec.Code, body)
+			}
+			if item := suggestions[0].(map[string]any); item["offer_id"] != offer || item["relationship"] != "topic_alias" {
+				t.Fatalf("unexpected suggestion: %v", item)
+			}
+		})
 	}
 }
