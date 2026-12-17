@@ -1,5 +1,12 @@
 declare module '@/marketplace/trust.mjs' {
   export type ListingTrust = 'verified' | 'joined' | 'unverified'
+  export interface PlacementHistory {
+    verified_placements_90d: number
+    last_verified_at: string
+    window_days: number
+  }
+  export function adaptPlacementHistory(raw: unknown): PlacementHistory | null
+  export function placementHistoryLine(history: PlacementHistory | null): string
   export interface CatalogOffer {
     id: string
     name: string
@@ -23,6 +30,7 @@ declare module '@/marketplace/trust.mjs' {
     quote: string
     quote_href: string | null
     quote_text: string
+    placement_history: PlacementHistory | null
   }
   export const TRUSTS: readonly ListingTrust[]
   export const pageTitle: string

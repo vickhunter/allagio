@@ -214,9 +214,8 @@ func proofObligations(raw json.RawMessage) []orp.ProofObligation {
 	return out
 }
 
-// stripTestFixture drops the host-only flag before a deal is sent. The
-// stored row keeps it so reputation and payouts can see it.
-func stripTestFixture(value any) {
+// stripPrivateObligationFields keeps reputation metadata off the wire.
+func stripPrivateObligationFields(value any) {
 	rows, ok := value.([]any)
 	if !ok {
 		return
@@ -225,6 +224,8 @@ func stripTestFixture(value any) {
 		row, ok := item.(map[string]any)
 		if ok {
 			delete(row, "test_fixture")
+			delete(row, "verified_at")
+			delete(row, "verified_by")
 		}
 	}
 }
@@ -1057,7 +1058,7 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		var rows []map[string]any
 		if err := json.Unmarshal(obligations, &rows); err == nil {
 			origin, _ := h.origin(c)
-			next, body, receiptID := h.verifyProof(c.Request.Context(), origin, deal, obligation, terms, proofURL, rows, now)
+			next, body, receiptID := h.verifyProof(c.Request.Context(), origin, deal, obligation, terms, proofURL, obligor, rows, now)
 			if next != nil {
 				obligations = next
 				parties, version := dealProofParties(deal)
@@ -1468,7 +1469,7 @@ func dealBody(deal database.ORPDeal, origin string, now time.Time) (map[string]a
 		if err = json.Unmarshal(deal.Obligations, &obligations); err != nil {
 			return nil, err
 		}
-		stripTestFixture(obligations)
+		stripPrivateObligationFields(obligations)
 		body["obligations"] = obligations
 	}
 	if len(deal.Waiting) > 0 && string(deal.Waiting) != "null" {

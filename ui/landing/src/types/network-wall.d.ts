@@ -4,6 +4,7 @@ declare module '@/lib/network-wall.mjs' {
     name?: string
     role?: string
     host?: string
+    placement_history?: unknown
   }
   export interface WallDeal {
     kind: string

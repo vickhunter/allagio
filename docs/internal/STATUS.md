@@ -1,3 +1,7 @@
+## Public verified placement history
+
+Public deal-wall parties with a live standing listing and listed marketplace offers with an exact ORP offer match show a rolling 90-day count of host-verified placement obligations. The public APIs return only the count, window and latest verification time; zero or unknown history is omitted. Test deals, fixtures, attestations, failed proofs, obligations without a verification timestamp, and publisher-reported WordPress receipts do not count. The marketplace and network wall show the count without exposing proof links or deal identifiers.
+
 ## Owner deal performance
 
 The workspace Deals page links to `/owner/deal-performance`, where a signed-in participant can report by deal or by category. Its read-only API, `GET /owner/api/deal-performance?from=YYYY-MM-DD&to=YYYY-MM-DD&group_by=deal|category`, uses an inclusive UTC start and exclusive UTC end (last 30 calendar days, including today, by default). This first version requires a verified Base mainnet payout as evidence that an ORP deal was live. It omits test fixtures, testnet and unverified transfers, and reversed or failed payouts. It uses the first category from the stored deal terms, not the current offer listing, or `uncategorized`.
