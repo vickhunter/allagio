@@ -544,6 +544,16 @@ func TestORPKeepRecheck(t *testing.T) {
 	if row["state"] != "verified" || row["next_check"] == "" || row["keep_until"] == "" {
 		t.Fatalf("place %v", row)
 	}
+	if row["verified_by"] != publisher {
+		t.Fatalf("verified_by = %v, want %s", row["verified_by"], publisher)
+	}
+	histories, err := entry.DB.PublicPlacementHistory(context.Background(), nil, []string{publisher}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if history := histories[publisher]; history == nil || history.VerifiedPlacements90d != 1 || row["verified_at"] != history.LastVerifiedAt.Format(time.RFC3339) {
+		t.Fatalf("verified execution did not produce history: row %v, history %+v", row, history)
+	}
 
 	// The dependent payout stays held while keep rechecks are pending.
 	inboxMessages(t, r, pubToken)
@@ -569,6 +579,10 @@ func TestORPKeepRecheck(t *testing.T) {
 	row = obligationRow(t, entry.DB, dealID, "place")
 	if row["state"] != "failed" {
 		t.Fatalf("place %v", row)
+	}
+	histories, err = entry.DB.PublicPlacementHistory(context.Background(), nil, []string{publisher}, before.Add(25*time.Hour))
+	if err != nil || histories[publisher] != nil {
+		t.Fatalf("failed recheck still reports history: %v, error %v", histories, err)
 	}
 	if got := dealState(t, entry.DB, dealID); got != "disputed" {
 		t.Fatalf("deal %s", got)

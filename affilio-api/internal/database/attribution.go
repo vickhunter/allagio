@@ -47,6 +47,7 @@ type MarketplaceOffer struct {
 	PlacementScope     string
 	Category           string
 	MakerName          string
+	PlacementHistory   *PlacementHistory
 }
 
 const offerBuyerColumns = `p.buyer_summary, p.audience_tags, p.buyer_terms_url, p.pricing_kind, p.pricing_amount_minor,
@@ -242,7 +243,22 @@ LIMIT $1`, limit, filters.Trust, likePattern(filters.Query), has, rank, date, id
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	offerIDs := make([]string, 0, len(out))
+	for _, offer := range out {
+		offerIDs = append(offerIDs, offer.OfferID)
+	}
+	histories, err := d.PublicPlacementHistory(ctx, offerIDs, nil, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].PlacementHistory = histories[out[i].OfferID]
+	}
+	return out, nil
 }
 
 // GetPublicOffer returns one listed offer for the public offer page.
@@ -265,6 +281,11 @@ WHERE o.id = $1 AND o.status = 'listed'`, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MarketplaceOffer{}, ErrOfferNotFound
 	}
+	if err != nil {
+		return MarketplaceOffer{}, err
+	}
+	histories, err := d.PublicPlacementHistory(ctx, []string{m.OfferID}, nil, time.Now())
+	m.PlacementHistory = histories[m.OfferID]
 	return m, err
 }
 

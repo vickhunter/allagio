@@ -201,6 +201,13 @@ func marketOfferHTML(offer database.MarketplaceOffer) string {
 	if label := categoryLabel(offer.Category); label != "" {
 		fmt.Fprintf(&b, `<p>%s</p>`, template.HTMLEscapeString(label))
 	}
+	if history := offer.PlacementHistory; history != nil && history.VerifiedPlacements90d > 0 {
+		noun := "placements"
+		if history.VerifiedPlacements90d == 1 {
+			noun = "placement"
+		}
+		fmt.Fprintf(&b, `<p>%d verified %s in the last %d days</p>`, history.VerifiedPlacements90d, noun, history.WindowDays)
+	}
 	commission := offerCommissionLine(offer)
 	cookie := dayPhrase(offer.CookieDurationDays)
 	refund := dayPhrase(offer.RefundWindowDays)
