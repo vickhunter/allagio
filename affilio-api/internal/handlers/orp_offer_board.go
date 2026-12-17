@@ -72,46 +72,59 @@ func boardFields(terms map[string]any) map[string]boardField {
 func (h *ORPHost) offerBoard(c *gin.Context) {
 	_, dns := h.origin(c)
 	now := h.now()
-	rows, err := h.Entry.DB.ListORPBoardOffers(c.Request.Context(), now)
-	if err != nil {
-		h.writeProblem(c, dns, "", "", internalProblem(), false)
-		return
+	const boardLimit = 50
+	items := make([]offerBoardItem, 0, boardLimit)
+	var after *database.ORPBoardOffer
+	for len(items) < boardLimit {
+		rows, err := h.Entry.DB.ListORPBoardOffers(c.Request.Context(), now, after)
+		if err != nil {
+			h.writeProblem(c, dns, "", "", internalProblem(), false)
+			return
+		}
+		for _, row := range rows {
+			if terms, ok := boardTerms(row.Terms, now); ok {
+				items = append(items, projectBoardOffer(row, terms))
+				if len(items) == boardLimit {
+					break
+				}
+			}
+		}
+		if len(rows) < database.ORPBoardOfferPageSize {
+			break
+		}
+		after = &rows[len(rows)-1]
 	}
-	items := make([]offerBoardItem, 0, len(rows))
-	for _, row := range rows {
-		terms, ok := boardTerms(row.Terms, now)
+	writeORP(c, http.StatusOK, gin.H{"items": items}, false)
+}
+
+func projectBoardOffer(row database.ORPBoardOffer, terms map[string]any) offerBoardItem {
+	fields := boardFields(terms)
+	declared := []string{}
+	values := map[string]any{}
+	for _, path := range row.NegotiableFields {
+		field, ok := fields[path]
 		if !ok {
 			continue
 		}
-		fields := boardFields(terms)
-		declared := []string{}
-		values := map[string]any{}
-		for _, path := range row.NegotiableFields {
-			field, ok := fields[path]
-			if !ok {
-				continue
-			}
-			declared = append(declared, path)
-			value := field.object[field.key]
-			if field.key == "space" {
-				space, _ := value.(map[string]any)
-				value = space["kinds"]
-			}
-			if value != nil {
-				values[path] = value
-			}
+		declared = append(declared, path)
+		value := field.object[field.key]
+		if field.key == "space" {
+			space, _ := value.(map[string]any)
+			value = space["kinds"]
 		}
-		actions := []any{}
-		for _, raw := range terms["obligations"].([]any) {
-			actions = append(actions, raw.(map[string]any)["action"])
+		if value != nil {
+			values[path] = value
 		}
-		summary := map[string]any{"title": terms["title"], "actions": actions, "values": values}
-		if kind := terms["kind"]; kind != nil {
-			summary["kind"] = kind
-		}
-		items = append(items, offerBoardItem{row.ID, row.Party, summary, declared})
 	}
-	writeORP(c, http.StatusOK, gin.H{"items": items}, false)
+	actions := []any{}
+	for _, raw := range terms["obligations"].([]any) {
+		actions = append(actions, raw.(map[string]any)["action"])
+	}
+	summary := map[string]any{"title": terms["title"], "actions": actions, "values": values}
+	if kind := terms["kind"]; kind != nil {
+		summary["kind"] = kind
+	}
+	return offerBoardItem{row.ID, row.Party, summary, declared}
 }
 
 func (h *ORPHost) boardActionObject(c *gin.Context, dns, party string) (map[string]any, bool) {

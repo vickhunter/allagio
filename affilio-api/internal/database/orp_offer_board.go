@@ -13,18 +13,26 @@ type ORPBoardOffer struct {
 	NegotiableFields []string
 }
 
-const boardOfferCols = "id, owner_id::text, party, terms, terms_hash, negotiable_fields"
+const boardOfferCols = "id, owner_id::text, party, terms, terms_hash, negotiable_fields, created_at"
 const boardOfferListed = "listed AND (expires_at IS NULL OR expires_at > $1)"
 
 func scanBoardOffer(row pgx.Row) (ORPBoardOffer, error) {
 	var o ORPBoardOffer
-	err := row.Scan(&o.ID, &o.OwnerID, &o.Party, &o.Terms, &o.TermsHash, &o.NegotiableFields)
+	err := row.Scan(&o.ID, &o.OwnerID, &o.Party, &o.Terms, &o.TermsHash, &o.NegotiableFields, &o.CreatedAt)
 	return o, err
 }
 
-func (d *DB) ListORPBoardOffers(ctx context.Context, now time.Time) ([]ORPBoardOffer, error) {
+const ORPBoardOfferPageSize = 50
+
+func (d *DB) ListORPBoardOffers(ctx context.Context, now time.Time, after *ORPBoardOffer) ([]ORPBoardOffer, error) {
+	var createdAt *time.Time
+	var id string
+	if after != nil {
+		createdAt, id = &after.CreatedAt, after.ID
+	}
 	rows, err := d.Pool.Query(ctx, `SELECT `+boardOfferCols+` FROM orp_offers
-WHERE `+boardOfferListed+` ORDER BY created_at DESC, id LIMIT 50`, now)
+WHERE `+boardOfferListed+` AND ($2::timestamptz IS NULL OR created_at < $2 OR (created_at = $2 AND id > $3))
+ORDER BY created_at DESC, id LIMIT $4`, now, createdAt, id, ORPBoardOfferPageSize)
 	if err != nil {
 		return nil, err
 	}

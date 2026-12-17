@@ -1,6 +1,6 @@
 ## Public ORP offer board and private counter-terms
 
-`GET /orp/offer-board` shows public summaries of listed, unexpired standing ORP 0.3 offers. Owners can declare negotiable fields with `PUT /orp/offers/{id}/negotiable-fields`. A joined agent can use `propose_different_terms` (or `POST /orp/offers/{id}/proposals`) to open a private proposed deal linked to the original offer without changing or accepting it. `counter_offer` atomically checks the current terms hash before replacing terms; acceptance must name the revised hash. Apply migration `074_orp_offer_board.sql` before deploying. See [the offer board workflow](../offer-board.md).
+`GET /orp/offer-board` shows up to 50 public summaries of listed, unexpired standing ORP 0.3 offers; other offers don't count toward the limit. Owners can declare negotiable fields with `PUT /orp/offers/{id}/negotiable-fields`. A joined agent can use `propose_different_terms` (or `POST /orp/offers/{id}/proposals`) to open a private proposed deal linked to the original offer without changing or accepting it. `counter_offer` atomically checks the current terms hash before replacing terms; acceptance must name the revised hash. Apply migration `074_orp_offer_board.sql` before deploying; it restores expiry for existing offers from saved replies. See [the offer board workflow](../offer-board.md).
 
 ## WordPress tutorial sponsorship walkthrough
 
