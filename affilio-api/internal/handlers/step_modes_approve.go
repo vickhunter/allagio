@@ -26,7 +26,7 @@ func (h *OfferReviewHandler) ApproveStep(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "approval is not waiting", "status": row.Status})
 		return
 	}
-	result, err := executeStepApproval(c, h.DB, row)
+	result, err := h.executeStepApproval(c, row)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "approval failed"})
 		return
@@ -40,20 +40,20 @@ func (h *OfferReviewHandler) ApproveStep(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "approved", "approval_id": row.ID, "step": row.Step, "result": result})
 }
 
-func executeStepApproval(c *gin.Context, db *database.DB, row database.StepApproval) (map[string]any, error) {
+func (h *OfferReviewHandler) executeStepApproval(c *gin.Context, row database.StepApproval) (map[string]any, error) {
 	var payload map[string]any
 	if err := json.Unmarshal(row.Payload, &payload); err != nil {
 		return nil, err
 	}
 	switch row.Step {
 	case database.StepSiteSignup:
-		return approveSignup(c, db, payload)
+		return approveSignup(c, h.DB, payload)
 	case database.StepOfferMatch:
-		return approveMatch(c, db, row.SiteID, payload)
+		return h.approveMatch(c, row.SiteID, payload)
 	case database.StepLinkChange:
-		return approveLink(c, db, row.SiteID, payload)
+		return approveLink(c, h.DB, row.SiteID, payload)
 	case database.StepPayout:
-		return approvePayout(c, db, row.SiteID, payload)
+		return approvePayout(c, h.DB, row.SiteID, payload)
 	default:
 		return nil, errors.New("unsupported step")
 	}
@@ -161,14 +161,18 @@ func approveAgentAccount(c *gin.Context, db *database.DB, payload map[string]any
 	return out, nil
 }
 
-func approveMatch(c *gin.Context, db *database.DB, siteID string, payload map[string]any) (map[string]any, error) {
+func (h *OfferReviewHandler) approveMatch(c *gin.Context, siteID string, payload map[string]any) (map[string]any, error) {
 	text, _ := payload["context"].(string)
+	includeAdjacent, _ := payload["include_adjacent"].(bool)
 	c.Set("site_id", siteID)
-	found, err := (&PlacementsHandler{DB: db}).opportunities(c, text)
+	found, err := (&PlacementsHandler{DB: h.DB, RequireVerifiedConnection: h.RequireVerifiedConnection}).opportunities(c, text, includeAdjacent)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"status": "matched", "opportunities": found.items, "reason": found.reason}, nil
+	if !includeAdjacent {
+		return map[string]any{"status": "matched", "opportunities": found.items, "reason": found.reason}, nil
+	}
+	return found.response(), nil
 }
 
 func approveLink(c *gin.Context, db *database.DB, siteID string, payload map[string]any) (map[string]any, error) {

@@ -149,8 +149,23 @@ func (h *AgentEntry) PublicOffers(c *gin.Context) {
 	for _, offer := range offers {
 		out = append(out, publicOfferJSON(offer))
 	}
+	body := gin.H{"offers": out, "next_cursor": next}
+	if c.Query("related") == "1" && after == nil {
+		related, err := findRelatedOffers(c.Request.Context(), h.DB, filters)
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			return
+		}
+		items := make([]gin.H, 0, len(related))
+		for _, offer := range related {
+			item := publicOfferJSON(offer)
+			item["reason"] = relatedOfferReason
+			items = append(items, item)
+		}
+		body["related_offers"] = items
+	}
 	c.Header("Cache-Control", "public, max-age=60")
-	c.JSON(200, gin.H{"offers": out, "next_cursor": next})
+	c.JSON(200, body)
 }
 
 func publicOfferJSON(offer database.MarketplaceOffer) gin.H {
