@@ -222,6 +222,7 @@ export function offersUrl(search, cursor) {
   if (trust) params.set('trust', trust)
   if (category) params.set('category', category)
   if (limit != null && limit.trim() !== '') params.set('limit', limit.trim())
+  if (source.get('related') === '1' && !cursor) params.set('related', '1')
   if (cursor) params.set('cursor', cursor)
   const query = params.toString()
   return query ? '/v1/offers?' + query : '/v1/offers'

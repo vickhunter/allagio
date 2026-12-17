@@ -1,3 +1,7 @@
+## Related offers in opportunity search and the marketplace
+
+`find_opportunities` accepts `include_adjacent: true` for review-only suggestions in `adjacent_opportunities`. Exact opportunities come first and the combined cap stays five. The opt-in survives an offer-match approval; suggestions do not change `no_match` or qualify for placement. When the offer has no category of its own, related matching recognizes a taxonomy slug, label, or alias in the product category. Marketplace searches and category filters offer a separate **Explore related categories** action (`related=1`), which shows up to three related listings on the first page without changing the exact results, trust filter, or cursor. Related search recognizes topic aliases within longer queries, such as `newsletter` in `newsletter tools`.
+
 ## Buyer fields on public offers
 
 Makers can save a buyer summary, audience tags, buyer terms URL, and sourced pricing through the product API (migration `074_product_buyer_fields.sql`). Anonymous `GET /v1/offers`, `GET /v1/offers/:id`, and MCP `browse_offers` return those fields under `product`, separate from publisher commission and terms. Browse by `audience` or pair `price_max_minor` with `currency`; budget filters include free and comparable fixed or starting prices, never quote or unknown prices. Cursors are tied to all active filters.
