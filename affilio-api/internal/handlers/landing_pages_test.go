@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"affilio-api/internal/config"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -46,14 +48,12 @@ func TestBuiltLandingPagesAndLLMsTxt(t *testing.T) {
 	for name, body := range pages {
 		writeBuiltPage(t, dir, name, body)
 	}
-	llmsPath := filepath.Join(dir, "landing-v9", "llms.txt")
-	llms := []byte("# built llms\nunique-built-llms-token\n")
-	if err := os.WriteFile(llmsPath, llms, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	wantLLMs, err := os.ReadFile(llmsPath)
-	if err != nil {
-		t.Fatal(err)
+	// Go serves /llms.txt and /llms-full.txt instead of the landing copies.
+	// D-229 leaves those copies unsynced because ui/landing is frozen.
+	for _, name := range []string{"llms.txt", "llms-full.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, "landing-v9", name), []byte("stale landing copy"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	r := mountBuiltLanding(t, dir)
 
@@ -96,17 +96,31 @@ func TestBuiltLandingPagesAndLLMsTxt(t *testing.T) {
 		}
 	}
 
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/llms.txt", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("/llms.txt: %d %s", rec.Code, rec.Body.String())
+	assertDoc := func(path, contentType, want string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Content-Type") != contentType {
+			t.Fatalf("%s content-type %q", path, rec.Header().Get("Content-Type"))
+		}
+		if rec.Body.String() != config.ExpandPublicBase(want, "") {
+			t.Fatalf("%s returned the wrong document", path)
+		}
+		assertPublicDocHeaders(t, rec)
 	}
-	if rec.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
-		t.Fatalf("/llms.txt content-type %q", rec.Header().Get("Content-Type"))
+	assertDoc("/llms.txt", "text/plain; charset=utf-8", llmsBody())
+	assertDoc("/llms-full.txt", "text/plain; charset=utf-8", llmsFullDocument())
+
+	const markdown = "text/markdown; charset=utf-8"
+	assertDoc("/skill.md", markdown, skillMD)
+	const mountedSkill = "# Hosted skill at {{PUBLIC_BASE_URL}}"
+	if err := os.WriteFile(filepath.Join(dir, "landing-v9", "skill.md"), []byte(mountedSkill), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	if rec.Body.String() != string(wantLLMs) {
-		t.Fatalf("/llms.txt body %q", rec.Body.String())
-	}
+	assertDoc("/skill.md", markdown, mountedSkill)
 
 	missing := httptest.NewRecorder()
 	r.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/no-such-page", nil))

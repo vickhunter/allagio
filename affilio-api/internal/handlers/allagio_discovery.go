@@ -1,12 +1,24 @@
 package handlers
 
 import (
+	_ "embed"
 	"strings"
 
 	"affilio-api/internal/dcp"
 
 	"github.com/gin-gonic/gin"
 )
+
+// Go embeds files from the package tree. Keep the Docker build self-contained.
+//
+//go:generate cp ../../../schemas/offer/v1/offer.schema.json offer.schema.json
+//go:embed offer.schema.json
+var offerSchemaV1 []byte
+
+func serveOfferSchema(c *gin.Context) {
+	c.Header("Access-Control-Allow-Origin", "*")
+	writePublic(c, offerSchemaV1, "application/schema+json")
+}
 
 // ServeAllagioDiscovery is GET /.well-known/allagio.json: the one document a
 // cold agent reads first. It names the protocols this host speaks (ORP for
@@ -84,10 +96,12 @@ func ServeAllagioDiscovery(publicBase string) gin.HandlerFunc {
 				"roles":          []string{"offerer", "acceptor", "curator", "facilitator", "service", "signer", "member", "consumer"},
 			},
 			"docs": gin.H{
-				"install": base + "/agents",
-				"llms":    base + "/llms.txt",
-				"spec":    base + "/orp/spec",
-				"openapi": base + "/openapi.json",
+				"offer_schema": base + "/schemas/offer/v1/offer.schema.json",
+				"offer_feed":   base + "/v1/offers",
+				"install":      base + "/agents",
+				"llms":         base + "/llms.txt",
+				"spec":         base + "/orp/spec",
+				"openapi":      base + "/openapi.json",
 			},
 		})
 	}

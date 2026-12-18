@@ -115,6 +115,7 @@ VALUES($1,NULLIF($2,''),$3,$4,$5,$6,$7,'hash','completed',$8,$9,$9)`,
 
 	hosted := &HostedHandler{DB: db, AssetsPath: filepath.Join("..", "..", "..", "affilio-wp", "admin", "build")}
 	r.GET("/marketplace/:id", hosted.MarketplaceOffer)
+	offerSchema := compileOfferSchema(t, offerSchemaV1)
 	assertHistory := func(item map[string]any, want string) {
 		t.Helper()
 		value, exists := item["placement_history"]
@@ -177,6 +178,9 @@ VALUES($1,NULLIF($2,''),$3,$4,$5,$6,$7,'hash','completed',$8,$9,$9)`,
 			t.Fatalf("public offers: %v", feed.Offers)
 		}
 		for _, offer := range feed.Offers {
+			if err := offerSchema.Validate(offer); err != nil {
+				t.Fatal(err)
+			}
 			if offer["offer_id"] == offerID {
 				assertHistory(offer, want)
 			} else {

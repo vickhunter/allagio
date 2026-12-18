@@ -79,7 +79,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "register_maker",
-		Description: "Register a new maker account on Allagio. Returns the maker_id and the api_key to use for every other tool (set it as " + EnvAPIKey + ").",
+		Description: "List your app so publishers can find it and send you customers. Register a new maker account on Allagio. Returns the maker_id and the api_key for maker tools (set it as " + EnvAPIKey + ").",
 		InputSchema: schema([]string{"email"}, map[string]interface{}{
 			"email": str("Maker's email address (unique)"),
 			"name":  str("Display name"),

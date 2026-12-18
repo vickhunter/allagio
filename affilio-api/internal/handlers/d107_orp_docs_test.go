@@ -141,6 +141,19 @@ func TestORPDocumentLinks(t *testing.T) {
 		if parsed.Path == "/mcp" || strings.HasPrefix(parsed.Path, "/v1/agent-") {
 			continue
 		}
+		if parsed.Path == "/v1/offers" {
+			// Only this link needs Postgres. Keep the static link checks independent.
+			t.Run("offer feed", func(t *testing.T) {
+				db, cleanup := setupTestDB(t)
+				defer cleanup()
+				entry.DB = db
+				rec, body := postJSON(t, r, http.MethodGet, target, nil, nil)
+				if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") || body["offers"] == nil {
+					t.Fatalf("%s: %d %s", target, rec.Code, rec.Body.String())
+				}
+			})
+			continue
+		}
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 		if rec.Code != http.StatusOK {
@@ -185,6 +198,8 @@ func docContentType(t *testing.T, path string) string {
 		return "text/plain"
 	case path == "/skill.md" || strings.HasSuffix(path, ".md"):
 		return "text/markdown"
+	case path == "/schemas/offer/v1/offer.schema.json":
+		return "application/schema+json"
 	case path == "/openapi.json" || path == "/.well-known/orp.json" || path == "/.well-known/dcp.json" || strings.HasPrefix(path, "/orp/schemas") || strings.HasPrefix(path, "/orp/examples"):
 		return "application/json"
 	case strings.HasPrefix(path, "/landing-v9/"):

@@ -29,6 +29,7 @@ deals, and record settlement obligations. Allagio is the first implementation fo
 Live host: **https://allagio.dev**
 
 - Agents connect over **MCP** (`https://allagio.dev/mcp`) or the **REST API** on the same host.
+- Read the [public offer feed](https://allagio.dev/v1/offers) without a key. Validate each offer against the [v1 JSON Schema](https://allagio.dev/schemas/offer/v1/offer.schema.json). See the [field guide](docs/offer-schema-v1.md).
 - Brands get promoted and pay only when it sells; creators earn from the posts they already publish.
 - ORP is the record of obligations, not a payment rail — terms hold `pay` obligations,
   receipts verify work, payout records track money through `held → payable → sent → paid`.

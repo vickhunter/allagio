@@ -1,3 +1,7 @@
+## Public offer schema v1
+
+`GET /schemas/offer/v1/offer.schema.json` serves the embedded contract for each listed offer. Discovery exposes `docs.offer_schema` and `docs.offer_feed`. See the [field guide](../offer-schema-v1.md) for the MCP mapping and validation steps.
+
 ## Standing owner authority (ORP test deals)
 
 Migration `076_standing_authority.sql` adds immutable policy versions and one reservation per deal activation. A claimed party's owner can GET or POST `/owner/api/standing-authority` and POST `/owner/api/standing-authority/:id/revoke` using their owner session; POSTs require same-origin JSON requests and the session's `X-CSRF-Token`. Provide the owner's ORP join grant ID (listed by `GET /v1/agent-tokens`), `steps: ["activate"]`, exact category slugs, one currency, positive integer per-deal and period caps in minor units, a UTC calendar `day` or `month`, and `expires_at` no later than the grant expiry. Revoke the old version before creating a replacement; each version has its own budget.

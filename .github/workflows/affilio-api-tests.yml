@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - "schemas/offer/**"
       - "affilio-api/**"
       - "affilio-wp/admin/build/workspace*"
       - "affilio-wp/admin/build/home.html"
@@ -17,6 +18,7 @@ on:
       - ".github/workflows/affilio-api-tests.yml"
   pull_request:
     paths:
+      - "schemas/offer/**"
       - "affilio-api/**"
       - "affilio-wp/admin/build/workspace*"
       - "affilio-wp/admin/build/home.html"
@@ -73,6 +75,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Validate seeded and live public offers against schema v1
+        env:
+          ALLAGIO_CHECK_LIVE_OFFERS: '1'
+        run: go test ./internal/handlers -run '^Test(PublicOfferDiscovery|PublicOfferOpenAPI|PublicOfferLive|PublicOfferAgentGuidance|PublicPlacementHistory)$' -count=1 -v
 
       - name: Run CI tests
         run: make ci-test

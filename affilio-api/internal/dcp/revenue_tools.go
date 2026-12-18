@@ -148,10 +148,12 @@ func integerQueryNumber(n json.Number) string {
 	return strconv.FormatInt(value, 10)
 }
 
+const noMatchGuidance = " If GET /v1/offers is empty, clear filters and check back later. For no_match with reason below_relevance, the best score is below 25/100. Try a more relevant article excerpt and call find_opportunities again. Only prepare a matched offer."
+
 var RevenueTools = []Tool{
 	{
 		Name:        "find_opportunities",
-		Description: "Find up to five relevant native offers for supplied content. Returns no_match when fit is weak. Opt in to adjacent_opportunities for related, review-only suggestions; they cannot be used to prepare a placement. A configured connection is not proof that checkout tracking has passed a live test.",
+		Description: "Find sponsors that fit your blog post and could earn you a commission. Returns up to five relevant native offers for supplied content." + noMatchGuidance + " Opt in to adjacent_opportunities for related, review-only suggestions; they cannot be used to prepare a placement. A configured connection is not proof that checkout tracking has passed a live test.",
 		InputSchema: schema([]string{"context"}, map[string]interface{}{
 			"context":          str("Article or tutorial context, 10–12000 characters"),
 			"include_adjacent": map[string]interface{}{"type": "boolean", "description": "Include review-only suggestions after exact opportunities, within the same five-result cap."},
@@ -162,7 +164,7 @@ var RevenueTools = []Tool{
 	},
 	{
 		Name:        "prepare_placement",
-		Description: "Prepare exact copy and mandatory disclosure for a publisher's HTTPS article. Creates an expiring proposal. placement_publish is ask on a new site, so prepare waits for a person and does not publish. A stored auto still waits for a person when the domain is unverified or claim checks are not live. It commits in this call only when the domain is verified and claim checks are live. A site key can set that publish step to auto. A held proposal is HTTP 201 with status awaiting_approval and hold_reason, and no error key. hold_reason is domain_unverified, step_ask, or claim_check_unavailable.",
+		Description: "Prepare exact copy and mandatory disclosure for a publisher's HTTPS article. Creates an expiring proposal. placement_publish is ask on a new site, so prepare waits for a person and does not publish. A stored auto still waits for a person when the domain is unverified or claim checks are not live. It commits in this call only when the domain is verified and claim checks are live. A site key can set that publish step to auto. A held proposal is HTTP 201 with status awaiting_approval and hold_reason, and no error key. hold_reason is domain_unverified, step_ask, or claim_check_unavailable." + noMatchGuidance,
 		InputSchema: schema([]string{"offer_id", "surface_url", "context", "copy"}, map[string]interface{}{
 			"offer_id": str("Eligible offer ID"), "surface_url": str("HTTPS article on the publisher's registered domain"), "context": str("Article content used to check relevance"), "copy": str("Proposed recommendation, without invented product claims")}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
