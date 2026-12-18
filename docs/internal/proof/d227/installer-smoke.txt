@@ -1,0 +1,46 @@
+# downloads
+ae11ae69b17b446251a27eda07a6c5ff64509796b375b71826fc6f544b7f044f  allagio-0.1.0.tgz
+748373599e1b45974cff6c51b11e4353e7f633962c1f399a58c02af8ab9338f7  allagio-0.1.1.tgz
+
+# 1. old command (primes the npx cache with the pre-rename 0.1.0)
+$ npx --yes --package=http://127.0.0.1:18911/downloads/allagio-0.1.0.tgz allagio --api-url http://127.0.0.1:18911 --client skill --project <project> --offline --install-only
+Detected an unclassified project; payment libraries: none detected.
+Installed 4 skills for skill. Source files and secrets have not been uploaded by this installer.
+Agent setup installed. Product integration and paid conversion verification are still pending.
+In your agent, connect http://127.0.0.1:18911/mcp with maker access and ask: Use distributoor-onboard to set up this product.
+Offline preparation only: the hosted connection has not been verified.
+skills: distributoor-instrument distributoor-launch distributoor-onboard distributoor-revenue 
+npx cache entries: 1
+
+# 2. new command
+$ npx --yes --package=http://127.0.0.1:18911/downloads/allagio-0.1.1.tgz allagio --api-url http://127.0.0.1:18911 --client skill --project <project> --offline --install-only
+Detected an unclassified project; payment libraries: none detected.
+Installed 4 skills for skill. Source files and secrets have not been uploaded by this installer.
+Agent setup installed. Product integration and paid conversion verification are still pending.
+In your agent, connect http://127.0.0.1:18911/mcp with maker access and ask: Use allagio-onboard to set up this product.
+Offline preparation only: the hosted connection has not been verified.
+skills: allagio-instrument allagio-launch allagio-onboard allagio-revenue 
+distributoor skills left: 0
+npx cache entries: 2
+
+# 3. CRLF: old skills from a Windows checkout
+CRLF lines in old skills: 198
+Detected an unclassified project; payment libraries: none detected.
+Installed 4 skills for skill. Source files and secrets have not been uploaded by this installer.
+Agent setup installed. Product integration and paid conversion verification are still pending.
+In your agent, connect http://127.0.0.1:18911/mcp with maker access and ask: Use allagio-onboard to set up this product.
+Offline preparation only: the hosted connection has not been verified.
+skills: allagio-instrument allagio-launch allagio-onboard allagio-revenue 
+
+# 4. a real edit is preserved
+Detected an unclassified project; payment libraries: none detected.
+Setup stopped: A different skill exists at <tmp>/project2/.agents/skills/allagio-onboard/SKILL.md; it has been preserved. Review it before updating setup.
+exit: 1
+edit kept: User edits
+
+# http log
+127.0.0.1 - - "GET /downloads/allagio-0.1.0.tgz HTTP/1.1" 200 -
+127.0.0.1 - - "GET /downloads/allagio-0.1.1.tgz HTTP/1.1" 200 -
+127.0.0.1 - - "GET /downloads/allagio-0.1.0.tgz HTTP/1.1" 304 -
+127.0.0.1 - - "GET /downloads/allagio-0.1.1.tgz HTTP/1.1" 304 -
+127.0.0.1 - - "GET /downloads/allagio-0.1.1.tgz HTTP/1.1" 304 -

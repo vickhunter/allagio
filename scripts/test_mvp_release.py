@@ -20,6 +20,7 @@ import mvp_release as release
 
 
 FIXTURES = Path(__file__).resolve().parent / "testdata"
+PREVIOUS_INSTALLER = (release.ROOT / "packages/allagio-setup/releases" / release.PREVIOUS_INSTALLER).read_bytes()
 
 
 def with_labels(script, body):
@@ -66,6 +67,7 @@ def public_responses():
         "/auth/login?return_to=/owner": response(302, Location="https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"redirect_uri": origin + "/auth/callback", "code_challenge_method": "S256"}), Set_Cookie="__Host-dtr_login=fixture; Path=/; Secure; HttpOnly; SameSite=Lax"),
         "/downloads/affilio.zip": response(),
         "/downloads/" + release.INSTALLER: response(),
+        "/downloads/" + release.PREVIOUS_INSTALLER: response(body=PREVIOUS_INSTALLER),
     }
     for name in release.ASSETS:
         result["/assets/" + name] = response()
@@ -551,6 +553,7 @@ class ReleaseTests(unittest.TestCase):
             for name in release.ASSETS:
                 (root / "assets" / name).write_text("asset", encoding="utf-8")
             (root / "downloads" / release.INSTALLER).write_bytes(b"installer")
+            (root / "downloads" / release.PREVIOUS_INSTALLER).write_bytes(PREVIOUS_INSTALLER)
             (root / "downloads" / "affilio.zip").write_bytes(bad)
             with patch.object(release, "validate_installer"), patch.object(release, "validate_built_admin_js", refuse_checkout), self.assertRaisesRegex(release.ReleaseError, r"admin/build/dashboard\.js"):
                 release.validate_bundle(root)
@@ -689,6 +692,7 @@ class ReleaseTests(unittest.TestCase):
         mutations = {
             "/health": response(503),
             "/downloads/affilio.zip": response(404),
+            "/downloads/" + release.PREVIOUS_INSTALLER: response(404),
             "/assets/landing-scene.bundle.js": response(404),
             "/.well-known/oauth-protected-resource/mcp": response(body=b'{"resource":"https://wrong.example/mcp"}'),
             "/owner": response(200),
@@ -724,9 +728,37 @@ class ReleaseTests(unittest.TestCase):
 
         self.assertEqual(docker_default("INSTALLER_TGZ"), release.INSTALLER)
         self.assertEqual(docker_default("PACKAGE_NAME"), release.INSTALLER_PACKAGE)
+        previous = "packages/allagio-setup/releases/" + release.PREVIOUS_INSTALLER
+        self.assertIn(f"cp releases/{release.PREVIOUS_INSTALLER} /release/{release.PREVIOUS_INSTALLER}", dockerfile)
+        self.assertIn("!" + previous, (release.ROOT / ".dockerignore").read_text().splitlines())
+        release.validate_previous_installer((release.ROOT / previous).read_bytes())
+
+    def test_installer_version_follows_the_setup_package(self):
+        package = json.loads((release.ROOT / "packages/allagio-setup/package.json").read_text())
+        self.assertEqual(package["version"], release.INSTALLER_VERSION)
+        self.assertEqual(release.INSTALLER, f"{package['name']}-{package['version']}.tgz")
+        self.assertNotEqual(release.INSTALLER, release.PREVIOUS_INSTALLER)
+        workflow = (release.ROOT / ".github/workflows/mvp-release.yml").read_text()
+        self.assertIn("/downloads/" + release.INSTALLER, workflow)
+        self.assertNotIn("/downloads/" + release.PREVIOUS_INSTALLER, workflow)
+
+    def test_previous_installer_must_be_the_pinned_archive(self):
+        release.validate_previous_installer(PREVIOUS_INSTALLER)
+        with self.assertRaisesRegex(release.ReleaseError, "pinned 0.1.0"):
+            release.validate_previous_installer(PREVIOUS_INSTALLER + b"x")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "assets").mkdir()
+            (root / "downloads").mkdir()
+            for name in release.ASSETS:
+                (root / "assets" / name).write_text("asset", encoding="utf-8")
+            (root / "downloads" / release.INSTALLER).write_bytes(b"installer")
+            (root / "downloads" / "affilio.zip").write_bytes(b"zip")
+            with patch.object(release, "validate_installer"), patch.object(release, "validate_plugin"), self.assertRaisesRegex(release.ReleaseError, "missing downloads/allagio-0.1.0.tgz"):
+                release.validate_bundle(root)
 
     def test_installer_package_is_allagio_with_old_command_aliases(self):
-        self.assertEqual(release.INSTALLER, "allagio-0.1.0.tgz")
+        self.assertEqual(release.INSTALLER, "allagio-0.1.1.tgz")
         root = Path(release.__file__).resolve().parent.parent
         for rel in ("scripts/mvp_release.py", ".github/workflows/mvp-release.yml"):
             text = (root / rel).read_text()
@@ -756,8 +788,10 @@ class ReleaseTests(unittest.TestCase):
             "distributoor": "bin/setup.mjs",
             "distributoor-setup": "bin/setup.mjs",
         }
-        package = {"name": "allagio", "version": "0.1.0", "bin": bins}
+        package = {"name": "allagio", "version": "0.1.1", "bin": bins}
         release.validate_installer(archive(package))
+        with self.assertRaisesRegex(release.ReleaseError, "Installer package metadata"):
+            release.validate_installer(archive(package | {"version": "0.1.0"}))
         with self.assertRaisesRegex(release.ReleaseError, "Installer is missing its command or skills"):
             release.validate_installer(archive(package, "distributoor"))
         old_name = archive({"name": "offer-rails", "version": "0.1.0", "bin": bins})

@@ -193,6 +193,66 @@ test('Claude setup migrates the pre-rename skills without removing other files',
   assert.deepEqual(await installSkills(root, 'claude', context), paths);
 });
 
+test('setup upgrades old skills written from a CRLF (Windows) checkout', async t => {
+  const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
+  for (const [label, bodies] of [['pre-rename', preRenameSkillBodies], ['previous', previousSkillBodies], ['Offer Rails', offerRailsSkillBodies]]) {
+    const root = await fixture(t);
+    const crlf = Object.fromEntries(Object.entries(bodies).map(([name, body]) => [name, body.replace(/\n/g, '\r\n')]));
+    const legacy = await seedLegacySkills(root, '.agents/skills', crlf);
+    assert.ok((await readFile(legacy[0], 'utf8')).includes('\r\n'), label);
+    const paths = await installSkills(root, 'skill', context);
+    assert.deepEqual((await readdir(resolve(root, '.agents/skills'))).sort(), [...skillNames].sort(), label);
+    for (const path of legacy) await assert.rejects(readFile(path), { code: 'ENOENT' });
+    for (const path of paths) assert.match(await readFile(path, 'utf8'), /Hosted API: https:\/\/pilot\.example/);
+  }
+});
+
+test('a fully CRLF skill file, including marker and context, is still the installer copy', async t => {
+  const root = await fixture(t);
+  const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
+  const [legacyPath] = await seedLegacySkills(root, '.agents/skills', { 'distributoor-onboard': preRenameSkillBodies['distributoor-onboard'] });
+  await writeFile(legacyPath, (await readFile(legacyPath, 'utf8')).replace(/\n/g, '\r\n'));
+  const paths = await installSkills(root, 'skill', context);
+  await assert.rejects(readFile(legacyPath), { code: 'ENOENT' });
+  await writeFile(paths[0], (await readFile(paths[0], 'utf8')).replace(/\n/g, '\r\n'));
+  assert.deepEqual(await installSkills(root, 'skill', context), paths);
+  assert.equal((await readFile(paths[0], 'utf8')).includes('\r'), false);
+});
+
+test('setup upgrades old skills with lone CR line endings', async t => {
+  const root = await fixture(t);
+  const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
+  const cr = Object.fromEntries(Object.entries(preRenameSkillBodies).map(([name, body]) => [name, body.replace(/\n/g, '\r')]));
+  const legacy = await seedLegacySkills(root, '.agents/skills', cr);
+  await installSkills(root, 'skill', context);
+  assert.deepEqual((await readdir(resolve(root, '.agents/skills'))).sort(), [...skillNames].sort());
+  for (const path of legacy) await assert.rejects(readFile(path), { code: 'ENOENT' });
+});
+
+test('a CRLF skill with a real edit is still custom and is preserved', async t => {
+  const context = { api: 'https://pilot.example', project: { frameworks: [], providers: [] } };
+  const edits = {
+    appended: body => `${body}\r\n\r\nEdited by the owner.`,
+    changed: body => body.replace('\r\n', '\r\nEdited by the owner.\r\n'),
+    'spaces only': body => body.replace('\r\n', ' \r\n'),
+  };
+  for (const [label, edit] of Object.entries(edits)) {
+    const root = await fixture(t);
+    const body = edit(preRenameSkillBodies['distributoor-onboard'].replace(/\n/g, '\r\n'));
+    const [editedPath] = await seedLegacySkills(root, '.agents/skills', { 'distributoor-onboard': body });
+    const before = await readFile(editedPath, 'utf8');
+    await assert.rejects(installSkills(root, 'skill', context), /preserved/, label);
+    assert.equal(await readFile(editedPath, 'utf8'), before, label);
+    await assert.rejects(readdir(resolve(root, '.agents/skills/allagio-onboard')), { code: 'ENOENT' }, label);
+  }
+  const root = await fixture(t);
+  const paths = await installSkills(root, 'skill', context);
+  const edited = `${(await readFile(paths[0], 'utf8')).replace(/\n/g, '\r\n')}User edits\r\n`;
+  await writeFile(paths[0], edited);
+  await assert.rejects(installSkills(root, 'skill', context), /preserved/);
+  assert.equal(await readFile(paths[0], 'utf8'), edited);
+});
+
 test('a compatible distributoor connection is moved to allagio', async t => {
   const root = await fixture(t);
   await mkdir(resolve(root, '.cursor'));
@@ -234,7 +294,8 @@ test('offline CLI prepares a real project without invoking or claiming a connect
 test('package command is allagio and keeps the old names', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.name, 'allagio');
-  assert.equal(pkg.version, '0.1.0');
+  assert.notEqual(pkg.version, '0.1.0', 'npx caches an installer by its URL; a changed installer needs a new version and tarball name');
+  assert.equal(pkg.version, '0.1.1');
   for (const name of ['allagio', 'offer-rails', 'affilio', 'distributoor', 'distributoor-setup']) {
     assert.equal(pkg.bin[name], 'bin/setup.mjs');
   }

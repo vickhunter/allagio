@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -631,11 +632,63 @@ func TestMakersInstallCommandUsesOfferRails(t *testing.T) {
 		t.Fatal("makers page still shows Distributoor or Affilio")
 	}
 
-	for _, path := range []string{"/downloads/" + installerArchive, "/downloads/" + legacyInstallerArchive} {
+	for _, path := range []string{"/downloads/" + installerArchive, "/downloads/" + legacyOfferRailsArchive, "/downloads/" + legacyInstallerArchive} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), payload) {
 			t.Fatalf("%s: %d %q", path, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+func TestPreviousInstallerURLStillResolves(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	dir := t.TempDir()
+	current := []byte("allagio-0.1.1-installer")
+	if err := os.WriteFile(filepath.Join(dir, installerArchive), current, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := &HostedHandler{BaseURL: "https://allagio.example", AssetsPath: filepath.Join(repoRoot(t), "allagio-wp", "admin", "build"), DownloadsPath: dir}
+	r := gin.New()
+	h.Mount(r)
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+
+	if rec := get("/downloads/allagio-0.1.0.tgz"); rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), current) {
+		t.Fatalf("0.1.0 without the pinned archive: %d %q", rec.Code, rec.Body.String())
+	}
+	previous := []byte("allagio-0.1.0-installer")
+	if err := os.WriteFile(filepath.Join(dir, previousInstallerArchive), previous, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := get("/downloads/allagio-0.1.0.tgz")
+	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), previous) || !strings.Contains(rec.Header().Get("Content-Disposition"), "allagio-0.1.0.tgz") {
+		t.Fatalf("0.1.0: %d %q %q", rec.Code, rec.Header().Get("Content-Disposition"), rec.Body.String())
+	}
+	if rec := get("/downloads/" + installerArchive); rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), current) {
+		t.Fatalf("%s: %d %q", installerArchive, rec.Code, rec.Body.String())
+	}
+}
+
+func TestInstallerArchiveMatchesTheSetupPackageVersion(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), "packages", "allagio-setup", "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	if want := pkg.Name + "-" + pkg.Version + ".tgz"; installerArchive != want {
+		t.Fatalf("installerArchive %q, npm pack writes %q", installerArchive, want)
+	}
+	if installerArchive == previousInstallerArchive {
+		t.Fatal("a changed installer needs a new tarball name; npx reuses a cached archive with the same URL")
 	}
 }

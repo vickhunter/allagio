@@ -2,6 +2,9 @@ package handlers
 
 // llmsArchive is the manual previously served at /llms.txt.
 // /llms-full.txt starts here. The served copy drops the Next link to /skill.md.
+// TODO(bandaid): #217. The stdio sentence still names allagio-0.1.0.tgz because
+// TestColdAgentEntrance requires this text to equal the frozen
+// landing-v9/llms-full.txt. That URL serves the pinned 0.1.0 archive.
 const llmsArchive = `# Allagio
 
 Next: [/skill.md]({{PUBLIC_BASE_URL}}/skill.md)

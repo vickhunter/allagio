@@ -4,10 +4,12 @@ WORKDIR /source
 COPY packages/allagio-setup ./packages/allagio-setup
 COPY allagio-plugin/skills ./allagio-plugin/skills
 ARG PACKAGE_NAME=allagio
-ARG INSTALLER_TGZ=allagio-0.1.0.tgz
+ARG INSTALLER_TGZ=allagio-0.1.1.tgz
 RUN mkdir /release && cd packages/allagio-setup && npm pack --pack-destination /release \
  && test "$(node -p "require('./package.json').name")" = "$PACKAGE_NAME" \
- && test -f "/release/$INSTALLER_TGZ"
+ && test -f "/release/$INSTALLER_TGZ" \
+ && test "$INSTALLER_TGZ" != allagio-0.1.0.tgz \
+ && cp releases/allagio-0.1.0.tgz /release/allagio-0.1.0.tgz
 COPY allagio-wp/affilio.php ./wordpress/affilio-wp/affilio.php
 COPY allagio-wp/readme.txt ./wordpress/affilio-wp/readme.txt
 COPY allagio-wp/includes ./wordpress/affilio-wp/includes

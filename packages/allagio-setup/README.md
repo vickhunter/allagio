@@ -19,7 +19,7 @@ node /path/to/allagio/packages/allagio-setup/bin/setup.mjs --api-url https://you
 When the hosted installer archive is on the origin, run:
 
 ```sh
-npx --yes --package=<origin>/downloads/allagio-0.1.0.tgz allagio --api-url <origin>
+npx --yes --package=<origin>/downloads/allagio-0.1.1.tgz allagio --api-url <origin>
 ```
 
 That fetches the tarball from this host. It does not install a package from the npm registry. `allagio`, `affilio`, and `distributoor` are bins in that same archive. Nothing is registered.
