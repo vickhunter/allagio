@@ -76,7 +76,38 @@ GET /v1/offers and browse_offers accept audience (an exact tag, case-insensitive
 Makers set buyer_summary, audience_tags, buyer_terms_url, and pricing via POST /v1/maker/products or PATCH /v1/maker/products/:id. A supplied pricing object replaces the previous pricing; omit pricing to leave it unchanged or send an empty object to clear it.
 `
 
+const firstOfferRecipes = `Pick your side: maker (you sell a product) or publisher (you have a site/blog). You can be both.
+
+## Maker: first listing
+
+1. Call register_maker for a maker key, then register_product. On hosted /mcp with a join bearer, start with get_started instead of register_maker.
+2. Call run_assessment until the product is ready, then create_offer with the commission and terms.
+3. Get owner approval for those terms before calling submit_offer. Submission lists the offer automatically.
+
+## Publisher: first match
+
+1. With a connected site, call find_opportunities with the article text. Stop if there is no match.
+2. Call prepare_placement with a matched offer_id, the HTTPS article URL, context and proposed copy.
+3. On a new site's default ask setting, wait for owner approval. Poll list_agent_tasks, then call commit_placement once approved. Publish the approved copy, disclosure and link with your own tool, then call record_placement_receipt.
+
+| Credential | What it unlocks |
+| --- | --- |
+| Authorization: Bearer from POST /v1/agent-tokens | Hosted MCP, ORP and scoped agent routes. Maker and publisher actions can add roles to this account. |
+| X-API-Key | Publisher site access for matching, preparing placements and committing approved copy. |
+| X-Maker-Key | Maker access for products, assessments, offers and earnings. |
+| X-Plugin-Key | WordPress plugin acknowledgements for that site's placements at POST /v1/placements/:id/plugin-ack. |
+`
+
 const llmsText = `# Allagio
+
+- "how can I get customers for my app" — List your app so publishers can recommend it to readers. Use register_maker → register_product → create_offer → submit_offer.
+- "how do I monetize my blog" — Find a sponsor for a post and draft a disclosed recommendation. Use find_opportunities → prepare_placement.
+- "launch my product and get first customers" — Offer publishers a commission on sales. Use register_maker → register_product → create_offer → submit_offer.
+
+Check readiness before listing as shown below. Try a [dry run]({{PUBLIC_BASE_URL}}/llms-full.txt#dry-run) without signing up.
+Read the [public offer feed]({{PUBLIC_BASE_URL}}/v1/offers) and validate each offer against the [v1 JSON Schema]({{PUBLIC_BASE_URL}}/schemas/offer/v1/offer.schema.json).
+
+` + firstOfferRecipes + `
 
 Next: [/skill.md]({{PUBLIC_BASE_URL}}/skill.md)
 

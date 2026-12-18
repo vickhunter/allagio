@@ -66,8 +66,7 @@ type AgentEntry struct {
 	// ClaimsCheck is the resolved CLAIMS_CHECK mode. Listing-card reads use it
 	// so a hosted stub reports the not-live claims message.
 	ClaimsCheck string
-	// AssetsPath is the hosted UI directory. When it contains
-	// landing-v9/llms.txt, GET /llms.txt serves that file.
+	// AssetsPath supplies the hosted skill.md override.
 	AssetsPath string
 }
 
@@ -93,6 +92,7 @@ func (h *AgentEntry) Mount(r gin.IRouter) {
 	r.GET("/v1/deals/recent", h.PublicDeals)
 	r.GET("/v1/offers", h.PublicOffers)
 	r.GET("/v1/offers/:id", h.PublicOffer)
+	r.GET("/schemas/offer/v1/offer.schema.json", serveOfferSchema)
 	r.GET("/v1/step-modes", h.GetStepModes)
 	r.PUT("/v1/step-modes", h.PutStepModes)
 	r.GET("/v1/step-approvals/:id", h.GetStepApproval)
@@ -1919,30 +1919,32 @@ func (h *AgentEntry) FromSource(c *gin.Context) {
 }
 
 func (h *AgentEntry) LLMs(c *gin.Context) {
-	h.serveLandingFile(c, "llms.txt", "text/plain; charset=utf-8", llmsBody())
+	h.serveAgentText(c, llmsBody())
 }
 
 func (h *AgentEntry) LLMsFull(c *gin.Context) {
-	h.serveLandingFile(c, "llms-full.txt", "text/plain; charset=utf-8", llmsFullDocument())
+	h.serveAgentText(c, llmsFullDocument())
+}
+
+// Serve API documentation from this binary even when a landing build is mounted.
+func (h *AgentEntry) serveAgentText(c *gin.Context, body string) {
+	setPublicDocHeaders(c)
+	writeMethodBody(c, http.StatusOK, "text/plain; charset=utf-8", []byte(config.ExpandPublicBase(body, h.BaseURL)))
 }
 
 func (h *AgentEntry) Skill(c *gin.Context) {
-	h.serveLandingFile(c, "skill.md", "text/markdown; charset=utf-8", skillMD)
-}
-
-func (h *AgentEntry) serveLandingFile(c *gin.Context, name, contentType, fallback string) {
 	setPublicDocHeaders(c)
-	body := []byte(fallback)
+	body := skillMD
 	if h.AssetsPath != "" {
-		file, err := os.ReadFile(filepath.Join(h.AssetsPath, "landing-v9", name))
+		file, err := os.ReadFile(filepath.Join(h.AssetsPath, "landing-v9", "skill.md"))
 		if err == nil {
-			body = file
+			body = string(file)
 		} else if !os.IsNotExist(err) {
 			c.Status(http.StatusInternalServerError)
 			return
 		}
 	}
-	writeMethodBody(c, http.StatusOK, contentType, []byte(config.ExpandPublicBase(string(body), h.BaseURL)))
+	writeMethodBody(c, http.StatusOK, "text/markdown; charset=utf-8", []byte(config.ExpandPublicBase(body, h.BaseURL)))
 }
 
 func (h *AgentEntry) Doc(c *gin.Context) {

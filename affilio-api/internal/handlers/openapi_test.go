@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -234,7 +235,7 @@ func TestOpenAPIOfferCategoryIsNullable(t *testing.T) {
 	}
 	paths := doc["paths"].(map[string]any)
 	public := categorySchema(t, paths, "/v1/offers")
-	if public["nullable"] != true {
+	if !reflect.DeepEqual(public["type"], []any{"string", "null"}) {
 		t.Fatalf("GET /v1/offers category %#v", public)
 	}
 	market := paths["/v1/marketplace/offers"].(map[string]any)["get"].(map[string]any)
@@ -263,6 +264,15 @@ func categorySchema(t *testing.T, paths map[string]any, path string) map[string]
 	schema := content["schema"].(map[string]any)
 	offers := schema["properties"].(map[string]any)["offers"].(map[string]any)
 	items := offers["items"].(map[string]any)
+	if path == "/v1/offers" {
+		if items["$ref"] != "{PUBLIC_BASE_URL}/schemas/offer/v1/offer.schema.json" {
+			t.Fatalf("unexpected public offer schema: %v", items)
+		}
+		items = nil
+		if err := json.Unmarshal(offerSchemaV1, &items); err != nil {
+			t.Fatal(err)
+		}
+	}
 	category, _ := items["properties"].(map[string]any)["category"].(map[string]any)
 	if category == nil {
 		t.Fatalf("%s offer row has no category", path)

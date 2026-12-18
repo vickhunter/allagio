@@ -7634,6 +7634,21 @@
         ]
       }
     },
+    "/schemas/offer/v1/offer.schema.json": {
+      "get": {
+        "tags": ["Marketplace & directory"],
+        "summary": "JSON Schema for one public Allagio offer (v1)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "JSON Schema Draft 2020-12",
+            "content": {
+              "application/schema+json": { "schema": { "type": "object" } }
+            }
+          }
+        }
+      }
+    },
     "/v1/offers": {
       "get": {
         "tags": [
@@ -7641,6 +7656,7 @@
         ],
         "summary": "Listed public offers",
         "description": "No key needed. Each listed offer keeps buyer product information separate from publisher commissions and terms. A cursor must be reused with the same filters.",
+        "security": [],
         "parameters": [
           {
             "name": "category",
@@ -7678,88 +7694,100 @@
             "in": "query",
             "schema": { "type": "string", "pattern": "^[A-Za-z]{3}$" },
             "description": "Buyer currency code, normalized to uppercase. Requires price_max_minor."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search text."
+          },
+          {
+            "name": "trust",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "verified",
+                "joined",
+                "unverified"
+              ]
+            },
+            "description": "Listing trust filter."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "Page size."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Use next_cursor with the same filters."
           }
         ],
         "responses": {
           "200": {
-            "description": "Listed offers, up to 50.",
+            "description": "Listed offers, 50 by default.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "offers",
+                    "next_cursor"
+                  ],
                   "properties": {
                     "offers": {
                       "type": "array",
                       "items": {
+                        "$ref": "{PUBLIC_BASE_URL}/schemas/offer/v1/offer.schema.json"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Opaque cursor for the next page, or null on the last page."
+                    },
+                    "related_offers": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
                         "type": "object",
+                        "required": [
+                          "reason"
+                        ],
                         "properties": {
-                          "offer_id": {
-                            "type": "string"
-                          },
-                          "product_name": {
-                            "type": "string"
-                          },
-                          "product": {
-                            "$ref": "#/components/schemas/PublicOfferBuyerProduct"
-                          },
-                          "product_tagline": {
-                            "type": "string"
-                          },
-                          "website_url": {
-                            "type": "string"
-                          },
-                          "primary_category": {
-                            "type": "string"
-                          },
-                          "category": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "Taxonomy slug, or null when the row has none."
-                          },
-                          "keywords": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "tags": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "commission_type": {
-                            "type": "string"
-                          },
-                          "commission_value": {
-                            "type": "number"
-                          },
-                          "commission_currency": {
-                            "type": "string"
-                          },
-                          "cookie_duration_days": {
-                            "type": "integer"
-                          },
-                          "refund_window_days": {
-                            "type": "integer"
-                          },
-                          "terms": {
+                          "reason": {
                             "type": "string"
                           }
                         }
-                      }
+                      },
+                      "description": "Optional first-page review suggestions with a reason."
                     }
                   }
                 },
                 "example": {
                   "offers": [
                     {
-                      "offer_id": "of_1",
+                      "offer_id": "00000000-0000-4000-8000-000000000001",
                       "product_name": "Acme Notes",
                       "product_tagline": "Notes that ship",
                       "website_url": "https://acme.example",
                       "primary_category": "productivity",
-                      "commission_type": "percent",
+                      "commission_type": "percentage",
                       "commission_value": 20,
                       "commission_currency": "EUR",
                       "cookie_duration_days": 30,
@@ -7767,7 +7795,9 @@
                       "terms": "",
                       "product": {
                         "summary": "Take and organize notes with your team.",
-                        "audience_tags": ["teams"],
+                        "audience_tags": [
+                          "teams"
+                        ],
                         "product_url": "https://acme.example",
                         "buyer_terms_url": null,
                         "pricing": {
@@ -7778,9 +7808,20 @@
                           "source_url": null,
                           "checked_at": null
                         }
-                      }
+                      },
+                      "maker_name": "Example",
+                      "category": null,
+                      "keywords": [],
+                      "tags": [],
+                      "listing_trust": "verified",
+                      "last_checked": "",
+                      "source_url": "",
+                      "commission_text": "",
+                      "commission_source": "",
+                      "apply_url": ""
                     }
-                  ]
+                  ],
+                  "next_cursor": null
                 }
               }
             }
@@ -7806,6 +7847,7 @@
             "description": "Offer id."
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "The listed offer.",
@@ -7813,91 +7855,54 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "offer"
+                  ],
                   "properties": {
                     "offer": {
-                      "type": "object",
-                      "properties": {
-                        "offer_id": {
-                          "type": "string"
-                        },
-                        "product_name": {
-                          "type": "string"
-                        },
-                        "product": {
-                          "$ref": "#/components/schemas/PublicOfferBuyerProduct"
-                        },
-                        "product_tagline": {
-                          "type": "string"
-                        },
-                        "maker_name": {
-                          "type": "string"
-                        },
-                        "website_url": {
-                          "type": "string"
-                        },
-                        "primary_category": {
-                          "type": "string"
-                        },
-                        "category": {
-                          "type": "string",
-                          "nullable": true,
-                          "description": "Taxonomy slug, or null when the row has none."
-                        },
-                        "keywords": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "tags": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "commission_type": {
-                          "type": "string"
-                        },
-                        "commission_value": {
-                          "type": "number"
-                        },
-                        "commission_currency": {
-                          "type": "string"
-                        },
-                        "cookie_duration_days": {
-                          "type": "integer"
-                        },
-                        "refund_window_days": {
-                          "type": "integer"
-                        },
-                        "terms": {
-                          "type": "string"
-                        },
-                        "commission_text": {
-                          "type": "string"
-                        },
-                        "listing_trust": {
-                          "type": "string"
-                        },
-                        "source_url": {
-                          "type": "string"
-                        }
-                      }
+                      "$ref": "{PUBLIC_BASE_URL}/schemas/offer/v1/offer.schema.json"
                     }
                   }
                 },
                 "example": {
                   "offer": {
-                    "offer_id": "of_1",
+                    "offer_id": "00000000-0000-4000-8000-000000000001",
                     "product_name": "Acme Notes",
-                    "maker_name": "Acme",
                     "product_tagline": "Notes that ship",
-                    "category": "productivity-notes",
-                    "commission_type": "percent",
+                    "website_url": "https://acme.example",
+                    "primary_category": "productivity",
+                    "commission_type": "percentage",
                     "commission_value": 20,
-                    "commission_text": "20% of the first payment.",
-                    "listing_trust": "unverified",
-                    "terms": "Paid when the invoice clears"
+                    "commission_currency": "EUR",
+                    "cookie_duration_days": 30,
+                    "refund_window_days": 30,
+                    "terms": "",
+                    "product": {
+                      "summary": "Take and organize notes with your team.",
+                      "audience_tags": [
+                        "teams"
+                      ],
+                      "product_url": "https://acme.example",
+                      "buyer_terms_url": null,
+                      "pricing": {
+                        "kind": "unknown",
+                        "amount_minor": null,
+                        "currency": null,
+                        "billing_period": null,
+                        "source_url": null,
+                        "checked_at": null
+                      }
+                    },
+                    "maker_name": "Example",
+                    "category": null,
+                    "keywords": [],
+                    "tags": [],
+                    "listing_trust": "verified",
+                    "last_checked": "",
+                    "source_url": "",
+                    "commission_text": "",
+                    "commission_source": "",
+                    "apply_url": ""
                   }
                 }
               }

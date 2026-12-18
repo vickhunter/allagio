@@ -6,6 +6,21 @@ const llmsArchive = `# Allagio
 
 Next: [/skill.md]({{PUBLIC_BASE_URL}}/skill.md)
 
+` + firstOfferRecipes + `
+## Dry run
+
+There is no separate public sandbox origin. Send JSON with Content-Type: application/json and a named User-Agent. These calls need no account and create no listing, placement or deal.
+
+1. GET /v1/offers to browse the public catalog.
+2. POST /v1/revenue/preview with {"context":"How to build a dashboard for a small team"} to score article text without saving it.
+3. POST /api/preview with {"url":"https://example.com/article"} using a real public article URL. This fetches the page and increments an aggregate launch counter. For zero database writes, stop after step 2.
+
+If GET /v1/offers returns an empty offers array, clear any filters and check again later. For no_match with reason no_eligible_offers, wait for eligible listings. For no_match with reason below_relevance, best_score fell below the threshold of 25/100. Try a more specific, relevant excerpt or a different article. Skip prepare_placement until find_opportunities returns a match.
+
+POST /v1/agent-tokens with {} creates a live agent-only owner account and a 24-hour bearer with scope agent. The response includes owner_id, party and the one-time access_token. The server stores a token hash. The account starts with no human login, maker, site or roles.
+
+For a TEST deal, follow [ORP 0-3 test deal](#orp-0-3-test-deal) using two test parties and test terms. Joining creates accounts and sending the deal writes records. Use a local instance for an isolated rehearsal.
+
 ## ORP 0-3 test deal
 
 In testing. Start here for a test deal. Allagio does not hold money, and this host claims no conformance level.
