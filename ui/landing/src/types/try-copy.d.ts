@@ -2,6 +2,22 @@ declare module '@/try/copy.mjs' {
   export const tryHeading: string
   export const tryPromise: string
   export const testModeLine: string
+  export const stageNames: readonly [string, string, string, string]
+  export const approvalLine: string
+  export const receiptNotice: string
+  type Tutorial = {
+    id: string
+    title: string
+    topic: string
+    maker: string
+    product: string
+    price: string
+    fit: string
+    placement: string
+    link: string
+  }
+  export const tutorials: readonly [Tutorial, ...Tutorial[]]
+  export const dealTerms: { initialCommission: number; commission: number; refundDays: number }
   export const pasteLabel: string
   export const pastePlaceholder: string
   export const submitLabel: string

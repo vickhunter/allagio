@@ -39,7 +39,7 @@ func (h *HostedHandler) LoadWorkspace() error {
 }
 
 func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
-	for _, path := range []string{"/products", "/placements", "/earnings", "/deals", "/settings", "/review"} {
+	for _, path := range []string{"/products", "/placements", "/earnings", "/deals", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
 	}
 	owner.POST("/human-approval", h.SaveHumanApprovalForm)
@@ -55,8 +55,12 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api := owner.Group("/api")
 	api.GET("/deals", h.OwnerDeals)
 	api.GET("/deals/:id", h.OwnerDeal)
+	api.GET("/deal-performance", h.ownerDealPerformance)
 	api.GET("/human-approval", h.GetHumanApproval)
 	api.PUT("/human-approval", h.PutHumanApproval)
+	api.GET("/standing-authority", h.listStandingPolicies)
+	api.POST("/standing-authority", h.createStandingPolicy)
+	api.POST("/standing-authority/:id/revoke", h.revokeStandingPolicy)
 	api.GET("/agents", func(c *gin.Context) {
 		grants, err := h.DB.OwnerGrants(c.Request.Context(), ownerFrom(c).ID)
 		if err != nil {

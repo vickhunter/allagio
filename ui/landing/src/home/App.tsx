@@ -104,7 +104,7 @@ export function App() {
         </div>
       </section>
 
-      <section id="makers" aria-labelledby="makers-h" className="split border-t border-line bg-s2/50">
+      <section id="makers" aria-labelledby="makers-h" className="split scroll-mt-24 border-t border-line bg-s2/50">
         <div>
           <p className="kicker">{t.makers.kicker}</p>
           <h2 id="makers-h">{t.makers.heading}</h2>
@@ -130,7 +130,7 @@ export function App() {
         </figure>
       </section>
 
-      <section id="publishers" aria-labelledby="publishers-h" className="split border-t border-line">
+      <section id="publishers" aria-labelledby="publishers-h" className="split scroll-mt-24 border-t border-line">
         <div>
           <p className="kicker">{t.publishers.kicker}</p>
           <h2 id="publishers-h">{t.publishers.heading}</h2>
@@ -146,7 +146,7 @@ export function App() {
         </figure>
       </section>
 
-      <section id="compare" aria-labelledby="compare-h" className="compare border-t border-line bg-s1">
+      <section id="compare" aria-labelledby="compare-h" className="compare scroll-mt-24 border-t border-line bg-s1">
         <h2 id="compare-h" className="sr-only">{t.compare.heading}</h2>
         <article className="relative border border-line">
           <h3 className="flex items-center gap-2.5"><XCircle aria-hidden="true" className="h-6 w-6 text-t2" />{t.compare.beforeTitle}</h3>

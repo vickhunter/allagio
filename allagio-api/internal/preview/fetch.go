@@ -918,7 +918,7 @@ func pageImageURL(raw, rawURL string) string {
 func pageFromHTML(raw string) (Page, error) {
 	title, body := extractPage(raw)
 	title, text := applyMeta(raw, title, body)
-	if strings.TrimSpace(text) == "" || loginWall(raw) {
+	if strings.TrimSpace(text) == "" || loginWall(raw) || botChallenge(text) {
 		return Page{}, ErrUnreadable
 	}
 	if title != "" && !strings.Contains(text, title) {
@@ -1428,6 +1428,42 @@ func numericIPv4Part(part string) bool {
 		}
 	}
 	return true
+}
+
+func botChallenge(text string) bool {
+	challengeText := strings.ToLower(strings.Join(strings.Fields(text), " "))
+	if len(strings.Fields(challengeText)) > 30 {
+		return false
+	}
+	for _, phrase := range []string{
+		"please wait while your request is being verified",
+		"verify you are human",
+		"checking your browser",
+	} {
+		if standalonePhrase(challengeText, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
+func standalonePhrase(text, phrase string) bool {
+	for start := 0; start < len(text); {
+		offset := strings.Index(text[start:], phrase)
+		if offset < 0 {
+			return false
+		}
+		index := start + offset
+		before := strings.TrimSpace(text[:index])
+		after := strings.TrimSpace(text[index+len(phrase):])
+		beforeBoundary := before == "" || strings.HasSuffix(before, ".") || strings.HasSuffix(before, "!") || strings.HasSuffix(before, "?") || strings.HasSuffix(before, "…")
+		afterBoundary := after == "" || strings.HasPrefix(after, ".") || strings.HasPrefix(after, "!") || strings.HasPrefix(after, "?") || strings.HasPrefix(after, "…")
+		if beforeBoundary && afterBoundary {
+			return true
+		}
+		start = index + len(phrase)
+	}
+	return false
 }
 
 func loginWall(raw string) bool {

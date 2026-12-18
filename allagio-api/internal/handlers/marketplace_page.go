@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"html/template"
@@ -17,7 +18,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const marketResultsMarker = "<!--market-results-->"
+const (
+	marketResultsMarker = "<!--market-results-->"
+	marketTrustMarker   = "<!--market-trust-->"
+	marketResultsSlot   = "<template data-market-results></template>"
+	marketTrustSlot     = "<template data-market-trust></template>"
+)
 
 func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 	name := "marketplace.html"
@@ -26,6 +32,8 @@ func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 		h.writeLandingUnavailable(c, name)
 		return
 	}
+	src = bytes.ReplaceAll(src, []byte(marketResultsMarker), []byte(marketResultsSlot))
+	src = bytes.ReplaceAll(src, []byte(marketTrustMarker), []byte(marketTrustSlot))
 	body, err := executeLandingTemplate(name, src, h.landingView())
 	if err != nil {
 		h.writeLandingUnavailable(c, name)
@@ -33,10 +41,11 @@ func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
 	}
 	html := string(body)
 	status := http.StatusOK
-	if strings.Contains(html, marketResultsMarker) {
+	if strings.Contains(html, marketResultsSlot) {
 		block, code := h.marketBlock(c, offerID)
 		status = code
-		html = strings.Replace(html, marketResultsMarker, block, 1)
+		html = strings.Replace(html, marketResultsSlot, block, 1)
+		html = strings.Replace(html, marketTrustSlot, marketTrustMarker, 1)
 		html = applyMarketQuery(html, strings.TrimSpace(c.Query("q")), strings.TrimSpace(c.Query("category")), marketTrust(c.Query("trust")))
 	}
 	c.Data(status, "text/html; charset=utf-8", stampLandingLinks([]byte(html), landingSourceFrom(c)))
@@ -55,18 +64,20 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 	if category != "" && !catalogtax.Known(category) {
 		return marketListHTML(nil, q, category, trust, ""), http.StatusOK
 	}
-	after, code := decodeOfferCursor(c.Query("cursor"), trust, q, category)
+	filters := database.PublicOfferFilters{Query: q, Trust: trust, Category: category}
+	after, code := decodeOfferCursor(c.Query("cursor"), filters)
 	if code != "" {
 		after = nil
 	}
-	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), 51, q, trust, category, after)
+	offers, err := h.DB.SearchPublicOffers(c.Request.Context(), 51, filters, after)
 	if err != nil {
 		return "", http.StatusOK
 	}
 	next := ""
+	includeRelated := c.Query("related") == "1"
 	if len(offers) > 50 {
 		offers = offers[:50]
-		cursor := encodeOfferCursor(trust, q, category, offers[len(offers)-1])
+		cursor := encodeOfferCursor(filters, offers[len(offers)-1])
 		if cursor != "" {
 			v := url.Values{}
 			if q != "" {
@@ -79,10 +90,24 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 				v.Set("trust", trust)
 			}
 			v.Set("cursor", cursor)
+			if includeRelated {
+				v.Set("related", "1")
+			}
 			next = "/marketplace/?" + v.Encode()
 		}
 	}
-	return marketListHTML(offers, q, category, trust, next), http.StatusOK
+	block := marketListHTML(offers, q, category, trust, next)
+	if after == nil {
+		var related []database.MarketplaceOffer
+		if includeRelated {
+			related, err = findRelatedOffers(c.Request.Context(), h.DB, filters)
+			if err != nil {
+				return block, http.StatusOK
+			}
+		}
+		block += marketRelatedHTML(related, q, category, trust, includeRelated)
+	}
+	return block, http.StatusOK
 }
 
 func (h *HostedHandler) marketOfferBlock(c *gin.Context, id string) (string, int) {
@@ -121,7 +146,7 @@ func applyMarketQuery(html, q, category, trust string) string {
 	if trust == "verified" || trust == "joined" || trust == "unverified" {
 		hidden = `<input type="hidden" name="trust" value="` + trust + `">`
 	}
-	return strings.Replace(html, "<!--market-trust-->", hidden, 1)
+	return strings.Replace(html, marketTrustMarker, hidden, 1)
 }
 
 func marketEmptyCopy(q, category, trust string) string {
@@ -175,6 +200,13 @@ func marketOfferHTML(offer database.MarketplaceOffer) string {
 	}
 	if label := categoryLabel(offer.Category); label != "" {
 		fmt.Fprintf(&b, `<p>%s</p>`, template.HTMLEscapeString(label))
+	}
+	if history := offer.PlacementHistory; history != nil && history.VerifiedPlacements90d > 0 {
+		noun := "placements"
+		if history.VerifiedPlacements90d == 1 {
+			noun = "placement"
+		}
+		fmt.Fprintf(&b, `<p>%d verified %s in the last %d days</p>`, history.VerifiedPlacements90d, noun, history.WindowDays)
 	}
 	commission := offerCommissionLine(offer)
 	cookie := dayPhrase(offer.CookieDurationDays)

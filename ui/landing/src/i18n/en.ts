@@ -173,7 +173,7 @@ export const en: Messages = {
     link: 'See how to list a product',
     workedCaption: 'Example sale',
     workedTerms: `${example.price} · ${example.commission} commission`,
-    workedBody: `On a ${example.price} sale at ${example.commission}, the publisher earns ${example.publisher}. A ${example.fee} fee is paid by the maker, so the maker keeps ${example.maker}.`,
+    workedBody: `On a ${example.price} sale at ${example.commission}, the publisher earns ${example.publisher}. There is no Allagio fee, so the maker keeps ${example.maker}.`,
     workedTicker: 'earned by the publisher',
     exampleProduct: example.product,
   },

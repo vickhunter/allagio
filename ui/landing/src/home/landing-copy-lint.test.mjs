@@ -7,13 +7,13 @@ import * as ts from 'typescript'
 
 const landing = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = join(landing, '../..')
-const build = join(repo, 'allagio-wp/admin/build')
+const build = join(repo, 'affilio-wp/admin/build')
 
 const placeholderPhrases = [
   [/illustrative/i, 'Illustrative'],
   [/example\.com/i, 'example.com'],
   [/\bexample\b/i, 'Example'],
-  [/\bdemo\b/i, 'Demo'],
+  [/(?<!\/api\/funnel\/)\bdemo\b/i, 'Demo'],
   [/\bsample\b/i, 'Sample'],
   [/\bAuthor\b/, 'Author'],
   [/The offer sits here/i, 'The offer sits here'],

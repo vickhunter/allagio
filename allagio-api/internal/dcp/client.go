@@ -16,13 +16,14 @@ import (
 )
 
 type Client struct {
-	BaseURL   string
-	MakerKey  string
-	SiteKey   string // publisher-side verbs authenticate as a site
-	HTTP      *http.Client
-	Bearer    string
-	ORPBearer string
-	Context   context.Context
+	BaseURL       string
+	MakerKey      string
+	SiteKey       string // publisher-side verbs authenticate as a site
+	HTTP          *http.Client
+	Bearer        string
+	ORPBearer     string
+	Context       context.Context
+	LaunchHeaders http.Header
 }
 
 func NewClient(baseURL, makerKey string) *Client {
@@ -69,6 +70,13 @@ func (c *Client) request(method, path string, payload interface{}, authHeader, a
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	if method == http.MethodPost && path == "/v1/placements" {
+		for _, key := range []string{"User-Agent", "X-Allagio-Team-Test"} {
+			if value := c.LaunchHeaders.Get(key); value != "" {
+				req.Header.Set(key, value)
+			}
+		}
+	}
 	if authKey != "" {
 		req.Header.Set(authHeader, authKey)
 	}
@@ -94,7 +102,14 @@ func (c *Client) request(method, path string, payload interface{}, authHeader, a
 	}
 	out := map[string]interface{}{}
 	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &out); err != nil {
+		if method == http.MethodGet && req.URL.Path == "/v1/offers" {
+			decoder := json.NewDecoder(bytes.NewReader(raw))
+			decoder.UseNumber()
+			err = decoder.Decode(&out)
+		} else {
+			err = json.Unmarshal(raw, &out)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("unexpected response (%d): %s", resp.StatusCode, truncate(string(raw), 200))
 		}
 	}

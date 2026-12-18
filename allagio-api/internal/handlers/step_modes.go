@@ -116,6 +116,10 @@ func holdStep(c *gin.Context, db *database.DB, step, ownerID, siteID string, pay
 		c.JSON(http.StatusForbidden, stepBody(step, "step_off", stepOffMessage(step)))
 		return true
 	case database.ModeAsk:
+		if action, _ := payload["action"].(string); step == database.StepPayout && (action == "mark_paid" || action == "report_payment") {
+			payload["launch_ref"] = launchRef(c)
+			payload["launch_caller"] = launchCaller(c)
+		}
 		raw, err := json.Marshal(payload)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})

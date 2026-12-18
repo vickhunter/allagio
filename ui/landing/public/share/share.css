@@ -25,9 +25,9 @@ html,body{margin:0;background:#232720}
   letter-spacing:-0.03em;
   color:#232720;
 }
-.square .pain{margin-top:20px;font-size:40px;line-height:1.12}
-.story .pain{margin-top:28px;font-size:52px;line-height:1.12}
-.a5 .pain{margin-top:5mm;font-size:22px;line-height:1.15}
+.square .pain{margin-top:20px;font-size:60px;line-height:1.05}
+.story .pain{margin-top:28px;font-size:87px;line-height:1.02}
+.a5 .pain{margin-top:5mm;font-size:32px;line-height:1.08}
 .yes{margin:0;color:#232720}
 .square .yes{margin-top:14px;font-size:26px;line-height:1.3}
 .story .yes{margin-top:22px;font-size:34px;line-height:1.3}

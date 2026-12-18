@@ -27,8 +27,11 @@ var ownerApprovePage = template.Must(template.New("owner-approve").Parse(`<!doct
 <p>{{.Title}}</p>
 <p>{{.Label}}</p>
 <p>Opening this page does not approve it. Submit the form. On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by owner. A 0.3 deal does not include approved_by.</p>
+{{if .TermsHash}}<p>Review these terms before approving this test deal. This does not send a payment or publish a placement.</p>
+<pre>{{.Terms}}</pre>{{end}}
 <form method="post" action="{{.Action}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
+{{if .TermsHash}}<input type="hidden" name="terms_hash" value="{{.TermsHash}}">{{end}}
 <button>Approve</button>
 </form>
 `))
@@ -95,9 +98,13 @@ func ApprovePage(title, label string) string {
 // OwnerApprovePage shows the terms and a form. Opening it does not approve.
 // The hidden field is the signed-in owner's confirmation token.
 func OwnerApprovePage(title, label, action, csrf string) string {
+	return OwnerSpendApprovePage(title, label, action, csrf, "", "")
+}
+
+func OwnerSpendApprovePage(title, label, action, csrf, termsHash, terms string) string {
 	var b strings.Builder
 	_ = ownerApprovePage.Execute(&b, map[string]string{
-		"Title": title, "Label": label, "Action": action, "CSRF": csrf,
+		"Title": title, "Label": label, "Action": action, "CSRF": csrf, "TermsHash": termsHash, "Terms": terms,
 	})
 	return b.String()
 }

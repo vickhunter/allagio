@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"allagio-api/internal/catalogtax"
 )
 
 // SiteProfile is a publisher's topical fingerprint, aggregated from data the
@@ -107,6 +109,27 @@ func RankOffersForProfile(profile SiteProfile, offers []OfferTerms) ([]int, []in
 // RelevanceFloor is the lowest ScoreOfferForProfile that counts as a match.
 // Placement search uses the same bar.
 const RelevanceFloor = 25
+
+type AdjacentProfile map[string]string
+
+func BuildAdjacentProfile(context string) AdjacentProfile {
+	topics := catalogtax.TopicCategories(context)
+	profile := make(AdjacentProfile)
+	for _, topic := range topics {
+		for _, category := range catalogtax.RelatedCategories(topic) {
+			profile[category] = "related_category"
+		}
+	}
+	for _, topic := range topics {
+		profile[topic] = "topic_alias"
+	}
+	return profile
+}
+
+func (p AdjacentProfile) Fit(category string, lexicalScore int) (string, bool) {
+	relationship := p[category]
+	return relationship, relationship != "" && lexicalScore >= 10 && lexicalScore < RelevanceFloor
+}
 
 // DryRunHit is the top offer for a page, and the slot that offer would use.
 type DryRunHit struct {

@@ -9,7 +9,7 @@ import { useLocale } from "@/i18n"
 export function FAQ() {
   const { t } = useLocale()
   return (
-    <section id="faq" aria-labelledby="faq-h">
+    <section id="faq" aria-labelledby="faq-h" className="scroll-mt-24">
       <div className="py-14">
         <div className="container mx-auto px-4 md:px-8">
           <div className="mx-auto max-w-5xl text-center">

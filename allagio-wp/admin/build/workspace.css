@@ -172,6 +172,12 @@ button[data-primary-action]:hover,a.button[data-primary-action]:hover{box-shadow
   backdrop-filter:blur(10px);
 }
 .workspace .table-wrap tr:hover td{background:color-mix(in srgb,var(--tint) 58%,transparent)}
+.workspace .deal-performance th{white-space:normal}
+.workspace .deal-performance th,
+.workspace .deal-performance td{padding-inline:7px}
+@media (min-width:900px){
+  .workspace .performance-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 .workspace .wake{
   border-color:color-mix(in srgb,var(--action) 28%,var(--line));
   background:color-mix(in srgb,var(--panel) 82%,#e8eef9);

@@ -5,7 +5,7 @@ import { signInHref, useSource, withSource } from '@/lib/source'
 import { protocolSite } from '@/lib/protocol'
 import { LangSwitcher } from '@/i18n/LangSwitcher'
 import { useLocale } from '@/i18n'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Star } from 'lucide-react'
 
 export type PageKey = 'home' | 'makers' | 'publishers' | 'protocol' | 'setup' | 'legal' | 'agents' | 'you' | 'use-cases' | 'reference' | 'marketplace' | 'missing' | 'try'
 export const siteCommands: Command[] = [
@@ -58,7 +58,7 @@ export function Header({ page }: { page: PageKey }) {
   )
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-s0">
-      <div className="site-bar">
+      <div className={page === 'home' ? 'site-bar site-bar-home' : 'site-bar'}>
         <Logo />
         <button ref={menuRef} type="button" className="site-menu-btn" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen((value) => !value)}>
           {open ? t.chrome.menuClose : t.chrome.menu}
@@ -66,6 +66,13 @@ export function Header({ page }: { page: PageKey }) {
         <nav ref={navRef} id="site-menu" aria-label="Main" className={open ? 'site-menu is-open text-sm' : 'site-menu text-sm'} onClick={(event) => { if ((event.target as HTMLElement).closest('a')) setOpen(false) }}>
           {link('/makers/', t.chrome.navMakers, 'makers')}
           {link('/publishers/', t.chrome.navPublishers, 'publishers')}
+          {page === 'home' && (
+            <a href="https://github.com/vickhunter/allagio" target="_blank" rel="noopener noreferrer" aria-label="Star Allagio on GitHub"
+              className="inline-flex min-h-11 min-w-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-t1 transition-colors duration-150 hover:bg-s2">
+              <Star aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              GitHub
+            </a>
+          )}
           <div className="group relative">
             <a href={withSource('/use-cases/', source)} aria-current={current === 'use-cases' ? 'page' : undefined} data-track="nav_click" data-track-to="use-cases"
               className={`inline-flex min-h-11 min-w-11 items-center gap-1 whitespace-nowrap rounded-full px-3 text-t1 transition-colors duration-150 hover:bg-s2 ${current === 'use-cases' ? 'bg-s2 font-semibold' : ''}`}>

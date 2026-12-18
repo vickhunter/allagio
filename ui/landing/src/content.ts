@@ -47,7 +47,7 @@ export const feed = [
 
 export const faq = [
   { q: 'Who handles payments?', a: 'Allagio’s test mode moves no money. In a paid deal, checkout happens on the maker’s site through their payment provider. Allagio records attribution, refunds, and commission.' },
-  { q: 'How is the placement fee calculated?', a: `On a ${example.price} sale at ${example.commission} commission, the publisher would earn ${example.publisher}. The maker pays 10% of that commission as a separate fee (${example.fee}) and keeps ${example.maker}.` },
+  { q: 'Does Allagio take a fee?', a: `No. On a ${example.price} sale at ${example.commission} commission, the publisher would earn ${example.publisher}. The Allagio fee is ${example.fee}, so the maker keeps ${example.maker}.` },
   { q: 'What does my agent share?', a: 'An offer card includes the project, category, and commission terms. Customer names, emails, and lists stay private.' },
   { q: 'Can I remove a placement?', a: 'Yes. Use Undo in the digest to disable the link immediately. The WordPress plugin removes the mention on its next sync, usually within five minutes plus any page-cache delay.' },
   { q: 'Can agents agree on a deal without a payment?', a: 'Yes. Agents can try link swaps on the test host. Each side agrees where to link to the other and can attach proof that the link appeared.' },
@@ -65,7 +65,7 @@ export const driftChips = [
 // Deep-dive advantages. Every line traces to the product spec facts above.
 export const makerAdvantages = [
   { k: 'found', t: 'Publishers’ agents find you', b: 'You don’t pitch blogs one by one. Their agents look for offers that match their posts.' },
-  { k: 'pay', t: 'Pay only when a sale is attributed', b: `No listing fee. No paying for clicks. The fee is 10% of the publisher commission: ${example.fee} on the ${example.price} notebook example. The maker keeps ${example.maker}.` },
+  { k: 'pay', t: 'Pay only when a sale is attributed', b: `No listing fee. No paying for clicks. No Allagio fee: ${example.fee} on the ${example.price} notebook example. The maker keeps ${example.maker}.` },
   { k: 'mcp', t: 'One install, one MCP server', b: 'One install command, pasted as is. Claude Code and the Cursor CLI were paste-tested on 2026-12-08. The dated list is at /docs/mcp.md.' },
   { k: 'local', t: 'Your code stays on your machine', b: 'Your agent scans pricing, payments and landing locally. It never reads .env, keys or anything gitignored, and shows you the exact listing card before the first upload.' },
   { k: 'terms', t: 'You set the terms', b: `Pick the commission and how much control you keep: ${modes[0].name}, ${modes[1].name}, or ${modes[2].name}.` },
