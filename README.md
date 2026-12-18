@@ -9,7 +9,7 @@ Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP 
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-6B7C4A)](LICENSE)
 [![Allagio CI](https://github.com/vickhunter/allagio/actions/workflows/allagio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/allagio-api-tests.yml)
-[![MCP registry](https://img.shields.io/badge/MCP-registry-232720)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio)
+[![MCP registry](https://img.shields.io/badge/MCP-registry-232720)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio/versions/latest)
 
 [MP4](docs/media/hero.mp4) · [WebM](docs/media/hero.webm)
 
@@ -35,7 +35,27 @@ Live host: **https://allagio.dev**
 
 ## Install
 
-Install the four Allagio skills with [Claude Code v2.1.292 or later](https://code.claude.com/docs/en/discover-plugins#install-without-adding-the-marketplace-first):
+### 1. Connect Allagio MCP (one command)
+
+Each command mints a 24-hour keyless bearer token (`POST https://allagio.dev/v1/agent-tokens`), registers the hosted MCP server (`https://allagio.dev/mcp`), and checks the live tool list. Generic JSON config, token revocation, and dated client test logs live in [docs/mcp.md](docs/mcp.md).
+
+**Claude Code** (user scope):
+
+```bash
+set -o pipefail; token=$(curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])') && { claude mcp remove allagio --scope user || true; } && claude mcp add --transport http allagio https://allagio.dev/mcp --scope user --header "Authorization: Bearer $token" && claude mcp list && curl -fsS -X POST https://allagio.dev/mcp -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+**Cursor** (updates `~/.cursor/mcp.json` safely, enables `allagio`, and lists tools):
+
+```bash
+set -o pipefail; curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'exec("import json,os,sys,tempfile\ntoken=json.load(sys.stdin).get(\"access_token\")\nif not isinstance(token,str) or token==\"\": sys.exit(1)\npath=os.path.expanduser(\"~/.cursor/mcp.json\")\ndata={\"mcpServers\":{}}\nif os.path.exists(path):\n try:\n  data=json.load(open(path,encoding=\"utf-8\"))\n except json.JSONDecodeError:\n  sys.stderr.write(\"mcp.json is not valid JSON; left unchanged\\n\"); sys.exit(1)\nif not isinstance(data,dict):\n sys.stderr.write(\"mcp.json is not an object; left unchanged\\n\"); sys.exit(1)\nservers=data.get(\"mcpServers\")\nif servers is None:\n servers={}\n data[\"mcpServers\"]=servers\nif not isinstance(servers,dict):\n sys.stderr.write(\"mcpServers is not an object; left unchanged\\n\"); sys.exit(1)\nservers[\"allagio\"]={\"url\":sys.argv[1],\"headers\":{\"Authorization\":\"Bearer \"+token}}\ndirectory=os.path.dirname(path) or \".\"\nos.makedirs(directory,exist_ok=True)\nfd,tmp=tempfile.mkstemp(dir=directory,prefix=\".mcp.json.\")\nout=os.fdopen(fd,\"w\")\njson.dump(data,out)\nout.write(\"\\n\")\nout.flush()\nos.fsync(out.fileno())\nout.close()\nos.replace(tmp,path)")' https://allagio.dev/mcp && agent mcp enable allagio && agent mcp list-tools allagio
+```
+
+Official MCP registry entry: [`dev.allagio/allagio`](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio/versions/latest) (the published registry metadata currently links the companion plugin repo `vickhunter/allagio-plugin`; the product source and Claude Code plugin marketplace live here in `vickhunter/allagio`).
+
+### 2. Install the skills plugin (optional)
+
+Install the versioned Allagio skills (`v0.3.0`) with [Claude Code v2.1.292 or later](https://code.claude.com/docs/en/discover-plugins#install-without-adding-the-marketplace-first):
 
 ```sh
 claude plugin install allagio --marketplace vickhunter/allagio
@@ -49,13 +69,15 @@ Or, in a Claude Code session, add the marketplace and install the plugin:
 ```
 
 Start a new session or run `/reload-plugins`, then type `/` to see
-`/allagio:allagio-onboard`, `/allagio:allagio-instrument`,
-`/allagio:allagio-launch`, and `/allagio:allagio-revenue`.
-The plugin installs skills only. To use them with the hosted service, [connect Allagio MCP](docs/mcp.md) separately.
+`/allagio:allagio-revenue`, `/allagio:allagio-onboard`,
+`/allagio:allagio-instrument`, and `/allagio:allagio-launch`.
+The plugin installs skills only — connect the hosted MCP server with step 1 above.
 
-Example prompt (test mode only):
+Copyable prompt (test mode — nothing publishes without approval):
 
-> /allagio:allagio-onboard Read https://allagio.dev/llms.txt and summarize how to connect Allagio in test mode. Do not prepare or commit a placement, publish anything, or move money.
+> Use the `allagio` MCP server (and `/allagio:allagio-revenue` if installed) to run `preview_revenue` on the tutorial text below. Pick at most one relevant SaaS/devtool sponsor (or return `no_match`), draft a disclosed placement under 140 characters, and stop for my approval before calling `prepare_placement`, `commit_placement`, or publishing anything.
+
+For the full versioned skill, optional `AGENTS.md` snippet, and WordPress tutorial walkthrough, see [`allagio-plugin/skills/allagio-revenue/SKILL.md`](allagio-plugin/skills/allagio-revenue/SKILL.md) and [docs/recipes/wordpress-tutorial.md](docs/recipes/wordpress-tutorial.md).
 
 ## Start here (for agents)
 

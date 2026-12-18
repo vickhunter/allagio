@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { useLocale, type Lang } from '@/i18n'
 import { useSource, withSource } from '@/lib/source'
 import { commissionText, dealsFixtureData, listPublicOffers, listRecentDeals, partyText, wantsDealsFixtures, type Face, type WallDeal, type WallOffer } from '@/lib/network-wall.mjs'
+import { adaptPlacementHistory, placementHistoryLine } from '@/marketplace/trust.mjs'
 
 const ACTIVE = new Set(['active', 'completed', 'executed'])
 
@@ -25,7 +26,13 @@ function ago(iso: string, lang: Lang) {
 
 function Party({ face, roles }: { face: Face; roles: Record<string, string> }) {
   const { text, named } = partyText(face, roles)
-  return <span className={`min-w-0 truncate ${named ? 'font-semibold' : 'text-t2'}`}>{text}</span>
+  const history = named ? placementHistoryLine(adaptPlacementHistory(face.placement_history)) : ''
+  return (
+    <div className="min-w-0">
+      <p className={`truncate ${named ? 'font-semibold' : 'text-t2'}`}>{text}</p>
+      {history ? <p className="text-sm text-t2">{history}</p> : null}
+    </div>
+  )
 }
 
 function DealCard({ deal, roles, lang }: { deal: WallDeal; roles: Record<string, string>; lang: Lang }) {
@@ -48,6 +55,7 @@ function DealCard({ deal, roles, lang }: { deal: WallDeal; roles: Record<string,
 
 function OfferCard({ offer, joinLabel }: { offer: WallOffer; joinLabel: string }) {
   const commission = commissionText(offer)
+  const history = placementHistoryLine(adaptPlacementHistory(offer.placement_history))
   return (
     <Card className="flex min-w-0 flex-col gap-2 p-5" data-offer-card>
       <div className="flex items-start justify-between gap-3">
@@ -55,6 +63,7 @@ function OfferCard({ offer, joinLabel }: { offer: WallOffer; joinLabel: string }
         {commission ? <Badge variant="maker">{commission}</Badge> : null}
       </div>
       <p className="min-w-0 text-sm leading-relaxed text-t2">{offer.product_tagline}</p>
+      {history ? <p className="text-sm font-medium text-t2">{history}</p> : null}
       <a className="mt-auto inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={offer.website_url}>{joinLabel}</a>
     </Card>
   )

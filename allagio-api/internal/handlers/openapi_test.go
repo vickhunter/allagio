@@ -28,11 +28,12 @@ var openapiReceiverPrefix = map[string]map[string]string{
 		"public": "", "owner": "/owner", "api": "/owner/api",
 		"maker": "/owner/api", "publisher": "/owner/api", "review": "/owner/api/review",
 	},
-	"internal/handlers/demo.go":        {"public": ""},
-	"internal/handlers/agent_entry.go": {"r": ""},
-	"internal/handlers/orp_host.go":    {"r": ""},
-	"internal/handlers/orp_deal.go":    {"r": ""},
-	"internal/handlers/a2a.go":         {"r": ""},
+	"internal/handlers/demo.go":            {"public": ""},
+	"internal/handlers/agent_entry.go":     {"r": ""},
+	"internal/handlers/orp_host.go":        {"r": ""},
+	"internal/handlers/orp_deal.go":        {"r": ""},
+	"internal/handlers/orp_offer_board.go": {"r": ""},
+	"internal/handlers/a2a.go":             {"r": ""},
 }
 
 // openapiExclusions: registered routes that are not part of the JSON API —

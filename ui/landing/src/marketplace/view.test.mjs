@@ -38,6 +38,49 @@ async function shotLocator(locator, name) {
   await writeShot(name, (path) => locator.screenshot({ path }))
 }
 
+test('verified placement history appears on the matching marketplace card and detail only', { timeout: 60_000 }, async () => {
+  assert.ok(chrome, 'chrome is required to render the marketplace')
+  const server = await createServer({
+    root,
+    configFile: resolve(root, 'vite.config.ts'),
+    server: { host: '127.0.0.1', port: 0 },
+    logLevel: 'error',
+  })
+  await server.listen()
+  const address = server.httpServer?.address()
+  assert.ok(address && typeof address === 'object')
+  const base = `http://127.0.0.1:${address.port}/landing-v9/marketplace/`
+  const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--no-sandbox', '--disable-gpu'] })
+  try {
+    const page = await browser.newPage()
+    const history = { verified_placements_90d: 2, last_verified_at: '2026-12-10T15:32:00Z', window_days: 90 }
+    const offers = [
+      { ...rows[0], placement_history: history },
+      { ...rows[1], placement_history: { ...history, verified_placements_90d: 0 } },
+      rows[2],
+    ]
+    await page.route('**/v1/offers', (route) => route.fulfill({ json: { offers } }))
+    await page.route('**/v1/offers/*', (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-1)
+      return route.fulfill({ json: { offer: offers.find((offer) => offer.offer_id === id) } })
+    })
+    await page.goto(base)
+    const line = page.getByText('2 verified placements in the last 90 days', { exact: true })
+    const card = page.locator(`[data-offer-id="${offers[0].offer_id}"]`)
+    await card.getByText('2 verified placements in the last 90 days', { exact: true }).waitFor()
+    assert.equal(await page.getByText(/verified placements? in the last/).count(), 1)
+    await card.getByRole('link', { name: offers[0].product_name }).click()
+    await page.locator('article').getByText('2 verified placements in the last 90 days', { exact: true }).waitFor()
+    assert.equal(await line.count(), 1)
+    await page.goto(base + offers[1].offer_id)
+    await page.getByRole('heading', { name: offers[1].product_name }).waitFor()
+    assert.equal(await page.getByText(/verified placements? in the last/).count(), 0)
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+})
+
 test('a stranger sees an offer above the fold, the fixed tag, and the maker check', { timeout: 120_000 }, async () => {
   assert.ok(chrome, 'chrome is required to render the marketplace')
   const server = await createServer({

@@ -13,7 +13,7 @@ const placeholderPhrases = [
   [/illustrative/i, 'Illustrative'],
   [/example\.com/i, 'example.com'],
   [/\bexample\b/i, 'Example'],
-  [/\bdemo\b/i, 'Demo'],
+  [/(?<!\/api\/funnel\/)\bdemo\b/i, 'Demo'],
   [/\bsample\b/i, 'Sample'],
   [/\bAuthor\b/, 'Author'],
   [/The offer sits here/i, 'The offer sits here'],

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +30,8 @@ func stubAPI(t *testing.T) (*httptest.Server, *http.Request, *[]byte) {
 		case r.URL.Path == "/v1/maker/offers/offer-1/submit":
 			w.WriteHeader(http.StatusConflict)
 			w.Write([]byte(`{"error":"product has not passed readiness assessment"}`))
+		case r.URL.Path == "/v1/offers":
+			w.Write([]byte(`{"offers":[{"product":{"pricing":{"amount_minor":9223372036854775807}}}],"next_cursor":null}`))
 		case r.URL.Path == "/orp/join":
 			w.WriteHeader(http.StatusCreated)
 			w.Write([]byte(`{"access_token":"joined-agent-token","member":"orp:allagio.dev/party-1","token_type":"Bearer"}`))
@@ -190,6 +193,59 @@ func rpc(t *testing.T, client *Client, message string) map[string]interface{} {
 	return out
 }
 
+func TestBrowseOffersForwardsBuyerFilters(t *testing.T) {
+	server, lastReq, _ := stubAPI(t)
+	client := NewClient(server.URL, "")
+	resp := rpc(t, client, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"browse_offers","arguments":{"audience":"solo creators","price_max_minor":9223372036854775807,"currency":"USD"}}}`)
+	if resp["error"] != nil || resp["result"].(map[string]any)["isError"] != false {
+		t.Fatalf("browse_offers: %v", resp)
+	}
+	values := lastReq.URL.Query()
+	if lastReq.URL.Path != "/v1/offers" || values.Get("audience") != "solo creators" ||
+		values.Get("price_max_minor") != "9223372036854775807" || values.Get("currency") != "USD" {
+		t.Fatalf("request URL: %s", lastReq.URL)
+	}
+	content := resp["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	var output struct {
+		Offers []struct {
+			Product struct {
+				Pricing struct {
+					AmountMinor int64 `json:"amount_minor"`
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(content), &output); err != nil ||
+		len(output.Offers) != 1 || output.Offers[0].Product.Pricing.AmountMinor != 9223372036854775807 {
+		t.Fatalf("inexact buyer price: %s", content)
+	}
+}
+
+func TestBrowseOffersNormalizesWholeJSONNumbers(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"500.0", "500"},
+		{"5e2", "500"},
+		{"5000e-1", "500"},
+		{"9223372036854775807.0", "9223372036854775807"},
+		{"500.5", "500.5"},
+		{"9007199254740992.5", "9007199254740992.5"},
+		{"1e1000000000", "1e1000000000"},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			n := json.Number(tc.input)
+			path, err := url.Parse(browseOffersPath(map[string]any{"price_max_minor": n, "limit": n}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"price_max_minor", "limit"} {
+				if got := path.Query().Get(key); got != tc.want {
+					t.Errorf("%s = %q, want %q", key, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
 func TestMCPHandshakeAndToolFlow(t *testing.T) {
 	server, _, _ := stubAPI(t)
 	client := NewClient(server.URL, "maker-key-1")
@@ -284,5 +340,71 @@ func TestJoinAgentKeepsBearerForSession(t *testing.T) {
 	}
 	if got := lastReq.Header.Get("X-Maker-Key"); got != "maker-key-1" {
 		t.Fatalf("maker request key %q", got)
+	}
+}
+
+func TestDraftPlacementDealUSD500AndVariableCap(t *testing.T) {
+	server, lastReq, _ := stubAPI(t)
+	client := NewClient(server.URL, "maker-key-1")
+
+	out, err := CallTool(client, "draft_placement_deal", map[string]interface{}{
+		"title":            "Newsletter placement — Acme",
+		"space_kind":       "newsletter.issue",
+		"destination":      "https://acme.example/launch",
+		"due":              "2026-12-31T23:59:59Z",
+		"amount_minor":     float64(50000),
+		"currency":         "USD",
+		"disclosure_label": "Sponsored",
+		"party":            "orp:allagio.dev/party-1",
+		"to":               "orp:allagio.dev/party-2",
+	})
+	if err != nil {
+		t.Fatalf("draft_placement_deal: %v", err)
+	}
+	// Must be purely local / read-only: no HTTP request sent.
+	if lastReq.URL != nil {
+		t.Fatalf("draft_placement_deal unexpectedly sent HTTP %s %s", lastReq.Method, lastReq.URL.Path)
+	}
+	if out["draft"] != true || out["payment_created"] != false || out["owner_approval_required"] != true {
+		t.Fatalf("unexpected draft flags: %+v", out)
+	}
+	if hash, _ := out["terms_hash"].(string); !strings.HasPrefix(hash, "sha256-") {
+		t.Fatalf("expected sha256 terms_hash, got %q", hash)
+	}
+	liability, _ := out["liability"].(map[string]interface{})
+	if liability["binding"] != false || liability["bounded"] != true || liability["standing_authority_eligible"] != true {
+		t.Fatalf("unexpected liability: %+v", liability)
+	}
+	maxL, _ := liability["max_liability"].(map[string]interface{})
+	if maxL["amount_minor"] != int64(50000) || maxL["currency"] != "USD" {
+		t.Fatalf("unexpected max_liability: %+v", maxL)
+	}
+
+	uncapped, err := CallTool(client, "draft_placement_deal", map[string]interface{}{
+		"title":    "Variable commission draft",
+		"per":      "conversion",
+		"rate_bps": float64(1500),
+	})
+	if err != nil {
+		t.Fatalf("uncapped draft_placement_deal: %v", err)
+	}
+	uncappedLiability, _ := uncapped["liability"].(map[string]interface{})
+	if uncappedLiability["bounded"] != false || uncappedLiability["standing_authority_eligible"] != false {
+		t.Fatalf("uncapped variable rate should not be standing_authority_eligible: %+v", uncappedLiability)
+	}
+
+	// Supplying party without to must not return send-ready propose_deal_args,
+	// because propose_deal without to publishes a standing offer instead of a directed proposal.
+	recipientless, err := CallTool(client, "draft_placement_deal", map[string]interface{}{
+		"title":        "Directed draft without recipient",
+		"amount_minor": float64(50000),
+		"currency":     "USD",
+		"party":        "orp:allagio.dev/party-1",
+	})
+	if err != nil {
+		t.Fatalf("recipientless draft_placement_deal: %v", err)
+	}
+	if _, hasArgs := recipientless["propose_deal_args"]; hasArgs {
+		t.Fatalf("recipientless draft must omit propose_deal_args: %+v", recipientless["propose_deal_args"])
 	}
 }

@@ -1,215 +1,174 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { PastedPreviewCard, XCardSkeleton, XPostCard } from '@/components/platform-frames'
-import { previewView } from '@/home/preview-contract.mjs'
-import { previewUrlDecision } from '@/home/preview-section.mjs'
-import { useLocale } from '@/i18n'
-import { previewTimeoutMs } from '@/lib/preview-map.mjs'
+import { useEffect, useRef, useState } from 'react'
 import { Page } from '@/site/Page'
-import { launchRefFrom } from '@/lib/launch-ref.mjs'
-import { publicApplyUrl } from '@/try/apply-url.mjs'
-import { exampleOfferFor, exampleOfferNote } from '@/try/public-info-offers.mjs'
-import {
-  chipGroupLabel,
-  detailsBody,
-  detailsSummary,
-  emptyNext,
-  feedbackHref,
-  feedbackLabel,
-  loadingLine,
-  loadingNext,
-  noOfferLine,
-  noOfferNext,
-  pasteLabel,
-  pastePlaceholder,
-  setupLinkLabel,
-  submitLabel,
-  testModeLine,
-  tryHeading,
-  tryPosts,
-  tryPromise,
-} from '@/try/copy.mjs'
+import { PublicPostPreview } from './PublicPostPreview'
+import { approvalLine, dealTerms, feedbackHref, feedbackLabel, receiptNotice, stageNames, testModeLine, tryHeading, tryPromise, tutorials } from '@/try/copy.mjs'
 
-type Phase = 'idle' | 'loading' | 'card' | 'error'
-type Card = NonNullable<ReturnType<typeof previewView>['card']>
+type Stage = 0 | 1 | 2 | 3
+type Receipt = { id: string; elapsedMs: number }
 
-function tabFor(url: string) {
-  const decision = previewUrlDecision(undefined, url)
-  if (decision.platform === 'x' || decision.platform === 'youtube') return decision.platform
-  return 'blog'
-}
-
-async function requestPreview(url: string, signal: AbortSignal) {
-  const timeout = new AbortController()
-  const timer = setTimeout(() => timeout.abort(), previewTimeoutMs)
-  const onAbort = () => timeout.abort()
-  signal.addEventListener('abort', onAbort)
-  try {
-    const ref = typeof window === 'undefined' ? '' : launchRefFrom(window.location.search)
-    const response = await fetch(ref ? `/api/preview?ref=${encodeURIComponent(ref)}` : '/api/preview', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ url }),
-      cache: 'no-store',
-      signal: timeout.signal,
-    })
-    const raw = await response.text()
-    let body: unknown = null
-    if (raw) {
-      try { body = JSON.parse(raw) } catch { body = null }
-    }
-    return { status: response.status, body }
-  } catch {
-    return { status: 500, body: { code: 'preview_failed', error: 'preview failed' } }
-  } finally {
-    clearTimeout(timer)
-    signal.removeEventListener('abort', onAbort)
-  }
-}
+const primaryAction = 'inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-t1 px-5 py-2 text-center font-semibold text-s0 transition-opacity hover:opacity-85 sm:w-auto'
+const secondaryAction = 'inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-line px-5 py-2 text-center font-semibold text-t1 hover:bg-s2 sm:w-auto'
+const detailLink = 'inline-flex min-h-11 items-center font-semibold underline underline-offset-4'
+const { initialCommission, commission, refundDays } = dealTerms
 
 export function App() {
-  const { t } = useLocale()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const flight = useRef<AbortController | null>(null)
-  const ticket = useRef(0)
-  const [url, setUrl] = useState('')
-  const [picked, setPicked] = useState('')
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [notice, setNotice] = useState<string[]>([])
-  const [card, setCard] = useState<Card | null>(null)
+  const [tutorial, setTutorial] = useState(tutorials[0])
+  const [stage, setStage] = useState<Stage>(0)
+  const [declined, setDeclined] = useState(false)
+  const [receipt, setReceipt] = useState<Receipt | null>(null)
+  const [startedAt, setStartedAt] = useState(() => performance.now())
+  const completionSent = useRef(false)
+  const focusStage = useRef(false)
+  const stageHeading = useRef<HTMLHeadingElement>(null)
 
-  async function run(value: string) {
-    const next = value.trim()
-    setUrl(next)
-    setPicked(tryPosts.some((post) => post.url === next) ? next : '')
-    let parsed: URL | null = null
-    try { parsed = new URL(next) } catch { parsed = null }
-    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname.includes('.')) {
-      ticket.current += 1
-      flight.current?.abort()
-      const view = previewView('blog', 400, { code: 'invalid_url' }, t.preview.wire)
-      setCard(null)
-      setNotice(view.lines)
-      setPhase('error')
-      return
+  useEffect(() => {
+    if (focusStage.current) {
+      stageHeading.current?.focus()
+      focusStage.current = false
     }
-    ticket.current += 1
-    const mine = ticket.current
-    flight.current?.abort()
-    const controller = new AbortController()
-    flight.current = controller
-    setCard(null)
-    setNotice([])
-    setPhase('loading')
-    const tab = tabFor(next)
-    const result = await requestPreview(next, controller.signal)
-    if (ticket.current !== mine) return
-    const view = previewView(tab, result.status, result.body, t.preview.wire)
-    if (view.kind === 'card' && view.card) {
-      const offer = view.card.offer
-      const cleaned = offer ? { ...offer, applyUrl: publicApplyUrl(offer.applyUrl) } : exampleOfferFor(next)
-      setCard({ ...view.card, offer: cleaned })
-      setNotice([])
-      setPhase('card')
-      return
-    }
-    setCard(null)
-    setNotice(view.lines.length ? view.lines : [t.preview.wire.errors.unreadable.message, t.preview.wire.errors.unreadable.next])
-    setPhase('error')
+  }, [stage, declined])
+
+  function goTo(next: Stage) {
+    focusStage.current = true
+    setStage(next)
   }
 
-  function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    void run(url)
+  function approve() {
+    if (stage !== 2 || declined || completionSent.current) return
+    completionSent.current = true
+    const elapsedMs = Math.round(performance.now() - startedAt)
+    setReceipt({ id: `SIM-${tutorial.id}-${Date.now().toString(36)}`, elapsedMs })
+    goTo(3)
+    void fetch('/api/funnel/demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tutorial_id: tutorial.id, elapsed_ms: elapsedMs }),
+      keepalive: true,
+    }).catch(() => {})
   }
 
-  const offer = card?.offer
+  function restart() {
+    completionSent.current = false
+    setStartedAt(performance.now())
+    setReceipt(null)
+    setDeclined(false)
+    goTo(0)
+  }
+
   return (
     <Page page="try">
-      <section id="try" aria-labelledby="try-h" data-try-state={phase} className="mx-auto max-w-3xl px-4 pb-8 pt-3 sm:px-5 sm:pb-16 sm:pt-10 md:pt-16">
+      <section id="try" lang="en" aria-labelledby="try-h" className="mx-auto max-w-3xl px-4 pb-10 pt-5 sm:px-6 sm:pb-16 sm:pt-10">
         <h1 id="try-h" className="try-heading h-display text-balance">{tryHeading}</h1>
-        <p className="try-promise mt-2 max-w-xl text-t2 sm:mt-4">{tryPromise}</p>
-        <p data-test-mode className="mt-2 text-sm font-semibold text-t1 sm:mt-3">{testModeLine}</p>
-        <form noValidate onSubmit={onSubmit} className="mt-3 sm:mt-8">
-          <div role="group" aria-label={chipGroupLabel} className="try-chips flex flex-wrap gap-1.5 sm:gap-2">
-            {tryPosts.map((post) => {
-              const selected = picked === post.url
-              return (
-                <button
-                  key={post.id}
-                  type="button"
-                  data-try-chip={post.id}
-                  aria-pressed={selected}
-                  onClick={() => { void run(post.url) }}
-                  className={`inline-flex min-h-11 max-w-full flex-col items-start justify-center rounded-full border px-4 py-1.5 text-left transition-colors ${selected ? 'border-maker-brand bg-maker-soft text-t1' : 'border-line bg-s1 text-t1 hover:bg-s2'}`}
-                >
-                  <span className="text-sm font-semibold">{post.label}</span>
-                  <span className="text-[13px] leading-4 text-t2">{post.hint}</span>
-                </button>
-              )
-            })}
+        <p className="try-promise mt-2 max-w-2xl text-t2 sm:mt-4">{tryPromise}</p>
+        <p data-test-mode className="mt-2 text-sm font-semibold text-t1">{testModeLine}</p>
+        <ol aria-label="Walkthrough stages" className="mt-5 grid grid-cols-2 gap-1 text-xs sm:grid-cols-4 sm:gap-2 sm:text-sm">
+          {stageNames.map((name, index) => (
+            <li key={name} aria-current={index === stage ? 'step' : undefined}
+              className={`flex items-center gap-1 rounded-xl border px-2 py-2 sm:gap-2 sm:px-3 ${index === stage ? 'border-line-strong bg-s2 font-semibold text-t1' : 'border-line bg-s1 text-t2'}`}>
+              <span className="font-mono" aria-hidden="true">{index + 1}</span>
+              <span>{name}</span>
+            </li>
+          ))}
+        </ol>
+        <section aria-labelledby="try-stage" className="mt-3 rounded-2xl border border-line bg-s1 p-4 sm:mt-4 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="try-stage" ref={stageHeading} tabIndex={-1} className="h-display text-xl font-semibold text-t1 sm:text-2xl">Stage {stage + 1} — {stageNames[stage]}</h2>
+            <span className="rounded-full border border-line-strong bg-s2 px-2.5 py-1 text-xs font-semibold text-t1">Simulated</span>
           </div>
-          <label htmlFor="try-url" className="mt-3 block text-[15px] font-semibold text-t1 sm:mt-5">{pasteLabel}</label>
-          <input
-            id="try-url"
-            ref={inputRef}
-            autoFocus
-            type="url"
-            inputMode="url"
-            name="post-url"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            value={url}
-            placeholder={pastePlaceholder}
-            aria-describedby="try-status"
-            onChange={(event) => setUrl(event.target.value)}
-            className="mt-2 min-h-12 w-full rounded-xl border border-line bg-s0 px-3 text-base text-t1 outline-none focus-visible:border-maker-brand focus-visible:ring-2 focus-visible:ring-maker-brand/40"
-          />
-          <button type="submit" data-primary-action disabled={phase === 'loading'} aria-busy={phase === 'loading'} className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-t1 px-5 text-base font-semibold text-s0 transition-colors hover:bg-[rgb(60_66_55)] disabled:opacity-70 sm:w-auto">
-            {submitLabel}
-          </button>
-        </form>
-        <div id="try-status" role="status" aria-live="polite" aria-atomic="true" aria-busy={phase === 'loading'} className="try-status mt-3 text-[15px] leading-snug text-t1 sm:mt-6 sm:leading-relaxed">
-          {phase === 'idle' && <p data-try-next>{emptyNext}</p>}
-          {phase === 'loading' && (
-            <div>
-              <p>{loadingLine}</p>
-              <p data-try-next className="mt-1">{loadingNext}</p>
-            </div>
+
+          {stage === 0 && (
+            <>
+              <label htmlFor="tutorial-choice" className="mt-4 block text-sm font-semibold text-t1">Choose an English-language WordPress tutorial</label>
+              <select id="tutorial-choice" value={tutorial.id} onChange={(event) => {
+                const next = tutorials.find(({ id }) => id === event.target.value)
+                if (next) setTutorial(next)
+              }} className="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-s0 px-3 py-2 text-base text-t1">
+                {tutorials.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+              </select>
+              <div aria-live="polite" className="mt-4 rounded-xl border border-line bg-s0 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-t2">Matched sponsor · {tutorial.topic}</p>
+                <h3 className="mt-1 text-lg font-semibold text-t1">{tutorial.product}</h3>
+                <p className="text-sm text-t2">By {tutorial.maker} · {tutorial.price} one-time Stripe product</p>
+                <p className="mt-2 font-semibold text-t1">{initialCommission}% commission per sale</p>
+                <p className="mt-1 text-sm text-t2"><strong>Why it fits:</strong> {tutorial.fit}</p>
+              </div>
+              <button type="button" className={`mt-4 ${primaryAction}`} data-primary-action onClick={() => goTo(1)}>Continue to counteroffer</button>
+            </>
           )}
-          {phase === 'error' && (
-            <div data-try-issue>
-              {notice.map((line, index) => <p key={`${index}-${line}`} data-try-next={index === notice.length - 1 ? true : undefined} className={index ? 'mt-1' : undefined}>{line}</p>)}
-            </div>
+
+          {stage === 1 && (
+            <>
+              <p className="mt-4 text-t2">{tutorial.title} · {tutorial.product}</p>
+              <dl className="mt-3 space-y-3">
+                <div className="rounded-xl border border-line bg-s0 p-4">
+                  <dt className="font-semibold text-t1">Publisher’s agent — counteroffer</dt>
+                  <dd className="mt-1 text-t2">Raise commission from {initialCommission}% to {commission}% per sale. Disclose the sponsorship before the link and allow a {refundDays}-day refund window.</dd>
+                </div>
+                <div className="rounded-xl border border-line bg-s0 p-4">
+                  <dt className="font-semibold text-t1">Maker’s agent — accepts updated ORP terms</dt>
+                  <dd className="mt-1 text-t2">Agreed: {commission}% on non-refunded sales of the {tutorial.price} one-time Stripe product, with the disclosure and {refundDays}-day refund window.</dd>
+                </div>
+              </dl>
+              <button type="button" className={`mt-4 ${primaryAction}`} data-primary-action onClick={() => goTo(2)}>Continue to approval pause</button>
+            </>
           )}
-          {phase === 'card' && !offer && (
-            <div data-try-empty-offer>
-              <p>{noOfferLine}</p>
-              <p data-try-next className="mt-1">{noOfferNext}</p>
-            </div>
+
+          {stage === 2 && (
+            <>
+              <p className="mt-4 font-semibold text-t1">{approvalLine}</p>
+              {declined ? (
+                <>
+                  <p role="status" className="mt-2 rounded-xl border border-line bg-s0 p-4 text-t1">Placement declined. No receipt was created, and nothing was published.</p>
+                  <button type="button" className={`mt-4 ${primaryAction}`} onClick={restart}>Start over</button>
+                </>
+              ) : (
+                <>
+                  <figure className="mt-3 rounded-xl border border-line bg-s0 p-4">
+                    <figcaption className="text-sm font-semibold text-t1">WordPress placement preview · {tutorial.title}</figcaption>
+                    <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-sm leading-relaxed text-t2">
+                      <p><strong>Sponsored:</strong> {tutorial.maker} pays us a commission if you buy through this link.</p>
+                      <p className="mt-2">{tutorial.placement}</p>
+                      <p className="mt-2 font-semibold text-t1 underline underline-offset-4">View {tutorial.product}</p>
+                      <p className="break-all font-mono text-xs">{tutorial.link}</p>
+                    </blockquote>
+                  </figure>
+                  <p className="mt-3 text-sm text-t2"><strong>Agreed terms:</strong> {commission}% per non-refunded sale · {tutorial.price} one-time Stripe purchase · {refundDays}-day refund window · FTC disclosure above the link.</p>
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <button type="button" className={primaryAction} data-primary-action onClick={approve}>Approve placement</button>
+                    <button type="button" className={secondaryAction} onClick={() => { focusStage.current = true; setDeclined(true) }}>Decline</button>
+                  </div>
+                </>
+              )}
+            </>
           )}
-          {phase === 'card' && offer?.publicInfo ? <p data-try-public-info className="mt-2 text-sm text-t2">{exampleOfferNote}</p> : null}
-        </div>
-        <div className="try-result mt-2 sm:mt-4" aria-busy={phase === 'loading' || undefined}>
-          {phase === 'loading' && tabFor(url) === 'x' ? <XCardSkeleton /> : null}
-          {phase === 'card' && card ? (
-            <div className="try-reveal" data-try-card>
-              {card.channel === 'x'
-                ? <XPostCard card={card} showLabelledOffer={false} />
-                : <PastedPreviewCard card={card} showLabelledOffer={false} />}
-              {offer ? (
-                <details className="mt-4 rounded-2xl border border-line bg-s1 p-4">
-                  <summary className="cursor-pointer text-[15px] font-semibold">{detailsSummary}</summary>
-                  <p className="mt-2 text-[15px] leading-relaxed text-t2">{detailsBody}</p>
-                  <p className="mt-2"><a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/landing-v9/agents/">{setupLinkLabel}</a></p>
-                </details>
-              ) : null}
+
+          {stage === 3 && receipt && (
+            <>
+              <p className="mt-4 rounded-xl border border-line-strong bg-s2 px-4 py-3 font-semibold text-t1">{receiptNotice}</p>
+              <h3 className="mt-4 text-lg font-semibold text-t1">ORP placement receipt</h3>
+              <dl className="mt-2 grid gap-x-4 gap-y-3 rounded-xl border border-line bg-s0 p-4 text-sm sm:grid-cols-2">
+                <div><dt className="font-semibold text-t1">Receipt ID</dt><dd className="break-all font-mono text-t2">{receipt.id}</dd></div>
+                <div><dt className="font-semibold text-t1">Elapsed time</dt><dd className="text-t2">{(receipt.elapsedMs / 1000).toFixed(1)} seconds</dd></div>
+                <div className="sm:col-span-2"><dt className="font-semibold text-t1">Approved terms</dt><dd className="text-t2">{tutorial.product} by {tutorial.maker} · {commission}% per non-refunded sale · {tutorial.price} one-time Stripe purchase · {refundDays}-day refund window.</dd></div>
+                <div className="sm:col-span-2"><dt className="font-semibold text-t1">Disclosure verified</dt><dd className="text-t2">Yes, in the simulation. The sponsored disclosure appears before the link in the approved copy.</dd></div>
+                <div className="sm:col-span-2"><dt className="font-semibold text-t1">Tracked link (inactive)</dt><dd className="break-all font-mono text-t2">{tutorial.link}</dd></div>
+              </dl>
+              <button type="button" className={`mt-4 ${secondaryAction}`} onClick={restart}>Try another walkthrough</button>
+            </>
+          )}
+        </section>
+
+        {stage === 3 && (
+          <aside aria-labelledby="real-setup" className="mt-4 rounded-2xl border border-line p-4">
+            <h2 id="real-setup" className="font-semibold text-t1">Ready for a real deal?</h2>
+            <div className="flex flex-wrap gap-x-5 text-sm text-t1">
+              <a className={detailLink} href="/agents/">Set up your agent for real deals</a>
+              <a className={detailLink} href="/publishers/">See real publisher use cases</a>
             </div>
-          ) : null}
-        </div>
-        <p className="mt-3 sm:mt-6">
-          <a data-try-feedback href={feedbackHref} className="inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4">{feedbackLabel}</a>
-        </p>
+          </aside>
+        )}
+        <PublicPostPreview />
+        <p className="mt-2 text-sm text-t1"><a data-try-feedback href={feedbackHref} className={detailLink}>{feedbackLabel}</a></p>
       </section>
     </Page>
   )

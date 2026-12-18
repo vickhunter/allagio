@@ -3,7 +3,7 @@ import test from 'node:test'
 import { catalogFixtureRows } from './fixtures.mjs'
 import { appendOffers, catalogFromRows, continueOffers, fetchOfferPage, loadCatalog, OfferPageError, pageFromRows, retryableOfferError } from './catalog.mjs'
 import {
-  adaptOffer, adaptOffers, agentLine, makerVerifyReturn, offersUrl, renderedCopy, sortOffers,
+  adaptOffer, adaptOffers, agentLine, makerVerifyReturn, offersUrl, placementHistoryLine, renderedCopy, sortOffers,
   trustFromSearch, unverifiedTag,
 } from './trust.mjs'
 
@@ -15,6 +15,19 @@ const sampleVerified = {
   last_checked: '2026-11-01',
   website_url: 'https://programs.example.com/sample',
 }
+
+test('placement history is separate from listing trust and omits empty or malformed summaries', () => {
+  const history = { verified_placements_90d: 1, last_verified_at: '2026-12-10T15:32:00Z', window_days: 90 }
+  const offer = adaptOffer({ ...sampleVerified, listing_trust: 'unverified', placement_history: history })
+  assert.equal(offer.listing_trust, 'unverified')
+  assert.deepEqual(offer.placement_history, history)
+  assert.equal(placementHistoryLine(offer.placement_history), '1 verified placement in the last 90 days')
+  assert.equal(placementHistoryLine({ ...history, verified_placements_90d: 2 }), '2 verified placements in the last 90 days')
+  for (const invalid of [undefined, null, {}, { ...history, verified_placements_90d: 0 }, { ...history, verified_placements_90d: -1 }, { ...history, last_verified_at: 'invalid' }]) {
+    assert.equal(adaptOffer({ ...sampleVerified, placement_history: invalid }).placement_history, null)
+  }
+  assert.equal(placementHistoryLine(null), '')
+})
 
 test('fixture shelf has every tier represented and verified is empty', () => {
   const rows = catalogFixtureRows()

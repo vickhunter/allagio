@@ -1301,6 +1301,12 @@ func TestORP04LinkClickVerifies(t *testing.T) {
 	if dealRec.Code != http.StatusOK || place["state"] != "verified" || receipt == "" {
 		t.Fatalf("link obligation %d %s", dealRec.Code, dealRec.Body.String())
 	}
+	if place["verified_by"] != nil {
+		t.Fatalf("verification attribution leaked onto the wire: %v", place)
+	}
+	if row := obligationRow(t, db, dealID, "place"); row["verified_by"] != acceptor.party {
+		t.Fatalf("link verification attribution: %v", row)
+	}
 	tracked, _ := docBody(t, deal)["tracking"].([]any)[0].(map[string]any)
 	trackedReceipt, _ := tracked["receipt"].(map[string]any)
 	if trackedReceipt["id"] != receipt || trackedReceipt["method"] != "link" || trackedReceipt["verified_at"] == "" {

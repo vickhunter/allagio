@@ -67,7 +67,13 @@ DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json remains the live affiliate 
 // signup and the live MCP call. It does not describe an A2A binding.
 const discoveryLine = "Discovery: POST /v1/agent-tokens with {} and no key. POST /mcp with Authorization: Bearer. The configured origin is {{PUBLIC_BASE_URL}}. A2A task transport is JSON-RPC at /a2a: a tasks/send data part carries an ORP envelope. ORP, works over MCP."
 
-const listingTrustParagraph = `Catalog listings carry listing_trust. verified means the brand claimed that listing on Allagio. joined means an affiliate link is on file for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. GET /v1/offers accepts limit (default 50, maximum 100) and cursor. The response includes next_cursor, null on the last page. browse_offers takes limit and cursor and returns next_cursor. The cursor encodes the sort position and the q, trust, and category filters that produced it. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with a different q, trust, or category is HTTP 400 cursor_filter. browse_offers and list_marketplace_offers take the same filters and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. An unverified or joined row includes last_checked and source_url. GET /v1/offers and GET /v1/marketplace/offers accept category= as one taxonomy slug: ai-writing, ai-video, ai-image, ai-agents-automation, dev-tools, hosting-cloud, website-builders, email-newsletter, marketing-seo, social-media, analytics, crm-sales, design, productivity-notes, finance-invoicing, ecommerce, education-courses, vpn-security, web3, or creator-tools. An unknown slug is HTTP 400 category_unknown. Every offer row includes category, null when the row has none. browse_offers and list_marketplace_offers take the same category filter.
+const listingTrustParagraph = `Catalog listings carry listing_trust. verified means the brand claimed that listing on Allagio. joined means an affiliate link is on file for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. GET /v1/offers accepts limit (default 50, maximum 100) and cursor. The response includes next_cursor, null on the last page. browse_offers takes limit and cursor and returns next_cursor. The cursor encodes the sort position and all active filters that produced it. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with different filters is HTTP 400 cursor_filter. browse_offers and list_marketplace_offers share q, trust, and category and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. An unverified or joined row includes last_checked and source_url. GET /v1/offers and GET /v1/marketplace/offers accept category= as one taxonomy slug: ai-writing, ai-video, ai-image, ai-agents-automation, dev-tools, hosting-cloud, website-builders, email-newsletter, marketing-seo, social-media, analytics, crm-sales, design, productivity-notes, finance-invoicing, ecommerce, education-courses, vpn-security, web3, or creator-tools. An unknown slug is HTTP 400 category_unknown. Every offer row includes category, null when the row has none. browse_offers and list_marketplace_offers take the same category filter.
+
+No key is needed to browse GET /v1/offers or read one listed offer at GET /v1/offers/:id. MCP browse_offers calls the public feed without needing a publisher key. Each offer includes a product object with a maker-entered summary, audience_tags, product_url, buyer_terms_url, and pricing. Publisher commissions and terms stay at the top level. Pricing includes kind (free, fixed, from, quote, or unknown), amount_minor, currency, billing_period, source_url, and checked_at. An unknown or quote price has a null amount, not zero. Missing source_url falls back to the maker's product pricing URL if set; checked_at is maker-supplied, not an Allagio verification.
+
+GET /v1/offers and browse_offers accept audience (an exact tag, case-insensitive) and a paired price_max_minor and currency. The maximum is a non-negative integer in minor units; currency is a three-letter code, normalized to uppercase. The budget matches free products and fixed or starting prices at or under the ceiling in that currency. Unknown and quote prices and other currencies do not match. Keep the same filters when resuming with a cursor.
+
+Makers set buyer_summary, audience_tags, buyer_terms_url, and pricing via POST /v1/maker/products or PATCH /v1/maker/products/:id. A supplied pricing object replaces the previous pricing; omit pricing to leave it unchanged or send an empty object to clear it.
 `
 
 const llmsText = `# Allagio
@@ -542,15 +548,19 @@ Spec: §14 (outcomes and payouts) in ` + "`/orp/spec`" + `.
 `
 
 func servedMCPTestedClients() string {
-	text := mcpTestedClients
-	for _, replacement := range [][2]string{
-		{"POST https://allagio.dev/v1/agent-tokens", "POST {{PUBLIC_BASE_URL}}/v1/agent-tokens"},
-		{"allagio https://allagio.dev/mcp --header", "allagio {{PUBLIC_BASE_URL}}/mcp --header"},
-		{"\"url\":\"https://allagio.dev/mcp\"", "\"url\":\"{{PUBLIC_BASE_URL}}/mcp\""},
-	} {
-		text = strings.ReplaceAll(text, replacement[0], replacement[1])
+	head := mcpTestedClients
+	tail := ""
+	if at := strings.Index(mcpTestedClients, "## Tested clients"); at >= 0 {
+		head = mcpTestedClients[:at]
+		tail = mcpTestedClients[at:]
 	}
-	return text
+	for _, replacement := range [][2]string{
+		{"https://allagio.dev/v1/agent-tokens", "{{PUBLIC_BASE_URL}}/v1/agent-tokens"},
+		{"https://allagio.dev/mcp", "{{PUBLIC_BASE_URL}}/mcp"},
+	} {
+		head = strings.ReplaceAll(head, replacement[0], replacement[1])
+	}
+	return head + tail
 }
 
 var mcpDoc = `# MCP

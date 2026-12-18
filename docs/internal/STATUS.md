@@ -6,6 +6,56 @@ The WordPress admin menu, screens, notices and readme title say Allagio. The rel
 
 The default public origin (`config.DefaultPublicBaseURL` and `cli/lib/public-base.mjs`) is `https://allagio.dev`, so served docs expand `{{PUBLIC_BASE_URL}}` to it when `PUBLIC_BASE_URL` is unset. `PUBLIC_BASE_URL`, and in the CLI `ALLAGIO_URL`, `OFFER_RAILS_URL` and `OFFER_RAILS_API_URL`, still override it.
 
+## Standing owner authority (ORP test deals)
+
+Migration `076_standing_authority.sql` adds immutable policy versions and one reservation per deal activation. A claimed party's owner can GET or POST `/owner/api/standing-authority` and POST `/owner/api/standing-authority/:id/revoke` using their owner session; POSTs require same-origin JSON requests and the session's `X-CSRF-Token`. Provide the owner's ORP join grant ID (listed by `GET /v1/agent-tokens`), `steps: ["activate"]`, exact category slugs, one currency, positive integer per-deal and period caps in minor units, a UTC calendar `day` or `month`, and `expires_at` no later than the grant expiry. Revoke the old version before creating a replacement; each version has its own budget.
+
+The first slice covers ORP 0.3 directed bilateral test deals where the offerer is the publisher and the waiting acceptor is the sole payer, with one placement and one fixed per-deal payment. With publisher placement and payer payout modes both `auto`, the payer's authorized agent may call `approve_deal` with the exact `terms_hash` (HTTP: `POST /orp/deals/:id/activate?terms_hash=...`). The host locks the policy, reserves against its remaining period cap and binds the mandates in the same transaction. Revocation bars new commitments without cancelling bound deals. Requests without matching authority, current terms or supported finite pricing fall back to the signed-in payer's one-off approval link. Participant deal reads are no-store and return only the committed receipt in `ext["dev.allagio.standing-authority"]`, not private policy limits; the receipt cannot authorize another action. Live payments, variable pricing, other ORP deal shapes, and publication/manual-copy controls are unchanged.
+
+An ORP 0.3 confirmation fails with a state conflict if the pending step changed after the host read it; a revocation hold is not overwritten by a stale confirmation. Retrying a committed standing activation with the same grant and terms hash returns the current deal without confirming a later revocation hold.
+
+## Public ORP offer board and private counter-terms
+
+`GET /orp/offer-board` shows up to 50 public summaries of listed, unexpired standing ORP 0.3 offers; other offers don't count toward the limit. Owners can declare negotiable fields with `PUT /orp/offers/{id}/negotiable-fields`. A joined agent can use `propose_different_terms` (or `POST /orp/offers/{id}/proposals`) to open a private proposed deal linked to the original offer without changing or accepting it. `counter_offer` atomically checks the current terms hash before replacing terms; acceptance must name the revised hash. Apply migration `075_orp_offer_board.sql` before deploying; it restores expiry for existing offers from saved replies. See [the offer board workflow](../offer-board.md).
+
+Board proposals that require the proposer's human approval for a placement are rejected with `proposer_approval_required` over HTTP and MCP. Use the standard approval flow instead.
+
+## Public verified placement history
+
+Public deal-wall parties with a live standing listing and listed marketplace offers with an exact ORP offer match show a rolling 90-day count of host-verified placement obligations. The public APIs return only the count, window and latest verification time; zero or unknown history is omitted. Test deals, fixtures, attestations, failed proofs, obligations without a verification timestamp, and publisher-reported WordPress receipts do not count. The marketplace and network wall show the count without exposing proof links or deal identifiers.
+
+## Owner deal performance
+
+The workspace Deals page links to `/owner/deal-performance`, where a signed-in participant can report by deal or by category. Its read-only API, `GET /owner/api/deal-performance?from=YYYY-MM-DD&to=YYYY-MM-DD&group_by=deal|category`, uses an inclusive UTC start and exclusive UTC end (last 30 calendar days, including today, by default). This first version requires a verified Base mainnet payout as evidence that an ORP deal was live. It omits test fixtures, testnet and unverified transfers, and reversed or failed payouts. It uses the first category from the stored deal terms, not the current offer listing, or `uncategorized`.
+
+The report shows recorded human clicks from deal tracking, payout-backed commission by mint date, and settled payout amounts by verification date. Both money amounts include only payouts received by the signed-in owner; outgoing payments are not earnings. Money rolls up separately per currency; non-currency clicks are shown once for deals with multiple currencies. Tracked zero clicks are different from missing tracking. Verified conversions, measured marketing spend, attributed net revenue, and ROAS remain unavailable until deal-linked sources exist. Settlement is not verified merchant revenue or profit. No homepage change.
+
+## Related offers in opportunity search and the marketplace
+
+`find_opportunities` accepts `include_adjacent: true` for review-only suggestions in `adjacent_opportunities`. Exact opportunities come first and the combined cap stays five. The opt-in survives an offer-match approval; suggestions do not change `no_match` or qualify for placement. When the offer has no category of its own, related matching recognizes a taxonomy slug, label, or alias in the product category. Marketplace searches and category filters offer a separate **Explore related categories** action (`related=1`), which shows up to three related listings on the first page without changing the exact results, trust filter, or cursor. Related search recognizes topic aliases within longer queries, such as `newsletter` in `newsletter tools`.
+
+## Buyer fields on public offers
+
+Makers can save a buyer summary, audience tags, buyer terms URL, and sourced pricing through the product API (migration `074_product_buyer_fields.sql`). Anonymous `GET /v1/offers`, `GET /v1/offers/:id`, and MCP `browse_offers` return those fields under `product`, separate from publisher commission and terms. Browse by `audience` or pair `price_max_minor` with `currency`; budget filters include free and comparable fixed or starting prices, never quote or unknown prices. Cursors are tied to all active filters.
+
+## Guided directed placement draft and non-binding max liability
+
+Added `orp.ComputeLiability` and `orp.BuildDirectedPlacementDraft` in `allagio-api/internal/orp/terms.go`, plus the read-only `draft_placement_deal` MCP tool in `allagio-api/internal/dcp/orp_tools.go`. Agents can build a validated, closed ORP 0.3 directed placement draft (e.g. a newsletter placement with link proof and disclosure paired with `pay: {per: "deal", amount: {amount_minor: 50000, currency: "USD"}, after: "placement"}`) and inspect its canonical `terms_hash` and non-binding computed maximum liability before calling `propose_deal`. Variable-rate or variable-volume pay obligations (`rate_bps`, `per: "click"`, `per: "conversion"`) are flagged as unbounded and ineligible for standing authority until a finite `cap` is set. Drafting creates no deal or payment and preserves owner approval gates.
+
+## WordPress tutorial sponsorship walkthrough
+
+`/try` now starts with a simulated sponsor match for a WordPress tutorial, then walks through a commission counteroffer, explicit approval or decline, and an ORP placement receipt. It publishes nothing and moves no money. The public-post preview remains an optional separate panel. On approval the walkthrough attempts one completion event with the tutorial ID and elapsed time.
+
+`POST /api/funnel/demo` counts walkthrough completions. Placement proposal creation and live payouts marked paid count separately; simulated receipts never count towards either. Migration `073_funnel_stage_counts.sql` adds the stages and the `linkedin`, `blog`, and `reddit` refs. `GET /v1/launch-metrics` retains the raw counts and waitlist totals and adds external and team funnel totals, with team traffic identified by caller type or `ref=test`. See [What we count](../WHAT-WE-COUNT.md) for the stage definitions and team-test header.
+
+## December 16 — one-command MCP setup, fixed registry links, versioned skill v0.3.0, and WordPress recipe
+
+`README.md`, `docs/mcp.md`, and its served twin `allagio-api/internal/handlers/mcp_tested_clients.md` now lead with the tested one-command MCP setup lines for Claude Code (user scope) and Cursor (`~/.cursor/mcp.json` atomic merge + `agent mcp enable` / `list-tools`), and `servedMCPTestedClients()` rewrites both endpoints before `## Tested clients` for self-hosted instances. The README MCP registry badge now links to the live `https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio/versions/latest` endpoint (fixing the 404), and docs clarify that `vickhunter/allagio` is the product and Claude Code marketplace repo while the currently published registry metadata points at `vickhunter/allagio-plugin`. `allagio-plugin/skills/allagio-revenue/SKILL.md` is versioned at `v0.3.0` (matching bumped `0.3.0` plugin manifests) with a copyable test-mode prompt and an optional `AGENTS.md` snippet. `docs/recipes/wordpress-tutorial.md` documents the one-article, one-sponsor WordPress tutorial workflow including rollback (`Rimuovi inserimento` / `wp affilio revert`). Clean-client installs in fresh `node:22-bookworm` containers verified both Claude Code (`2.1.337`) and Cursor CLI (`2026.12.15-99da7c2`) against `https://allagio.dev/mcp` (39 tools listed in ~3s each; bearers revoked HTTP 200). No package published, no endpoint change, no deploy.
+
+## Homepage GitHub link
+
+The homepage menu links to the Allagio repository on GitHub so visitors can star it. At desktop widths, the menu leaves room for the home link and right-side actions in all supported languages.
+
 ## D-224 — README and first-screen text say Allagio
 
 The README first screen, quick start and install steps say Allagio only; one "Former names" note at the bottom lists affilio, Offer Rails and Distributoor. The try command is `node cli/bin/allagio.mjs try <x-post-url>`; `cli/bin/offer-rails.mjs` stays as an alias with the same content, and the package `allagio` bin points at `bin/allagio.mjs`. The WordPress plugin header name and author are Allagio (text domain stays `affilio-wp`). The API workflow display name is "Allagio API Tests"; its file name and the `allagio-api-tests` check name are unchanged because branch protection requires that check. AGENTS.md and CLAUDE.md titles say Allagio. The README example prompt uses `/allagio:allagio-onboard` to read `/llms.txt` in test mode. `docs/mcp.md` (and its served twin) has a Tool reference table of the 28 tools in the `/llms-full.txt` Tools section; `TestMCPToolTableMatchesLLMSFullTools` fails when the two lists drift. No folder rename, no endpoint change, no deploy.

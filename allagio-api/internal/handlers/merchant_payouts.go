@@ -44,6 +44,7 @@ func (h *HostedHandler) ReportMerchantPayment(c *gin.Context) {
 		c.JSON(409, gin.H{"error": "A pending live payout owned by your account is required."})
 		return
 	}
+	noteLaunchPayment(c, h.DB, c.Param("id"))
 	c.JSON(200, gin.H{"status": "payment_reported"})
 }
 

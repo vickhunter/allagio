@@ -140,6 +140,7 @@ func (h *PayoutsHandler) MarkPaid(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "no pending payout with that id"})
 		return
 	}
+	noteLaunchPayment(c, h.DB, c.Param("id"))
 	c.JSON(http.StatusOK, gin.H{"payout_id": c.Param("id"), "status": "paid"})
 }
 

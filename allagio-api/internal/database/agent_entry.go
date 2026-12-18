@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"allagio-api/internal/orp"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -1286,8 +1288,7 @@ func (d *DB) PublicStats(ctx context.Context) (deals, offers, products int64, er
 type PublicPartyFace struct {
 	HasSite     bool
 	HasAnyOffer bool
-	// ListedTerms is the newest listed offer's terms; the caller applies the
-	// expiry check and picks display fields (orp lives above this package).
+	// ListedTerms is the newest live, named standing offer's terms.
 	ListedTerms json.RawMessage
 }
 
@@ -1321,7 +1322,7 @@ FROM orp_deals ORDER BY updated_at DESC LIMIT $1`, limit)
 // PublicPartyFaces resolves, per owner, what the public deal wall may show.
 // ownerIDs must be uuid strings; bad values return an error, so callers pass
 // only ids that came out of the owners/orp tables.
-func (d *DB) PublicPartyFaces(ctx context.Context, ownerIDs []string) (map[string]PublicPartyFace, error) {
+func (d *DB) PublicPartyFaces(ctx context.Context, ownerIDs []string, now time.Time) (map[string]PublicPartyFace, error) {
 	faces := map[string]PublicPartyFace{}
 	if len(ownerIDs) == 0 {
 		return faces, nil
@@ -1330,8 +1331,8 @@ func (d *DB) PublicPartyFaces(ctx context.Context, ownerIDs []string) (map[strin
 SELECT o.id::text,
        o.site_id IS NOT NULL,
        EXISTS(SELECT 1 FROM orp_offers f WHERE f.owner_id = o.id),
-       (SELECT f.terms FROM orp_offers f WHERE f.owner_id = o.id AND f.listed
-        ORDER BY f.created_at DESC LIMIT 1)
+       (SELECT jsonb_agg(f.terms ORDER BY f.created_at DESC)
+        FROM orp_offers f WHERE f.owner_id = o.id AND f.listed)
 FROM owners o WHERE o.id = ANY($1::uuid[])`, ownerIDs)
 	if err != nil {
 		return nil, err
@@ -1344,7 +1345,16 @@ FROM owners o WHERE o.id = ANY($1::uuid[])`, ownerIDs)
 		if err := rows.Scan(&id, &face.HasSite, &face.HasAnyOffer, &listedTerms); err != nil {
 			return nil, err
 		}
-		face.ListedTerms = listedTerms
+		var offers []json.RawMessage
+		if json.Unmarshal(listedTerms, &offers) == nil {
+			for _, raw := range offers {
+				var terms map[string]any
+				if json.Unmarshal(raw, &terms) == nil && !orp.OfferExpired(terms, now) && orp.TermsTitle(terms) != "" {
+					face.ListedTerms = raw
+					break
+				}
+			}
+		}
 		faces[id] = face
 	}
 	return faces, rows.Err()

@@ -11,12 +11,13 @@ import {
   filterPublic, filterVerified, formatChecked, howAgentHeading, howAgentNote, joinedLabel, joinedNote,
   lastCheckedLabel, limitErrorLine, loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel,
   makerHeading, makerVerifyReturn, moreErrorLine, offerHref, offerIdFromPath, offerMissing, offersHomeHref,
-  pageTitle, productPageLabel, programPageLabel, quoteHeading, quotedFromLabel, refundLabel, retryLabel,
+  pageTitle, placementHistoryLine, productPageLabel, programPageLabel, quoteHeading, quotedFromLabel, refundLabel, retryLabel,
   searchButton, searchLabel, showingLine, termsHeading, trustFromSearch, unverifiedTag, verifiedLabel,
   type CatalogOffer, type ListingTrust,
 } from '@/marketplace/trust.mjs'
 
 type View = 'loading' | 'error' | 'empty' | 'ready'
+type RelatedOffer = { offer: CatalogOffer; reason: string }
 
 const filters: { trust: ListingTrust | null; label: string }[] = [
   { trust: null, label: filterAll },
@@ -31,6 +32,7 @@ function readFilters() {
     q: (params.get('q') || '').trim(),
     category: (params.get('category') || '').trim(),
     trust: trustFromSearch(window.location.search),
+    related: params.get('related') === '1',
   }
 }
 
@@ -38,6 +40,7 @@ function filterHref(trust: ListingTrust | null) {
   const params = new URLSearchParams(window.location.search)
   if (trust) params.set('trust', trust)
   else params.delete('trust')
+  params.delete('cursor')
   const query = params.toString()
   return query ? `?${query}` : window.location.pathname
 }
@@ -78,15 +81,21 @@ function Checked({ value }: { value: string }) {
   return <p className="text-sm text-t2">{lastCheckedLabel} <time dateTime={dateTime}>{label}</time></p>
 }
 
+function PlacementHistory({ history }: { history: CatalogOffer['placement_history'] }) {
+  const label = placementHistoryLine(history)
+  return label ? <p className="text-sm font-medium text-t2">{label}</p> : null
+}
+
 function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; source: string; primaryApply: boolean }) {
   const claimHref = signInHref(makerVerifyReturn(offer.id), source)
   return (
-    <div tabIndex={-1} data-offer-card data-offer-id={offer.id} data-trust={offer.listing_trust} className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-s1 p-5 text-t1">
+    <div tabIndex={-1} data-offer-card data-offer-id={offer.id} data-trust={offer.listing_trust} className="flex grow flex-col gap-3 rounded-2xl border border-line bg-s1 p-5 text-t1">
       <div className="flex flex-col items-start gap-2">
         <h2 className="font-display text-lg font-semibold tracking-tight">
           <a data-offer-link href={offerHref(offer.id)} className="underline underline-offset-4">{offer.name}</a>
         </h2>
         <TrustBadge trust={offer.listing_trust} />
+        <PlacementHistory history={offer.placement_history} />
       </div>
       {offer.tagline ? <p className="text-sm leading-relaxed text-t2">{offer.tagline}</p> : null}
       {offer.listing_trust === 'joined' ? <p className="text-sm leading-relaxed text-t1">{joinedNote}</p> : null}
@@ -172,7 +181,10 @@ function OfferPage({ id }: { id: string }) {
         {view === 'ready' && offer ? (
           <article className="mt-4 max-w-3xl">
             <h1 className="h-display text-3xl sm:text-4xl">{offer.name}</h1>
-            <div className="mt-3"><TrustBadge trust={offer.listing_trust} /></div>
+            <div className="mt-3 flex flex-col items-start gap-2">
+              <TrustBadge trust={offer.listing_trust} />
+              <PlacementHistory history={offer.placement_history} />
+            </div>
             {offer.maker ? <p className="mt-4 text-base leading-relaxed text-t1"><span className="font-semibold">{makerHeading}. </span>{offer.maker}</p> : null}
             {offer.tagline ? <p className="mt-2 max-w-3xl text-base leading-relaxed text-t2">{offer.tagline}</p> : null}
             {categoryName ? <p className="mt-2 text-sm text-t2">{categoryName}</p> : null}
@@ -226,11 +238,15 @@ function OfferList() {
   const source = useSource()
   const [view, setView] = useState<View>('loading')
   const [offers, setOffers] = useState<CatalogOffer[]>([])
+  const [relatedOffers, setRelatedOffers] = useState<RelatedOffer[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<OfferPageError | null>(null)
   const [more, setMore] = useState<More>(idleMore)
   const [tick, setTick] = useState(0)
-  const { q, category, trust: requested } = readFilters()
+  const { q, category, trust: requested, related } = readFilters()
+  const relatedParams = new URLSearchParams(window.location.search)
+  relatedParams.set('related', '1')
+  relatedParams.delete('cursor')
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -258,6 +274,7 @@ function OfferList() {
         const active = readFilters()
         const filtering = Boolean(active.q || active.category || active.trust)
         setOffers(page.offers)
+        setRelatedOffers(page.relatedOffers ?? [])
         setNextCursor(page.nextCursor)
         setLoadError(null)
         setView(page.offers.length || filtering ? 'ready' : 'empty')
@@ -281,6 +298,7 @@ function OfferList() {
           if (result.kind === 'page') {
             if (result.restarted) {
               setOffers(result.page.offers)
+              setRelatedOffers(result.page.relatedOffers ?? [])
               focusId = result.page.offers[0]?.id ?? null
             } else {
               setOffers((current) => {
@@ -370,7 +388,7 @@ function OfferList() {
             {offers.map((offer) => {
               const primaryApply = offer.listing_trust === 'unverified' && Boolean(offer.apply_url) && !primaryAssigned
               if (primaryApply) primaryAssigned = true
-              return <li key={offer.id}><OfferCard offer={offer} source={source} primaryApply={primaryApply} /></li>
+              return <li key={offer.id} className="flex flex-col"><OfferCard offer={offer} source={source} primaryApply={primaryApply} /></li>
             })}
           </ul>
         ) : null}
@@ -390,6 +408,25 @@ function OfferList() {
               </div>
             ) : null}
           </div>
+        ) : null}
+        {view === 'ready' && Boolean(q || category) && !related ? (
+          <p className="mt-6"><a className="keycap" href={`?${relatedParams}`}><span>Explore related categories</span></a></p>
+        ) : null}
+        {view === 'ready' && Boolean(q || category) && related && relatedOffers.length === 0 ? (
+          <p className="mt-6 text-t2" role="status">No related offers found.</p>
+        ) : null}
+        {view === 'ready' && relatedOffers.length > 0 ? (
+          <section className="mt-8 border-t border-line pt-6" aria-labelledby="related-offers-h">
+            <h2 id="related-offers-h" className="h-display text-2xl">Related offers</h2>
+            <ul className="mt-4 grid gap-3 lg:grid-cols-3">
+              {relatedOffers.map(({ offer, reason }) => (
+                <li key={offer.id} className="flex flex-col gap-2">
+                  <p className="text-sm font-semibold text-t2">{reason}</p>
+                  <OfferCard offer={offer} source={source} primaryApply={false} />
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
       </div>
     </Page>

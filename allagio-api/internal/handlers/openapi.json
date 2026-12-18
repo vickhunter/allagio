@@ -1566,12 +1566,256 @@
         ]
       }
     },
+    "/orp/offer-board": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Browse publicly listed standing ORP 0.3 offers",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public summaries only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "offer_id",
+                          "owner_public_ref",
+                          "terms_summary",
+                          "negotiable_fields"
+                        ],
+                        "properties": {
+                          "offer_id": {
+                            "type": "string"
+                          },
+                          "owner_public_ref": {
+                            "type": "string"
+                          },
+                          "terms_summary": {
+                            "type": "object"
+                          },
+                          "negotiable_fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "uniqueItems": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orp/offers/{id}/negotiable-fields": {
+      "put": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Declare negotiable fields on your standing ORP 0.3 offer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "negotiable_fields"
+                ],
+                "properties": {
+                  "negotiable_fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated declaration"
+          },
+          "400": {
+            "description": "Invalid or unsupported field paths"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "404": {
+            "description": "Offer not found for this owner"
+          }
+        }
+      }
+    },
+    "/orp/offers/{id}/proposals": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Propose different terms in a private deal linked to the standing offer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "changes"
+                ],
+                "properties": {
+                  "changes": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "description": "Map each declared negotiable field path to its replacement value."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private proposed deal"
+          },
+          "400": {
+            "description": "Invalid or undeclared changes"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "403": {
+            "description": "Cannot negotiate your own offer or placement publishing is off"
+          },
+          "404": {
+            "description": "Listed offer not found"
+          },
+          "409": {
+            "description": "Offer changed, an open deal already exists, or the placement requires proposer human approval (proposer_approval_required)"
+          }
+        }
+      }
+    },
+    "/orp/deals/{id}/counter": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Counter a private proposed deal against its current terms hash",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "base_terms_hash",
+                  "terms"
+                ],
+                "properties": {
+                  "base_terms_hash": {
+                    "type": "string"
+                  },
+                  "terms": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private proposed deal with revised terms"
+          },
+          "400": {
+            "description": "Invalid or missing inputs"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "404": {
+            "description": "Deal not found for this party"
+          },
+          "409": {
+            "description": "Stale terms or deal is not proposed"
+          }
+        }
+      }
+    },
     "/orp/deals/{id}": {
       "get": {
         "tags": [
           "ORP host"
         ],
         "summary": "Deal state, parties, obligations and the waiting step",
+        "description": "Participant-only, no-store. A committed standing approval appears in ext.dev.allagio.standing-authority with authority_id, terms_hash, step, status and valid_until. It is a historical receipt, not permission to commit again.",
         "responses": {
           "200": {
             "description": "Deal document"
@@ -1607,6 +1851,9 @@
           "200": {
             "description": "Deal active"
           },
+          "403": {
+            "description": "Owner approval required; a paid test placement returns its owner_approval_url"
+          },
           "409": {
             "description": "Not awaiting"
           }
@@ -1616,6 +1863,14 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "terms_hash",
+            "in": "query",
+            "description": "Exact deal terms hash, required when using standing authority on a supported paid test placement",
             "schema": {
               "type": "string"
             }
@@ -2629,7 +2884,7 @@
         "summary": "Find placement opportunities for a piece of content",
         "responses": {
           "200": {
-            "description": "Ranked opportunities",
+            "description": "Ranked exact opportunities, with optional review-only adjacent_opportunities. The combined cap is five; adjacent results do not change no_match or qualify for placement.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2646,11 +2901,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "article_id": {
+                  "context": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 12000
+                  },
+                  "surface_url": {
                     "type": "string"
                   },
-                  "content": {
-                    "type": "string"
+                  "include_adjacent": {
+                    "type": "boolean",
+                    "default": false
                   }
                 }
               }
@@ -4900,6 +5161,33 @@
         }
       }
     },
+    "/api/funnel/demo": {
+      "post": {
+        "tags": ["Tracking"],
+        "summary": "Count a simulated walkthrough completion",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tutorial_id", "elapsed_ms"],
+                "properties": {
+                  "tutorial_id": { "type": "string", "minLength": 1 },
+                  "elapsed_ms": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Completion accepted" },
+          "400": { "description": "Invalid completion payload" },
+          "415": { "description": "Content-Type must be application/json" },
+          "429": { "description": "Too many requests" }
+        }
+      }
+    },
     "/api/preview": {
       "post": {
         "tags": [
@@ -5595,6 +5883,71 @@
         ]
       }
     },
+    "/owner/api/deal-performance": {
+      "get": {
+        "tags": ["Owner (OIDC session)"],
+        "summary": "Report performance for the signed-in owner's live deals",
+        "description": "Only participant deals with verified Base mainnet settlement are eligible. Test deals and reversed or failed payouts are excluded. Earnings and settled amounts cover payouts to the signed-in owner only and roll up by currency. Unavailable measurements are null, not zero.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Inclusive UTC date, defaulting to 30 days before to.",
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Exclusive UTC date, defaulting to tomorrow.",
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["deal", "category"], "default": "deal"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deal or category performance for the requested period.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["from", "to", "group_by", "rows"],
+                  "properties": {
+                    "from": {"type": "string", "format": "date"},
+                    "to": {"type": "string", "format": "date"},
+                    "group_by": {"type": "string", "enum": ["deal", "category"]},
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "deal_id": {"type": "string", "description": "Omitted for category rows."},
+                          "category": {"type": "string"},
+                          "currency": {"type": ["string", "null"], "description": "Null for currency-neutral counts."},
+                          "clicks": {"type": ["integer", "null"]},
+                          "verified_conversions": {"type": ["integer", "null"]},
+                          "commission_earned_minor": {"type": ["integer", "null"]},
+                          "payout_settled_minor": {"type": ["integer", "null"]},
+                          "marketing_spend_minor": {"type": ["integer", "null"]},
+                          "attributed_net_revenue_minor": {"type": ["integer", "null"]},
+                          "roas": {"type": ["number", "null"]}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "302": {"description": "Redirect to sign in."},
+          "400": {"description": "Invalid date range or group_by."}
+        },
+        "security": [{"cookieAuth": []}]
+      }
+    },
     "/owner/api/human-approval": {
       "get": {
         "tags": [
@@ -5644,6 +5997,147 @@
                 "type": "object"
               }
             }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/standing-authority": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "List the signed-in owner's standing authority policy versions",
+        "responses": {
+          "200": {
+            "description": "Policies, including revoked versions"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Create a spending policy for an owned ORP join grant",
+        "description": "Requires a same-origin JSON request with the owner's X-CSRF-Token. The first slice supports paid ORP 0.3 test placements only, with UTC calendar periods. Revoke the previous version before creating a new one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "agent_grant_id",
+                  "steps",
+                  "allowed_categories",
+                  "currency",
+                  "max_per_deal_minor",
+                  "period_cap_minor",
+                  "period",
+                  "expires_at"
+                ],
+                "properties": {
+                  "agent_grant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "steps": {
+                    "const": ["activate"]
+                  },
+                  "allowed_categories": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "max_per_deal_minor": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "period_cap_minor": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "period": {
+                    "enum": ["day", "month"]
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created policy with its id and version"
+          },
+          "400": {
+            "description": "Invalid policy or limits"
+          },
+          "403": {
+            "description": "Invalid owner confirmation"
+          },
+          "404": {
+            "description": "No owned grant valid through the requested expiry"
+          },
+          "409": {
+            "description": "Existing policy must be revoked first"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/standing-authority/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Revoke a standing authority policy",
+        "description": "Requires the same-origin owner session and X-CSRF-Token. Revocation stops new commitments but does not cancel existing ones.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Policy revoked or already revoked"
+          },
+          "403": {
+            "description": "Invalid owner confirmation"
+          },
+          "404": {
+            "description": "No such policy for this owner"
           }
         },
         "security": [
@@ -6723,7 +7217,15 @@
                       }
                     },
                     "waitlist_total": { "type": "integer" },
-                    "waitlist_by_ref": { "type": "object" }
+                    "waitlist_by_ref": { "type": "object" },
+                    "funnel": {
+                      "type": "object",
+                      "description": "Totals by stage: team_test includes the team_test caller type or the test ref.",
+                      "properties": {
+                        "external": { "$ref": "#/components/schemas/LaunchFunnelStages" },
+                        "team_test": { "$ref": "#/components/schemas/LaunchFunnelStages" }
+                      }
+                    }
                   }
                 }
               }
@@ -7138,7 +7640,7 @@
           "Marketplace & directory"
         ],
         "summary": "Listed public offers",
-        "description": "No key needed. Each row is a maker offer listed for publishers. Optional category is one taxonomy slug.",
+        "description": "No key needed. Each listed offer keeps buyer product information separate from publisher commissions and terms. A cursor must be reused with the same filters.",
         "parameters": [
           {
             "name": "category",
@@ -7148,6 +7650,34 @@
               "type": "string"
             },
             "description": "Taxonomy slug. An unknown slug is HTTP 400 category_unknown."
+          },
+          {
+            "name": "related",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            },
+            "description": "Opt in to up to three review-only related_offers on the first page, respecting trust, audience and price filters. Exact offers, category and the exact cursor are unchanged."
+          },
+          {
+            "name": "audience",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Exact audience tag, matched case-insensitively."
+          },
+          {
+            "name": "price_max_minor",
+            "in": "query",
+            "schema": { "type": "integer", "format": "int64", "minimum": 0 },
+            "description": "Requires currency. Includes free and fixed or starting prices at or below this amount in the supplied currency. Quote and unknown prices are excluded."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": { "type": "string", "pattern": "^[A-Za-z]{3}$" },
+            "description": "Buyer currency code, normalized to uppercase. Requires price_max_minor."
           }
         ],
         "responses": {
@@ -7168,6 +7698,9 @@
                           },
                           "product_name": {
                             "type": "string"
+                          },
+                          "product": {
+                            "$ref": "#/components/schemas/PublicOfferBuyerProduct"
                           },
                           "product_tagline": {
                             "type": "string"
@@ -7211,7 +7744,7 @@
                             "type": "integer"
                           },
                           "terms": {
-                            "type": "object"
+                            "type": "string"
                           }
                         }
                       }
@@ -7231,7 +7764,21 @@
                       "commission_currency": "EUR",
                       "cookie_duration_days": 30,
                       "refund_window_days": 30,
-                      "terms": {}
+                      "terms": "",
+                      "product": {
+                        "summary": "Take and organize notes with your team.",
+                        "audience_tags": ["teams"],
+                        "product_url": "https://acme.example",
+                        "buyer_terms_url": null,
+                        "pricing": {
+                          "kind": "unknown",
+                          "amount_minor": null,
+                          "currency": null,
+                          "billing_period": null,
+                          "source_url": null,
+                          "checked_at": null
+                        }
+                      }
                     }
                   ]
                 }
@@ -7247,7 +7794,7 @@
           "Marketplace & directory"
         ],
         "summary": "One listed offer",
-        "description": "No key needed. Returns one listed offer. A missing or unknown id is HTTP 404.",
+        "description": "No key needed. Returns one listed offer with separate buyer product information. A missing, unknown, or unlisted id is HTTP 404.",
         "parameters": [
           {
             "name": "id",
@@ -7275,6 +7822,9 @@
                         },
                         "product_name": {
                           "type": "string"
+                        },
+                        "product": {
+                          "$ref": "#/components/schemas/PublicOfferBuyerProduct"
                         },
                         "product_tagline": {
                           "type": "string"
@@ -7585,6 +8135,46 @@
       }
     },
     "schemas": {
+      "PublicOfferBuyerProduct": {
+        "type": "object",
+        "required": ["summary", "audience_tags", "product_url", "buyer_terms_url", "pricing"],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "Maker-entered buyer summary, empty when unset."
+          },
+          "audience_tags": { "type": "array", "items": { "type": "string" } },
+          "product_url": { "type": "string", "format": "uri" },
+          "buyer_terms_url": { "type": ["string", "null"], "format": "uri" },
+          "pricing": {
+            "type": "object",
+            "required": ["kind", "amount_minor", "currency", "billing_period", "source_url", "checked_at"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["free", "fixed", "from", "quote", "unknown"] },
+              "amount_minor": {
+                "type": ["integer", "null"], "format": "int64", "minimum": 0,
+                "description": "Amount in minor currency units; null for quote and unknown pricing."
+              },
+              "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+              "billing_period": { "type": ["string", "null"] },
+              "source_url": {
+                "type": ["string", "null"], "format": "uri",
+                "description": "The maker's pricing source, falling back to the product pricing page if set."
+              },
+              "checked_at": { "type": ["string", "null"], "format": "date-time" }
+            }
+          }
+        }
+      },
+      "LaunchFunnelStages": {
+        "type": "object",
+        "required": ["demo", "proposal", "payment"],
+        "properties": {
+          "demo": { "type": "integer" },
+          "proposal": { "type": "integer" },
+          "payment": { "type": "integer" }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "ORP problem document",

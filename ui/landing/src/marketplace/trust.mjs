@@ -144,6 +144,20 @@ function cleanDays(value) {
   return Math.trunc(n)
 }
 
+export function adaptPlacementHistory(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const { verified_placements_90d, window_days } = raw
+  const last_verified_at = cleanText(raw.last_verified_at)
+  if (!Number.isSafeInteger(verified_placements_90d) || verified_placements_90d <= 0 || window_days !== 90 || !Number.isFinite(Date.parse(last_verified_at))) return null
+  return { verified_placements_90d, last_verified_at, window_days }
+}
+
+export function placementHistoryLine(history) {
+  const count = history?.verified_placements_90d ?? 0
+  if (count <= 0) return ''
+  return `${count} verified ${count === 1 ? 'placement' : 'placements'} in the last ${history.window_days} days`
+}
+
 export function adaptOffer(raw) {
   if (!raw || typeof raw !== 'object') return null
   const id = cleanText(raw.offer_id)
@@ -175,6 +189,7 @@ export function adaptOffer(raw) {
     quote: cleanText(raw.commission_text),
     quote_href: source.href,
     quote_text: source.text,
+    placement_history: adaptPlacementHistory(raw.placement_history),
   }
 }
 
@@ -222,6 +237,7 @@ export function offersUrl(search, cursor) {
   if (trust) params.set('trust', trust)
   if (category) params.set('category', category)
   if (limit != null && limit.trim() !== '') params.set('limit', limit.trim())
+  if (source.get('related') === '1' && !cursor) params.set('related', '1')
   if (cursor) params.set('cursor', cursor)
   const query = params.toString()
   return query ? '/v1/offers?' + query : '/v1/offers'

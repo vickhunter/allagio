@@ -345,7 +345,7 @@ func normalizeHref(raw string) string {
 // a fetchable method, the execute carried proof_url, and the fetch and page
 // checks produce a receipt body plus the next obligation rows. It returns
 // nil when this execute stays a bare claim.
-func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.ORPDeal, obligation, terms map[string]any, proofURL string, obligations []map[string]any, now time.Time) (json.RawMessage, map[string]any, string) {
+func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.ORPDeal, obligation, terms map[string]any, proofURL, obligor string, obligations []map[string]any, now time.Time) (json.RawMessage, map[string]any, string) {
 	if proofURL == "" {
 		return nil, nil, ""
 	}
@@ -401,10 +401,14 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 					row["receipt"] = receiptID
 					row["method"] = method
 					row["url"] = proofURL
-					if verdict.result == "verified" && !keepUntil.IsZero() {
-						next := recheckSchedule(now, keepUntil, true)
-						row["next_check"] = next.UTC().Format(time.RFC3339)
-						row["keep_until"] = keepUntil.UTC().Format(time.RFC3339)
+					if verdict.result == "verified" {
+						row["verified_at"] = at
+						row["verified_by"] = obligor
+						if !keepUntil.IsZero() {
+							next := recheckSchedule(now, keepUntil, true)
+							row["next_check"] = next.UTC().Format(time.RFC3339)
+							row["keep_until"] = keepUntil.UTC().Format(time.RFC3339)
+						}
 					}
 					if verdict.testFixture {
 						row["test_fixture"] = true
@@ -680,6 +684,7 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 		row["receipt"] = receiptID
 		if missing == "" {
 			body["result"] = "verified"
+			row["verified_at"] = at
 			nextCheck := recheckSchedule(now, keepUntil, false)
 			if !keepUntil.IsZero() && now.Before(keepUntil) && nextCheck.After(now) {
 				row["next_check"] = nextCheck.UTC().Format(time.RFC3339)
