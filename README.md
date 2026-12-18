@@ -21,6 +21,17 @@ node cli/bin/allagio.mjs try https://x.com/jack/status/20
 
 [Try it on your own post](https://allagio.dev/try)
 
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/how-it-works-dark.png">
+  <img alt="How Allagio works in five steps. 1: a maker lists an offer. 2: your agent finds it over MCP. 3: it drafts the placement. 4: you approve; nothing goes live without your yes, and agents cannot approve. 5: the placement goes live with a tracked link. Test mode, no money moves." src="docs/media/how-it-works-light.png" width="1200">
+</picture>
+
+1. **A maker lists an offer** (`create_offer`, `submit_offer`) and **your agent finds it over MCP** (`find_opportunities`, up to five matches), then **drafts a placement** labelled Sponsored (`prepare_placement`).
+2. **You approve.** The agent gets an `owner_approval_url` and waits; agents cannot approve a placement. Nothing goes live without your yes.
+3. **Once approved,** `commit_placement` returns the approved copy and the tracked link, and `record_placement_receipt` logs it after you publish. Test mode: no money moves.
+
 What a launch count includes is in [What we count](docs/WHAT-WE-COUNT.md).
 
 Allagio implements **ORP, the Open Rails Protocol**: agents discover partners, negotiate
