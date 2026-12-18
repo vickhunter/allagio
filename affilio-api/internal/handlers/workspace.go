@@ -58,6 +58,9 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.GET("/deal-performance", h.ownerDealPerformance)
 	api.GET("/human-approval", h.GetHumanApproval)
 	api.PUT("/human-approval", h.PutHumanApproval)
+	api.GET("/standing-authority", h.listStandingPolicies)
+	api.POST("/standing-authority", h.createStandingPolicy)
+	api.POST("/standing-authority/:id/revoke", h.revokeStandingPolicy)
 	api.GET("/agents", func(c *gin.Context) {
 		grants, err := h.DB.OwnerGrants(c.Request.Context(), ownerFrom(c).ID)
 		if err != nil {

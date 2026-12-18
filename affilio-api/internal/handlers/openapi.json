@@ -1815,6 +1815,7 @@
           "ORP host"
         ],
         "summary": "Deal state, parties, obligations and the waiting step",
+        "description": "Participant-only, no-store. A committed standing approval appears in ext.dev.allagio.standing-authority with authority_id, terms_hash, step, status and valid_until. It is a historical receipt, not permission to commit again.",
         "responses": {
           "200": {
             "description": "Deal document"
@@ -1850,6 +1851,9 @@
           "200": {
             "description": "Deal active"
           },
+          "403": {
+            "description": "Owner approval required; a paid test placement returns its owner_approval_url"
+          },
           "409": {
             "description": "Not awaiting"
           }
@@ -1859,6 +1863,14 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "terms_hash",
+            "in": "query",
+            "description": "Exact deal terms hash, required when using standing authority on a supported paid test placement",
             "schema": {
               "type": "string"
             }
@@ -5985,6 +5997,147 @@
                 "type": "object"
               }
             }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/standing-authority": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "List the signed-in owner's standing authority policy versions",
+        "responses": {
+          "200": {
+            "description": "Policies, including revoked versions"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Create a spending policy for an owned ORP join grant",
+        "description": "Requires a same-origin JSON request with the owner's X-CSRF-Token. The first slice supports paid ORP 0.3 test placements only, with UTC calendar periods. Revoke the previous version before creating a new one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "agent_grant_id",
+                  "steps",
+                  "allowed_categories",
+                  "currency",
+                  "max_per_deal_minor",
+                  "period_cap_minor",
+                  "period",
+                  "expires_at"
+                ],
+                "properties": {
+                  "agent_grant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "steps": {
+                    "const": ["activate"]
+                  },
+                  "allowed_categories": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "max_per_deal_minor": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "period_cap_minor": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  },
+                  "period": {
+                    "enum": ["day", "month"]
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created policy with its id and version"
+          },
+          "400": {
+            "description": "Invalid policy or limits"
+          },
+          "403": {
+            "description": "Invalid owner confirmation"
+          },
+          "404": {
+            "description": "No owned grant valid through the requested expiry"
+          },
+          "409": {
+            "description": "Existing policy must be revoked first"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/standing-authority/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Revoke a standing authority policy",
+        "description": "Requires the same-origin owner session and X-CSRF-Token. Revocation stops new commitments but does not cancel existing ones.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Policy revoked or already revoked"
+          },
+          "403": {
+            "description": "Invalid owner confirmation"
+          },
+          "404": {
+            "description": "No such policy for this owner"
           }
         },
         "security": [

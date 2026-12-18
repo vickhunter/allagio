@@ -1391,15 +1391,32 @@ SELECT EXISTS(
 // a held share claim or obligation revoke lands on approval.
 // changed is false when the row is no longer awaiting.
 func (d *DB) ActivateORPDeal(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage) (bool, error) {
+	return d.ActivateORPDealAtSnapshot(ctx, id, state, bound, obligations, updated, inbox, approval, tracking, "", nil)
+}
+
+func (d *DB) ActivateORPDealAtSnapshot(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage, expectedHash string, expectedWaiting *json.RawMessage) (bool, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback(ctx)
+	changed, err := activateORPDeal(ctx, tx, id, state, bound, obligations, updated, inbox, approval, tracking, expectedHash, expectedWaiting)
+	if err != nil || !changed {
+		return changed, err
+	}
+	return true, tx.Commit(ctx)
+}
+
+func activateORPDeal(ctx context.Context, tx pgx.Tx, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage, expectedHash string, expectedWaiting *json.RawMessage) (bool, error) {
+	var waiting any
+	if expectedWaiting != nil {
+		waiting = nullJSON(*expectedWaiting)
+	}
 	tag, err := tx.Exec(ctx, `
 UPDATE orp_deals
 SET state=$2, waiting=NULL, bound=$3, updated_at=$4, obligations=COALESCE($5, obligations), tracking=COALESCE($6, tracking)
-WHERE id=$1 AND state='awaiting'`, id, state, JSONList(bound), updated, nullJSON(obligations), nullJSON(tracking))
+WHERE id=$1 AND state='awaiting' AND ($7='' OR terms_hash=$7)
+  AND (NOT $8 OR waiting IS NOT DISTINCT FROM $9::jsonb)`, id, state, JSONList(bound), updated, nullJSON(obligations), nullJSON(tracking), expectedHash, expectedWaiting != nil, waiting)
 	if err != nil {
 		return false, err
 	}
@@ -1416,9 +1433,6 @@ WHERE id=$1 AND state='awaiting'`, id, state, JSONList(bound), updated, nullJSON
 		if _, err = tx.Exec(ctx, `INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, item.OwnerID, item.Message); err != nil {
 			return false, err
 		}
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return false, err
 	}
 	return true, nil
 }
