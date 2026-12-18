@@ -63,6 +63,7 @@ type ORPOffer struct {
 	Limit     int
 	CreatedAt time.Time
 	Listed    bool
+	ExpiresAt *time.Time
 }
 
 // ORPDeal is a test-pool deal. It is not a placement and it is not a payout.
@@ -124,6 +125,7 @@ type ORPSpaceRef struct {
 type ORPEffect struct {
 	Offer             *ORPOffer
 	Deal              *ORPDeal
+	BoardSource       *ORPBoardOffer
 	UpdateObligations json.RawMessage
 	UpdateDealID      string
 	// UpdateState moves that deal to a new state when its current state is
@@ -137,9 +139,12 @@ type ORPEffect struct {
 	ClearWaiting  bool
 	// UpdateTerms/UpdateTermsHash replace the deal's terms in the same update;
 	// a counter uses them so a stale accept fails terms_mismatch.
-	UpdateTerms      json.RawMessage
-	UpdateTermsHash  string
-	UpdateExpectHash string
+	UpdateTerms     json.RawMessage
+	UpdateTermsHash string
+	// ExpectTermsHash and ExpectWaiting guard a negotiation round together.
+	ExpectTermsHash  string
+	ExpectWaiting    json.RawMessage
+	ResetObligations json.RawMessage
 	UpdatedAt        time.Time
 	Inbox            []ORPInboxItem
 	// Space upserts one space; SpaceWithdraw marks one withdrawn.
@@ -303,13 +308,18 @@ func applyORPEffect(ctx context.Context, tx pgx.Tx, effect ORPEffect) error {
 	if effect.Offer != nil {
 		offer := effect.Offer
 		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, offer.ID, offer.OwnerID, offer.Party, offer.Terms, offer.TermsHash, offer.Limit, offer.CreatedAt, offer.Listed); err != nil {
+INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed, expires_at)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, offer.ID, offer.OwnerID, offer.Party, offer.Terms, offer.TermsHash, offer.Limit, offer.CreatedAt, offer.Listed, offer.ExpiresAt); err != nil {
 			return err
 		}
 	}
 	if effect.Deal != nil {
 		deal := effect.Deal
+		if effect.BoardSource != nil {
+			if err := lockBoardSource(ctx, tx, *effect.BoardSource, deal.CreatedAt); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, `
 INSERT INTO orp_deals(
     id, offer_id, offerer_owner, acceptor_owner, offerer_party, acceptor_party,
@@ -388,8 +398,14 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 		tag, err := tx.Exec(ctx, `
 UPDATE orp_deals SET state=$2, updated_at=$3,
   waiting = CASE WHEN $5 THEN NULL ELSE COALESCE($6, waiting) END,
-  terms = COALESCE($7, terms), terms_hash = COALESCE($8, terms_hash)
-WHERE id=$1 AND state=ANY($4) AND ($9='' OR terms_hash=$9)`, effect.UpdateDealID, effect.UpdateState, effect.UpdatedAt, effect.UpdateFrom, effect.ClearWaiting, nullJSON(effect.UpdateWaiting), nullJSON(effect.UpdateTerms), nilOrString(effect.UpdateTermsHash), effect.UpdateExpectHash)
+  terms = COALESCE($7, terms), terms_hash = COALESCE($8, terms_hash),
+  obligations = COALESCE($11, obligations),
+  bound = CASE WHEN $11::jsonb IS NULL THEN bound ELSE '[]'::jsonb END
+WHERE id=$1 AND state=ANY($4)
+  AND ($9::text IS NULL OR (terms_hash=$9 AND waiting IS NOT DISTINCT FROM $10::jsonb))`,
+			effect.UpdateDealID, effect.UpdateState, effect.UpdatedAt, effect.UpdateFrom, effect.ClearWaiting,
+			nullJSON(effect.UpdateWaiting), nullJSON(effect.UpdateTerms), nilOrString(effect.UpdateTermsHash),
+			nilOrString(effect.ExpectTermsHash), nullJSON(effect.ExpectWaiting), nullJSON(effect.ResetObligations))
 		if err != nil {
 			return err
 		}
@@ -1354,15 +1370,15 @@ LIMIT 1`, offerID, acceptorOwner).Scan(&id)
 	return id, true, nil
 }
 
-// ORPAcceptStored reports a stored HTTP 200 deal reply from this party for the deal.
-// That reply is the counterparty accept. Activate refuses the deal until it exists.
-func (d *DB) ORPAcceptStored(ctx context.Context, party, dealID string) (bool, error) {
+// ORPAcceptStored reports whether either party accepted the current terms.
+func (d *DB) ORPAcceptStored(ctx context.Context, deal ORPDeal) (bool, error) {
 	var ok bool
 	err := d.Pool.QueryRow(ctx, `
 SELECT EXISTS(
     SELECT 1 FROM orp_messages
-    WHERE party=$1 AND status=200 AND reply->>'type'='deal' AND reply->>'deal'=$2
-)`, party, dealID).Scan(&ok)
+    WHERE party IN ($1,$2) AND status=200 AND reply->>'type'='deal' AND reply->>'deal'=$3
+      AND reply#>>'{body,state}'='awaiting' AND reply#>>'{body,terms_hash}'=$4
+)`, deal.OffererParty, deal.AcceptorParty, deal.ID, deal.TermsHash).Scan(&ok)
 	return ok, err
 }
 

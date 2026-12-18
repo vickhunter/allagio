@@ -10,9 +10,8 @@ import (
 	"affilio-api/internal/orp"
 )
 
-// ORPTools is the intent-named ORP deal surface: the same envelopes POST
-// /orp accepts, named for what an agent is trying to do. join_agent and
-// find_partners need no credential; the deal verbs authenticate with the
+// ORPTools is the intent-named ORP deal surface. Public reads and join_agent
+// need no credential; the deal verbs authenticate with the
 // agent bearer from join_agent (Authorization: Bearer) the way the hosted
 // transport already does. party is the orp:… id join_agent returns.
 var ORPTools = []Tool{
@@ -123,6 +122,50 @@ var ORPTools = []Tool{
 		},
 	},
 	{
+		Name:        "list_offer_board",
+		Description: "Read public summaries of explicitly listed standing ORP 0.3 offers. Only fields named in negotiable_fields can be changed in propose_different_terms. Private deals and negotiation rounds never appear here.",
+		InputSchema: schema(nil, map[string]interface{}{}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return c.Do(http.MethodGet, "/orp/offer-board", nil)
+		},
+	},
+	{
+		Name:        "propose_different_terms",
+		Description: "Propose different terms on a listed offer without accepting or changing the standing offer. Creates a private proposed deal. Specify only declared negotiable_fields from list_offer_board, as a map from field paths to replacement values.",
+		InputSchema: schema([]string{"offer_id", "changes"}, map[string]interface{}{
+			"offer_id": str("Standing offer id from list_offer_board"),
+			"changes":  map[string]interface{}{"type": "object"},
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			offer, err := pathArg(args, "offer_id")
+			if err != nil {
+				return nil, err
+			}
+			return postORPAction(c, "/orp/offers/"+url.PathEscape(offer)+"/proposals", map[string]interface{}{
+				"changes": args["changes"],
+			})
+		},
+	},
+	{
+		Name:        "counter_offer",
+		Description: "Replace the terms of a private proposed ORP 0.3 deal as one of its parties. The base_terms_hash must match the current terms_hash from check_deals. If it changed, read the deal again. To accept the counter, pass the revised terms_hash to respond_to_offer.",
+		InputSchema: schema([]string{"deal", "base_terms_hash", "terms"}, map[string]interface{}{
+			"deal":            str("Private deal id"),
+			"base_terms_hash": str("Current terms_hash before this counter"),
+			"terms":           map[string]interface{}{"type": "object", "description": "Full replacement ORP 0.3 terms"},
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			deal, err := pathArg(args, "deal")
+			if err != nil {
+				return nil, err
+			}
+			return postORPAction(c, "/orp/deals/"+url.PathEscape(deal)+"/counter", map[string]interface{}{
+				"base_terms_hash": args["base_terms_hash"],
+				"terms":           args["terms"],
+			})
+		},
+	},
+	{
 		Name:        "respond_to_offer",
 		Description: "Accept an offer: give `deal` for a directed offer that showed up in check_deals, or `offer` for a standing offer id from find_partners. Accepting a directed deal stores the accept and moves it to awaiting; either party then calls approve_deal to activate it.",
 		InputSchema: schema([]string{"party"}, map[string]interface{}{
@@ -224,6 +267,19 @@ var ORPTools = []Tool{
 			})
 		},
 	},
+}
+
+func postORPAction(c *Client, path string, payload map[string]interface{}) (map[string]interface{}, error) {
+	out, err := c.Do(http.MethodPost, path, payload)
+	if err != nil && out["type"] == "error" {
+		body, _ := out["body"].(map[string]interface{})
+		code, _ := body["code"].(string)
+		message, _ := body["message"].(string)
+		if code != "" && message != "" {
+			return out, fmt.Errorf("%s: %s", code, message)
+		}
+	}
+	return out, err
 }
 
 // joinAgentBody maps the tool's name argument onto agent.name. A top-level

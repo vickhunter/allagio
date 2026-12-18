@@ -382,7 +382,9 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 	case msg.Type == "accept":
 		h.accept(c, dns, msg, hash, grant.OwnerID)
 	case msg.Type == "counter":
-		h.counter(c, dns, msg, hash, grant.OwnerID)
+		extensions, _ := value.(map[string]any)["ext"].(map[string]any)
+		base, _ := extensions[counterBaseExtension].(string)
+		h.counter(c, dns, msg, hash, grant.OwnerID, base)
 	case msg.Type == "execute":
 		h.execute(c, dns, msg, hash, grant.OwnerID)
 	case msg.Type == "leave":
