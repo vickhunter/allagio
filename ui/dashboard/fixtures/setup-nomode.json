@@ -8,7 +8,7 @@
   },
   "agent": {
     "source": "cli",
-    "client_name": "npx offer-rails",
+    "client_name": "npx allagio",
     "install_path": "cli"
   },
   "detected_roles": [

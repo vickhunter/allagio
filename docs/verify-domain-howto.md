@@ -5,8 +5,8 @@
 The local proof does not use the public network. `TestDomainVerificationTokenServedThenConflict` starts an `httptest` TLS server, serves the token at `/.well-known/offer-rails.txt`, and dials that server through the verification client. The first verify is HTTP 200 with `verified: true`. The second verify is HTTP 409 with `reason` `domain_verified`, and it does not fetch again.
 
 ```bash
-cd affilio-api
-# AFFILIO_TEST_DATABASE_URL must point at the test Postgres.
+cd allagio-api
+# ALLAGIO_TEST_DATABASE_URL must point at the test Postgres.
 go test ./internal/handlers -count=1 -run TestDomainVerificationTokenServedThenConflict
 ```
 

@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-ORIGIN = os.environ.get("OFFER_RAILS_URL", "http://127.0.0.1:8080").rstrip("/")
+ORIGIN = (os.environ.get("ALLAGIO_URL") or os.environ.get("OFFER_RAILS_URL") or "http://127.0.0.1:8080").rstrip("/")
 TERMS = {
     "title": "cold path notes",
     "disclosure": {"label": "Affiliate link", "lang": "en"},

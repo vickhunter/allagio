@@ -20,7 +20,7 @@ gh api \
   -H "Accept: application/vnd.github+json" \
   "/repos/${GITHUB_OWNER}/${GITHUB_REPO}/branches/${BRANCH}/protection" \
   -f required_status_checks.strict=true \
-  -f required_status_checks.contexts[]="affilio-api-tests" \
+  -f required_status_checks.contexts[]="allagio-api-tests" \
   -f enforce_admins=true \
   -f required_pull_request_reviews.dismiss_stale_reviews=true \
   -f required_pull_request_reviews.required_approving_review_count=1 \

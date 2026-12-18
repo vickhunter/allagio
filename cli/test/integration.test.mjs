@@ -6,16 +6,16 @@ import test from 'node:test';
 import { run } from '../lib/main.mjs';
 
 test('integration against this branch API', async (t) => {
-  if (process.env.OFFER_RAILS_INTEGRATION !== '1') {
-    t.skip('set OFFER_RAILS_INTEGRATION=1 to run against the Go API');
+  if (process.env.ALLAGIO_INTEGRATION !== '1') {
+    t.skip('set ALLAGIO_INTEGRATION=1 to run against the Go API');
     return;
   }
-  const base = process.env.OFFER_RAILS_API_URL;
-  assert.ok(base, 'OFFER_RAILS_API_URL is required');
+  const base = process.env.ALLAGIO_URL;
+  assert.ok(base, 'ALLAGIO_URL is required');
   const health = await fetch(`${base}/v1/health`);
   assert.equal(health.status, 200, 'Go API health');
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'offer-rails-int-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'allagio-int-'));
   const config = path.join(dir, 'config.json');
   const root = path.join(dir, 'proj');
   fs.mkdirSync(root);
@@ -25,7 +25,7 @@ test('integration against this branch API', async (t) => {
   const calls = [];
   const stdout = [];
   const io = {
-    env: { ...process.env, OFFER_RAILS_CONFIG: config, OFFER_RAILS_YES: '1' },
+    env: { ...process.env, ALLAGIO_CONFIG: config, ALLAGIO_YES: '1' },
     cwd: root,
     stdout(chunk) { stdout.push(chunk); },
     stderr(chunk) { process.stderr.write(chunk); },

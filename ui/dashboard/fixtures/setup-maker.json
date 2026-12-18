@@ -1,7 +1,7 @@
 {
   "setup_id": "st_01J9MAKER",
   "session": { "user_id": "usr_8f2c", "signed_in": true, "human_login": true, "device_code": "QXRT-7K2M" },
-  "agent": { "source": "cli", "client_name": "npx offer-rails", "install_path": "cli" },
+  "agent": { "source": "cli", "client_name": "npx allagio", "install_path": "cli" },
   "detected_roles": ["maker"],
   "project": { "project_id": "prj_rail", "name": "Rail Tool", "url": "https://rail-tool.example" },
   "mode_preselected": "yolo",

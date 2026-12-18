@@ -12,7 +12,7 @@ const script = fileURLToPath(new URL('../scripts/installed-root.mjs', import.met
 function tree(root) {
   fs.mkdirSync(path.join(root, 'bin'), { recursive: true });
   fs.mkdirSync(path.join(root, 'lib'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'bin', 'offer-rails.mjs'), '#!/usr/bin/env node\n');
+  fs.writeFileSync(path.join(root, 'bin', 'allagio.mjs'), '#!/usr/bin/env node\n');
   fs.writeFileSync(path.join(root, 'lib', 'commands.mjs'), 'export {}\n');
 }
 
@@ -26,7 +26,7 @@ test('an installed tree is accepted and a source symlink is rejected', () => {
   fs.mkdirSync(project);
   fs.symlinkSync(installed, path.join(project, 'cli'));
   const ok = assertInstalledCommand({
-    entry: path.join(project, 'cli', 'bin', 'offer-rails.mjs'),
+    entry: path.join(project, 'cli', 'bin', 'allagio.mjs'),
     lib: path.join(project, 'cli', 'lib', 'commands.mjs'),
     installedRoot: installed,
     sourceRoot: source,
@@ -37,7 +37,7 @@ test('an installed tree is accepted and a source symlink is rejected', () => {
   fs.rmSync(path.join(project, 'cli'));
   fs.symlinkSync(source, path.join(project, 'cli'));
   const refused = assertInstalledCommand({
-    entry: path.join(project, 'cli', 'bin', 'offer-rails.mjs'),
+    entry: path.join(project, 'cli', 'bin', 'allagio.mjs'),
     lib: path.join(project, 'cli', 'lib', 'commands.mjs'),
     installedRoot: installed,
     sourceRoot: source,
@@ -47,7 +47,7 @@ test('an installed tree is accepted and a source symlink is rejected', () => {
 
   const printed = execFileSync(process.execPath, [
     script,
-    '--entry', path.join(dir, 'installed', 'bin', 'offer-rails.mjs'),
+    '--entry', path.join(dir, 'installed', 'bin', 'allagio.mjs'),
     '--lib', path.join(dir, 'installed', 'lib', 'commands.mjs'),
     '--installed', installed,
     '--source', source,
@@ -55,7 +55,7 @@ test('an installed tree is accepted and a source symlink is rejected', () => {
   assert.equal(printed, '');
   assert.throws(() => execFileSync(process.execPath, [
     script,
-    '--entry', path.join(project, 'cli', 'bin', 'offer-rails.mjs'),
+    '--entry', path.join(project, 'cli', 'bin', 'allagio.mjs'),
     '--lib', path.join(project, 'cli', 'lib', 'commands.mjs'),
     '--installed', installed,
     '--source', source,

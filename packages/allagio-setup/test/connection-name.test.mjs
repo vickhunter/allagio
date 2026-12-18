@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import { mcpConnectionName } from '../lib/setup.mjs'
+
+const root = resolve(import.meta.dirname, '../../..')
+
+const files = [
+  'packages/allagio-setup/lib/setup.mjs',
+  'packages/allagio-setup/bin/setup.mjs',
+  'allagio-plugin/mcp.json',
+  'allagio-plugin/skills/allagio-revenue/SKILL.md',
+  'allagio-plugin/skills/allagio-onboard/SKILL.md',
+  'cli/README.md',
+]
+
+test('MCP connection name is one value', () => {
+  assert.equal(mcpConnectionName, 'allagio')
+  for (const rel of files) {
+    const text = readFileSync(resolve(root, rel), 'utf8')
+    assert.equal(text.includes(mcpConnectionName), true, rel)
+  }
+  const bin = readFileSync(resolve(root, 'packages/allagio-setup/bin/setup.mjs'), 'utf8')
+  const lib = readFileSync(resolve(root, 'packages/allagio-setup/lib/setup.mjs'), 'utf8')
+  assert.equal(bin.includes("'login', 'distributoor'"), false)
+  assert.equal(bin.includes('mcp_servers.distributoor'), false)
+  assert.equal(lib.includes('mcp_servers.${mcpConnectionName}'), true)
+  const plugin = JSON.parse(readFileSync(resolve(root, 'allagio-plugin/mcp.json'), 'utf8'))
+  assert.equal(plugin.mcpServers[mcpConnectionName].command, 'allagio-mcp')
+  const revenue = readFileSync(resolve(root, 'allagio-plugin/skills/allagio-revenue/SKILL.md'), 'utf8')
+  assert.match(revenue, /MCP connection \(`allagio`\)/)
+})

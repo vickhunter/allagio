@@ -1,5 +1,5 @@
 /* <digest-item> : one live placement or listing in the digest, with one-tap Undo.
-   Light DOM (styled by offer-rails.css), so the Go template can also server-render it.
+   Light DOM (styled by allagio.css), so the Go template can also server-render it.
    Data in : element.item = {...}  or  <digest-item data-item='{"item_id":...}'>
    Server  : (PR #21 fb493f0 shapes; see PARITY.md). plugin_state/live_now come with the digest: no status read on load.
              Undo  -> POST /v1/placements/:id/revoke  {reason:"undo"}   (immediately, keepalive)

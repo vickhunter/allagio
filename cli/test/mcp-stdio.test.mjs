@@ -6,12 +6,12 @@ import path from 'node:path';
 import test from 'node:test';
 
 function assertSpawnUsesInstall() {
-  const installed = process.env.OFFER_RAILS_INSTALLED_ROOT;
-  const source = process.env.OFFER_RAILS_SOURCE_ROOT;
+  const installed = process.env.ALLAGIO_INSTALLED_ROOT;
+  const source = process.env.ALLAGIO_SOURCE_ROOT;
   if (!installed || !source) return;
   const root = fs.realpathSync(installed);
   const src = fs.realpathSync(source);
-  for (const rel of ['cli/bin/offer-rails.mjs', 'cli/lib/commands.mjs', 'cli/lib/mcp.mjs']) {
+  for (const rel of ['cli/bin/allagio.mjs', 'cli/lib/commands.mjs', 'cli/lib/mcp.mjs']) {
     const file = fs.realpathSync(path.resolve(rel));
     assert.ok(file === root || file.startsWith(`${root}${path.sep}`), `${rel} is not the installed package: ${file}`);
     assert.ok(!(file === src || file.startsWith(`${src}${path.sep}`)), `${rel} falls back to source: ${file}`);
@@ -34,7 +34,7 @@ export function configuredServers() {
   const cursor = JSON.parse(fenced('## Cursor', 'json'));
   const claude = JSON.parse(fenced('JSON form', 'json'));
   const claudeLine = fenced('## Claude Code', 'bash').trim();
-  assert.equal(claudeLine, 'claude mcp add allagio -- node cli/bin/offer-rails.mjs mcp');
+  assert.equal(claudeLine, 'claude mcp add allagio -- node cli/bin/allagio.mjs mcp');
   const fromLine = claudeLine.split(' -- ')[1].trim().split(/\s+/);
   assert.deepEqual(fromLine, [claude.mcpServers.allagio.command, ...claude.mcpServers.allagio.args]);
   return [
@@ -72,13 +72,13 @@ function speak(child) {
 }
 
 function serverSnapshot() {
-  const db = process.env.OFFER_RAILS_PASTE_DB;
-  assert.ok(db, 'OFFER_RAILS_PASTE_DB');
+  const db = process.env.ALLAGIO_PASTE_DB;
+  assert.ok(db, 'ALLAGIO_PASTE_DB');
   return execFileSync('psql', [
     '-v', 'ON_ERROR_STOP=1',
     '-h', process.env.PGHOST || '127.0.0.1',
     '-p', process.env.PGPORT || '5432',
-    '-U', process.env.PGUSER || 'affilio',
+    '-U', process.env.PGUSER || 'allagio',
     '-d', db,
     '-At',
     '-c', `SELECT COALESCE(json_build_object(
@@ -103,7 +103,7 @@ async function checkServer(label, server) {
     const init = await request(1, 'initialize', {
       protocolVersion: '2025-06-18',
       capabilities: {},
-      clientInfo: { name: 'offer-rails-paste', version: '0' },
+      clientInfo: { name: 'allagio-paste', version: '0' },
     });
     assert.equal(init.result.serverInfo.name, 'allagio', label);
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
@@ -153,7 +153,7 @@ async function checkServer(label, server) {
 }
 
 test('documented local mcp command speaks stdio', async (t) => {
-  if (process.env.OFFER_RAILS_MCP_SPAWN !== '1') {
+  if (process.env.ALLAGIO_MCP_SPAWN !== '1') {
     t.skip('runs from paste-test.sh after the loopback install');
     return;
   }

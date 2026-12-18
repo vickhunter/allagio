@@ -1,15 +1,15 @@
-name: affilio-agent-poc
+name: allagio-agent-poc
 services:
   db:
     image: postgres:15
     environment:
-      POSTGRES_DB: affilio_poc
-      POSTGRES_USER: affilio
-      POSTGRES_PASSWORD: affilio_local_poc
+      POSTGRES_DB: allagio_poc
+      POSTGRES_USER: allagio
+      POSTGRES_PASSWORD: allagio_local_poc
     ports:
       - "127.0.0.1:55440:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U affilio -d affilio_poc"]
+      test: ["CMD-SHELL", "pg_isready -U allagio -d allagio_poc"]
       interval: 2s
       timeout: 3s
       retries: 20

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'vendor', '.offer-rails']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'vendor', '.allagio', '.offer-rails']);
 const TEXT_EXT = new Set([
   '.md', '.txt', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.go', '.php', '.py',
   '.rb', '.html', '.css', '.yml', '.yaml', '.toml', '.xml', '.svg', '.vue', '.rs', '.java',

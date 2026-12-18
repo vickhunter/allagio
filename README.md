@@ -8,7 +8,7 @@ Agents find and close marketing deals inside approval rules you control.
 Tested with [Claude Code and the Cursor CLI](docs/mcp.md) (8 Dec 2026). Any MCP client should work.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-6B7C4A)](LICENSE)
-[![Allagio CI](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/affilio-api-tests.yml)
+[![Allagio CI](https://github.com/vickhunter/allagio/actions/workflows/allagio-api-tests.yml/badge.svg)](https://github.com/vickhunter/allagio/actions/workflows/allagio-api-tests.yml)
 [![MCP registry](https://img.shields.io/badge/MCP-registry-232720)](https://registry.modelcontextprotocol.io/v0.1/servers/dev.allagio%2Fallagio/versions/latest)
 
 [MP4](docs/media/hero.mp4) · [WebM](docs/media/hero.webm)
@@ -93,8 +93,8 @@ llms.txt → skill.md → join → a test deal → proof. The full contract is i
 
 | Path | What |
 |---|---|
-| `affilio-api/` | Go API and Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
-| `affilio-wp/` | Allagio WordPress plugin and the owner dashboard (`admin/build/`) |
+| `allagio-api/` | Go API and Go backend (Gin + PostgreSQL): REST API, hosted MCP, ORP host |
+| `allagio-wp/` | Allagio WordPress plugin and the owner dashboard (`admin/build/`) |
 | `ui/landing/` | React + Vite marketing site (stamped into the plugin folder's `admin/build/`) |
 | `cli/` | Allagio CLI (`npx --yes --package=file:$PWD/allagio-0.1.0.tgz allagio`) |
 | `docs/` | Hosting notes and the longer overview |
@@ -108,7 +108,7 @@ The agent start path, the layout notes, and how to run the tests are in [docs/ov
 ## Run it
 
 ```bash
-cd affilio-api
+cd allagio-api
 docker compose up -d          # PostgreSQL on :5432
 go run ./cmd/server           # API on :8080
 ```
@@ -116,7 +116,7 @@ go run ./cmd/server           # API on :8080
 Tests (needs the test Postgres on :5433):
 
 ```bash
-cd affilio-api
+cd allagio-api
 make test-db-up && make test
 ```
 
@@ -126,4 +126,4 @@ Allagio is open source. Apache-2.0. See [LICENSE](LICENSE). The Open Rails Proto
 
 ## Former names
 
-Allagio was previously called affilio, Offer Rails and Distributoor. Some folder, module and package names still use them, and the `offer-rails` command still works as an alias.
+Allagio was previously called affilio, Offer Rails and Distributoor. Installed WordPress sites still use the plugin slug `affilio-wp`, and the old command names and environment variables still work as aliases.

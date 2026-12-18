@@ -9,7 +9,7 @@ network without learning a proprietary dashboard.
 
 v0.1 is **extracted from the working Allagio network in this repository**
 (spec follows implementation). Every verb, schema, and semantic documented here
-is implemented and tested in `affilio-api/`. The name an agent sees is
+is implemented and tested in `allagio-api/`. The name an agent sees is
 `allagio-mcp`.
 
 | Document | Contents |
@@ -33,7 +33,7 @@ A DCP endpoint MUST:
    machine-actionable `remediation` strings.
 
 Reference implementation: this repository. Reference client + MCP server:
-`affilio-api/internal/dcp`, `affilio-api/cmd/allagio-mcp`. The binary name
-is `allagio-mcp`. `affilio-api/cmd/offer-rails-mcp` and
-`affilio-api/cmd/distributoor-mcp` start that same process. The server reports
+`allagio-api/internal/dcp`, `allagio-api/cmd/allagio-mcp`. The binary name
+is `allagio-mcp`. `allagio-api/cmd/offer-rails-mcp` and
+`allagio-api/cmd/distributoor-mcp` start that same process. The server reports
 `allagio-mcp`. The npm package is coming soon.

@@ -31,7 +31,7 @@ Item: `item_id, kind(placement|listing), placement_id, owner_ref, site{name,doma
 With `failed` the server also sends **`failed_action: "removed" | "restored"`** (which action failed) and **`plugin_failed_reason`** (string or null, shown word for word in small text under the main sentence; nothing when null). If `failed_action` is missing the UI infers it from status (undone -> removed, live -> restored).
 All names except `approved_by`, `policy_version`, `policy_rule_id`, `policy_rule_text`, `plugin_state`, `copy`, `mode`, `earnings` are proposed.
 
-## Server calls (v2, decided in the Offer Rails room)
+## Server calls (v2, decided in the Allagio room)
 
 | Action | Call | Body | Responses handled |
 |---|---|---|---|

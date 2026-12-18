@@ -358,7 +358,7 @@ WORKDIR /source
 579ms
 
 releases
-COPY packages/distributoor-setup ./packages/distributoor-setup
+COPY packages/allagio-setup ./packages/allagio-setup
 444ms
 
 releases
@@ -366,20 +366,20 @@ COPY distributoor-plugin/skills ./distributoor-plugin/skills
 1s
 
 releases
-RUN mkdir /release && cd packages/distributoor-setup && npm pack --pack-destination /release
+RUN mkdir /release && cd packages/allagio-setup && npm pack --pack-destination /release
 1s
 npm notice
 
 releases
-COPY affilio-wp/affilio.php ./wordpress/affilio/affilio.php
+COPY allagio-wp/affilio.php ./wordpress/affilio/affilio.php
 367ms
 
 releases
-COPY affilio-wp/includes ./wordpress/affilio/includes
+COPY allagio-wp/includes ./wordpress/affilio/includes
 319ms
 
 releases
-COPY affilio-wp/admin ./wordpress/affilio/admin
+COPY allagio-wp/admin ./wordpress/affilio/admin
 396ms
 
 releases
@@ -391,7 +391,7 @@ WORKDIR /app
 683ms
 
 build
-COPY affilio-api/go.mod affilio-api/go.sum ./
+COPY allagio-api/go.mod allagio-api/go.sum ./
 238ms
 
 build
@@ -399,7 +399,7 @@ RUN go mod download
 3s
 
 build
-COPY affilio-api ./
+COPY allagio-api ./
 266ms
 
 build
@@ -415,7 +415,7 @@ COPY --from=releases /release /app/downloads
 243ms
 
 stage-2
-COPY affilio-wp/admin/build/workspace.html affilio-wp/admin/build/home.html affilio-wp/admin/build/workspace.css affilio-wp/admin/build/workspace.js /app/assets/
+COPY allagio-wp/admin/build/workspace.html allagio-wp/admin/build/home.html allagio-wp/admin/build/workspace.css allagio-wp/admin/build/workspace.js /app/assets/
 253ms
 
 exporting to docker image format

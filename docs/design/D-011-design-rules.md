@@ -4,9 +4,9 @@ Source: Katie Dill on Lenny's Podcast, 2026-10-07, [How to scale intent, quality
 
 Surfaces checked at 390×844 and 1440×900:
 
-- **Landing** — `affilio-wp/admin/build/home.html`, served as a Go template. Audited from a static render (`audit-landing-390.png`, `audit-landing-1440.png`). D-019 points its type and color at the workspace tokens. The distribution illustration is unchanged.
-- **Owner workspace** — `affilio-wp/admin/build/workspace.html`, `workspace.js`, `workspace.css`. The Go host parses `workspace.html` and injects the page body. This PR does not change that host.
-- **WordPress** — Distribution, Marketplace, and Earnings in `affilio-wp/admin/build/`. They stay on WordPress admin chrome (`#dcdcde`, `#2271b1`, 13px), not the engineering sheet.
+- **Landing** — `allagio-wp/admin/build/home.html`, served as a Go template. Audited from a static render (`audit-landing-390.png`, `audit-landing-1440.png`). D-019 points its type and color at the workspace tokens. The distribution illustration is unchanged.
+- **Owner workspace** — `allagio-wp/admin/build/workspace.html`, `workspace.js`, `workspace.css`. The Go host parses `workspace.html` and injects the page body. This PR does not change that host.
+- **WordPress** — Distribution, Marketplace, and Earnings in `allagio-wp/admin/build/`. They stay on WordPress admin chrome (`#dcdcde`, `#2271b1`, 13px), not the engineering sheet.
 
 Verdicts: **pass** means the surface already met the rule or this PR made it true. **gap** means it does not, and the line says whether this PR fixed it or deferred it. **n-a** means the bullet is a process rule with no UI surface.
 
@@ -42,7 +42,7 @@ Verdicts: **pass** means the surface already met the rule or this PR made it tru
 8. No mascot and no new idle motion. Deferred. The landing scene is the existing personality, and this PR does not add decoration to the rail.
 9. Landing has no failure flow. Owner: a failed readiness check, a submit rejection, a missing product list, a returned draft, and an in-flight assessment each have a visible next step. WordPress: Distribution, Marketplace, and Earnings failures render next to the control, and Marketplace no longer uses `window.alert`.
 10. The landing was left alone. The rail exists to answer "what do I do next," not to reskin the app.
-11. Rail, fonts, and WordPress behavior live in the existing UI files. Archivo and IBM Plex Mono are SIL OFL and recorded in `affilio-wp/admin/build/THIRD_PARTY_NOTICES.md`.
+11. Rail, fonts, and WordPress behavior live in the existing UI files. Archivo and IBM Plex Mono are SIL OFL and recorded in `allagio-wp/admin/build/THIRD_PARTY_NOTICES.md`.
 
 ## Design systems for AI building
 

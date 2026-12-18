@@ -49,7 +49,7 @@ Set these in Render. Values stay in the dashboard.
 | `OIDC_ISSUER` | `https://accounts.google.com` |
 | `OIDC_CLIENT_ID` | Google web client id |
 | `OIDC_CLIENT_SECRET` | Google web client secret |
-| `PUBLIC_BASE_URL` | Public origin with no path or trailing slash. When unset, the server uses the single Go default `config.DefaultPublicBaseURL`, which is the Render host until a domain is bought. Document links, `/sitemap.xml`, and the CLI default all read this one value. Readiness refuses private and loopback hosts. This origin is the only exception, so the server can assess its own demo product. |
+| `PUBLIC_BASE_URL` | Public origin with no path or trailing slash. When unset, the server uses the single Go default `config.DefaultPublicBaseURL`, `https://allagio.dev`. Document links, `/sitemap.xml`, and the CLI default all read this one value. Readiness refuses private and loopback hosts. This origin is the only exception, so the server can assess its own demo product. |
 | `ALLOWED_ORIGINS` | The same origin, and nothing else |
 | `HOST` | `0.0.0.0` |
 | `PORT` | Render's `PORT` (default `10000`) |
@@ -72,7 +72,7 @@ Stripe connection on the owner page is test mode only. Live secret and restricte
 
 ## Check and verify
 
-From a clean, pushed commit whose `onboarding`, `affilio-api-tests`, and `mvp-release-package` checks are green:
+From a clean, pushed commit whose `onboarding`, `allagio-api-tests`, and `mvp-release-package` checks are green:
 
 ```bash
 python3 scripts/mvp_release.py check --host generic --env-file path/to/render.env

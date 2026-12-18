@@ -39,15 +39,15 @@ def admin(path, payload=None, expected=200):
 
 
 def sql(statement):
-    subprocess.run(["docker", "compose", "-f", str(ROOT / "docker-compose.poc.yml"), "exec", "-T", "db", "psql", "-U", "affilio", "-d", "affilio_poc", "-v", "ON_ERROR_STOP=1", "-c", statement], check=True, capture_output=True)
+    subprocess.run(["docker", "compose", "-f", str(ROOT / "docker-compose.poc.yml"), "exec", "-T", "db", "psql", "-U", "allagio", "-d", "allagio_poc", "-v", "ON_ERROR_STOP=1", "-c", statement], check=True, capture_output=True)
 
 
 class Agent:
     def __init__(self, owner, maker_key="", publisher_key=""):
-        env = {key: value for key, value in os.environ.items() if not key.startswith("DISTRIBUTOOR_") and key not in ("ADMIN_API_KEY", "CONNECTION_ENCRYPTION_KEY", "DATABASE_URL")}
-        env.update(DISTRIBUTOOR_API_URL=API, DISTRIBUTOOR_API_KEY=maker_key, DISTRIBUTOOR_SITE_KEY=publisher_key)
+        env = {key: value for key, value in os.environ.items() if not key.startswith(("ALLAGIO_", "OFFERRAILS_", "DISTRIBUTOOR_")) and key not in ("ADMIN_API_KEY", "CONNECTION_ENCRYPTION_KEY", "DATABASE_URL")}
+        env.update(ALLAGIO_API_URL=API, ALLAGIO_API_KEY=maker_key, ALLAGIO_SITE_KEY=publisher_key)
         self.owner, self.sequence = owner, 0
-        self.process = subprocess.Popen([str(STATE / "distributoor-mcp")], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.process = subprocess.Popen([str(STATE / "allagio-mcp")], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": owner, "version": "0.1"}})
         self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         self.process.stdin.flush()
@@ -157,9 +157,9 @@ def main():
         report = {"title": "From shipped product to attributable revenue", "mode": "Local proof · synthetic signed Stripe events", "product": product, "opportunities": opportunities, "no_match": no_match, "placement": publisher.call("get_placement", {"placement_id": placement_id})["placement"], "balances": {"paid_event": paid, "half_refund": partial, "full_refund": reversed_balance}, "maker_earnings_before_refund": earnings, "trace": TRACE, "proof": ["Two separately keyed MCP processes", "Unapproved commit rejected", "Exact approved copy and disclosure saved as a local artifact", "One $49 paid-event fixture produces $9.80 held commission", "Duplicate event does not double-book", "50% refund leaves $4.90; full refund leaves $0"], "limits": ["No real Stripe checkout or bank payout", "Owner approval simulated by the local operator", "No public article or social post was published", "Publication evidence is publisher-reported", "Readiness was seeded for the fixture; no live product assessment", "Client transport tested with local MCP processes, not Cursor/Grok/Muse/dots/OpenClaw"]}
         (STATE / "report.json").write_text(json.dumps(report, indent=2))
         encoded = base64.b64encode(json.dumps(report).encode()).decode()
-        template = (ROOT / "affilio-wp/admin/build/agent-poc.html").read_text()
+        template = (ROOT / "allagio-wp/admin/build/agent-poc.html").read_text()
         (STATE / "report.html").write_text(template.replace("__POC_REPORT_BASE64__", encoded))
-        config = {"mcpServers": {"distributoor-revenue": {"command": str(STATE / "distributoor-mcp"), "env": {"DISTRIBUTOOR_API_URL": API, "DISTRIBUTOOR_SITE_KEY": access["api_key"]}}}}
+        config = {"mcpServers": {"allagio-revenue": {"command": str(STATE / "allagio-mcp"), "env": {"ALLAGIO_API_URL": API, "ALLAGIO_SITE_KEY": access["api_key"]}}}}
         (STATE / "publisher.mcp.json").write_text(json.dumps(config, indent=2))
         print("Two MCP agents completed the revenue loop. Proof and local placement saved in .local/agent-poc/.")
     finally:

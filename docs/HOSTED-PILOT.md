@@ -33,7 +33,7 @@ The MVP service and its separate PostgreSQL database are provisioned in Railway 
 
 Set a real public HTTPS origin. Register an OIDC web application with the exact callback `<PUBLIC_BASE_URL>/auth/callback`; configure its issuer, client ID and secret through Railway variables. Signing secrets and operator credentials belong in secret settings, never in an agent client or the repository.
 
-On the isolated MVP database, `AUTO_MIGRATE=true` applies migrations 001–015 with a checksummed history, transaction per migration and a startup advisory lock. Repeated or concurrent startup is safe. It refuses an existing untracked schema and changed previously applied migrations. Keep this opt-in setting disabled for existing Affilio production. The server refuses startup when hosted sign-in is configured incompletely. With no `PUBLIC_BASE_URL`, hosted routes stay disabled and the local proof still runs.
+On the isolated MVP database, `AUTO_MIGRATE=true` applies migrations 001–015 with a checksummed history, transaction per migration and a startup advisory lock. Repeated or concurrent startup is safe. It refuses an existing untracked schema and changed previously applied migrations. Keep this opt-in setting disabled for existing Allagio production. The server refuses startup when hosted sign-in is configured incompletely. With no `PUBLIC_BASE_URL`, hosted routes stay disabled and the local proof still runs.
 
 Check `/health`, protected-resource metadata and the unauthenticated `/mcp` 401 challenge. Then complete sign-in, create an account and connect two separate clients. Do not reuse production API keys for this check.
 
@@ -44,8 +44,8 @@ Codex CLI 0.157.1 completed dynamic registration, discovery, PKCE, owner consent
 For an activated pilot, the installed CLI supports:
 
 ```sh
-codex mcp add distributoor --url https://your-pilot-domain.example/mcp --oauth-client-registration dcr --oauth-resource https://your-pilot-domain.example/mcp
-codex mcp login distributoor --scopes publisher --oauth-client-registration dcr
+codex mcp add allagio --url https://your-pilot-domain.example/mcp --oauth-client-registration dcr --oauth-resource https://your-pilot-domain.example/mcp
+codex mcp login allagio --scopes publisher --oauth-client-registration dcr
 ```
 
 Use `--scopes maker` for a builder. A client omitting scope receives publisher access by default, or maker access when that is the owner's only linked account. A client requesting both roles must have both accounts linked and approve both permissions. Desktop app behavior must be checked separately from CLI login.
@@ -82,6 +82,6 @@ The first success is one unrelated buyer, a Stripe-delivered attributed payment,
 
 The test suite uses an isolated PostgreSQL 15 database. It covers signed OIDC tokens, nonce/issuer/audience/expiry/email verification, login replay, CSRF, identity versus email ownership, DCR redirect validation, PKCE failure, concurrent authorization-code exchange, token audience, refresh reuse revocation, publisher/maker separation, real HTTP MCP discovery/calls, separate owner approval, connection verification and immutable rotation fields.
 
-Go 1.23.12 full tests, race tests and `go vet` passed. The CI coverage gate passed at 62.4% against its 25% minimum. The optional installed-Codex test runs when `AFFILIO_CODEX_BINARY` is set. It changes no MCP configuration, creates a temporary uniquely named keyring entry and checks logout cleanup. Never point `AFFILIO_TEST_DATABASE_URL` at production: existing integration fixtures reset the public schema.
+Go 1.23.12 full tests, race tests and `go vet` passed. The CI coverage gate passed at 62.4% against its 25% minimum. The optional installed-Codex test runs when `ALLAGIO_CODEX_BINARY` is set. It changes no MCP configuration, creates a temporary uniquely named keyring entry and checks logout cleanup. Never point `ALLAGIO_TEST_DATABASE_URL` at production: existing integration fixtures reset the public schema.
 
 Protocol references: [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports). Stripe references: [authenticating account implementation](https://github.com/stripe/stripe-go/blob/master/account/client.go), [price retrieval](https://docs.stripe.com/api/prices/retrieve), [webhook endpoint retrieval](https://docs.stripe.com/api/webhook_endpoints/retrieve).

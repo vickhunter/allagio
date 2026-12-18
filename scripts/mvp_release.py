@@ -22,7 +22,7 @@ SERVICE = "c3a5be47-e442-4ff4-8dda-ee808944c233"
 ORIGIN = "https://distributoor-production.up.railway.app"
 INSTALLER = "allagio-0.1.0.tgz"
 INSTALLER_PACKAGE = "allagio"
-CHECKS = {"onboarding", "affilio-api-tests", "mvp-release-package"}
+CHECKS = {"onboarding", "allagio-api-tests", "mvp-release-package"}
 ASSETS = (
     "home.html", "workspace.html", "protocol.html", "workspace.css", "workspace.js",
     "setup-controls.js", "landing.css", "landing.js",
@@ -55,6 +55,25 @@ WP_FILES = {
     "affilio-wp/readme.txt",
 }
 PLUGIN_ROOT = "affilio-wp/"
+# The repository folder is allagio-wp/. Installed sites know the plugin as
+# affilio-wp/affilio.php, so the ZIP keeps that folder name.
+PLUGIN_SOURCE_ROOT = "allagio-wp/"
+PLUGIN_SOURCE = ROOT / "allagio-wp"
+
+
+def packaged_name(path):
+    """Map a repository path under allagio-wp/ to its entry in the plugin ZIP."""
+    if path.startswith(PLUGIN_SOURCE_ROOT):
+        return PLUGIN_ROOT + path[len(PLUGIN_SOURCE_ROOT):]
+    return path
+
+
+def source_path(name):
+    """Map a plugin ZIP entry back to the repository file it is built from."""
+    if name.startswith(PLUGIN_ROOT):
+        return ROOT / (PLUGIN_SOURCE_ROOT + name[len(PLUGIN_ROOT):])
+    return ROOT / name
+
 PLUGIN_VERSION = "0.1.33"
 TEST_ONLY_PLUGIN_SEAMS = ("affilio_go_utc_date", "affilio_rewrite_requires_wp_rewrite")
 PACKAGED_OUT = {"e2e", "tests", "test-results", "playwright-report"}
@@ -393,7 +412,7 @@ _canonical_admin_js_ok = False
 _JS_ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "'": "'", '"': '"', "\\": "\\", "`": "`"}
 _HEX = set("0123456789abcdefABCDEF")
 NPM_CI_STDERR_TAIL = 20
-REQUIRED_LABELS = ROOT / "affilio-wp" / "admin" / "build" / "required-labels.json"
+REQUIRED_LABELS = PLUGIN_SOURCE / "admin" / "build" / "required-labels.json"
 
 
 def _js_hex(value, index, count):
@@ -692,7 +711,7 @@ def validate_built_admin_js(plugin_dir):
     """Fail when admin/build scripts do not match a fresh rebuild of the plugin."""
     global _canonical_admin_js_ok
     plugin_dir = Path(plugin_dir).resolve()
-    canonical = (ROOT / "affilio-wp").resolve()
+    canonical = PLUGIN_SOURCE.resolve()
     if plugin_dir == canonical and _canonical_admin_js_ok:
         return
     require((plugin_dir / "admin" / "build").is_dir(), "WordPress plugin is missing admin/build.")

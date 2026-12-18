@@ -1,4 +1,4 @@
-/* Offer Rails UI kit (v7, DESIGN.md): overlays (modal, side panel / sheet, palette, help) with focus trap,
+/* Allagio UI kit (v7, DESIGN.md): overlays (modal, side panel / sheet, palette, help) with focus trap,
    inert background, Esc to close and focus returned to where it was; a ⌘K / Ctrl+K command palette fed by a
    per-page command registry; a ? help overlay; one guarded key dispatcher; the BLIP mascot (empty states only).
    No network calls here. Pages register commands with OR.ui.command({...}) and list keys with OR.ui.onKey(fn). */

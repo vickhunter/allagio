@@ -1,9 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// A project set up before the rename keeps its key in .offer-rails/ and may
+// still set OFFER_RAILS_CONFIG. Both are read when the Allagio name is unset.
 export function configPath(io) {
+  if (io.env.ALLAGIO_CONFIG) return io.env.ALLAGIO_CONFIG;
   if (io.env.OFFER_RAILS_CONFIG) return io.env.OFFER_RAILS_CONFIG;
-  return path.join(io.cwd, '.offer-rails', 'config.json');
+  const current = path.join(io.cwd, '.allagio', 'config.json');
+  const legacy = path.join(io.cwd, '.offer-rails', 'config.json');
+  if (!fs.existsSync(current) && fs.existsSync(legacy)) return legacy;
+  return current;
 }
 
 export function loadConfig(io) {

@@ -48,8 +48,8 @@ tools (site key via `OFFERRAILS_SITE_KEY` on the stdio server, or the
 ## Transports
 
 Both verb sets are served two ways: a **stdio** MCP server whose command and
-reported name are `allagio-mcp` (`affilio-api/cmd/allagio-mcp`;
-`affilio-api/cmd/offer-rails-mcp` and `affilio-api/cmd/distributoor-mcp` start
+reported name are `allagio-mcp` (`allagio-api/cmd/allagio-mcp`;
+`allagio-api/cmd/offer-rails-mcp` and `allagio-api/cmd/distributoor-mcp` start
 the same process; env `ALLAGIO_API_URL`, `ALLAGIO_API_KEY`,
 `ALLAGIO_SITE_KEY`, with `OFFERRAILS_*` and `DISTRIBUTOOR_*` still read
 when the new name is blank) and a **hosted

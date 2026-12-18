@@ -5,7 +5,7 @@ This recipe walks a developer publisher through matching one existing WordPress 
 ## Prerequisites
 
 - An existing WordPress tutorial with steady reader traffic and admin access.
-- The Allagio WordPress plugin from this repository (`affilio-wp/`). Copy `affilio-wp/` into `wp-content/plugins/affilio/` (or upload the packaged plugin ZIP from a release build) and activate **Allagio** in WordPress Admin.
+- The Allagio WordPress plugin from this repository (`allagio-wp/`). Copy `allagio-wp/` into `wp-content/plugins/affilio-wp/` (or upload the packaged plugin ZIP from a release build) and activate **Allagio** in WordPress Admin.
 - Claude Code or Cursor connected to the hosted Allagio MCP server (`https://allagio.dev/mcp`) using the one-command setup in [docs/mcp.md](../mcp.md).
 - Optional: the versioned `allagio-revenue` (`v0.3.0`) skill from [`allagio-plugin/skills/allagio-revenue/SKILL.md`](../../allagio-plugin/skills/allagio-revenue/SKILL.md).
 
