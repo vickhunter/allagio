@@ -124,16 +124,20 @@ func TestColdAgentEntrance(t *testing.T) {
 			t.Fatalf("llms-full missing %s", phrase)
 		}
 	}
-	onDisk, err := os.ReadFile(filepath.Join(dir, "landing-v9", "llms-full.txt"))
-	if err != nil {
-		t.Fatal(err)
+	// Go serves /llms.txt and /llms-full.txt instead of the landing copies.
+	// D-229 leaves those copies unsynced because ui/landing is frozen.
+	if llms.Body.String() != config.ExpandPublicBase(llmsBody(), "") {
+		t.Fatal("/llms.txt differs from the Go document")
 	}
+	if fullBody != config.ExpandPublicBase(llmsFullDocument(), "") {
+		t.Fatal("/llms-full.txt differs from the Go document")
+	}
+	assertPublicDocHeaders(t, llms)
+	assertPublicDocHeaders(t, full)
+
 	llmsFile, err := os.ReadFile(filepath.Join(dir, "landing-v9", "llms.txt"))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if string(llmsFile) != llmsBody() {
-		t.Fatal("llms.txt drifted from the cold-path fallback")
 	}
 	publicLLMs, err := os.ReadFile(filepath.Join(repoRoot(t), "ui", "landing", "public", "llms.txt"))
 	if err != nil {
@@ -142,10 +146,6 @@ func TestColdAgentEntrance(t *testing.T) {
 	if string(publicLLMs) != string(llmsFile) {
 		t.Fatal("llms.txt copies differ")
 	}
-	if string(onDisk) != llmsFullDocument() {
-		t.Fatal("llms-full.txt drifted from the full document")
-	}
-	assertPublicDocHeaders(t, full)
 
 	you := httptest.NewRecorder()
 	r.ServeHTTP(you, httptest.NewRequest(http.MethodGet, "/you.md", nil))

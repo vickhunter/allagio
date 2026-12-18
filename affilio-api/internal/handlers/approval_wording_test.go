@@ -69,21 +69,19 @@ func TestYouLimitsStatesApprovalByMode(t *testing.T) {
 }
 
 func TestLlmsFullStatesApprovalByMode(t *testing.T) {
-	root := repoRoot(t)
-	disk := readRepo(t, root, "affilio-wp/admin/build/landing-v9/llms-full.txt")
-	if disk != llmsFullDocument() {
-		t.Fatal("llms-full.txt drifted from the full document")
-	}
-	if !strings.Contains(disk, approvalByMode) || !strings.Contains(disk, autoCommit) {
+	// Go serves /llms.txt and /llms-full.txt instead of the landing copies.
+	// D-229 leaves those copies unsynced because ui/landing is frozen.
+	body := llmsFullDocument()
+	if !strings.Contains(body, approvalByMode) || !strings.Contains(body, autoCommit) {
 		t.Fatal("llms-full.txt does not state approval by mode")
 	}
-	if !strings.Contains(disk, ownerApprovalURL) || strings.Contains(disk, "returns a proposal and owner_approval_url") || strings.Contains(disk, "get_placement returns a placement id") || strings.Contains(disk, "whenever prepare_placement or get_placement") {
+	if !strings.Contains(body, ownerApprovalURL) || strings.Contains(body, "returns a proposal and owner_approval_url") || strings.Contains(body, "get_placement returns a placement id") || strings.Contains(body, "whenever prepare_placement or get_placement") {
 		t.Fatal("llms-full.txt does not say when owner_approval_url is added")
 	}
-	if !strings.Contains(disk, "A new site waits for a person to approve each placement before it is published.") || !strings.Contains(disk, "a person approves this step") || !strings.Contains(disk, "## ORP 0-3 test deal") || !strings.Contains(disk, "Placing an offer needs approval for now") {
+	if !strings.Contains(body, "A new site waits for a person to approve each placement before it is published.") || !strings.Contains(body, "a person approves this step") || !strings.Contains(body, "## ORP 0-3 test deal") || !strings.Contains(body, "Placing an offer needs approval for now") {
 		t.Fatal("llms-full.txt dropped a manual-scoped or step-modes sentence")
 	}
-	prepare, commit := placementToolLines(t, disk)
+	prepare, commit := placementToolLines(t, body)
 	assertPlacementPublishText(t, "llms prepare", prepare)
 	assertPlacementPublishText(t, "llms commit", commit)
 }

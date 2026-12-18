@@ -342,22 +342,12 @@ func TestJoinErrorCodesAreDocumented(t *testing.T) {
 			}
 		}
 	}
+	// Go serves /llms.txt and /llms-full.txt instead of the landing copies.
+	// D-229 leaves those copies unsynced because ui/landing is frozen.
 	phrase := "An empty User-Agent or a library-default User-Agent is blocked at the edge with Cloudflare error 1010"
 	for _, body := range []string{llmsBody(), llmsFullDocument(), mcpDoc, string(ref)} {
 		if !strings.Contains(body, phrase) {
 			t.Fatal("agent docs omit the User-Agent rule")
-		}
-	}
-	for _, rel := range []string{
-		"ui/landing/public/llms.txt",
-		"affilio-wp/admin/build/landing-v9/llms.txt",
-	} {
-		disk, err := os.ReadFile(filepath.Join(orpRepoRoot(t), rel))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(disk) != llmsBody() {
-			t.Fatalf("%s drifted from llmsBody", rel)
 		}
 	}
 }

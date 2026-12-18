@@ -44,7 +44,10 @@ func assertNoAgentCard(t *testing.T, h http.Handler, cookie *http.Cookie) {
 }
 
 func TestDiscoveryCopyStaysNeutral(t *testing.T) {
-	if strings.Count(llmsText, discoveryLine) != 1 || strings.Count(skillMD, discoveryLine) != 1 {
+	// Go serves /llms.txt and /llms-full.txt instead of the landing copies.
+	// D-229 leaves those copies unsynced because ui/landing is frozen.
+	short := llmsBody()
+	if strings.Count(short, discoveryLine) != 1 || strings.Count(skillMD, discoveryLine) != 1 {
 		t.Fatal("discovery sentence drifted in llms or skill")
 	}
 	if !strings.Contains(llmsFullDocument(), "It works over MCP") {
@@ -58,20 +61,7 @@ func TestDiscoveryCopyStaysNeutral(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	surfaces := []string{llmsText, skillMD, string(readme)}
-	for _, rel := range []string{
-		"ui/landing/public/llms.txt",
-		"affilio-wp/admin/build/landing-v9/llms.txt",
-	} {
-		body, err := os.ReadFile(filepath.Join(root, rel))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(body) != llmsText {
-			t.Fatalf("%s drifted", rel)
-		}
-		surfaces = append(surfaces, string(body))
-	}
+	surfaces := []string{short, skillMD, string(readme)}
 	skill, err := os.ReadFile(filepath.Join(root, "affilio-wp/admin/build/landing-v9/skill.md"))
 	if err != nil {
 		t.Fatal(err)
