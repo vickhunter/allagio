@@ -1,6 +1,6 @@
 # Rule map
 
-Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
+Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, unless it starts with `affilio-wp`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
 
 Rules tagged `Recommended` are not listed unless part of them is built. Differences are in [gaps](gaps.md).
 
@@ -50,3 +50,10 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | PV04 | `services/draft_pii.go` `StripDraftPII` |
 | PV05 | `handlers/stats.go` `PublicDeals` |
 | PV06 | `handlers/go_privacy.go` `PurgeClickSignals` |
+| WP01 | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` |
+| WP02 | `affilio-wp/includes/class-affilio-writer.php` `WAITING_LIMIT` |
+| WP03 | `affilio-wp/includes/class-affilio-writer.php` `require_evidence` |
+| WP04 | `services/author_experience.go` `ClaimsAuthorExperience` |
+| WP13 | `affilio-wp/includes/class-affilio-changes.php` `PERMISSIONS_OPTION` |
+| WP14 | `affilio-wp/includes/class-affilio-changes.php` `public static function undo` |
+| WP15 | `affilio-wp/includes/class-affilio-portability.php` `release_links` |
