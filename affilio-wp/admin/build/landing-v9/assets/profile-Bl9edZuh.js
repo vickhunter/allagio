@@ -1,1 +1,0 @@
-import{lt as e}from"./hero-copy-BXTrWbF2.js";import{c as t}from"./Page-BKa5Jc_J.js";import{t as n}from"./Directory-DKhTDHq1.js";var r=e();t(`profile`,(0,r.jsx)(n,{}));
