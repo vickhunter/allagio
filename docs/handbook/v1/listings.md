@@ -19,4 +19,4 @@ Makers list offers. Publishers see only those that fit what they publish.
 |---|---|
 | Verified | The maker proved control of the domain (LM05) |
 | Joined | Allagio takes part in that company's own partner program |
-| Unverified | Public information that nobody has confirmed |
+| Unverified | Public information, or an offer whose maker has not proved the domain |
