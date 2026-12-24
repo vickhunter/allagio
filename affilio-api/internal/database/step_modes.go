@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -265,7 +266,7 @@ func (d *DB) OwnersByEmail(ctx context.Context, email string) ([]OwnerRef, error
 	return out, rows.Err()
 }
 
-// StepApproval is one ask that is waiting on the operator queue.
+// StepApproval is one ask from outside a deal.
 type StepApproval struct {
 	ID      string
 	Step    string
@@ -274,6 +275,7 @@ type StepApproval struct {
 	Status  string
 	Payload json.RawMessage
 	Result  json.RawMessage
+	Since   time.Time
 }
 
 func (d *DB) InsertStepApproval(ctx context.Context, step, ownerID, siteID string, payload []byte) (string, error) {
@@ -288,36 +290,66 @@ RETURNING id::text`, step, ownerID, siteID, payload).Scan(&id)
 	return id, err
 }
 
+// ListPendingStepApprovals lists the questions the operator answers: those
+// without a person who could answer them.
 func (d *DB) ListPendingStepApprovals(ctx context.Context, limit int) ([]StepApproval, error) {
 	if limit <= 0 {
 		limit = 50
 	}
 	rows, err := d.Pool.Query(ctx, `
-SELECT id::text, step, COALESCE(owner_id::text,''), COALESCE(site_id::text,''), status, payload
-FROM agent_step_approvals
-WHERE status='pending'
-ORDER BY created_at
+SELECT s.id::text, s.step, COALESCE(s.owner_id::text,''), COALESCE(s.site_id::text,''), s.status, s.payload, s.result, s.created_at
+FROM agent_step_approvals s
+WHERE s.status='pending' AND NOT EXISTS (
+  SELECT 1 FROM owners o WHERE (o.id=s.owner_id OR (s.owner_id IS NULL AND o.site_id=s.site_id)) AND `+claimedOwner+`)
+ORDER BY s.created_at
 LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []StepApproval{}
-	for rows.Next() {
-		var row StepApproval
-		if err = rows.Scan(&row.ID, &row.Step, &row.OwnerID, &row.SiteID, &row.Status, &row.Payload); err != nil {
-			return nil, err
-		}
-		out = append(out, row)
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[StepApproval])
+}
+
+// OwnerStep is a question with the facts its owner needs to answer it.
+type OwnerStep struct {
+	StepApproval
+	Product  string
+	Amount   *float64
+	Currency string
+}
+
+// ListOwnerStepApprovals lists the questions that wait for one owner.
+func (d *DB) ListOwnerStepApprovals(ctx context.Context, ownerID string) ([]OwnerStep, error) {
+	rows, err := d.Pool.Query(ctx, `
+SELECT s.id::text, s.step, COALESCE(s.owner_id::text,''), COALESCE(s.site_id::text,''), s.status, s.payload, s.result, s.created_at,
+  COALESCE(p.name,''), po.amount::float8, COALESCE(po.currency,'')
+FROM agent_step_approvals s
+LEFT JOIN offers f ON f.id=(s.payload->>'offer_id')::uuid
+LEFT JOIN products p ON p.id=f.product_id
+LEFT JOIN payouts po ON po.id=(s.payload->>'payout_id')::uuid
+WHERE s.status='pending' AND EXISTS (
+  SELECT 1 FROM owners o WHERE o.id=$1::uuid AND (o.id=s.owner_id OR (s.owner_id IS NULL AND o.site_id=s.site_id)))
+ORDER BY s.created_at DESC`, ownerID)
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[OwnerStep])
+}
+
+// StepWaitsForOwner reports whether a person holds the account a question
+// belongs to. The operator does not answer for them.
+func (d *DB) StepWaitsForOwner(ctx context.Context, row StepApproval) (bool, error) {
+	var waits bool
+	err := d.Pool.QueryRow(ctx, `
+SELECT EXISTS(SELECT 1 FROM owners o
+WHERE (o.id=NULLIF($1,'')::uuid OR ($1='' AND o.site_id=NULLIF($2,'')::uuid)) AND `+claimedOwner+`)`, row.OwnerID, row.SiteID).Scan(&waits)
+	return waits, err
 }
 
 func (d *DB) GetStepApproval(ctx context.Context, id string) (StepApproval, error) {
 	var row StepApproval
 	err := d.Pool.QueryRow(ctx, `
-SELECT id::text, step, COALESCE(owner_id::text,''), COALESCE(site_id::text,''), status, payload, result
-FROM agent_step_approvals WHERE id=$1`, id).Scan(&row.ID, &row.Step, &row.OwnerID, &row.SiteID, &row.Status, &row.Payload, &row.Result)
+SELECT id::text, step, COALESCE(owner_id::text,''), COALESCE(site_id::text,''), status, payload, result, created_at
+FROM agent_step_approvals WHERE id=$1`, id).Scan(&row.ID, &row.Step, &row.OwnerID, &row.SiteID, &row.Status, &row.Payload, &row.Result, &row.Since)
 	return row, err
 }
 
@@ -340,7 +372,7 @@ LIMIT 1`, siteID).Scan(&mode)
 }
 
 // QueuePayoutBatch records one ask for a batch payout and does not pay it.
-// A pending row for the same site, maker, currency, and payment mode is left as it is.
+// A pending row for the same site, payer, currency, and payment mode is left as it is.
 func QueuePayoutBatch(ctx context.Context, tx pgx.Tx, siteID, currency, makerID, paymentMode string, amount float64) error {
 	var exists bool
 	err := tx.QueryRow(ctx, `
@@ -462,16 +494,26 @@ WHERE status='approved' AND payload->>'kind'='deal_approval' AND payload->>'deal
 	return out, rows.Err()
 }
 
-func (d *DB) FinishStepApproval(ctx context.Context, id string, result []byte) (bool, error) {
-	if len(result) == 0 {
-		result = []byte(`{}`)
-	}
+// AnswerStep records a yes or a no once. A yes is recorded before its action
+// runs, so two answers cannot run it twice.
+func (d *DB) AnswerStep(ctx context.Context, id string, yes bool) (bool, error) {
 	tag, err := d.Pool.Exec(ctx, `
 UPDATE agent_step_approvals
-SET status='approved', result=$2::jsonb, decided_at=NOW()
-WHERE id=$1 AND status='pending'`, id, result)
-	if err != nil {
-		return false, err
-	}
-	return tag.RowsAffected() == 1, nil
+SET status=CASE WHEN $2 THEN 'approved' ELSE 'rejected' END, decided_at=NOW()
+WHERE id=$1 AND status='pending'`, id, yes)
+	return tag.RowsAffected() == 1, err
+}
+
+// FinishStep stores what the approved action returned.
+func (d *DB) FinishStep(ctx context.Context, id string, result []byte) error {
+	_, err := d.Pool.Exec(ctx, `UPDATE agent_step_approvals SET result=$2::jsonb WHERE id=$1 AND status='approved'`, id, result)
+	return err
+}
+
+// ReopenStep puts a question back when its approved action failed.
+func (d *DB) ReopenStep(ctx context.Context, id string) error {
+	_, err := d.Pool.Exec(ctx, `
+UPDATE agent_step_approvals SET status='pending', decided_at=NULL
+WHERE id=$1 AND status='approved' AND result IS NULL`, id)
+	return err
 }

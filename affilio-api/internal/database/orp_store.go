@@ -1825,11 +1825,19 @@ SELECT id FROM orp_deals WHERE state IN ('awaiting','pending') AND waiting->>'pa
 		if err != nil {
 			return nil, err
 		}
-		if found {
+		if found && waitsFor(deal.Waiting, party) {
 			deals = append(deals, deal)
 		}
 	}
 	return deals, nil
+}
+
+// waitsFor is false when the deal moved on after its id was listed.
+func waitsFor(waiting json.RawMessage, party string) bool {
+	var on struct {
+		Party string `json:"party"`
+	}
+	return json.Unmarshal(waiting, &on) == nil && on.Party == party
 }
 
 // ErrA2ATaskTaken is a task id stored under another owner.

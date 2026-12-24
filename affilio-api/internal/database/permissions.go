@@ -125,14 +125,17 @@ FROM agent_permissions WHERE owner_id=$1::uuid AND agent_id=$2::uuid`, ownerID, 
 	return own, json.Unmarshal(steps, &own.Steps)
 }
 
+// claimedOwner is true for an owner o that a person signs in to.
+const claimedOwner = `(NOT COALESCE(o.agent_only,false) OR COALESCE(o.human_login,false))`
+
 // LoadPermissions resolves the choices for one agent. A choice for the agent
 // beats the site's, which beats the general one, and off at any level wins.
 func (d *DB) LoadPermissions(ctx context.Context, ownerID, agentID string) (Permissions, error) {
 	var p Permissions
 	var siteID string
 	err := d.Pool.QueryRow(ctx, `
-SELECT COALESCE(site_id::text,''), NOT COALESCE(agent_only,false) OR COALESCE(human_login,false), issuer='orp-federated'
-FROM owners WHERE id=$1::uuid`, ownerID).Scan(&siteID, &p.Claimed, &p.Foreign)
+SELECT COALESCE(o.site_id::text,''), `+claimedOwner+`, o.issuer='orp-federated'
+FROM owners o WHERE o.id=$1::uuid`, ownerID).Scan(&siteID, &p.Claimed, &p.Foreign)
 	if err != nil {
 		return p, err
 	}
