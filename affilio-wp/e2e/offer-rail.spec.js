@@ -523,7 +523,7 @@ test('the rail reaches ready and offer with no provider connected', async ({ bro
   await expect(stripe).toHaveClass(/is-optional/);
   await expect(stripe).not.toHaveAttribute('aria-current', 'step');
   await expect(stripe).not.toHaveClass(/is-done/);
-  expect(await stripe.evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgb(105, 112, 99)');
+  expect(await stripe.evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgb(74, 79, 120)');
   await expect(page.locator('[data-station="offer"]')).toHaveAttribute('aria-current', 'step');
   await onePrimary(page, 'Create offer');
   await createOffer(page);

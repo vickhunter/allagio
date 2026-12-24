@@ -42,5 +42,5 @@ test('the header keeps the campaign tag for sign-ups', { timeout: 60_000 }, asyn
   const visit = await openLanding(t)
   const page = await visit('?source=grok', desktop)
   const dashboard = await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard' }).getAttribute('href')
-  assert.equal(new URL(dashboard, 'https://allagio.dev').searchParams.get('return_to'), '/owner?source=grok')
+  assert.equal(new URL(dashboard, 'https://allagio.dev').searchParams.get('return_to'), '/owner/deals?source=grok')
 })
