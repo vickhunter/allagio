@@ -467,10 +467,10 @@ func (d *DB) PartyClaimState(ctx context.Context, codeHash string, now time.Time
 }
 
 // ClaimParty moves the person's sign-in identity onto the claim's agent
-// owner and starts a session for it. The person's former owner row keeps
-// its site/maker links when the agent owner already has its own.
-// Returns the claimed owner id or a problem word: expired, claimed,
-// missing, taken.
+// owner and starts a session for it. The person's former owner row can no
+// longer be signed in to, so a claim that would leave something behind there
+// is refused. Returns the claimed owner id or a problem word: expired,
+// claimed, missing, taken, in_use.
 func (d *DB) ClaimParty(ctx context.Context, codeHash, personOwnerID, tokenHash, csrf string, now time.Time) (string, string, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
@@ -511,6 +511,17 @@ func (d *DB) ClaimParty(ctx context.Context, codeHash, personOwnerID, tokenHash,
 	var siteID, makerID *string
 	if err = tx.QueryRow(ctx, `SELECT issuer,subject,email,name,site_id,maker_id FROM owners WHERE id=$1 FOR UPDATE`, personOwnerID).Scan(&issuer, &subject, &email, &name, &siteID, &makerID); err != nil {
 		return "", "", err
+	}
+	var inUse bool
+	if err = tx.QueryRow(ctx, `
+SELECT EXISTS(SELECT 1 FROM orp_party_claims WHERE owner_id=$1 AND claimed_at IS NOT NULL)
+    OR EXISTS(SELECT 1 FROM orp_deals WHERE offerer_owner=$1 OR acceptor_owner=$1 OR strpos(parties::text, $1::text) > 0)
+    OR EXISTS(SELECT 1 FROM owners a WHERE a.id=$2 AND ((a.site_id IS NOT NULL AND $3::uuid IS NOT NULL) OR (a.maker_id IS NOT NULL AND $4::uuid IS NOT NULL)))`,
+		personOwnerID, agentID, siteID, makerID).Scan(&inUse); err != nil {
+		return "", "", err
+	}
+	if inUse {
+		return "", "in_use", nil
 	}
 	if _, err = tx.Exec(ctx, `UPDATE owners SET issuer='claimed:'||id::text, subject='claimed:'||id::text, site_id=NULL, maker_id=NULL WHERE id=$1`, personOwnerID); err != nil {
 		return "", "", err
