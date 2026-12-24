@@ -84,6 +84,8 @@ test('the day puts each deal in one place', () => {
 test('a trade whose other side is missing needs its owner, and only then', () => {
   const all = Object.values(trades)
   assert.deepEqual(tradeAsks(all).map(({ href, headline }) => [href, headline]), [['/owner/deals/trade_missing', 'You kept your side. They haven’t yet.']])
+  const pausedByThem = { ...trades.trade_missing, state: 'paused', you: { ...trades.trade_missing.you, missing: 'late' } }
+  assert.equal(tradeAsks([pausedByThem])[0].headline, 'They paused their side.')
   assert.deepEqual(askedDeals([approval], all), ['deal_waiting', 'trade_missing'])
 })
 
@@ -168,6 +170,19 @@ test('an owner reads a trade and says yes to it', { timeout: 60_000 }, async (t)
   await page.getByRole('button', { name: 'Yes, trade' }).click()
   await page.getByRole('heading', { name: /You said yes/ }).waitFor()
   assert.equal(sent[0][1], 'approvals/ask_4/approve')
+})
+
+test('an ask to end a trade is not shown as a new trade', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { ...tradeAnswers, approvals: { approvals: [{ ...tradeApproval, deal_id: 'trade_running', step: 'revoke' }] } })
+  const { page, text } = await open('/owner/deals/trade_running')
+  assert.match(await text(), /Your agent wants to end this deal/)
+  assert.equal(await page.getByRole('button', { name: 'Yes, trade' }).count(), 0)
+})
+
+test('a disputed trade says what to ask the agent', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { ...tradeAnswers, 'trades/trade_running': { ...trades.trade_running, state: 'disputed', actions: [] } })
+  const { text } = await open('/owner/deals/trade_running')
+  assert.match(await text(), /tell me what is wrong with deal trade_running/)
 })
 
 test('an owner decides what happens when the other side is missing', { timeout: 60_000 }, async (t) => {

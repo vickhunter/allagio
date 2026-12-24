@@ -5,6 +5,8 @@ import { ownerApi } from './api'
 import { History } from './History'
 import { OwnerPage, type Ground } from './OwnerPage'
 import { toMoney, typedAmount } from './permissions'
+import { sidesOf } from './sides'
+import { TermsColumns } from './TermsColumns'
 import { TradeSides } from './TradeSides'
 import { actionWords, tradeNews, type Trade, type TradeAction } from './trades'
 import type { DealDetail, DealEvent } from './types'
@@ -117,6 +119,13 @@ export function TradePage({ trade, deal, events, onChanged }: TradePartProps & {
       </section>
       <TradeSides trade={trade} />
       {troubled && trade.actions.length > 0 && <Choices trade={trade} onChanged={onChanged} />}
+      {trade.state === 'disputed' && trade.actions.length === 0 && (
+        <section className={styles.choices}>
+          <h2>What should your agent say?</h2>
+          <CopyLine text={`On Allagio, tell me what is wrong with deal ${trade.id} before you answer.`} />
+        </section>
+      )}
+      <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
       <section className={styles.records}>
         <History title="What happened" deal={deal} events={events} />
         <div className={styles.aside}>

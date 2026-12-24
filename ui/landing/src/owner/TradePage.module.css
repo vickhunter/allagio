@@ -74,7 +74,7 @@
   font-size: 19px;
 }
 
-.choices button,
+.choices button[type='submit'],
 .aside button[type='submit'],
 .end button {
   min-width: 130px;

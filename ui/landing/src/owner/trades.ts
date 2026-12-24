@@ -117,4 +117,4 @@ export function actionWords(action: TradeAction, { you }: Pick<Trade, 'you'>): A
   return { name: 'End the trade', detail: slot ? 'Their card comes down now, and neither side owes anything.' : 'Neither side owes anything from now on.' }
 }
 
-export const needsYou = ({ state, you, partner }: Trade) => state === 'missing' && Boolean(you.missing || partner.missing)
+export const needsYou = ({ state, you, partner }: Trade) => Boolean(you.missing && ['missing', 'paused'].includes(state)) || Boolean(partner.missing && state === 'missing')

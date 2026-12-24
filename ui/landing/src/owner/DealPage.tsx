@@ -39,7 +39,7 @@ export function DealPage({ id }: { id: string }) {
   if (data === null) return <OwnerPage title="Deal" ground="day"><Notice action={backToDeals}>There is no such deal on your account.</Notice></OwnerPage>
 
   const { deal, events, approval, trade } = data
-  if (approval && trade) return <WaitingTrade {...data} approval={approval} trade={trade} onAnswered={setAnswer} />
+  if (approval?.step === 'accept' && trade) return <WaitingTrade {...data} approval={approval} trade={trade} onAnswered={setAnswer} />
   if (approval) return <WaitingDeal {...data} approval={approval} onAnswered={setAnswer} />
   if (trade && trade.state !== 'waiting') return <TradePage trade={trade} deal={deal} events={events} onChanged={reload} />
   if (deal.obligations?.some(({ state }) => state === 'failed')) return <MissingDeal {...data} />
