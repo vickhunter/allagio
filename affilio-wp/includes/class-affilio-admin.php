@@ -19,8 +19,8 @@ class Affilio_Admin {
 
     public function register_menu() {
         add_menu_page(
-            'Offer Rails',
-            'Offer Rails',
+            'Allagio',
+            'Allagio',
             'manage_options',
             'affilio',
             array($this, 'render_dashboard'),
@@ -82,7 +82,7 @@ class Affilio_Admin {
             $response = $this->api->request($method, $path, $body);
         }
         if (is_wp_error($response)) {
-            return new WP_Error('affilio_api', 'Offer Rails is unavailable. Try again shortly.', array('status' => 502));
+            return new WP_Error('affilio_api', 'Allagio is unavailable. Try again shortly.', array('status' => 502));
         }
         return new WP_REST_Response(isset($response['data']) ? $response['data'] : array(), isset($response['code']) ? (int) $response['code'] : 502);
     }
@@ -102,6 +102,8 @@ class Affilio_Admin {
     }
 
     public function enqueue_dashboard_assets($hook) {
+        // WordPress starts a submenu hook with the menu title, so it changes with the plugin name.
+        $hook = preg_replace('/^.+(?=_page_affilio-)/', 'affilio', (string) $hook);
         if ($hook === 'affilio_page_affilio-distribution') {
             wp_enqueue_script('affilio-distribution', AFFILIO_PLUGIN_URL . 'admin/build/distribution.js', array(), AFFILIO_VERSION, true);
             wp_enqueue_style('affilio-distribution', AFFILIO_PLUGIN_URL . 'admin/build/distribution.css', array(), AFFILIO_VERSION);
@@ -120,7 +122,7 @@ class Affilio_Admin {
                 'restBase' => rest_url('affilio/v1'),
                 'nonce' => wp_create_nonce('wp_rest'),
                 'locale' => function_exists('get_user_locale') ? get_user_locale() : get_locale(),
-                'serviceUrl' => Affilio_API::resolve_base_url(),
+                'serviceUrl' => Affilio_API::connect_url(),
                 'copy' => array(
                     'startAnalysis' => __('Start analysis', 'affilio-wp'),
                     'connectedStatus' => __('Your site is connected.', 'affilio-wp'),
@@ -169,7 +171,7 @@ class Affilio_Admin {
         echo '<div id="affilio-dashboard-root"></div>';
         if (!$status['connected']) {
             echo '<noscript><div class="affilio-panel affilio-panel-warning">';
-            echo '<h2>Offer Rails Dashboard</h2>';
+            echo '<h2>Allagio Dashboard</h2>';
             echo '<p><strong>' . esc_html($this->t('Not connected.', 'Non connesso.')) . '</strong> ' . esc_html($status['message']) . '</p>';
             echo '<p><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=affilio-settings')) . '">' . esc_html($this->t('Open settings', 'Apri impostazioni')) . '</a></p>';
             echo '</div></noscript>';
@@ -210,7 +212,7 @@ class Affilio_Admin {
     }
 
     public function render_distribution() {
-        echo '<div class="wrap affilio-distribution"><h1>Offer Rails</h1><p>Relevant recommendations. Approved by you. Tracked from purchase to commission.</p><div id="affilio-distribution-root"></div></div>';
+        echo '<div class="wrap affilio-distribution"><h1>Allagio</h1><p>Relevant recommendations. Approved by you. Tracked from purchase to commission.</p><div id="affilio-distribution-root"></div></div>';
     }
 
     public function render_discovery() {
@@ -230,7 +232,7 @@ class Affilio_Admin {
         echo '<div class="wrap affilio-admin-page">';
         if (!$status['connected']) {
             echo '<div class="affilio-panel affilio-panel-warning">';
-            echo '<h2>' . esc_html($this->t('Offer Rails Analytics', 'Analitiche Offer Rails')) . '</h2>';
+            echo '<h2>' . esc_html($this->t('Allagio Analytics', 'Analitiche Allagio')) . '</h2>';
             echo '<p><strong>' . esc_html($this->t('Not connected.', 'Non connesso.')) . '</strong> ' . esc_html($status['message']) . '</p>';
             echo '<p><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=affilio-settings')) . '">' . esc_html($this->t('Open settings', 'Apri impostazioni')) . '</a></p>';
             echo '</div></div>';
@@ -305,12 +307,12 @@ class Affilio_Admin {
         }
 
         $status = $this->api->get_connection_status();
-        $default_api_url = Affilio_API::resolve_base_url();
+        $default_api_url = Affilio_API::connect_url();
         $override_api_url = esc_attr(get_option('affilio_api_url_override', ''));
         $saved_key = trim((string) get_option('affilio_api_key', ''));
         $key_hint = $saved_key === '' ? '' : sprintf(__('Key saved (%s)', 'affilio-wp'), Affilio_API::mask_key($saved_key));
 
-        echo '<div class="wrap affilio-admin-page"><h1>' . esc_html($this->t('Offer Rails Settings', 'Impostazioni Offer Rails')) . '</h1>';
+        echo '<div class="wrap affilio-admin-page"><h1>' . esc_html($this->t('Allagio Settings', 'Impostazioni Allagio')) . '</h1>';
         echo '<div class="affilio-status-row">';
         echo '<span class="affilio-status-pill affilio-status-' . esc_attr($status['state']) . '">' . esc_html($status['label']) . '</span>';
         echo '<span class="affilio-status-message">' . esc_html($status['message']) . '</span>';
@@ -346,7 +348,7 @@ class Affilio_Admin {
         if ($this->is_advanced_mode()) {
             echo '<h2>' . esc_html($this->t('Advanced', 'Avanzate')) . '</h2>';
             echo '<table class="form-table">';
-            echo '<tr><th>' . esc_html($this->t('Default API URL', 'URL API predefinito')) . '</th><td><code>' . esc_html($default_api_url) . '</code></td></tr>';
+            echo '<tr><th>' . esc_html($this->t('API URL in use', 'URL API in uso')) . '</th><td><code>' . esc_html($default_api_url) . '</code></td></tr>';
             echo '<tr><th>' . esc_html($this->t('API URL Override', 'Override URL API')) . '</th><td><input name="affilio_api_url_override" value="' . $override_api_url . '" class="regular-text" />';
             echo '<p class="description">' . esc_html($this->t('Optional. For development/self-hosted backends only.', 'Opzionale. Solo per sviluppo/backend self-hosted.')) . '</p></td></tr>';
             echo '<tr><th>' . esc_html($this->t('Admin API Key', 'Chiave API Admin')) . '</th><td>';
@@ -381,7 +383,7 @@ class Affilio_Admin {
         }
         $saved_key = trim((string) get_option('affilio_api_key', ''));
         $key_hint = $saved_key === '' ? '' : ' ' . sprintf(__('Key saved (%s)', 'affilio-wp'), Affilio_API::mask_key($saved_key)) . '.';
-        echo '<div class="notice notice-warning"><p><strong>Offer Rails:</strong> ' . esc_html($status['message'] . $key_hint) . ' ';
+        echo '<div class="notice notice-warning"><p><strong>Allagio:</strong> ' . esc_html($status['message'] . $key_hint) . ' ';
         echo '<a href="' . esc_url(admin_url('admin.php?page=affilio-settings')) . '">' . esc_html($this->t('Open settings', 'Apri impostazioni')) . '</a>.</p></div>';
     }
 

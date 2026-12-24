@@ -20,7 +20,8 @@ $status = $client->get_connection_status(true);
 $result = $client->request('GET', '/articles');
 check(count($GLOBALS['http']) === $http_before, 'empty API URL made an outbound HTTP call');
 check(is_wp_error($result), 'request without an API URL did not fail closed');
-check(strpos($status['message'], 'Not connected — set the API URL in Settings') !== false, 'missing URL did not explain how to connect');
+check($status['state'] === 'missing_key' && !$status['connected'], 'a new install was not ready to connect');
+check(Affilio_API::connect_url() === 'https://allagio.dev/v1', 'Connect does not know the Allagio address');
 
 ob_start();
 $admin_page = new Affilio_Admin($client, new Affilio_Scanner($client), new Affilio_Inserter($client));
@@ -28,7 +29,8 @@ $GLOBALS['administrator'] = true;
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $admin_page->render_settings();
 $settings = ob_get_clean();
-check(strpos($settings, 'Not connected — set the API URL in Settings') !== false, 'settings did not show the missing URL notice');
+check(strpos($settings, 'Ready to connect') !== false, 'settings did not say the site is ready to connect');
+check(count($GLOBALS['http']) === $http_before, 'opening settings contacted Allagio before Connect');
 
 $GLOBALS['options']['affilio_api_url_override'] = 'https://override.example/v1';
 check(Affilio_API::resolve_base_url() === 'https://override.example/v1', 'option override was ignored');
@@ -97,4 +99,4 @@ check(Affilio_API::resolve_base_url() === 'https://filter.example/v1', 'affilio_
 add_filter('affilio_api_base_url', function () { return 'https://bare-filter.example/'; });
 check(Affilio_API::resolve_base_url() === 'https://bare-filter.example/v1', 'a filtered bare origin was used without /v1');
 
-echo "API URL comes only from configuration and stays quiet until it is set.\n";
+echo "Nothing is sent before Connect, and a configured API URL wins over the default.\n";

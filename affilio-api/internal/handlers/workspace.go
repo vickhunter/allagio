@@ -618,10 +618,14 @@ func pluginAPIBase(baseURL string) string {
 	return base + "/v1"
 }
 
+// publicPluginAPI is AFFILIO_DEFAULT_API_URL in affilio-wp/affilio.php.
+const publicPluginAPI = "https://allagio.dev/v1"
+
 func rewriteDownloadedPlugin(name string, data []byte, baseURL string) []byte {
 	replacement := pluginAPIBase(baseURL)
 	if name == "affilio-wp/affilio.php" {
 		data = bytes.ReplaceAll(data, []byte("https://affilio-production.up.railway.app/v1"), []byte(replacement))
+		data = bytes.ReplaceAll(data, []byte(publicPluginAPI), []byte(replacement))
 	}
 	// Drop a leftover railway.app host only when this download is not itself
 	// aimed at Railway. Stripping after the write would mangle that base.
