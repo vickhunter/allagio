@@ -2,10 +2,11 @@
 
 Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026. The rule wins in every row, unless the owner changes it. An agent may add a row.
 
-Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 to G26 were read, not tested.
+Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 to G27 were read, not tested.
 
 | Code | Rules | The rule says | The code does | Where | Suggested fix |
 |---|---|---|---|---|---|
+| **G02** | AP01 | Choices are set per agent | On Allagio, choices can be set for one agent. The WordPress plugin still keeps one set of choices for all agents | `affilio-wp/includes/class-affilio-changes.php` `PERMISSIONS_OPTION` | Read the agent's own choices in the plugin |
 | **G04** | PF01 | Every record says 0% | The terms of a placement record a 10% service fee | `database/placements.go` `service_fee_percent_of_commission` | Drop it |
 | **G05** | DL10 | The operator can decide a dispute | Every attempt to resolve is refused, and there is no operator action | `handlers/orp_trust.go` `resolver resolves a dispute` | Build the operator action |
 | **G06** | DL06 | A finished deal is completed | The state is read but never set | `database/orp_outcomes.go` `'completed'` | Set it when the last obligation and payment are done |
@@ -20,10 +21,9 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G19** | EX04 | A missed deadline lets the other side pause | The deadline is read and stored. Nothing was found that acts on it. The protocol says the obligation fails | `orp/terms.go` `obj["due"]` | Follow the protocol, then add the pause |
 | **G20** | EX11 | A placement is proved when it was seen in place | Without a click target, one visit by a person verifies it | `database/orp_store.go` `target := 1` | Check the page or slot for exchanges |
 | **G21** | EX05 | An identifier is added only with the visitor's agreement | Every live tracked link adds one, as the protocol requires (section 10, T3) | `handlers/orp_many.go` `param = "via"` | Needs a change in the protocol: a link that only counts |
-| **G22** | WP04 | Never invent an opinion or experience for the author | The writing instruction asks for text that reads as if the author wrote it | `services/ai_generator.go` `reads as if the original article author wrote it` | A change to the instruction, with a check on the text, is written for plugin 0.2.0 and not merged |
-| **G23** | WP15 | Links work without the plugin | Inserted links use an address that the plugin itself serves | `affilio-wp/includes/class-affilio-go.php` `local_href` | A change that restores plain links when the plugin is turned off is written for plugin 0.2.0 and not merged |
 | **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner is not shown the choices as one list | `database/step_modes.go` `seedNewSitePublishAsk` | Use the table in the permissions page |
-| **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | The plugin does not write posts yet. Version 0.2.0, not merged, stops an agent from publishing the drafts it writes, and allows five waiting drafts. An agent with its own publishing rights in WordPress can still publish other posts directly | Plugin 0.2.0, in review | Merge 0.2.0. Advise owners not to give an agent publishing rights in WordPress |
+| **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
+| **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | Turning the plugin off points its links at Allagio. They then stop working if Allagio is offline too | `affilio-wp/includes/class-affilio-portability.php` `release_links` | Point them at the seller's own page instead |
 
 ## Closed gaps
 
@@ -32,12 +32,13 @@ Codes are never reused.
 | Code | Rules | How it was closed |
 |---|---|---|
 | **G01** | AP03 | An *ask* waits for the signed-in owner. An agent cannot answer it |
-| **G02** | AP01 | Choices can be set for one agent, on top of the general ones |
 | **G03** | AP01, AP02 | The choices of both owners are checked, the payer included |
 | **G09** | LM05 | An offer is marked verified only after its maker proves the domain |
 | **G10** | AP11 | An owner sets an amount above which the agent always asks |
 | **G12** | AP14 | With nothing chosen, stopping is *auto* |
 | **G13** | AP13 | Listing, proposing, countering and accepting are separate choices |
+| **G22** | WP04 | The writing instruction forbids speaking as the author, and text that claims the author used or tested a product is refused |
+| **G23** | WP15 | Turning the plugin off points its links at Allagio, and turning it on restores them. What is left is G27 |
 | **G25** | AP17 | A deal starts only when both accounts have been claimed |
 
 ## Documents that disagree with each other
