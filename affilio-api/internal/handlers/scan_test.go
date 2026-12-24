@@ -47,6 +47,9 @@ func TestRescanKeepsDecidedRecommendations(t *testing.T) {
 	defer cleanup()
 	ctx := context.Background()
 	siteID := createTestSite(t, db, "rescan-key", "rescan.example", "Rescan")
+	if _, err := db.Pool.Exec(ctx, `UPDATE affiliate_programs SET status='inactive' WHERE slug NOT IN ('semrush', 'ahrefs')`); err != nil {
+		t.Fatal(err)
+	}
 	handler := &ScanHandler{DB: db}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -66,8 +69,11 @@ func TestRescanKeepsDecidedRecommendations(t *testing.T) {
 	}
 	scan()
 	total := countRows(t, db, `SELECT COUNT(*) FROM recommendations`)
+	if total != 2 {
+		t.Fatalf("first scan left %d recommendations, want 2", total)
+	}
 	var id string
-	if err := db.Pool.QueryRow(ctx, `SELECT id::text FROM recommendations ORDER BY relevance_score DESC LIMIT 1`).Scan(&id); err != nil {
+	if err := db.Pool.QueryRow(ctx, `SELECT r.id::text FROM recommendations r JOIN affiliate_programs p ON p.id=r.program_id WHERE p.slug='semrush'`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	for _, status := range []string{"approved", "inserted"} {
