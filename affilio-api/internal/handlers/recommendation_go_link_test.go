@@ -54,6 +54,9 @@ func TestGenerateContentPublishesTrackedGoLink(t *testing.T) {
 	if body["tracked_link"] != tracked {
 		t.Fatalf("tracked_link = %#v, want %s", body["tracked_link"], tracked)
 	}
+	if body["fallback_url"] != "https://example.com/tool?ref=staging" {
+		t.Fatalf("fallback_url = %#v, want the referral url", body["fallback_url"])
+	}
 }
 
 func TestRecommendationGoLinkRecordsClick(t *testing.T) {
@@ -79,6 +82,9 @@ func TestRecommendationGoLinkRecordsClick(t *testing.T) {
 	}
 	if got := first.Header().Get("Location"); got != referral {
 		t.Fatalf("location = %q, want the stored referral url %q", got, referral)
+	}
+	if got := first.Header().Get("X-OR-Fallback-URL"); got != "" {
+		t.Fatalf("a direct hit got the fallback header %q", got)
 	}
 	var clicks int
 	if err := db.Pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM clicks WHERE recommendation_id=$1`, recID).Scan(&clicks); err != nil {
@@ -130,6 +136,9 @@ func TestRecommendationPluginProxyRecordsReaderClick(t *testing.T) {
 		"X-OR-Referer":     "https://reader.example/article",
 	}
 	first := recommendationPluginHit(router, recID, "192.0.2.10:443", headers)
+	if got := first.Header().Get("X-OR-Fallback-URL"); got != referral {
+		t.Fatalf("fallback header = %q, want %q", got, referral)
+	}
 	if first.Code != http.StatusFound || first.Header().Get("Location") != referral {
 		t.Fatalf("plugin go = %d %s", first.Code, first.Header().Get("Location"))
 	}

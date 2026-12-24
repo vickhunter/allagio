@@ -367,6 +367,7 @@ class Affilio_Go {
         $location = trim(self::location_header($response));
         $code = self::response_code($response);
         if (!is_wp_error($response) && $code === 302 && self::redirect_url_allowed($location)) {
+            self::remember_fallback($placement_id, self::header_value($response, 'x-or-fallback-url'));
             return $location;
         }
         $transport_failed = is_wp_error($response);
@@ -497,18 +498,22 @@ class Affilio_Go {
     }
 
     public static function location_header($response) {
+        return self::header_value($response, 'location');
+    }
+
+    private static function header_value($response, $wanted) {
         if (is_wp_error($response) || !is_array($response)) {
             return '';
         }
         if (isset($response['headers']) && is_array($response['headers'])) {
             foreach ($response['headers'] as $name => $value) {
-                if (strtolower((string) $name) === 'location') {
+                if (strtolower((string) $name) === $wanted) {
                     return (string) $value;
                 }
             }
         }
         if (function_exists('wp_remote_retrieve_header')) {
-            return (string) wp_remote_retrieve_header($response, 'location');
+            return (string) wp_remote_retrieve_header($response, $wanted);
         }
         return '';
     }

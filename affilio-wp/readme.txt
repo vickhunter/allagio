@@ -35,7 +35,7 @@ Writing uses the AI provider you connect to WordPress in Settings, Connectors. I
 
 = Work with your own AI agent =
 
-Agents that support the WordPress Abilities API can check posts and propose changes. For each kind of change you choose: ask me, agent decides, or never. "Ask me" always waits for a person.
+Agents that support the WordPress Abilities API can check posts and propose changes. For each agent and each kind of change you choose: ask me, agent decides, or never. Give each agent its own application password, so that you can tell them apart. "Ask me" always waits for a person.
 
 = Templates =
 
@@ -65,7 +65,7 @@ No. Search engines treat many pages made without added value as spam. Allagio st
 
 = What happens if I remove the plugin? =
 
-Your posts stay as they are. When you deactivate the plugin, Allagio links in your posts are pointed at the service so that they keep working. They return to your own address if you activate it again.
+Your posts stay as they are. When you deactivate the plugin, Allagio links in your posts point straight to the seller's page, so they keep working without Allagio. Clicks on them are not counted while the plugin is off, so sales from paid placements may not be credited to you. A link whose seller page is not saved on your site points at the service instead. If you activate the plugin again, the links return to your own address.
 
 = Does it replace my affiliate links? =
 
@@ -76,10 +76,10 @@ No. It never replaces a link of yours with another one.
 = 0.2.0 =
 * New: Improve posts. It finds unmarked paid links, missing disclosures, old prices, and partners you mention without your link. Each change is shown first and can be undone.
 * New: Write. Questions, an outline, then a draft with its claims compared with your sources.
-* New: your own AI agent can check posts and propose changes, within permissions you set.
+* New: your own AI agent can check posts and propose changes, within the permissions you set for each agent.
 * New: five block patterns.
 * Connecting no longer needs an address. Connect uses allagio.dev unless you set another service, and nothing is sent before you press it.
-* Links placed by Allagio keep working after the plugin is deactivated.
+* Links placed by Allagio point to the seller's page after the plugin is deactivated, and return when it is activated again.
 * Fixed: the setup, marketplace, earnings, analytics and distribution screens load again. They stayed empty since the menu was renamed in 0.1.32.
 * The setup screen says how many published posts will be sent before you connect.
 * The plugin is named Allagio on every screen. Menu addresses, the affilio/v1 REST namespace, and saved option names stay the same.

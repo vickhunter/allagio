@@ -41,6 +41,7 @@ if (!function_exists('check')) {
 if (!class_exists('Affilio_Walk_Wpdb')) {
     class Affilio_Walk_Wpdb {
         public $posts = 'wp_posts';
+        public $postmeta = 'wp_postmeta';
         public function esc_like($text) {
             return addcslashes((string) $text, '_%\\');
         }

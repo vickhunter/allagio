@@ -43,7 +43,7 @@
             h('h3', null, finding.title),
             h('p', null, finding.detail),
             finding.proposed && h('p', { className: 'allagio-proposed' },
-                h('strong', null, t('Your agent suggests this.', 'Lo suggerisce il tuo agente.')), ' ', finding.proposed.reason),
+                h('strong', null, finding.proposed.agent ? t(finding.proposed.agent + ' suggests this.', 'Lo suggerisce ' + finding.proposed.agent + '.') : t('Your agent suggests this.', 'Lo suggerisce il tuo agente.')), ' ', finding.proposed.reason),
             open && finding.preview.length > 0 && h(Preview, { rows: finding.preview }),
             h('div', { className: 'allagio-actions' },
                 !open && finding.preview.length > 0 && h(Button, { variant: 'primary', onClick: () => setOpen(true) }, t('See the change', 'Guarda la modifica')),
@@ -81,7 +81,7 @@
             post.changes.length > 0 && h('ul', { className: 'allagio-changes', 'aria-label': t('Changes made', 'Modifiche fatte') }, post.changes.map((change) => h('li', { key: change.id },
                 h('span', null,
                     new Date(change.at).toLocaleDateString(it ? 'it' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), ' · ', change.title, ' · ',
-                    change.via === 'agent' ? t('fixed by your agent', 'corretto dal tuo agente') : t('fixed', 'corretto')),
+                    change.via === 'agent' ? t('fixed by ', 'corretto da ') + (change.agent || t('your agent', 'il tuo agente')) : t('fixed', 'corretto')),
                 h(Button, { variant: 'link', disabled: busy, onClick: () => act('undo', { change: change.id }) }, t('Undo', 'Annulla'))))));
     }
 
@@ -168,40 +168,63 @@
                 h(Button, { variant: 'primary', onClick: () => save({ partners }) }, t('Save partners', 'Salva i partner'))));
     }
 
-    function Agent() {
+    function Agents() {
         const { settings, setSettings, save, message } = useSettings();
         if (!settings) return message || h(Spinner);
+        const { permissions, agents } = settings;
         const choices = [
             { value: 'ask', label: t('Ask me', 'Chiedi a me') },
             { value: 'alone', label: t('Agent decides', 'Decide l\'agente') },
             { value: 'never', label: t('Never', 'Mai') },
         ];
+        const labels = Object.fromEntries(choices.map((choice) => [choice.value, choice.label]));
         const names = {
             mark_sponsored: t('Mark paid links as sponsored', 'Segnalare i link a pagamento come sponsorizzati'),
             add_disclosure: t('Add a disclosure', 'Aggiungere un avviso per chi legge'),
             link_mention: t('Link a partner you mention', 'Collegare un partner che citi'),
         };
+        const select = (type, props) => h(SelectControl, { __next40pxDefaultSize: true, __nextHasNoMarginBottom: true, key: type, label: names[type], ...props });
+        const chooseForAgent = (id, type, choice) => setSettings({
+            ...settings,
+            agents: agents.map((agent) => {
+                if (agent.id !== id) return agent;
+                const { [type]: previous, ...others } = agent.choices;
+                return { ...agent, choices: choice ? { ...others, [type]: choice } : others };
+            }),
+        });
         return h(Fragment, null,
             h('p', { className: 'allagio-intro' }, t(
-                'Choose what your own AI agent may do in your posts. “Ask me” always means a person: the change waits under Posts until someone approves it here.',
-                'Scegli cosa può fare il tuo agente AI nei tuoi articoli. “Chiedi a me” significa sempre una persona: la modifica aspetta in Articoli finché qualcuno la approva qui.')),
+                'Choose what each of your AI agents may do in your posts. “Ask me” always means a person: the change waits under Posts until someone approves it here.',
+                'Scegli cosa può fare ognuno dei tuoi agenti AI nei tuoi articoli. “Chiedi a me” significa sempre una persona: la modifica aspetta in Articoli finché qualcuno la approva qui.')),
             message,
-            h('div', { className: 'allagio-card' },
-                Object.keys(names).map((type) => h(SelectControl, {
-                    __next40pxDefaultSize: true, __nextHasNoMarginBottom: true, key: type, label: names[type], value: settings.permissions[type], options: choices,
-                    onChange: (choice) => setSettings({ ...settings, permissions: { ...settings.permissions, [type]: choice } }),
+            h('div', { role: 'group', 'aria-label': t('Every agent', 'Tutti gli agenti'), className: 'allagio-card allagio-choices' },
+                h('header', null, h('h2', null, t('Every agent', 'Tutti gli agenti'))),
+                Object.keys(names).map((type) => select(type, {
+                    value: permissions[type], options: choices,
+                    onChange: (choice) => setSettings({ ...settings, permissions: { ...permissions, [type]: choice } }),
                 })),
-                h('p', null, t('An agent can never publish a post that Allagio drafted.', 'Un agente non può mai pubblicare un articolo scritto con Allagio.')),
-                h(Button, { variant: 'primary', onClick: () => save({ permissions: settings.permissions }) }, t('Save permissions', 'Salva i permessi'))),
-            h('p', null, t('To connect an agent, give it an application password from ', 'Per collegare un agente, dagli una password per applicazione da '),
-                h('a', { href: 'profile.php#application-passwords-section' }, t('your profile', 'il tuo profilo')), '.'));
+                h('p', null, t('“Never” here applies to every agent, whatever you choose below.', '“Mai” qui vale per tutti gli agenti, qualunque sia la scelta qui sotto.'))),
+            agents.map((agent) => h('div', { key: agent.id, role: 'group', 'aria-label': agent.name, className: 'allagio-card allagio-choices' },
+                h('header', null, h('h2', null, agent.name), h('span', { className: 'allagio-status' }, t('Signs in as ', 'Accede come ') + agent.user)),
+                Object.keys(names).map((type) => (permissions[type] === 'never'
+                    ? select(type, { value: 'never', disabled: true, options: [{ value: 'never', label: t('Never, for every agent', 'Mai, per tutti gli agenti') }] })
+                    : select(type, {
+                        value: agent.choices[type] || '',
+                        options: [{ value: '', label: t('Same as every agent: ', 'Come tutti gli agenti: ') + labels[permissions[type]] }, ...choices],
+                        onChange: (choice) => chooseForAgent(agent.id, type, choice),
+                    }))))),
+            h('div', { className: 'allagio-actions' },
+                h(Button, { variant: 'primary', onClick: () => save({ permissions, agents: Object.fromEntries(agents.map((agent) => [agent.id, agent.choices])) }) }, t('Save permissions', 'Salva i permessi'))),
+            h('p', null, t('An agent can never publish a post that Allagio drafted.', 'Un agente non può mai pubblicare un articolo scritto con Allagio.')),
+            h('p', null, t('To connect an agent, give it its own application password from ', 'Per collegare un agente, dagli una sua password per applicazione da '),
+                h('a', { href: 'profile.php#application-passwords-section' }, t('your profile', 'il tuo profilo')), t('. It then appears here.', '. Poi comparirà qui.')));
     }
 
-    const screens = { posts: Posts, partners: Partners, agent: Agent };
+    const screens = { posts: Posts, partners: Partners, agent: Agents };
     const tabs = [
         { name: 'posts', title: t('Posts', 'Articoli') },
         { name: 'partners', title: t('Partners', 'Partner') },
-        { name: 'agent', title: t('Your agent', 'Il tuo agente') },
+        { name: 'agent', title: t('Your agents', 'I tuoi agenti') },
     ];
     createRoot(root).render(config.canManage
         ? h(TabPanel, { tabs }, (tab) => h('div', { key: tab.name, className: 'allagio-panel' }, h(screens[tab.name])))

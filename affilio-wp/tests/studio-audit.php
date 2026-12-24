@@ -114,7 +114,7 @@ $carded = "<!-- wp:html -->\n" . $card . "\n<!-- /wp:html -->\n<p class=\"affili
 check(studio_types(studio_post($carded)) === array(), 'a change was offered inside a sponsored card');
 $finding = studio_finding(studio_post($carded . '<p>I like ' . $name . '.</p>'), 'link_mention');
 check($finding['edits'][0]['start'] > strlen($carded), 'the mention outside the card was not used');
-$released = Affilio_Portability::to_service($card, 'https://api.example/v1');
-check(strpos($released, $href) === false && Affilio_Portability::to_site($released, 'https://api.example/v1') === $card, 'the card link does not survive deactivation');
+list($released, $links) = Affilio_Portability::release($card, 'https://api.example/v1');
+check(strpos($released, $href) === false && Affilio_Portability::restore($released, $links) === $card, 'the card link does not survive deactivation');
 
 echo "ok\n";

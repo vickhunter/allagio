@@ -86,6 +86,7 @@ require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-text.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-relationships.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-audit.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-changes.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-agents.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-improve.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-writer.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-abilities.php';

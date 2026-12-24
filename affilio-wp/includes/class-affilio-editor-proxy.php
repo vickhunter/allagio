@@ -80,6 +80,9 @@ class Affilio_Editor_Proxy {
         if (is_wp_error($approved) || $approved['code'] < 200 || $approved['code'] >= 300) {
             return $this->response($approved);
         }
+        if (class_exists('Affilio_Go')) {
+            Affilio_Go::remember_fallback($id, $generated['data']['fallback_url'] ?? '');
+        }
         $html = wp_kses_post($generated['data']['html']);
         $html = $this->use_tracked_href($html, $generated['data'], $id);
         $result = $this->inserter->insert_inline_mention($post_id, $html, $generated['data']['suggested_position'] ?? 'end_of_article');

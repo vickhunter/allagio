@@ -32,10 +32,11 @@ check(Affilio_Go::visitor_hash() === $expected_hash, 'X-Forwarded-For changed th
 $GLOBALS['http'] = array();
 $GLOBALS['http_response'] = array(
     'response' => array('code' => 302),
-    'headers' => array('Location' => 'https://shop.example/landed'),
+    'headers' => array('Location' => 'https://shop.example/landed', 'X-OR-Fallback-URL' => 'https://shop.example/fallback'),
 );
 $go = new Affilio_Go();
 check($go->resolve($placement_id) === 'https://shop.example/landed', '302 Location was not passed through');
+check(Affilio_Go::cached_fallback($placement_id) === 'https://shop.example/fallback', 'the current destination was not stored');
 check(count($GLOBALS['http']) === 1, 'upstream was not called once');
 $call = $GLOBALS['http'][0];
 check($call['url'] === 'https://api.example.test/v1/go/' . $placement_id . '?via=plugin', 'upstream URL was ' . $call['url']);

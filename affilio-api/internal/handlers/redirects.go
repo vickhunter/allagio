@@ -217,7 +217,8 @@ func (h *RedirectsHandler) goPlacement(c *gin.Context, placementID string, req g
 // goRecommendation serves GET /v1/go/<recommendation_id>. A known recommendation
 // with an https affiliate URL records one attributable click and answers 302
 // to that URL unchanged, including its merchant ref. An unknown id returns
-// false so the caller can write the placement 404.
+// false so the caller can write the placement 404. The plugin gets that URL in
+// X-OR-Fallback-URL, so it can store it for when this service is offline.
 func (h *RedirectsHandler) goRecommendation(c *gin.Context, recommendationID string, req goRequest) bool {
 	rec, err := h.DB.LookupRecommendationRedirect(c.Request.Context(), recommendationID)
 	if err != nil {
@@ -227,6 +228,9 @@ func (h *RedirectsHandler) goRecommendation(c *gin.Context, recommendationID str
 	}
 	if !rec.Found || !httpsDestination(rec.Destination) {
 		return false
+	}
+	if req.via == "plugin" {
+		c.Header("X-OR-Fallback-URL", rec.Destination)
 	}
 	reader := h.recommendationReader(c, rec.SiteID, req)
 	class := ClassifyClick(c.Request.Method, reader.userAgent, c.Request.Header)

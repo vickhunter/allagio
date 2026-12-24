@@ -2,6 +2,12 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: permissions for each agent, and links that work without Allagio
+
+- **Permissions for each agent** (`affilio_agent_choices`): an agent is one application password of a user who can edit posts. Its own choice beats the choice for every agent, and *never* at either level wins. An agent without choices follows the choice for every agent. Proposals and changes show the name of the agent.
+- **Links after deactivation** point to the seller's own page, and activation restores them. Clicks are not counted meanwhile. A link whose seller page is not stored on the site still points at the service. If the author adds or removes links to the same page while the plugin is off and it is unclear which one was sponsored, those links stay direct.
+- `POST /v1/generate/content` returns `fallback_url`, the destination behind `tracked_link`. `GET /v1/go/<recommendation id>?via=plugin` sends the current one in `X-OR-Fallback-URL`. The plugin stores it, so inserted recommendations also work while the service is offline.
+
 ## 2026-12-24: deal permissions
 
 - `list`, `propose`, `counter` and `accept` are separate steps next to the existing ones. Limits per deal and per month, "always ask above" and a lowest price are new. An owner sets them in general or for one agent, and can pause every agent.
@@ -22,7 +28,6 @@ Add a dated note at the top for each behavior change.
 - **Partners** (`affiliate`, `ambassador`, `free_product`, `own`, `other`) are stored in the `affilio_relationships` option. Existing links are never replaced.
 - **Write** (`affilio/v1/write/questions|outline|draft`): uses the WordPress AI Client, so text goes to the provider the site chose. A review or comparison needs first-hand notes, or it says it was not tested and lists sources. Claims are compared with the sources. The result is a draft, and at most five can wait.
 - **Agents** use the Abilities API: `allagio/list-posts-to-improve`, `allagio/check-post`, `allagio/propose-change`. Each kind of change is on ask, alone, or never, and starts on ask. Requests with an application password, or without a browser session, cannot approve, apply, undo, or change permissions, and cannot publish a post Allagio drafted.
-- **Links after removal**: deactivation points local `/go/<id>` links at the service, and activation restores them.
 - **Connecting** needs no address. Connect uses `AFFILIO_DEFAULT_API_URL` (allagio.dev) when no address is set, saves it only if the connection succeeds, and sends nothing before that. A download from another service connects to that service, and one from localhost has no default. Defining `AFFILIO_API_URL`, even as blank, turns the default off.
 - **Generated copy**: the prompt no longer imitates the author. Text that claims the author used, tested, or prefers a product is refused, including copies saved earlier (`services.ClaimsAuthorExperience`).
 - The plugin is named Allagio on every screen. The readme lists the outside services it uses, and setup shows how many posts it will send.

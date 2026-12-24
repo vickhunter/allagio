@@ -46,6 +46,7 @@ WP_FILES = {
     "affilio-wp/includes/class-affilio-relationships.php",
     "affilio-wp/includes/class-affilio-audit.php",
     "affilio-wp/includes/class-affilio-changes.php",
+    "affilio-wp/includes/class-affilio-agents.php",
     "affilio-wp/includes/class-affilio-improve.php",
     "affilio-wp/includes/class-affilio-writer.php",
     "affilio-wp/includes/class-affilio-abilities.php",
