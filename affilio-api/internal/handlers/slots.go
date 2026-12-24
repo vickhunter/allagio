@@ -199,6 +199,7 @@ func (h *ORPHost) SlotOpen(c *gin.Context) {
 }
 
 type slotItem struct {
+	OwnerID  string       `json:"owner_id,omitempty"`
 	ID       string       `json:"id"`
 	SpaceID  string       `json:"space_id"`
 	Name     string       `json:"name"`

@@ -1007,7 +1007,7 @@ func allowSpend(t *testing.T, db *database.DB, ownerID, currency string, perDeal
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = db.SaveGeneralPermissions(context.Background(), ownerID, "", modes, database.PermissionLimits{Currency: currency, MaxPerDealMinor: &perDeal}); err != nil {
+	if err = db.SaveGeneralPermissions(context.Background(), ownerID, modes, database.PermissionLimits{Currency: currency, MaxPerDealMinor: &perDeal}); err != nil {
 		t.Fatal(err)
 	}
 }

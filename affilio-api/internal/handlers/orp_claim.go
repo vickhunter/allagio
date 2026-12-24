@@ -75,21 +75,26 @@ func (h *ORPHost) ClaimPage(c *gin.Context) {
 	b.WriteString(template.HTMLEscapeString(party))
 	b.WriteString(`</h1>`)
 	if !signed {
-		b.WriteString(`<p>Sign in to claim this party. Your sign-in becomes the party's owner.</p>`)
+		b.WriteString(`<p>Sign in to claim this party. It joins your account.</p>`)
 		b.WriteString(`<p><a href="/auth/login?return_to=/claim/`)
 		b.WriteString(template.HTMLEscapeString(code))
 		b.WriteString(`">Sign in</a></p>`)
 		writeHTML(c, http.StatusOK, b.String())
 		return
 	}
-	if owner.ID == state.OwnerID {
+	member, err := h.memberOf(c, owner, state.OwnerID)
+	if err != nil {
+		writeHTML(c, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if member != nil {
 		b.WriteString(`<p>This party is already yours.</p><p><a href="/owner">Open your workspace</a></p>`)
 		writeHTML(c, http.StatusOK, b.String())
 		return
 	}
 	b.WriteString(`<p>Signed in as `)
 	b.WriteString(template.HTMLEscapeString(owner.Email))
-	b.WriteString(`. Claiming moves your sign-in onto this party's account; its deals, spaces, and keys become yours.</p>`)
+	b.WriteString(`. Claiming adds this agent to your account. Its deals, spaces, and keys become yours, and it may do what your account's general choices allow. Claim only an agent you run.</p>`)
 	b.WriteString(`<form method="post" action="/claim/`)
 	b.WriteString(template.HTMLEscapeString(code))
 	b.WriteString(`"><input type="hidden" name="csrf" value="`)
@@ -125,10 +130,6 @@ func (h *ORPHost) ClaimPost(c *gin.Context) {
 	_, problem, err := h.Entry.DB.ClaimParty(c.Request.Context(), services.HashAPIKey(code), owner.ID, services.HashAPIKey(token), csrf, h.now())
 	if err != nil {
 		writeHTML(c, http.StatusInternalServerError, "internal error")
-		return
-	}
-	if problem == "in_use" {
-		writeHTML(c, http.StatusConflict, `<!doctype html><title>Claim this party</title><p>Your account already has an agent, deals, or a site or product of its own. Claiming this agent would lock you out of them, so nothing was changed. One account cannot hold two agents yet.</p><p><a href="/owner">Open your workspace</a></p>`)
 		return
 	}
 	if problem != "" {

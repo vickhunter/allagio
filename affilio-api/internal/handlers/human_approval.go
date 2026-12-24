@@ -208,7 +208,7 @@ func (h *HostedHandler) SaveStepModesForm(c *gin.Context) {
 			return
 		}
 	}
-	if err := h.DB.SaveOwnerStepModes(c.Request.Context(), o.ID, o.SiteID, modes); err != nil {
+	if err := h.DB.SaveOwnerStepModes(c.Request.Context(), o.ID, modes); err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
 	}

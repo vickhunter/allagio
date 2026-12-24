@@ -23,22 +23,23 @@ type DealPerformanceRow struct {
 // is the positive evidence that a non-fixture deal can enter this report.
 func (d *DB) OwnerDealPerformance(ctx context.Context, ownerID string, from, to time.Time, byCategory bool) ([]DealPerformanceRow, error) {
 	rows, err := d.Pool.Query(ctx, `
-WITH deals AS (
+WITH own AS (SELECT id FROM owners WHERE `+inAccount+`),
+deals AS (
 	SELECT d.id,
 		COALESCE(NULLIF(d.terms->'categories'->>0, ''), 'uncategorized') AS category,
 		COALESCE(d.parties, d.tracking) AS tracking
 	FROM orp_deals d
 	WHERE (
-		(d.parties IS NULL AND (d.offerer_owner=$1::uuid OR d.acceptor_owner=$1::uuid))
-		OR d.parties->'seats' @> jsonb_build_array(jsonb_build_object('owner', $1::uuid::text))
+		(d.parties IS NULL AND (d.offerer_owner IN (SELECT id FROM own) OR d.acceptor_owner IN (SELECT id FROM own)))
+		OR EXISTS (SELECT 1 FROM own WHERE d.parties->'seats' @> jsonb_build_array(jsonb_build_object('owner', own.id::text)))
 	)
 	AND btrim(COALESCE(d.terms->>'title', ''), E' \t\r\n') NOT SIMILAR TO 'TEST( %)?'
 	AND NOT d.obligations @> '[{"test_fixture":true}]'
 ),
 money AS (
 	SELECT d.id, p.currency,
-		SUM(p.amount_minor) FILTER (WHERE p.payee_owner=$1 AND p.created_at >= $2 AND p.created_at < $3) AS earned,
-		SUM(p.amount_minor) FILTER (WHERE p.payee_owner=$1 AND p.chain_checked_at >= $2 AND p.chain_checked_at < $3) AS settled,
+		SUM(p.amount_minor) FILTER (WHERE p.payee_owner IN (SELECT id FROM own) AND p.created_at >= $2 AND p.created_at < $3) AS earned,
+		SUM(p.amount_minor) FILTER (WHERE p.payee_owner IN (SELECT id FROM own) AND p.chain_checked_at >= $2 AND p.chain_checked_at < $3) AS settled,
 		BOOL_OR((p.created_at >= $2 AND p.created_at < $3)
 			OR (p.chain_checked_at >= $2 AND p.chain_checked_at < $3)) AS in_period,
 		COUNT(*) OVER (PARTITION BY d.id) AS currencies

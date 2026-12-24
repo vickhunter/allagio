@@ -69,6 +69,9 @@ RETURNING id`, o.Issuer, o.Subject, o.Email, o.Name, source).Scan(&o.ID)
 	if err != nil {
 		return err
 	}
+	if _, err = tx.Exec(ctx, `UPDATE owners SET email=$2 WHERE account_id=$1`, o.ID, o.Email); err != nil {
+		return err
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO owner_sessions VALUES($1,$2,$3,NOW()+INTERVAL '8 hours')`, tokenHash, o.ID, csrf)
 	if err != nil {
 		return err
@@ -98,7 +101,7 @@ func (d *DB) EndOwnerSession(ctx context.Context, hash string) error {
 
 // OwnerNotify returns the owner's deal-waiting webhook url and signing secret.
 func (d *DB) OwnerNotify(ctx context.Context, ownerID string) (url, secret string, err error) {
-	err = d.Pool.QueryRow(ctx, `SELECT notify_url, notify_secret FROM owners WHERE id=$1`, ownerID).Scan(&url, &secret)
+	err = d.Pool.QueryRow(ctx, `SELECT notify_url, notify_secret FROM owners WHERE id=(SELECT COALESCE(account_id,id) FROM owners WHERE id=$1)`, ownerID).Scan(&url, &secret)
 	return url, secret, err
 }
 
@@ -106,30 +109,30 @@ func (d *DB) OwnerNotify(ctx context.Context, ownerID string) (url, secret strin
 // one is given so an empty secret keeps the existing one.
 func (d *DB) SetOwnerNotify(ctx context.Context, ownerID, url, secret string) error {
 	_, err := d.Pool.Exec(ctx, `UPDATE owners SET notify_url=$2,
-  notify_secret = CASE WHEN $3='' THEN notify_secret ELSE $3 END WHERE id=$1`, ownerID, url, secret)
+  notify_secret = CASE WHEN $3='' THEN notify_secret ELSE $3 END WHERE id=(SELECT COALESCE(account_id,id) FROM owners WHERE id=$1)`, ownerID, url, secret)
 	return err
 }
 
 // OwnerDigestPrefs reports whether the owner opted out of the weekly digest
 // email and when the last one was sent (nil when never).
 func (d *DB) OwnerDigestPrefs(ctx context.Context, ownerID string) (optOut bool, sentAt *time.Time, err error) {
-	err = d.Pool.QueryRow(ctx, `SELECT digest_opt_out, digest_sent_at FROM owners WHERE id=$1`, ownerID).Scan(&optOut, &sentAt)
+	err = d.Pool.QueryRow(ctx, `SELECT digest_opt_out, digest_sent_at FROM owners WHERE id=(SELECT COALESCE(account_id,id) FROM owners WHERE id=$1)`, ownerID).Scan(&optOut, &sentAt)
 	return optOut, sentAt, err
 }
 
 func (d *DB) SetOwnerDigestOptOut(ctx context.Context, ownerID string, optOut bool) error {
-	_, err := d.Pool.Exec(ctx, `UPDATE owners SET digest_opt_out=$2 WHERE id=$1`, ownerID, optOut)
+	_, err := d.Pool.Exec(ctx, `UPDATE owners SET digest_opt_out=$2 WHERE id=(SELECT COALESCE(account_id,id) FROM owners WHERE id=$1)`, ownerID, optOut)
 	return err
 }
 
-// OwnersDueForDigest lists owners with a deliverable email address who have
+// OwnersDueForDigest lists the people with a deliverable email address who have
 // not opted out and whose last digest went out before `since` (or never).
 // Synthetic join owners (…@agents.invalid) are excluded: their mail bounces,
 // which keeps digest_sent_at NULL and would starve real owners every batch.
 func (d *DB) OwnersDueForDigest(ctx context.Context, since time.Time, limit int) ([]Owner, error) {
 	rows, err := d.Pool.Query(ctx, `SELECT id::text, email, name, COALESCE(site_id::text,''), COALESCE(maker_id::text,'')
 FROM owners
-WHERE email <> '' AND email NOT LIKE '%@agents.invalid' AND NOT digest_opt_out AND (digest_sent_at IS NULL OR digest_sent_at < $1)
+WHERE account_id IS NULL AND email <> '' AND email NOT LIKE '%@agents.invalid' AND NOT digest_opt_out AND (digest_sent_at IS NULL OR digest_sent_at < $1)
 ORDER BY digest_sent_at NULLS LAST LIMIT $2`, since, limit)
 	if err != nil {
 		return nil, err
@@ -372,7 +375,7 @@ AND (g.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers WHERE id=g.maker_id AND s
 }
 
 func (d *DB) OwnerGrants(ctx context.Context, ownerID string) ([]AgentGrant, error) {
-	rows, err := d.Pool.Query(ctx, `SELECT g.id,c.name,g.scope,g.expires_at FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id WHERE g.owner_id=$1 AND g.revoked_at IS NULL AND g.expires_at>NOW() ORDER BY g.expires_at DESC LIMIT 50`, ownerID)
+	rows, err := d.Pool.Query(ctx, `SELECT g.id,c.name,g.scope,g.expires_at FROM oauth_grants g JOIN oauth_clients c ON c.id=g.client_id WHERE g.owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND g.revoked_at IS NULL AND g.expires_at>NOW() ORDER BY g.expires_at DESC LIMIT 50`, ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +392,7 @@ func (d *DB) OwnerGrants(ctx context.Context, ownerID string) ([]AgentGrant, err
 }
 
 func (d *DB) RevokeOwnerGrant(ctx context.Context, ownerID, grantID string) (bool, error) {
-	res, err := d.Pool.Exec(ctx, `UPDATE oauth_grants SET revoked_at=NOW() WHERE id=$1 AND owner_id=$2 AND revoked_at IS NULL`, grantID, ownerID)
+	res, err := d.Pool.Exec(ctx, `UPDATE oauth_grants SET revoked_at=NOW() WHERE id=$2 AND owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND revoked_at IS NULL`, ownerID, grantID)
 	if err != nil {
 		return false, err
 	}
@@ -459,11 +462,11 @@ func (d *DB) PartyClaimState(ctx context.Context, codeHash string, now time.Time
 	return s
 }
 
-// ClaimParty moves the person's sign-in identity onto the claim's agent
-// owner and starts a session for it. The person's former owner row can no
-// longer be signed in to, so a claim that would leave something behind there
-// is refused. Returns the claimed owner id or a problem word: expired,
-// claimed, missing, taken, in_use.
+// ClaimParty gives an agent's owner row to a signed-in person and starts a
+// session for it. The first agent of a person with nothing else takes over
+// their sign-in. Any other joins the person's account, and each keeps its own
+// party. Returns the claimed owner id or a problem word: expired, claimed,
+// missing, taken.
 func (d *DB) ClaimParty(ctx context.Context, codeHash, personOwnerID, tokenHash, csrf string, now time.Time) (string, string, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
@@ -483,46 +486,32 @@ func (d *DB) ClaimParty(ctx context.Context, codeHash, personOwnerID, tokenHash,
 	if now.After(expires) {
 		return "", "expired", nil
 	}
-	var human bool
-	if err = tx.QueryRow(ctx, `SELECT COALESCE(human_login,false) FROM owners WHERE id=$1 FOR UPDATE`, agentID).Scan(&human); err != nil {
+	if err = lockAccount(ctx, tx, personOwnerID); err != nil {
 		return "", "", err
 	}
-	if human && agentID != personOwnerID {
+	var headID string
+	var gone bool
+	if err = tx.QueryRow(ctx, `SELECT COALESCE(account_id,id)::text, issuer LIKE 'claimed:%' FROM owners WHERE id=$1`, personOwnerID).Scan(&headID, &gone); err != nil {
+		return "", "", err
+	}
+	if gone {
 		return "", "taken", nil
 	}
-	if agentID == personOwnerID {
-		if _, err = tx.Exec(ctx, `UPDATE orp_party_claims SET claimed_at=$2,claimed_by=$3 WHERE code_hash=$1`, codeHash, now, personOwnerID); err != nil {
+	var human bool
+	var accountID string
+	if err = tx.QueryRow(ctx, `SELECT COALESCE(human_login,false), COALESCE(account_id,id)::text FROM owners WHERE id=$1 FOR UPDATE`, agentID).Scan(&human, &accountID); err != nil {
+		return "", "", err
+	}
+	if accountID != headID {
+		if human {
+			return "", "taken", nil
+		}
+		if err = giveOwner(ctx, tx, headID, agentID); err != nil {
 			return "", "", err
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO owner_sessions(token_hash,owner_id,csrf,expires_at) VALUES($1,$2,$3,$4)`, tokenHash, agentID, csrf, now.Add(8*time.Hour)); err != nil {
+		if _, err = tx.Exec(ctx, `UPDATE owners SET human_login=true, human_login_at=COALESCE(human_login_at,$2) WHERE id=$1`, agentID, now); err != nil {
 			return "", "", err
 		}
-		return agentID, "", tx.Commit(ctx)
-	}
-	var issuer, subject string
-	var email, name *string
-	var siteID, makerID *string
-	if err = tx.QueryRow(ctx, `SELECT issuer,subject,email,name,site_id,maker_id FROM owners WHERE id=$1 FOR UPDATE`, personOwnerID).Scan(&issuer, &subject, &email, &name, &siteID, &makerID); err != nil {
-		return "", "", err
-	}
-	var inUse bool
-	if err = tx.QueryRow(ctx, `
-SELECT EXISTS(SELECT 1 FROM orp_party_claims WHERE owner_id=$1 AND claimed_at IS NOT NULL)
-    OR EXISTS(SELECT 1 FROM orp_deals WHERE offerer_owner=$1 OR acceptor_owner=$1 OR strpos(parties::text, $1::text) > 0)
-    OR EXISTS(SELECT 1 FROM owners a WHERE a.id=$2 AND ((a.site_id IS NOT NULL AND $3::uuid IS NOT NULL) OR (a.maker_id IS NOT NULL AND $4::uuid IS NOT NULL)))`,
-		personOwnerID, agentID, siteID, makerID).Scan(&inUse); err != nil {
-		return "", "", err
-	}
-	if inUse {
-		return "", "in_use", nil
-	}
-	if _, err = tx.Exec(ctx, `UPDATE owners SET issuer='claimed:'||id::text, subject='claimed:'||id::text, site_id=NULL, maker_id=NULL WHERE id=$1`, personOwnerID); err != nil {
-		return "", "", err
-	}
-	if _, err = tx.Exec(ctx, `UPDATE owners SET issuer=$2, subject=$3, email=$4, name=$5,
-site_id=COALESCE(site_id,$6), maker_id=COALESCE(maker_id,$7),
-human_login=true, human_login_at=COALESCE(human_login_at,$8) WHERE id=$1`, agentID, issuer, subject, email, name, siteID, makerID, now); err != nil {
-		return "", "", err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE orp_party_claims SET claimed_at=$2,claimed_by=$3 WHERE code_hash=$1`, codeHash, now, personOwnerID); err != nil {
 		return "", "", err
@@ -531,4 +520,40 @@ human_login=true, human_login_at=COALESCE(human_login_at,$8) WHERE id=$1`, agent
 		return "", "", err
 	}
 	return agentID, "", tx.Commit(ctx)
+}
+
+// giveOwner puts an agent's owner row in the hands of the person who signs in
+// to headID.
+func giveOwner(ctx context.Context, tx pgx.Tx, headID, agentID string) error {
+	var inUse bool
+	if err := tx.QueryRow(ctx, `
+SELECT EXISTS(SELECT 1 FROM owners WHERE account_id=$1)
+    OR EXISTS(SELECT 1 FROM orp_party_claims WHERE owner_id=$1 AND claimed_at IS NOT NULL)
+    OR EXISTS(SELECT 1 FROM orp_deals WHERE offerer_owner=$1 OR acceptor_owner=$1 OR strpos(parties::text, $1::text) > 0)
+    OR EXISTS(SELECT 1 FROM orp_offers WHERE owner_id=$1)
+    OR EXISTS(SELECT 1 FROM orp_spaces WHERE owner_id=$1)
+    OR EXISTS(SELECT 1 FROM agent_permissions WHERE owner_id=$1)
+    OR EXISTS(SELECT 1 FROM oauth_grants WHERE owner_id=$1 AND revoked_at IS NULL)
+    OR EXISTS(SELECT 1 FROM agent_join_tokens WHERE owner_id=$1 AND revoked_at IS NULL)
+    OR EXISTS(SELECT 1 FROM owners a JOIN owners p ON p.id=$1 WHERE a.id=$2 AND ((a.site_id IS NOT NULL AND p.site_id IS NOT NULL) OR (a.maker_id IS NOT NULL AND p.maker_id IS NOT NULL)))`,
+		headID, agentID).Scan(&inUse); err != nil {
+		return err
+	}
+	if inUse {
+		return joinAccount(ctx, tx, headID, agentID)
+	}
+	var o Owner
+	var siteID, makerID *string
+	if err := tx.QueryRow(ctx, `SELECT issuer,subject,email,name,site_id,maker_id FROM owners WHERE id=$1`, headID).Scan(&o.Issuer, &o.Subject, &o.Email, &o.Name, &siteID, &makerID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE owners SET issuer='claimed:'||id::text, subject='claimed:'||id::text, site_id=NULL, maker_id=NULL WHERE id=$1`, headID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE owner_sessions SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE owners SET issuer=$2, subject=$3, email=$4, name=$5,
+site_id=COALESCE(site_id,$6), maker_id=COALESCE(maker_id,$7) WHERE id=$1`, agentID, o.Issuer, o.Subject, o.Email, o.Name, siteID, makerID)
+	return err
 }
