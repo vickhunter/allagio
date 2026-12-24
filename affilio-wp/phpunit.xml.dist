@@ -5,6 +5,7 @@
          cacheDirectory="/tmp/affilio-phpunit-cache">
     <testsuites>
         <testsuite name="walk">
+            <file>tests/phpunit/A2UITest.php</file>
             <file>tests/phpunit/WalkBlockersTest.php</file>
             <file>tests/phpunit/N2ErrorsTest.php</file>
             <file>tests/phpunit/OneBoxTest.php</file>
