@@ -4,7 +4,7 @@ This note is Allagio host policy. It is not part of frozen ORP 0.3. It does not 
 
 ## Permissions
 
-The frozen text lets the waiting party's agent answer an ask. This host is stricter: only a signed-in owner answers one.
+The frozen text lets the waiting party's agent answer an ask. This host is stricter: only a signed-in owner answers one. That holds outside deals too, for signup, matching, publishing, link changes and payouts. The operator answers those only while nobody has claimed the account. For a placement, the operator may also record a yes the owner gave elsewhere, with its evidence.
 
 - Each step is `auto`, `ask` or `off`. `propose`, `counter` and `revoke` start on `auto`. Every other step starts on `ask`.
 - A choice for one agent beats the site's, which beats the owner's general one. `off` at any level wins. An agent may make a choice stricter, never looser.
