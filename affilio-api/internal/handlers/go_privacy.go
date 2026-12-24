@@ -16,6 +16,7 @@ import (
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/middleware"
+	"affilio-api/internal/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -162,10 +163,14 @@ type landingProbe struct {
 var (
 	landingCache     sync.Map
 	landingReachable = probeLanding
-	landingClient    = &http.Client{Timeout: 1500 * time.Millisecond, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
+	landingClient    = newLandingClient()
 )
+
+func newLandingClient() *http.Client {
+	client := services.NewPublicHTTPClient(1500 * time.Millisecond)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
+}
 
 func init() {
 	if testing.Testing() {

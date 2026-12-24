@@ -12,6 +12,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -60,7 +61,7 @@ func (h *ORPHost) notifyWaiting(c *gin.Context, effect database.ORPEffect) {
 			"deal":    dealID,
 			"waiting": orp.WaitingView(waiting, party),
 		}); err == nil {
-			go postSignedWebhook(url, secret, payload)
+			go postSignedWebhook(h.Entry.BaseURL, url, secret, payload)
 		}
 	}
 	go telegramDM(h.Entry.DB, h.Entry.Telegram, ownerID, fmt.Sprintf("A deal (%s) is waiting on your party — act at %s/owner", dealID, strings.TrimRight(h.Entry.BaseURL, "/")))
@@ -85,13 +86,14 @@ func telegramDM(db *database.DB, tg *services.TelegramClient, ownerID, text stri
 	}
 }
 
-func postSignedWebhook(url, secret string, payload []byte) {
+func postSignedWebhook(baseURL, url, secret string, payload []byte) {
 	ts := fmt.Sprint(time.Now().Unix())
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(ts))
 	mac.Write(payload)
 	sig := fmt.Sprintf("t=%s,v1=%s", ts, hex.EncodeToString(mac.Sum(nil)))
-	client := &http.Client{Timeout: 4 * time.Second}
+	client := outboundClient(baseURL, 4*time.Second)
+	defer client.CloseIdleConnections()
 	for attempt := 0; attempt < 2; attempt++ {
 		if attempt == 1 {
 			time.Sleep(2 * time.Second)
@@ -224,10 +226,23 @@ func (h *HostedHandler) SaveDigestForm(c *gin.Context) {
 	c.Redirect(http.StatusSeeOther, "/owner/settings")
 }
 
+// notifyURLAllowed takes an https url. A loopback target is accepted only
+// when the server itself runs on a loopback origin.
+func notifyURLAllowed(baseURL, raw string) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Hostname() == "" || parsed.User != nil {
+		return false
+	}
+	if localPublisherHost(strings.ToLower(parsed.Host)) {
+		return loopbackOrigin(baseURL) && (parsed.Scheme == "http" || parsed.Scheme == "https")
+	}
+	return parsed.Scheme == "https"
+}
+
 func (h *HostedHandler) SaveNotifyForm(c *gin.Context) {
 	o := ownerFrom(c)
 	url := strings.TrimSpace(c.PostForm("url"))
-	if url != "" && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://127.0.0.1") && !strings.HasPrefix(url, "http://localhost") {
+	if url != "" && !notifyURLAllowed(h.BaseURL, url) {
 		c.Status(http.StatusBadRequest)
 		return
 	}

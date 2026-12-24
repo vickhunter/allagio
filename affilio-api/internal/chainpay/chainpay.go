@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -49,6 +50,10 @@ var railNetworks = map[string]string{
 // RailX402 is the x402 rail. Its ref carries the network: <caip2>:<tx hash>.
 const RailX402 = "x402"
 
+// x402Networks are the networks an x402 payout settles on. A test network has
+// its own rail, so only a deal that names it can be paid in test tokens.
+var x402Networks = []string{"eip155:8453"}
+
 var (
 	txPattern      = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
 	addressPattern = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
@@ -62,13 +67,13 @@ func IsChainRail(rail string) bool {
 }
 
 // RailNetworks lists the networks a payee wallet can serve for this rail:
-// one for a usdc.* rail, every known network for x402.
+// one for a usdc.* rail, the x402Networks for x402.
 func RailNetworks(rail string) []string {
 	if id, ok := railNetworks[rail]; ok {
 		return []string{id}
 	}
 	if rail == RailX402 {
-		return append([]string{}, NetworkIDs...)
+		return slices.Clone(x402Networks)
 	}
 	return nil
 }
@@ -92,7 +97,7 @@ func ParseRef(rail, ref string) (network, tx string, ok bool) {
 		return "", "", false
 	}
 	id, hash := ref[:cut], ref[cut+1:]
-	if _, known := Networks[id]; !known || !txPattern.MatchString(hash) {
+	if !slices.Contains(x402Networks, id) || !txPattern.MatchString(hash) {
 		return "", "", false
 	}
 	return id, strings.ToLower(hash), true

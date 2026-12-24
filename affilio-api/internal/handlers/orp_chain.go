@@ -7,6 +7,7 @@ import (
 	"log"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -110,6 +111,13 @@ func checkChainPayout(ctx context.Context, db *database.DB, verifier *chainpay.V
 		return p
 	}
 	network, tx := p.ChainTx[:cut], p.ChainTx[cut+1:]
+	if !slices.Contains(chainpay.RailNetworks(p.Rail), network) {
+		updated, ok, err := db.SetORPPayoutChain(ctx, p.ID, p.ChainTx, string(chainpay.Mismatch), "unknown_network", now)
+		if err != nil || !ok {
+			return p
+		}
+		return updated
+	}
 	payTo := p.ChainPayTo
 	if payTo == "" {
 		wallets, err := db.ORPPayoutWallets(ctx, p.PayeeOwner)

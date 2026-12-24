@@ -89,7 +89,7 @@ func TestGuardBlocksEachRange(t *testing.T) {
 	}
 	for _, tc := range blocked {
 		t.Run(tc.name, func(t *testing.T) {
-			if !blockedIP(net.ParseIP(tc.ip)) {
+			if !BlockedIP(net.ParseIP(tc.ip)) {
 				t.Fatalf("%s was allowed", tc.ip)
 			}
 			f := Fetcher{LookupIP: func(context.Context, string) ([]net.IP, error) {
@@ -111,7 +111,7 @@ func TestGuardBlocksEachRange(t *testing.T) {
 		})
 	}
 	for _, ip := range allowed {
-		if blockedIP(net.ParseIP(ip)) {
+		if BlockedIP(net.ParseIP(ip)) {
 			t.Fatalf("public address blocked: %s", ip)
 		}
 	}
@@ -791,7 +791,7 @@ func dialPage(page *httptest.Server, dialed *[]string) func(context.Context, str
 		if err != nil {
 			return nil, err
 		}
-		if blockedIP(net.ParseIP(host)) {
+		if BlockedIP(net.ParseIP(host)) {
 			return nil, errors.New("dialed blocked " + address)
 		}
 		return (&net.Dialer{}).DialContext(ctx, "tcp", page.Listener.Addr().String())

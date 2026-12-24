@@ -8,6 +8,12 @@ Add a dated note at the top for each behavior change.
 - The claim page is sent as HTML. It was sent as JSON, so a browser showed its source and not the form.
 - The approval and claim pages use the referrer policy `strict-origin`. With `no-referrer` a browser sends `Origin: null`, and the server refused the form.
 
+## 2026-12-24: accounts, outbound calls and x402
+
+- Signing in no longer links a maker account by email. A person links an existing maker or publisher account with its owner key, on `POST /owner/accounts`. When a maker account already uses the person's email and they have no key for it, they can start a separate one.
+- Calls to an address a person or agent typed (notification webhook, article text, program details, landing page check) go to public addresses only. A server on a loopback `PUBLIC_BASE_URL` still accepts local ones, except for program details and the landing page check.
+- An `x402` payout settles on Base (`eip155:8453`) only. Base Sepolia needs a deal that names `usdc.base-sepolia`. See `docs/ORP-HOST-POLICY.md`.
+
 ## 2026-12-24: trade an app slot for a mention
 
 - A two-party deal in which one side fills an `app.slot` space and the other places a mention is a trade. The host fills the slot, holds both sides to their deadlines, and lets an owner pause while the partner is missing. The rules are in `docs/ORP-HOST-POLICY.md`.
