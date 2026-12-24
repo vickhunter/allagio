@@ -37,12 +37,12 @@ export function OfferBoat({ offer, source, primaryApply = false }: OfferBoatProp
         )}
         {trust === 'joined' && <p>{joinedNote}</p>}
         {history && <p className={styles.history}>{history}</p>}
-        <TrustNote trust={trust} />
+        <TrustNote offer={offer} />
         <div className={styles.links}>
           {trust === 'verified' && offer.website_url && <a href={offer.website_url}>{productPageLabel}</a>}
           {offer.apply_url && <a href={offer.apply_url} data-primary-action={primaryApply || undefined}>{applyLabel}</a>}
           {offer.source_url && <a href={offer.source_url}>{programPageLabel}</a>}
-          {trust === 'unverified' && <a href={signInHref(makerVerifyReturn(offer.id), source)} data-claim="1">{claimLabel}</a>}
+          {trust === 'unverified' && !offer.maker_listing && <a href={signInHref(makerVerifyReturn(offer.id), source)} data-claim="1">{claimLabel}</a>}
         </div>
         {checked && <p className={styles.checked}>{lastCheckedLabel} <time dateTime={offer.last_checked}>{checked}</time></p>}
       </div>

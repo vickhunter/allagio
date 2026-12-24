@@ -69,6 +69,48 @@ func TestClientSurfacesAPIErrors(t *testing.T) {
 	}
 }
 
+func TestClientErrorsCarryDetail(t *testing.T) {
+	cases := []struct {
+		name, body string
+		want       []string
+	}{
+		{
+			"orp error document",
+			`{"orp":"0.3","type":"error","id":"m_1","body":{"code":"terms_mismatch","message":"terms_hash does not match the terms."}}`,
+			[]string{"terms_mismatch: terms_hash does not match the terms. (409)"},
+		},
+		{
+			"every fix hint",
+			`{"error":"product has not passed readiness assessment","fix_hints":[{"check":"pricing","status":"fail","evidence":"404","fix":"Publish a pricing page."},{"check":"terms","status":"warn"}]}`,
+			[]string{"product has not passed readiness assessment", "- pricing (fail) evidence: 404 fix: Publish a pricing page.", "- terms (warn)"},
+		},
+		{
+			"message over error",
+			`{"error":"publisher scope is not authorized for this action","message":"Call prepare_placement."}`,
+			[]string{"Call prepare_placement. (409)"},
+		},
+		{"no detail", `{}`, []string{"request failed with status 409 (409)"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusConflict)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			_, err := NewClient(server.URL, "maker-key-1").Do(http.MethodPost, "/v1/maker/offers/offer-1/submit", nil)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Fatalf("error %q does not contain %q", err, want)
+				}
+			}
+		})
+	}
+}
+
 func TestCallToolRoutesPathParams(t *testing.T) {
 	server, lastReq, lastBody := stubAPI(t)
 	client := NewClient(server.URL, "maker-key-1")

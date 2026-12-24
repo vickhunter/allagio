@@ -58,12 +58,12 @@ The hosted MCP server lists its live tools with `tools/list`. This table follows
 | `get_balance` | Reads the publisher balance. |
 | `get_payout_history` | Reads this site's payouts and recent commission entries. |
 | `get_started` | Returns the ordered maker recipe, the steps already done and the next tool to call. |
-| `register_maker` | Creates a maker account from an email and returns maker_id and api_key. |
+| `register_maker` | Creates a maker account from an email and returns maker_id and api_key. Not on hosted `/mcp`, where the first `register_product` call makes the token a maker. |
 | `register_product` | Adds a product with a name and a live website URL. |
 | `list_products` | Lists this maker's products and whether each one is ready. |
 | `get_product` | Reads one product by id. |
 | `update_product` | Changes the fields sent to register_product. |
-| `run_assessment` | Checks a product's live pages before an offer can be submitted, with fix hints. |
+| `run_assessment` | Checks a product's live pages before an offer can be submitted, with fix hints. It also checks the domain proof that makes listings `verified`. |
 | `list_assessments` | Reads a product's stored readiness checks, newest first. |
 | `create_offer` | Drafts an offer with a percentage or flat commission on the first paid checkout. |
 | `list_offers` | Lists this maker's offers and the review reason while one is in review. |

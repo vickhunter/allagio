@@ -245,10 +245,11 @@ func TestMakerListClaimsUnverifiedListing(t *testing.T) {
 		"product_id": productID, "commission_type": "percentage", "commission_value": 30,
 	})
 	offerID, _ := offer["id"].(string)
-	if offer["listing_trust"] != "verified" {
+	if offer["listing_trust"] != "unverified" {
 		t.Fatalf("maker create %#v", offer)
 	}
 	markProductReady(t, db, productID)
+	markProductVerified(t, db, productID, "https://kit.example")
 	rec, submit := doJSON(t, r, http.MethodPost, "/v1/maker/offers/"+offerID+"/submit", makerKey, nil)
 	if rec.Code != http.StatusOK || submit["status"] != "listed" {
 		t.Fatalf("submit %d %#v", rec.Code, submit)
@@ -331,6 +332,7 @@ func TestSharedPortalClaimDoesNotFlipOtherProgram(t *testing.T) {
 		})
 		offerID, _ := offer["id"].(string)
 		markProductReady(t, db, productID)
+		markProductVerified(t, db, productID, website)
 		rec, submit := doJSON(t, r, http.MethodPost, "/v1/maker/offers/"+offerID+"/submit", makerKey, nil)
 		if rec.Code != http.StatusOK || submit["status"] != "listed" {
 			t.Fatalf("submit %s %d %#v", name, rec.Code, submit)

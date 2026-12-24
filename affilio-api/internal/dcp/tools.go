@@ -71,7 +71,7 @@ func bodyWithout(args map[string]interface{}, keys ...string) map[string]interfa
 var Tools = []Tool{
 	{
 		Name:        "get_started",
-		Description: "Start here. Returns the ordered maker recipe (register_maker → register_product → run_assessment → create_offer → submit_offer), which steps are already done for this key, and next_step with the exact tool and arguments to call. Call it again after each step to stay on the guided path instead of reading documentation.",
+		Description: "Start here. Returns the ordered maker recipe (register_product → run_assessment → create_offer → submit_offer), which steps are already done for this key, and next_step with the exact tool and arguments to call. Call it again after each step to stay on the guided path instead of reading documentation.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.Do(http.MethodGet, "/v1/maker/getting-started", nil)
@@ -155,7 +155,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "run_assessment",
-		Description: "Run the distribution-readiness assessment against the product's live pages. Checkout is provider-agnostic: a buy, subscribe, checkout, start, or sign-up link passes, and no known payment provider is only a warning. Reachable site, pricing, docs, privacy, and terms are gates. Fix every failing gate using each check's remediation, then run again. Offers can be submitted only while the product is ready, with or without a connected payment provider.",
+		Description: "Run the distribution-readiness assessment against the product's live pages. Checkout is provider-agnostic: a buy, subscribe, checkout, start, or sign-up link passes, and no known payment provider is only a warning. Reachable site, pricing, docs, privacy, and terms are gates. Fix every failing gate using each check's remediation, then run again. Offers can be submitted only while the product is ready, with or without a connected payment provider. verification says how to prove the domain, which lists offers as verified instead of unverified.",
 		InputSchema: schema([]string{"product_id"}, map[string]interface{}{
 			"product_id":   str("Product id"),
 			"ref_param":    str("Query parameter the product preserves for attribution (default: via)"),
@@ -284,7 +284,7 @@ var Tools = []Tool{
 var PublisherTools = []Tool{
 	{
 		Name:        "list_marketplace_offers",
-		Description: "List the offers this publisher site can join. Every row includes listing_trust: verified (the brand claimed it on Allagio), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. Optional category filters to one taxonomy slug. An unknown slug is HTTP 400 category_unknown. Every row includes category, null when the row has none. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending. Joined offers include their tracked link.",
+		Description: "List the offers this publisher site can join. Every row includes listing_trust: verified (the brand proved it controls the domain), joined (an affiliate link is on file and the listing can be placed only on that publisher's own properties), or unverified (public program information, or a maker listing whose domain is not proved yet). Optional q searches. Optional trust filters to verified, joined, or unverified. An unknown trust is HTTP 400 trust_unknown. Optional category filters to one taxonomy slug. An unknown slug is HTTP 400 category_unknown. Every row includes category, null when the row has none. trust=verified with no verified listings returns an empty list. Order is verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending. Joined offers include their tracked link.",
 		InputSchema: schema(nil, map[string]interface{}{
 			"q":        str("Optional search text, such as newsletter tools"),
 			"trust":    str("Optional listing_trust filter: verified, joined, or unverified"),

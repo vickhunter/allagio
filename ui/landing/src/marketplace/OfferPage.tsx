@@ -61,12 +61,12 @@ function OfferDetails({ offer }: { offer: CatalogOffer }) {
         <aside className={styles.card}>
           {commission && <p><span>{commissionLabel}</span><b className={styles.commission}>{commission}</b></p>}
           <ButtonLink href="#agent" track="send_agent" primary>Send my agent</ButtonLink>
-          <TrustNote trust={offer.listing_trust} />
+          <TrustNote offer={offer} />
           {history && <p>{history}</p>}
           <div className={styles.links}>
             {offer.apply_url && <a href={offer.apply_url}>{applyLabel}</a>}
             {offer.website_url && <a href={offer.website_url}>{productPageLabel}</a>}
-            {offer.listing_trust === 'unverified' && <a href={signInHref(makerVerifyReturn(offer.id), source)} data-claim="1">{claimLabel}</a>}
+            {offer.listing_trust === 'unverified' && !offer.maker_listing && <a href={signInHref(makerVerifyReturn(offer.id), source)} data-claim="1">{claimLabel}</a>}
           </div>
         </aside>
       </section>

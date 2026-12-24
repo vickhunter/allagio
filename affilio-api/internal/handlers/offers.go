@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"affilio-api/internal/database"
-	"affilio-api/internal/seedcatalog"
 	"affilio-api/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -73,7 +72,6 @@ func (h *OffersHandler) Create(c *gin.Context) {
 		RefundWindowDays:   30,
 		RefParam:           "via",
 		LandingURL:         product.WebsiteURL,
-		ListingTrust:       "verified",
 	}
 	if err := applyOfferPayload(offer, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -166,13 +164,7 @@ func (h *OffersHandler) Patch(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		if _, err := h.DB.Pool.Exec(c.Request.Context(), `
-UPDATE offers
-SET commission_type=$2, commission_value=$3, commission_unit=$4, commission_currency=$5,
-    cookie_duration_days=$6, refund_window_days=$7, landing_url=$8, ref_param=$9, terms=$10,
-    updated_at=NOW()
-WHERE id=$1`, offer.ID, offer.CommissionType, offer.CommissionValue, offer.CommissionUnit, offer.CommissionCurrency,
-			offer.CookieDurationDays, offer.RefundWindowDays, offer.LandingURL, offer.RefParam, offer.Terms); err != nil {
+		if err := h.DB.UpdateOfferTerms(c.Request.Context(), offer); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update offer"})
 			return
 		}
@@ -263,12 +255,11 @@ func (h *OffersHandler) listOffer(c *gin.Context, offer *database.Offer, product
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
 		return
 	}
-	claimURL := product.WebsiteURL
-	if err := h.DB.VerifySeedListings(c.Request.Context(), claimURL, func(seedURL string) bool {
-		return seedcatalog.SameClaim(claimURL, seedURL)
-	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
-		return
+	if product.VerifiedAt != nil {
+		if err := claimSeedListings(c.Request.Context(), h.DB, product.WebsiteURL); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list offer"})
+			return
+		}
 	}
 	var reviewReason, reviewMessage any
 	if reason != "" {

@@ -1,0 +1,35 @@
+# Answers to check
+
+The owner gave a general go-ahead on 24 December 2026. These are the answers we build on. The owner has not confirmed them one by one, and can change any of them. A change becomes a row in [decisions](decisions.md).
+
+## Costly to change later
+
+| Code | We build on this | Why it is costly |
+|---|---|---|
+| **Q02** | Choices are set per agent, on top of a general choice ([AP01, AP19](v1/permissions.md)) | It shapes how choices are stored |
+| **Q03** | Negotiating and accepting are separate. An agent negotiates alone and asks before it commits ([AP13, AP16, AP18](v1/permissions.md)) | Owners will have made choices with these words |
+| **Q18** | Both sides of an exchange record its value ([EX09](v1/exchanges.md)) | It cannot be added to deals already made |
+
+## Narrower than something the owner said
+
+| Code | We build on this | What it narrows |
+|---|---|---|
+| **Q13** | Posts are not generated in bulk, even as drafts ([WP02](v1/wordpress.md)) | The owner decides what an agent may do alone. With WP01, which is confirmed, this is the only exception |
+
+## Easy to change
+
+| Code | We build on this |
+|---|---|
+| **Q04** | "Ask me above this amount" exists from the start ([AP11](v1/permissions.md)) |
+| **Q05** | The operator decides a dispute within 7 days ([DL10](v1/deals.md)) |
+| **Q06** | *Verified* promises control of the domain, and nothing more ([LM05](v1/listings.md)) |
+| **Q07** | Offers with a price on request take part in matching, clearly marked ([LM06](v1/listings.md)) |
+| **Q08** | Unanswered proposals expire after 7 days ([DL05](v1/deals.md)) |
+| **Q09** | Terms that cannot be settled yet are refused at the start ([PF10](v1/payments.md)) |
+| **Q10** | The docs say *Maker* and *Publisher*. The product can say "Get customers" and "Earn from content" ([Glossary](guide/glossary.md)) |
+| **Q12** | Rules tagged `From code` stay as they are, unless a [gap](architecture/gaps.md) says otherwise |
+| **Q15** | Every placement is labelled as advertising, unpaid swaps included ([EX02](v1/exchanges.md)) |
+| **Q16** | Ambassador roles and free products are disclosed too ([WP09](v1/wordpress.md)) |
+| **Q17** | A new kind of partner content starts on *ask* ([EX07](v1/exchanges.md)) |
+
+Questions 1, 11 and 14 were answered and are in [decisions](decisions.md). Codes are never reused.

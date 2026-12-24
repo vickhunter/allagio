@@ -1,0 +1,49 @@
+# Product map
+
+```mermaid
+flowchart LR
+  P[Permissions AP] --> D[Deals DL]
+  L[Listings and matching LM] --> D
+  D --> W[Placements and proof PT]
+  W --> M[Payments PF]
+  D --> V[Privacy PV]
+  W --> V
+  X[Exchanges EX] --> D
+  WP[WordPress plugin WP] --> W
+```
+
+**Scope:** the modules of Allagio, not its servers. **Legend:** an arrow means "is needed by". Privacy limits what deals and proof may show.
+
+| Module | In short |
+|---|---|
+| [Permissions](../v1/permissions.md) | What the agent may do alone, must ask for, or may never do |
+| [Listings and matching](../v1/listings.md) | What is on offer, and which offers fit a piece of content |
+| [Deals](../v1/deals.md) | From proposal to end, including stops and disputes |
+| [Placements and proof](../v1/proof.md) | The mention, its disclosure, its link, and the checks |
+| [Payments](../v1/payments.md) | What is owed, held, sent and confirmed |
+| [Exchanges](../v1/exchanges.md) | Deals where both sides give something other than money |
+| [WordPress plugin](../v1/wordpress.md) | Writing help, suggestions and insertions on a blog |
+| [Privacy](../v1/privacy.md) | What the other side and the public can see |
+
+## Life of a deal
+
+```mermaid
+stateDiagram-v2
+  [*] --> Proposed
+  Proposed --> Proposed: counter
+  Proposed --> Awaiting: accepted
+  Proposed --> Declined
+  Awaiting --> Active: approved
+  Awaiting --> Declined
+  Proposed --> Expired
+  Awaiting --> Expired
+  Active --> Disputed
+  Disputed --> Active: withdrawn or resolved
+  Disputed --> Stopped: resolved
+  Proposed --> Stopped
+  Awaiting --> Stopped
+  Active --> Stopped
+  Active --> Completed
+```
+
+**Scope:** a deal between two parties, as the protocol describes it. **Legend:** boxes are states, arrows are events. **In short:** Allagio today never reaches *Completed* or *Expired*, and cannot resolve a dispute. See [G05, G06 and G07](../architecture/gaps.md).

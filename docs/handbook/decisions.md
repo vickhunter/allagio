@@ -1,0 +1,18 @@
+# Decisions
+
+Only the owner's decisions go here. Newer rows win over older ones. A rule marked `Confirmed` needs a row that names it.
+
+| Date | Who | Rules | Decision | Source |
+|---|---|---|---|---|
+| 2026-12-24 | Victor | AP01, AP02 | The owner decides what the agent may do alone and when it must ask. Paid deals may start without a person if those permissions allow it | Written, project conversation |
+| 2026-12-24 | Victor | none | The main audience is people who build software with AI tools, and bloggers and influencers | Written, project conversation |
+| 2026-12-24 | Victor | none | Documentation follows arc42 and Sommerville. It is the source of truth for the implementation, and it is published openly | Written, project conversation |
+| 2026-12-24 | Victor | AP03, AP17, EX03, WP01 | A person always answers *ask*, and no deal starts before the account is claimed. Deals trade placements, not visits. Only a person publishes a new blog post | Written, project conversation |
+| 2026-12-24 | Victor | none | General go-ahead for the business logic, documentation and implementation. It covers the rules tagged `Recommended`, which were not confirmed one by one | Written, project conversation |
+| 2026-12-24 | Victor | EX12 | Build the app slot for an article mention first among the exchanges | Decision card, project conversation |
+| 2026-12-24 | Victor | EX01 | Deals are not only buying and selling. Any partnership or exchange is possible, in every combination | Written, project conversation |
+| 2026-12-24 | Victor | none | The handbook stays in the `allagio` repository | [Record](technical-decisions/0003-handbook-home.md) |
+| 2026-12-24 | Victor | PR01, PR02, PR03 | The protocol is separate from Allagio, generic, and respects owners' limits, privacy and security. Deal types are templates. Its name will change | Project call. **Please check the wording** |
+| 2026-12-24 | Victor | PT04, PV05 | Checking that a deal was respected is automatic. Deal activity can be shown without disclosing the deal | Project call. **Please check the wording** |
+| 2026-12-22 | Victor | PF01 | Allagio is free, with a 0% fee | Written, when approving the text of the website |
+| 2026-12-10 | Victor | PR01 | The protocol lives in its own repository | [Record](../protocol/DECISION-repo-location.md) |
