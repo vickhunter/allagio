@@ -33,14 +33,35 @@ function delete_option($name) { unset($GLOBALS['stored']['options'][$name]); }
 function delete_post_meta_by_key($key) { unset($GLOBALS['stored']['postmeta'][$key]); }
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['stored']['cron'][$hook]); }
 
-define('WP_UNINSTALL_PLUGIN', 'affilio-wp/affilio.php');
-require dirname(__DIR__) . '/uninstall.php';
+function get_option($name, $default = false) { return $GLOBALS['stored']['options'][$name] ?? $default; }
 
-$left = array_map('array_keys', $GLOBALS['stored']);
-$expected = array('options' => array('blogname', 'my_affilio_notes'), 'postmeta' => array('_thumbnail_id'), 'cron' => array('wp_version_check'));
-if ($left !== $expected) {
-    fwrite(STDERR, 'left after uninstall: ' . json_encode($left) . "\n");
-    exit(1);
+function check_left($expected, $message) {
+    $left = array_map('array_keys', $GLOBALS['stored']);
+    if ($left !== $expected) {
+        fwrite(STDERR, $message . ': ' . json_encode($left) . "\n");
+        exit(1);
+    }
 }
 
-echo "Deleting the plugin removes its keys, settings, post notes and scheduled jobs, and nothing else.\n";
+$connected = $GLOBALS['stored'];
+
+define('WP_UNINSTALL_PLUGIN', 'affilio-wp/affilio.php');
+require dirname(__DIR__) . '/uninstall.php';
+check_left(array(
+    'options' => array('affilio_api_key', 'blogname', 'my_affilio_notes'),
+    'postmeta' => array('_affilio_released_links', '_thumbnail_id'),
+    'cron' => array('wp_version_check'),
+), 'the connection was not kept alone');
+
+$everything = array('options' => array('blogname', 'my_affilio_notes'), 'postmeta' => array('_thumbnail_id'), 'cron' => array('wp_version_check'));
+$GLOBALS['stored'] = $connected;
+$GLOBALS['stored']['options']['affilio_forget_connection'] = '1';
+affilio_uninstall_site();
+check_left($everything, 'the connection was kept against the choice');
+
+$GLOBALS['stored'] = $connected;
+$GLOBALS['stored']['options']['affilio_api_key'] = '';
+affilio_uninstall_site();
+check_left($everything, 'a site that never connected kept something');
+
+echo "Deleting the plugin keeps only the connection, or nothing if the owner chose so.\n";

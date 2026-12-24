@@ -68,7 +68,7 @@
     };
     const refresh = async () => {
         try { render(await call('GET')); }
-        catch (failure) { error.textContent = failure.message; button.disabled = false; }
+        catch (failure) { error.textContent = failure.message; progress.textContent = ''; button.disabled = false; }
     };
     button.addEventListener('click', async (event) => {
         event.preventDefault();
@@ -81,7 +81,7 @@
             ? (`0 ` + t('posts analyzed. Scanning in the background…', 'articoli analizzati. Analisi in background…'))
             : t('Connecting…', 'Collegamento…');
         try { render(await call('POST')); }
-        catch (failure) { error.textContent = failure.message; button.disabled = false; }
+        catch (failure) { error.textContent = failure.message; progress.textContent = ''; button.disabled = false; }
     });
     refresh();
 })();

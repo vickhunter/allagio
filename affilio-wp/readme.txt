@@ -67,7 +67,7 @@ No. Search engines treat many pages made without added value as spam. Allagio st
 
 Your posts stay as they are. When you deactivate the plugin, Allagio links in your posts point straight to the seller's page, so they keep working without Allagio. Clicks on them are not counted while the plugin is off, so sales from paid placements may not be credited to you. A link whose seller page is not saved on your site points at the service instead. If you activate the plugin again, the links return to your own address.
 
-If you also delete the plugin, WordPress removes its keys, settings, history of changes and scheduled jobs from your database. Your post texts are not changed.
+If you also delete the plugin, WordPress removes its settings, history of changes and scheduled jobs from your database. Your post texts are not changed. The connection to Allagio stays, so that a new installation finds your account and placements again. To remove its keys too, choose "Also remove the connection to Allagio" in Settings first.
 
 = Can I try it on a local copy of my site? =
 
@@ -87,7 +87,7 @@ No. It never replaces a link of yours with another one.
 * Connecting no longer needs an address. Connect uses allagio.dev unless you set another service, and nothing is sent before you press it.
 * Links placed by Allagio point to the seller's page after the plugin is deactivated, and return when it is activated again.
 * Fixed: the setup, marketplace, earnings, analytics and distribution screens load again. They stayed empty since the menu was renamed in 0.1.32.
-* Deleting the plugin removes everything it stored: keys, settings, history and scheduled jobs.
+* Deleting the plugin removes its settings, history and scheduled jobs. The connection keys are removed too if you choose so in Settings.
 * A site with a local address cannot connect to allagio.dev.
 * Sponsored cards and the links marked by Improve posts carry rel="sponsored nofollow", and card labels follow the language of the post.
 * The distribution screen and all error messages follow your WordPress language.

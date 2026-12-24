@@ -390,7 +390,7 @@ class Affilio_Distribution {
 
     public function placements() {
         $data = $this->request('GET', '/placements');
-        if (is_wp_error($data) || !is_array($data) || empty($data['placements']) || !is_array($data['placements']) || !function_exists('get_posts') || !function_exists('wp_nonce_url')) {
+        if (is_wp_error($data) || !is_array($data) || empty($data['placements']) || !is_array($data['placements']) || !function_exists('get_posts') || !function_exists('wp_create_nonce')) {
             return is_array($data) ? rest_ensure_response($data) : $data;
         }
         $by_url = array();
@@ -406,7 +406,12 @@ class Affilio_Distribution {
                 continue;
             }
             $post_id = (int) $by_url[$url]->ID;
-            $data['placements'][$index]['revert_url'] = wp_nonce_url(admin_url('admin.php?page=affilio-revert&post_id=' . $post_id . '&placement=' . rawurlencode($placement['id'])), 'affilio_revert_' . $post_id . '_' . $placement['id']);
+            $data['placements'][$index]['revert_url'] = admin_url('admin.php?' . http_build_query(array(
+                'page' => 'affilio-revert',
+                'post_id' => $post_id,
+                'placement' => $placement['id'],
+                '_wpnonce' => wp_create_nonce('affilio_revert_' . $post_id . '_' . $placement['id']),
+            ), '', '&'));
         }
         return rest_ensure_response($data);
     }
@@ -692,7 +697,10 @@ class Affilio_Distribution {
 
     public function register_revert_page() {
         $title = Affilio_Text::t('Remove placement', 'Rimuovi inserimento');
-        add_submenu_page(null, $title, $title, 'edit_posts', 'affilio-revert', array($this, 'render_revert_screen'));
+        $hook = add_submenu_page('', $title, $title, 'edit_posts', 'affilio-revert', array($this, 'render_revert_screen'));
+        add_action('load-' . $hook, function () use ($title) {
+            $GLOBALS['title'] = $title;
+        });
     }
 
     public function render_revert_screen() {
@@ -724,7 +732,7 @@ class Affilio_Distribution {
         $action = esc_url(admin_url('admin-post.php'));
         $back = esc_url(admin_url('admin.php?page=affilio-distribution'));
         $field = wp_nonce_field('affilio_revert_' . $post_id . '_' . $placement, '_wpnonce', true, false);
-        $html = '<h1>' . Affilio_Text::t('Remove placement', 'Rimuovi inserimento') . '</h1>';
+        $html = '<div class="wrap"><h1>' . Affilio_Text::t('Remove placement', 'Rimuovi inserimento') . '</h1>';
         $html .= '<p>' . Affilio_Text::t('Post', 'Articolo') . ': ' . $title . '</p>';
         $html .= '<p>Link: ' . $anchor . '</p>';
         $html .= '<p>' . $href . '</p>';
@@ -733,8 +741,8 @@ class Affilio_Distribution {
         $html .= '<input type="hidden" name="post_id" value="' . (int) $post_id . '">';
         $html .= '<input type="hidden" name="placement" value="' . esc_html($placement) . '">';
         $html .= $field;
-        $html .= '<a href="' . $back . '">' . Affilio_Text::t('Cancel', 'Annulla') . '</a> ';
-        $html .= '<button type="submit">' . Affilio_Text::t('Remove', 'Rimuovi') . '</button></form>';
+        $html .= '<a class="button" href="' . $back . '">' . Affilio_Text::t('Cancel', 'Annulla') . '</a> ';
+        $html .= '<button type="submit" class="button button-primary">' . Affilio_Text::t('Remove', 'Rimuovi') . '</button></form></div>';
         return array('status' => 200, 'message' => '', 'html' => $html, 'anchor' => $link['anchor'], 'href' => $link['href'], 'title' => $post->post_title);
     }
 

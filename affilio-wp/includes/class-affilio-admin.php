@@ -27,7 +27,7 @@ class Affilio_Admin {
             'dashicons-analytics'
         );
         add_submenu_page('affilio', $this->t('Marketplace', 'Marketplace'), $this->t('Marketplace', 'Marketplace'), 'manage_options', 'affilio-marketplace', array($this, 'render_marketplace'));
-        add_submenu_page('affilio', 'Distribution', 'Distribution', 'manage_options', 'affilio-distribution', array($this, 'render_distribution'));
+        add_submenu_page('affilio', $this->t('Distribution', 'Distribuzione'), $this->t('Distribution', 'Distribuzione'), 'manage_options', 'affilio-distribution', array($this, 'render_distribution'));
         add_submenu_page('affilio', $this->t('Earnings', 'Guadagni'), $this->t('Earnings', 'Guadagni'), 'manage_options', 'affilio-earnings', array($this, 'render_earnings'));
         add_submenu_page('affilio', $this->t('Analytics', 'Analitiche'), $this->t('Analytics', 'Analitiche'), 'manage_options', 'affilio-analytics', array($this, 'render_analytics'));
         add_submenu_page('affilio', $this->t('Settings', 'Impostazioni'), $this->t('Settings', 'Impostazioni'), 'manage_options', 'affilio-settings', array($this, 'render_settings'));
@@ -283,6 +283,7 @@ class Affilio_Admin {
             $this->keep_or_replace_secret('affilio_plugin_key', 'affilio_plugin_key');
             $existing_disclosure = isset($_POST['affilio_existing_disclosure']) ? sanitize_text_field(wp_unslash($_POST['affilio_existing_disclosure'])) : '';
             update_option('affilio_existing_disclosure', $existing_disclosure === '1' ? '1' : '');
+            update_option('affilio_forget_connection', isset($_POST['affilio_forget_connection']) ? '1' : '');
             $url_error = '';
             if ($this->is_advanced_mode()) {
                 $override = isset($_POST['affilio_api_url_override']) ? trim((string) wp_unslash($_POST['affilio_api_url_override'])) : '';
@@ -344,6 +345,7 @@ class Affilio_Admin {
         echo '<p class="description">' . esc_html($this->t('Sent only as X-Plugin-Key when the plugin confirms a box. It is not the site API key. Paste the key recorded for this site. Leave the field empty to keep the saved key.', 'Inviata solo come X-Plugin-Key quando il plugin conferma un riquadro. Non è la chiave API del sito. Incolla la chiave registrata per questo sito. Lascia il campo vuoto per conservare la chiave salvata.')) . '</p></td></tr>';
         $existing_disclosure = get_option('affilio_existing_disclosure', '') === '1';
         echo '<tr><th>' . esc_html($this->t('Disclosure', 'Disclosure')) . '</th><td><label><input type="checkbox" name="affilio_existing_disclosure" value="1"' . ($existing_disclosure ? ' checked' : '') . ' /> ' . esc_html($this->t('My articles already contain a disclosure', 'I miei articoli contengono già una disclosure')) . '</label></td></tr>';
+        echo '<tr><th>' . esc_html($this->t('Deleting the plugin', 'Eliminazione del plugin')) . '</th><td><label><input type="checkbox" name="affilio_forget_connection" value="1"' . (get_option('affilio_forget_connection', '') === '1' ? ' checked' : '') . ' /> ' . esc_html($this->t('Also remove the connection to Allagio', 'Rimuovi anche il collegamento ad Allagio')) . '</label><p class="description">' . esc_html($this->t('Without this, the keys stay in your database so that a new installation finds your account and placements again.', 'Senza questa scelta le chiavi restano nel database, così una nuova installazione ritrova il tuo account e i tuoi inserimenti.')) . '</p></td></tr>';
         echo '</table>';
 
         if ($this->is_advanced_mode()) {

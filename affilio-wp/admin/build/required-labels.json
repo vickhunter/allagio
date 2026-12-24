@@ -2,7 +2,7 @@
   "analytics.js": ["Analitiche"],
   "dashboard.js": ["Analisi in corso", "Analisi completata"],
   "discovery.js": ["<p>No items pending.</p>"],
-  "distribution.js": ["Nessuna offerta idonea al momento."],
+  "distribution.js": ["No suitable offers right now."],
   "earnings.js": ["Guadagni"],
   "editor-checks.js": ["Guarda e correggi"],
   "improve.js": ["Guarda la modifica"],
