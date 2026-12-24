@@ -1,0 +1,322 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+	"sort"
+	"strings"
+
+	"affilio-api/internal/database"
+	"affilio-api/internal/orp"
+
+	"github.com/gin-gonic/gin"
+)
+
+const maxOwnerNote = 1000
+
+// approvalItem is one question that waits for the signed-in owner.
+type approvalItem struct {
+	ID           string          `json:"id"`
+	Kind         string          `json:"kind"`
+	Step         string          `json:"step"`
+	DealID       string          `json:"deal_id,omitempty"`
+	Title        string          `json:"title"`
+	Terms        json.RawMessage `json:"terms"`
+	TermsHash    string          `json:"terms_hash,omitempty"`
+	Reasons      []any           `json:"reasons"`
+	Since        string          `json:"since,omitempty"`
+	Counterparty string          `json:"counterparty,omitempty"`
+}
+
+func titleOf(raw json.RawMessage) string {
+	doc, err := decodeObject(raw)
+	if err != nil {
+		return ""
+	}
+	title, _ := doc["title"].(string)
+	return title
+}
+
+func (h *HostedHandler) approvalItems(c *gin.Context) ([]approvalItem, error) {
+	ownerID, ctx := ownerFrom(c).ID, c.Request.Context()
+	_, dns := h.Deals.origin(c)
+	party := orp.MemberParty(dns, ownerID)
+	items := []approvalItem{}
+	deals, err := h.DB.ListORPDealsWaitingFor(ctx, party)
+	if err != nil {
+		return nil, err
+	}
+	for _, deal := range deals {
+		waiting, err := decodeObject(deal.Waiting)
+		if err != nil {
+			return nil, err
+		}
+		if !needsPerson(waiting) {
+			continue
+		}
+		item := approvalItem{
+			Kind: "deal", DealID: deal.ID, Title: titleOf(deal.Terms), Terms: deal.Terms, TermsHash: deal.TermsHash,
+			Counterparty: strings.Join(dealCounterparties(deal, party), ", "),
+		}
+		item.ID, _ = waiting["escalation"].(string)
+		item.Step, _ = waiting["step"].(string)
+		item.Since, _ = waiting["since"].(string)
+		item.Reasons, _ = waiting["reasons"].([]any)
+		items = append(items, item)
+	}
+	held, err := h.DB.ListHeldMessages(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, msg := range held {
+		kind := "proposal"
+		if msg.Step == database.StepCounter {
+			kind = "counter"
+		}
+		items = append(items, approvalItem{
+			ID: msg.ID, Kind: kind, Step: msg.Step, DealID: msg.DealID, Title: titleOf(msg.Terms), Terms: msg.Terms, TermsHash: msg.TermsHash,
+			Reasons: []any{"step_ask"}, Since: orp.Stamp(msg.CreatedAt), Counterparty: msg.Counterparty,
+		})
+	}
+	offers, err := h.DB.ListORPOffersByOwner(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, offer := range offers {
+		if !offer.Listed {
+			items = append(items, approvalItem{
+				ID: offer.ID, Kind: "offer", Step: database.StepList, Title: titleOf(offer.Terms), Terms: offer.Terms, TermsHash: offer.TermsHash,
+				Reasons: []any{"step_ask"}, Since: orp.Stamp(offer.CreatedAt),
+			})
+		}
+	}
+	spaces, err := h.DB.ListORPSpacesByOwner(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, space := range spaces {
+		if !space.Listed {
+			items = append(items, approvalItem{
+				ID: space.ID, Kind: "space", Step: database.StepList, Title: titleOf(space.Space), Terms: space.Space, TermsHash: spaceHash(space.Space), Reasons: []any{"step_ask"},
+			})
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Since > items[j].Since })
+	return items, nil
+}
+
+func (h *HostedHandler) listApprovals(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	if h.Deals == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "deals are off on this server"})
+		return
+	}
+	items, err := h.approvalItems(c)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "approvals unavailable"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"approvals": items})
+}
+
+func (h *HostedHandler) openApproval(c *gin.Context) (approvalItem, bool) {
+	c.Header("Cache-Control", "no-store")
+	if h.Deals == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "deals are off on this server"})
+		return approvalItem{}, false
+	}
+	items, err := h.approvalItems(c)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "approvals unavailable"})
+		return approvalItem{}, false
+	}
+	for _, item := range items {
+		if item.ID == c.Param("id") {
+			return item, true
+		}
+	}
+	c.JSON(http.StatusNotFound, gin.H{"error": "this question is not waiting for you"})
+	return approvalItem{}, false
+}
+
+func (h *HostedHandler) approveApproval(c *gin.Context) {
+	var body struct {
+		TermsHash string `json:"terms_hash"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "terms_hash is required"})
+		return
+	}
+	item, ok := h.openApproval(c)
+	if !ok {
+		return
+	}
+	if body.TermsHash != item.TermsHash {
+		writeTermsChanged(c)
+		return
+	}
+	ownerID, ctx := ownerFrom(c).ID, c.Request.Context()
+	switch item.Kind {
+	case "offer":
+		listed, err := h.DB.ListORPOfferOwner(ctx, ownerID, item.ID, body.TermsHash)
+		writeDecided(c, listed, err)
+	case "space":
+		listed, err := h.listSpace(ctx, ownerID, item.ID, body.TermsHash)
+		writeDecided(c, listed, err)
+	default:
+		h.Deals.approveAs(c, ownerID, item.ID, body.TermsHash)
+	}
+}
+
+func (h *HostedHandler) declineApproval(c *gin.Context) {
+	item, ok := h.openApproval(c)
+	if !ok {
+		return
+	}
+	ownerID, ctx := ownerFrom(c).ID, c.Request.Context()
+	_, dns := h.Deals.origin(c)
+	switch item.Kind {
+	case "offer":
+		closed, err := h.DB.DeclineORPOfferOwner(ctx, ownerID, item.ID)
+		writeDecided(c, closed, err)
+	case "space":
+		msg := orp.Message{ORP: orp.Version, Type: "space", ID: orp.NewMessageID(), From: orp.MemberParty(dns, ownerID), Body: map[string]any{"action": "withdraw", "id": item.ID}}
+		h.Deals.withdrawSpace(c, dns, msg, orp.ContentHash(msg.Body), ownerID)
+	case "deal":
+		h.Deals.declineAs(c, dns, ownerID, item)
+	default:
+		decided, err := h.DB.DecideHeldMessage(ctx, item.ID, database.HeldDeclined,
+			h.Deals.ownerNote(dns, ownerID, "", "The owner did not send this "+item.Kind+"."))
+		writeDecided(c, decided, err)
+	}
+}
+
+// changeApproval sends the question back to the owner's own agent with a note.
+// The other party is not told what the note says.
+func (h *HostedHandler) changeApproval(c *gin.Context) {
+	var body struct {
+		Note string `json:"note"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Note) == "" || len(body.Note) > maxOwnerNote {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "a note of up to 1000 characters is required"})
+		return
+	}
+	item, ok := h.openApproval(c)
+	if !ok {
+		return
+	}
+	ownerID := ownerFrom(c).ID
+	_, dns := h.Deals.origin(c)
+	note := "The owner wants different terms: " + strings.TrimSpace(body.Note)
+	switch item.Kind {
+	case "proposal", "counter":
+		decided, err := h.DB.DecideHeldMessage(c.Request.Context(), item.ID, database.HeldChange, h.Deals.ownerNote(dns, ownerID, "", note))
+		writeDecided(c, decided, err)
+	case "deal":
+		h.Deals.reopenAs(c, dns, ownerID, item, note)
+	default:
+		writeCannotChange(c)
+	}
+}
+
+func writeCannotChange(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"error": "decline this one and ask your agent for a new version"})
+}
+
+func writeDecided(c *gin.Context, changed bool, err error) {
+	switch {
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "approvals unavailable"})
+	case !changed:
+		c.JSON(http.StatusConflict, gin.H{"error": "this question is already answered"})
+	default:
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+	}
+}
+
+// declineAs answers no for the owner. A step inside a running deal is refused
+// without ending the deal; an accept ends it.
+func (h *ORPHost) declineAs(c *gin.Context, dns, ownerID string, item approvalItem) {
+	party := orp.MemberParty(dns, ownerID)
+	msg := orp.Message{ORP: orp.Version, Type: "decline", ID: orp.NewMessageID(), From: party, Deal: item.DealID}
+	deal, found, err := h.Entry.DB.GetORPDeal(c.Request.Context(), item.DealID)
+	if err != nil || !found {
+		writeDecided(c, false, err)
+		return
+	}
+	if item.Step == "list" || (item.Step == "accept" && !runsWithout(deal, party)) {
+		h.decline(c, dns, msg, orp.ContentHash(map[string]any{"decline": item.ID}), ownerID)
+		return
+	}
+	state, waiting, err := heldFrom(deal)
+	if err != nil {
+		writeDecided(c, false, err)
+		return
+	}
+	moved, err := h.passDeal(c, dns, &deal, state, waiting, nil, h.now())
+	h.writePassed(c, dns, party, deal, moved, err)
+}
+
+// heldFrom is where a deal returns to when its owner refuses a held step: the
+// state it had before a held stop, or running.
+func heldFrom(deal database.ORPDeal) (string, map[string]any, error) {
+	var held struct {
+		From *struct {
+			State   string         `json:"state"`
+			Waiting map[string]any `json:"waiting"`
+		} `json:"held_from"`
+	}
+	if err := json.Unmarshal(deal.Waiting, &held); err != nil {
+		return "", nil, err
+	}
+	if held.From == nil && len(deal.Parties) > 0 {
+		doc := mustMany(deal)
+		return orp.SignatureState(doc.Seats, doc.Vacancies), nil, nil
+	}
+	if held.From == nil {
+		return "active", nil, nil
+	}
+	return held.From.State, held.From.Waiting, nil
+}
+
+// runsWithout reports whether a many-party deal goes on when this party says
+// no: the deal already runs, or the seat is optional.
+func runsWithout(deal database.ORPDeal, party string) bool {
+	if len(deal.Parties) == 0 {
+		return false
+	}
+	doc := mustMany(deal)
+	seat, _ := findSeat(doc.Seats, party)
+	return doc.Live || !seat.Required
+}
+
+func wasActive(deal database.ORPDeal) bool {
+	if len(deal.Parties) > 0 {
+		return mustMany(deal).Live
+	}
+	return len(decodeBound(deal.Bound)) == 2
+}
+
+func (h *ORPHost) reopenAs(c *gin.Context, dns, ownerID string, item approvalItem, note string) {
+	deal, found, err := h.Entry.DB.GetORPDeal(c.Request.Context(), item.DealID)
+	if err != nil {
+		writeDecided(c, false, err)
+		return
+	}
+	if !found || item.Step != "accept" || len(deal.Parties) > 0 || deal.TermsHash != item.TermsHash {
+		writeCannotChange(c)
+		return
+	}
+	asked, err := decodeObject(deal.Waiting)
+	if err != nil {
+		writeDecided(c, false, err)
+		return
+	}
+	party, origin, now := orp.MemberParty(dns, ownerID), h.publicOrigin(dns), h.now()
+	waiting := waitingOn(party, "accept", item.Reasons, origin, now)
+	if rounds, ok := asked["rounds"]; ok {
+		waiting["rounds"] = rounds
+	}
+	moved, err := h.passDeal(c, dns, &deal, "proposed", waiting, nil, now, h.ownerNote(dns, ownerID, "", note)...)
+	h.writePassed(c, dns, party, deal, moved, err)
+}

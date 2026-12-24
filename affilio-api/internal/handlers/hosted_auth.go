@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -48,6 +49,8 @@ type HostedHandler struct {
 	// TrustedPlatform is a dedicated client-IP header name. When set, that
 	// header is the event-limit key and Gin's TrustedPlatform.
 	TrustedPlatform string
+	// Deals is the deal host. Nil turns the owner's approval API off.
+	Deals *ORPHost
 	// Chain reads chain rails when an owner marks a chain payout sent.
 	Chain *chainpay.Verifier
 
@@ -537,9 +540,13 @@ func (h *HostedHandler) ownerLogin() services.OwnerLogin {
 	return h.Login
 }
 
+// ownerLinkPattern matches the links an agent sends its owner: taking over the
+// account and answering an ask.
+var ownerLinkPattern = regexp.MustCompile(`^/(claim|orp/approve)/[A-Za-z0-9_-]+$`)
+
 // loginReturnPathAllowed is the return-path check LoginStart uses. A path is
 // allowed when it is /owner (including the owner sections), /oauth/authorize,
-// /device, /you, or /publishers/setup. An absolute URL, a host, or a fragment
+// /device, /you, /publishers/setup, or a link an agent sent its owner. An absolute URL, a host, or a fragment
 // is refused. /you and /publishers/setup are the public pages a sign-in can
 // come back to. They are same-origin relative paths, not open redirects.
 func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
@@ -552,7 +559,7 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 		"/you", "/you/", "/publishers/setup", "/publishers/setup/":
 		return u, true
 	}
-	if deviceSignInReturn(u) {
+	if deviceSignInReturn(u) || ownerLinkPattern.MatchString(u.Path) {
 		return u, true
 	}
 	if strings.HasPrefix(u.Path, "/owner/placements/") && uuidPattern.MatchString(strings.TrimPrefix(u.Path, "/owner/placements/")) {
@@ -1197,11 +1204,6 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 			pageBody = string(listing) + pageBody
 		}
 		if c.Request.URL.Path == "/owner/settings" {
-			section, err := h.humanApprovalSection(c, o)
-			if err != nil {
-				c.Status(500)
-				return
-			}
 			modesSection, err := h.stepModesSection(c, o)
 			if err != nil {
 				c.Status(500)
@@ -1227,7 +1229,7 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 				c.Status(500)
 				return
 			}
-			pageBody = string(section) + string(modesSection) + string(notifySection) + string(spacesSection) + string(offersSection) + string(payoutsSection) + pageBody
+			pageBody = string(humanApprovalSection()) + string(modesSection) + string(notifySection) + string(spacesSection) + string(offersSection) + string(payoutsSection) + pageBody
 		}
 		h.render(c, "Your Allagio workspace", "", template.HTML(pageBody))
 		return
@@ -1235,12 +1237,7 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 	csrf := template.HTMLEscapeString(o.CSRF)
 	var body strings.Builder
 	if c.Request.URL.Path == "/owner/settings" {
-		section, err := h.humanApprovalSection(c, o)
-		if err != nil {
-			c.Status(500)
-			return
-		}
-		body.WriteString(string(section))
+		body.WriteString(string(humanApprovalSection()))
 		modesSection, err := h.stepModesSection(c, o)
 		if err != nil {
 			c.Status(500)

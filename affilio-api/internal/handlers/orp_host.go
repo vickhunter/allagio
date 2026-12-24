@@ -332,6 +332,8 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 			return
 		}
 	}
+	c.Set(agentIDKey, grant.ID)
+	c.Set(envelopeKey, value)
 	hash := orp.ContentHash(value)
 	if h.seen(c, dns, msg, hash) {
 		return
@@ -365,6 +367,9 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 		return
 	}
 	if toHost, _, ok := orp.SplitParty(msg.To); ok && toHost != dns {
+		if h.refuseRelay(c, dns, msg, grant.OwnerID) {
+			return
+		}
 		h.relayForeign(c, dns, msg, toHost, body)
 		return
 	}

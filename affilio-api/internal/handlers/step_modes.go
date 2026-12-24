@@ -103,10 +103,19 @@ func heldResponse(step, reason, message string) gin.H {
 	return body
 }
 
+// callerStepModes returns the modes that bind this caller. The pause and the
+// choices for one agent do not bind the owner's dashboard or their plugin.
+func callerStepModes(c *gin.Context, db *database.DB, ownerID, siteID string) (database.StepModes, error) {
+	if !c.GetBool("agent_access") {
+		return db.LoadStepModes(c.Request.Context(), ownerID, siteID)
+	}
+	return db.AgentStepModes(c.Request.Context(), ownerID, siteID, agentID(c))
+}
+
 // holdStep stops the handler when the step is ask or off.
 // Auto returns false and the caller continues. Ask is stored on the operator queue.
 func holdStep(c *gin.Context, db *database.DB, step, ownerID, siteID string, payload map[string]any) bool {
-	modes, err := db.LoadStepModes(c.Request.Context(), ownerID, siteID)
+	modes, err := callerStepModes(c, db, ownerID, siteID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return true
@@ -144,7 +153,7 @@ func holdStep(c *gin.Context, db *database.DB, step, ownerID, siteID string, pay
 func signupGate(c *gin.Context, db *database.DB, owners []database.OwnerRef) (ownerID, siteID, mode string, err error) {
 	for _, owner := range owners {
 		var modes database.StepModes
-		modes, err = db.LoadStepModes(c.Request.Context(), owner.ID, owner.SiteID)
+		modes, err = callerStepModes(c, db, owner.ID, owner.SiteID)
 		if err != nil {
 			return "", "", "", err
 		}
@@ -163,14 +172,12 @@ func signupGate(c *gin.Context, db *database.DB, owners []database.OwnerRef) (ow
 // A JSON client gets that JSON body. A dashboard form gets the owner page,
 // with the reason visible, and ask is still stored on the approval queue.
 //
-// Site signup is the exception for a missing row. The caller is the signed-in
-// owner, so the form is the person. No saved step-mode row is not an ask and
-// the account is created. A saved ask still waits, and a saved off still
-// refuses. Agent calls do not use this path: they keep the missing-row ask
-// from LoadStepModes, including get_step_modes and POST /v1/agent-accounts.
+// Site signup is the exception for ask. The caller is the signed-in owner, so
+// the form is the person's yes and only off refuses it. Agent calls do not use
+// this path.
 func (h *HostedHandler) holdDashboardStep(c *gin.Context, step, ownerID, siteID string, payload map[string]any) bool {
 	if step == database.StepSiteSignup {
-		saved, err := h.DB.StepModeRowExists(c.Request.Context(), ownerID, siteID)
+		modes, err := h.DB.LoadStepModes(c.Request.Context(), ownerID, siteID)
 		if err != nil {
 			if dashboardJSON(c) {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
@@ -179,7 +186,7 @@ func (h *HostedHandler) holdDashboardStep(c *gin.Context, step, ownerID, siteID 
 			}
 			return true
 		}
-		if !saved {
+		if modes.SiteSignup != database.ModeOff {
 			return false
 		}
 	}
@@ -288,18 +295,14 @@ func (h *AgentEntry) GetStepModes(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return
 	}
+	stored := gin.H{}
+	for _, step := range database.StepNames {
+		stored[step] = modes.Get(step)
+	}
 	body := gin.H{
 		"owner_id": ownerID,
 		"site_id":  siteID,
-		"modes": gin.H{
-			database.StepSiteSignup:       modes.SiteSignup,
-			database.StepOfferMatch:       modes.OfferMatch,
-			database.StepPlacementPublish: modes.PlacementPublish,
-			database.StepLinkChange:       modes.LinkChange,
-			database.StepPayout:           modes.Payout,
-			database.StepShare:            modes.Share,
-			database.StepRevoke:           modes.Revoke,
-		},
+		"modes":    stored,
 	}
 	if siteID != "" {
 		verified, err := h.DB.SiteVerified(c.Request.Context(), siteID)
@@ -341,6 +344,7 @@ func (h *AgentEntry) PutStepModes(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return
 	}
+	before := modes
 	for step, mode := range patch {
 		if !modes.Set(step, mode) || !database.ValidStepMode(mode) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "mode must be auto, ask, or off"})
@@ -352,8 +356,17 @@ func (h *AgentEntry) PutStepModes(c *gin.Context) {
 	}
 	// A lookup error forbids the write. A revoke between the actor read and
 	// this read, or a database error, is not "not a join bearer".
-	join, err := h.joinBearer(c)
-	if err != nil || (join && (siteID == "" || patch[database.StepPlacementPublish] == database.ModeAuto)) {
+	// An agent may only make its owner's choices stricter. A site key may still
+	// set the older steps, but not what an agent may commit the owner to.
+	if _, err = h.joinBearer(c); err != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
+		return
+	}
+	guarded := []string{database.StepList, database.StepPropose, database.StepCounter, database.StepAccept}
+	if _, bearer := presentedBearer(c); bearer {
+		guarded = database.StepNames
+	}
+	if before.Loosens(modes, guarded...) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
 		return
 	}

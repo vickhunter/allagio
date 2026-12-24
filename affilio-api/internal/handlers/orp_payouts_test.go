@@ -96,6 +96,9 @@ func TestORPPayoutLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	letAgentCommit(t, entry.DB, ownerOfParty(maker))
+	letAgentCommit(t, entry.DB, ownerOfParty(publisher))
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	offer := orpEnvelope("offer", "m_pay_offer_1", maker, map[string]any{"terms": paidTerms("")})
 	offer["to"] = publisher
 	rec, body := postJSON(t, r, http.MethodPost, "/orp", offer, bearerHeader(makerToken))
@@ -173,6 +176,9 @@ func TestORPPayoutHoldAndAsk(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 
+	letAgentCommit(t, entry.DB, ownerOfParty(maker))
+	letAgentCommit(t, entry.DB, ownerOfParty(publisher))
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	offer := orpEnvelope("offer", "m_pay_offer_2", maker, map[string]any{"terms": paidTerms("PT1H")})
 	offer["to"] = publisher
 	rec, body := postJSON(t, r, http.MethodPost, "/orp", offer, bearerHeader(makerToken))
@@ -225,10 +231,13 @@ func TestORPPayoutHoldAndAsk(t *testing.T) {
 }
 
 func TestORPPayoutNoBasis(t *testing.T) {
-	_, r := trustHost(t)
+	entry, r := trustHost(t)
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 
+	letAgentCommit(t, entry.DB, ownerOfParty(maker))
+	letAgentCommit(t, entry.DB, ownerOfParty(publisher))
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	offer := orpEnvelope("offer", "m_pay_offer_3", maker, map[string]any{"terms": paidTerms("")})
 	offer["to"] = publisher
 	rec, body := postJSON(t, r, http.MethodPost, "/orp", offer, bearerHeader(makerToken))
@@ -269,6 +278,9 @@ func TestORPPayoutPerDeal(t *testing.T) {
 	pay["per"] = "deal"
 	delete(pay, "after")
 
+	letAgentCommit(t, entry.DB, ownerOfParty(maker))
+	letAgentCommit(t, entry.DB, ownerOfParty(publisher))
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	offer := orpEnvelope("offer", "m_pay_offer_4", maker, map[string]any{"terms": terms})
 	offer["to"] = publisher
 	rec, body := postJSON(t, r, http.MethodPost, "/orp", offer, bearerHeader(makerToken))

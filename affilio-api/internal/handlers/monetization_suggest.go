@@ -74,7 +74,7 @@ func (h *ORPHost) Monetize(c *gin.Context) {
 	hash := hex.EncodeToString(sum[:])
 	lang := requestLang(value)
 
-	modes, err := h.Entry.DB.LoadStepModes(c.Request.Context(), grant.OwnerID, grant.SiteID)
+	modes, err := h.Entry.DB.AgentStepModes(c.Request.Context(), grant.OwnerID, grant.SiteID, grant.ID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "suggest unavailable"})
 		return

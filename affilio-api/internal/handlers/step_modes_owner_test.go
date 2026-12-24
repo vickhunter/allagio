@@ -113,12 +113,11 @@ func TestOwnerSignupOffAndAsk(t *testing.T) {
 
 	putOwnerModes(t, r, h, cookie, owner.CSRF, map[string]any{"site_signup": "ask"})
 	asked := ownerForm(t, h, r, cookie, "/owner/accounts", url.Values{"csrf": {owner.CSRF}, "role": {"publisher"}, "domain": {"owner-signup-ask.example"}})
-	if asked.Code != http.StatusAccepted || !strings.Contains(asked.Body.String(), "step_ask") || !strings.Contains(asked.Body.String(), "Site signup is waiting for approval.") || countRows(t, db, `SELECT COUNT(*) FROM sites WHERE domain='owner-signup-ask.example'`) != 0 {
+	if asked.Code >= http.StatusBadRequest || strings.Contains(asked.Body.String(), "step_ask") || countRows(t, db, `SELECT COUNT(*) FROM sites WHERE domain='owner-signup-ask.example'`) != 1 {
 		t.Fatalf("signup ask: %d %s", asked.Code, asked.Body.String())
 	}
-	approved := approveStep(t, r, approvalIDFromPage(t, asked.Body.String()))
-	if approved["result"].(map[string]any)["site_id"] == "" || countRows(t, db, `SELECT COUNT(*) FROM owners WHERE id=$1 AND site_id IS NOT NULL`, owner.ID) != 1 {
-		t.Fatalf("approved signup: %v", approved)
+	if countRows(t, db, `SELECT COUNT(*) FROM owners WHERE id=$1 AND site_id IS NOT NULL`, owner.ID) != 1 {
+		t.Fatal("the signed-in owner was asked to approve their own form")
 	}
 }
 

@@ -2,6 +2,20 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: deal permissions
+
+- `list`, `propose`, `counter` and `accept` are separate steps next to the existing ones. Limits per deal and per month, "always ask above" and a lowest price are new. An owner sets them in general or for one agent, and can pause every agent.
+- An ask is always answered by a signed-in owner. Agent bearers no longer approve on `POST /orp/approve/{escalation}`, and `activate` no longer answers an ask. A deal needs both parties claimed.
+- The checks hold for both sides, so a deal proposed by the payer's agent waits for the payer when its choices or limits say so.
+- New owner endpoints, for the permissions and approvals screens:
+  - `GET|PUT /owner/api/permissions`, `PUT /owner/api/permissions/paused`
+  - `GET|PUT /owner/api/agents/:id/permissions`
+  - `GET /owner/api/approvals`, `POST /owner/api/approvals/:id/approve|decline|change`
+- An offer opens only the number of deals its `limit` names, and an expired offer opens none.
+- A message for another host leaves only when the agent may send it alone. Payments and accepts to another host are refused.
+- Migration `078_deal_permissions.sql` runs before the new binary. Existing rows copy `placement_publish` into `list` and start with `accept` on `ask`, so owners who let agents commit alone choose that again.
+- Open: asks for site signup, matching, publishing through `/v1/placements`, link changes and payouts still wait in the operator queue, not in the owner's approvals list. A new site still starts `link_change` on `auto`. A connected (OAuth) agent cannot call `/orp`, so only a joined agent with a live token negotiates.
+
 ## 2026-12-24: WordPress plugin 0.2.0
 
 - **Improve posts** (`affilio/v1/improve`): finds unmarked paid links, missing disclosures, prices older than 90 days, and partners mentioned without the blogger's link. It runs on the site and sends nothing out. A person sees each change first, and undo returns the earlier text. If that text was edited since, undo refuses instead of guessing.

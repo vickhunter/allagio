@@ -2,9 +2,9 @@ package handlers
 
 import (
 	"crypto/subtle"
-	"errors"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"affilio-api/internal/database"
@@ -15,11 +15,6 @@ import (
 )
 
 const ownerApprovalMessage = "An owner link is needed. Read waiting.url on the deal. Sign in as the owner, open that link, and submit the form."
-
-// humanStepOrder is the only step this host gates. Approve and ApprovePost
-// call humanStepOn. An ask matches a deal waiting with step_ask, which is the
-// list step on an offer and the accept step.
-var humanStepOrder = []string{"ask"}
 
 func writeOwnerApproval(c *gin.Context) {
 	c.JSON(http.StatusForbidden, gin.H{
@@ -47,20 +42,11 @@ func (h *ORPHost) writeOwnerApprovalFor(c *gin.Context, ownerID string) {
 			}
 		}
 	}
-	c.JSON(http.StatusForbidden, body)
-}
-
-func humanStepOn(steps []string, waiting map[string]any) bool {
-	step, _ := waiting["step"].(string)
-	for _, item := range steps {
-		if item == step {
-			return true
-		}
-		if item == "ask" && (step == "ask" || reasonHas(waiting, "step_ask")) {
-			return true
-		}
+	if body["claim"] == nil && c.Request.Method == http.MethodGet && strings.Contains(c.GetHeader("Accept"), "text/html") {
+		c.Redirect(http.StatusFound, "/auth/login?return_to="+url.QueryEscape(c.Request.URL.Path))
+		return
 	}
-	return false
+	c.JSON(http.StatusForbidden, body)
 }
 
 func reasonHas(waiting map[string]any, reason string) bool {
@@ -102,14 +88,7 @@ func (h *ORPHost) signedInOwner(c *gin.Context) (*database.Owner, bool) {
 	return owner, true
 }
 
-func humanApprovalWords(steps []string) string {
-	for _, step := range steps {
-		if step == "ask" {
-			return "An ask waits for the owner. On this host that is a deal waiting with step_ask: the list step on an offer, and the accept step. The agent cannot approve it. Sign in, open the approval link, and submit the form. Opening the link does not approve it. On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by owner."
-		}
-	}
-	return "An ask is approved by the agent. On this host that is a deal waiting with step_ask: the list step on an offer, and the accept step. On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by agent. That is not a person's approval. A 0.3 deal does not include approved_by."
-}
+const humanApprovalWords = "An ask always waits for you. Your agent cannot approve it. Sign in, open the approval link, and submit the form. Opening the link does not approve it."
 
 // purposePreview is the prefetch class used for /go. A prefetch does not approve.
 func purposePreview(c *gin.Context) bool {
@@ -150,51 +129,24 @@ func ownerFormCSRF(c *gin.Context, base, token string) bool {
 	return subtle.ConstantTimeCompare([]byte(csrf), []byte(token)) == 1
 }
 
-func (h *HostedHandler) humanApprovalSection(c *gin.Context, o *database.Owner) (template.HTML, error) {
-	steps, err := h.DB.HumanApprovalSteps(c.Request.Context(), o.ID)
-	if err != nil {
-		return "", err
-	}
-	on := map[string]bool{}
-	for _, step := range steps {
-		on[step] = true
-	}
-	var b strings.Builder
-	b.WriteString(`<section id="human-approval"><h2>Who approves an ask</h2>`)
-	b.WriteString(`<p id="human-approval-words">`)
-	b.WriteString(template.HTMLEscapeString(humanApprovalWords(steps)))
-	b.WriteString(`</p><form method="post" action="/owner/human-approval">`)
-	b.WriteString(`<input type="hidden" name="csrf" value="`)
-	b.WriteString(template.HTMLEscapeString(o.CSRF))
-	b.WriteString(`">`)
-	for _, name := range humanStepOrder {
-		b.WriteString(`<label><input type="checkbox" name="`)
-		b.WriteString(template.HTMLEscapeString(name))
-		b.WriteString(`" value="on"`)
-		if on[name] {
-			b.WriteString(` checked`)
-		}
-		b.WriteString(`> `)
-		b.WriteString(template.HTMLEscapeString(humanStepLabel(name)))
-		b.WriteString(`</label>`)
-	}
-	b.WriteString(`<button>Save</button></form></section>`)
-	return template.HTML(b.String()), nil
+func humanApprovalSection() template.HTML {
+	return template.HTML(`<section id="human-approval"><h2>Who approves an ask</h2><p id="human-approval-words">` + humanApprovalWords + `</p></section>`)
 }
 
-func humanStepLabel(name string) string {
-	switch name {
-	case "ask":
-		return "Ask: the owner approves a deal waiting with step_ask. On this host that is the list step on an offer, and the accept step. Leave this off and the agent approves it."
-	default:
-		return ""
-	}
+var ownerStepModeOrder = []string{
+	database.StepList, database.StepPropose, database.StepCounter, database.StepAccept, database.StepShare, database.StepRevoke,
 }
-
-var ownerStepModeOrder = []string{database.StepShare, database.StepRevoke}
 
 func ownerStepModeLabel(name string) string {
 	switch name {
+	case database.StepList:
+		return "List: an agent lists an offer or a space for others to find. ask waits for you; auto lists at once; off refuses."
+	case database.StepPropose:
+		return "Propose: an agent sends a deal to someone. ask waits for you before it is sent; auto sends at once; off refuses."
+	case database.StepCounter:
+		return "Counter: an agent answers a proposal with other terms. ask waits for you before it is sent; auto sends at once; off refuses."
+	case database.StepAccept:
+		return "Accept: an agent commits you to a deal. ask waits for you; auto commits within your limits, and without a limit only to deals where you pay nothing; off refuses."
 	case database.StepShare:
 		return "Share: an agent asks to share this site or its deal data with another agent. ask waits for you; auto shares at once; off refuses."
 	case database.StepRevoke:
@@ -256,35 +208,17 @@ func (h *HostedHandler) SaveStepModesForm(c *gin.Context) {
 			return
 		}
 	}
-	if err := h.DB.SaveStepModes(c.Request.Context(), o.ID, o.SiteID, modes); err != nil {
+	if err := h.DB.SaveOwnerStepModes(c.Request.Context(), o.ID, o.SiteID, modes); err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
 	c.Redirect(http.StatusSeeOther, "/owner/settings")
 }
 
-func (h *HostedHandler) SaveHumanApprovalForm(c *gin.Context) {
-	o := ownerFrom(c)
-	var steps []string
-	for _, name := range humanStepOrder {
-		if c.PostForm(name) == "on" {
-			steps = append(steps, name)
-		}
-	}
-	if err := h.DB.SaveHumanApprovalSteps(c.Request.Context(), o.ID, steps); err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	c.Redirect(http.StatusSeeOther, "/owner/settings")
-}
-
+// GetHumanApproval answers clients of the earlier opt-in. An ask is always
+// answered by a person now, so the list is fixed.
 func (h *HostedHandler) GetHumanApproval(c *gin.Context) {
-	steps, err := h.DB.HumanApprovalSteps(c.Request.Context(), ownerFrom(c).ID)
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"steps": steps})
+	c.JSON(http.StatusOK, gin.H{"steps": []string{"ask"}})
 }
 
 func (h *HostedHandler) PutHumanApproval(c *gin.Context) {
@@ -295,21 +229,15 @@ func (h *HostedHandler) PutHumanApproval(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid human approval"})
 		return
 	}
-	if body.Steps == nil {
-		body.Steps = []string{}
-	}
-	if err := h.DB.SaveHumanApprovalSteps(c.Request.Context(), ownerFrom(c).ID, body.Steps); err != nil {
-		if errors.Is(err, database.ErrUnknownHumanStep) {
+	for _, step := range body.Steps {
+		if step != "ask" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "unknown step"})
 			return
 		}
-		c.Status(http.StatusInternalServerError)
+	}
+	if len(body.Steps) == 0 {
+		c.JSON(http.StatusConflict, gin.H{"error": "An ask is always answered by a person. Set the step to auto instead."})
 		return
 	}
-	steps, err := h.DB.HumanApprovalSteps(c.Request.Context(), ownerFrom(c).ID)
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"steps": steps})
+	h.GetHumanApproval(c)
 }

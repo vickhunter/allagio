@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -18,15 +19,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestORP04DefaultAskIsTheAgent(t *testing.T) {
+func TestORP04DefaultAskIsAPerson(t *testing.T) {
 	db, _, r, cleanup := newORP04(t)
 	defer cleanup()
 	e := &orp04Env{t: t, r: r}
 	offerer := joinDefault(t, r)
 	acceptor := joinDefault(t, r)
-	if steps, err := db.HumanApprovalSteps(context.Background(), offerer.owner); err != nil || len(steps) != 0 {
-		t.Fatalf("fresh owner steps %v %v", steps, err)
-	}
 
 	suggest, _ := postJSON(t, r, http.MethodPost, "/orp/suggest", map[string]any{
 		"text": "Notes about a notebook app for writers who want a quieter desk.", "platform": "blog",
@@ -40,10 +38,14 @@ func TestORP04DefaultAskIsTheAgent(t *testing.T) {
 	waiting, _ := docBody(t, opened)["waiting"].(map[string]any)
 	esc, _ := waiting["escalation"].(string)
 	getRec, _ := postJSON(t, r, http.MethodGet, "/orp/approve/"+esc, nil, nil)
-	if getRec.Code != http.StatusOK || !strings.Contains(getRec.Body.String(), "does not approve") || strings.Contains(getRec.Body.String(), "Waiting for a person") {
-		t.Fatalf("default get %d %s", getRec.Code, getRec.Body.String())
+	if getRec.Code != http.StatusForbidden || !strings.Contains(getRec.Body.String(), "owner_approval") {
+		t.Fatalf("signed-out get %d %s", getRec.Code, getRec.Body.String())
 	}
-	code, opened = postApprove(t, r, offerer.token, opened)
+	agentPost, agentBody := postJSON(t, r, http.MethodPost, "/orp/approve/"+esc, map[string]any{}, bearerHeader(offerer.token))
+	if agentPost.Code != http.StatusForbidden || agentBody["reason"] != "owner_approval" {
+		t.Fatalf("agent approved its own ask %d %s", agentPost.Code, agentPost.Body.String())
+	}
+	code, opened = postApprove(t, db, r, offerer, opened)
 	if code != http.StatusOK || !seatSignedDoc(t, opened, offerer.party) || docBody(t, opened)["state"] == "active" {
 		t.Fatalf("offerer approve %d %s", code, mustJSON(opened))
 	}
@@ -51,34 +53,34 @@ func TestORP04DefaultAskIsTheAgent(t *testing.T) {
 	if code != http.StatusOK || !waitingNames(t, opened, acceptor.party) {
 		t.Fatalf("accept %d %s", code, mustJSON(opened))
 	}
-	code, opened = postApprove(t, r, acceptor.token, opened)
+	code, opened = postApprove(t, db, r, acceptor, opened)
 	dealID, _ := opened["deal"].(string)
 	if code != http.StatusOK || docBody(t, opened)["state"] != "active" {
 		t.Fatalf("activate %d %s", code, mustJSON(opened))
 	}
 	reply := mustJSON(docBody(t, opened))
-	if !strings.Contains(reply, `"approved_by":"agent"`) || strings.Contains(reply, `"approved_by":"owner"`) || !strings.Contains(reply, `"party":"`+offerer.party+`"`) || !strings.Contains(reply, `"party":"`+acceptor.party+`"`) {
+	if !strings.Contains(reply, `"approved_by":"owner"`) || strings.Contains(reply, `"approved_by":"agent"`) || !strings.Contains(reply, `"party":"`+offerer.party+`"`) || !strings.Contains(reply, `"party":"`+acceptor.party+`"`) {
 		t.Fatalf("approve reply %s", reply)
 	}
 	read, readBody := postJSON(t, r, http.MethodGet, "/orp/deals/"+dealID, nil, bearerHeader(acceptor.token))
 	readJSON := mustJSON(docBody(t, readBody))
-	if read.Code != http.StatusOK || !strings.Contains(readJSON, `"approved_by":"agent"`) || strings.Contains(readJSON, `"approved_by":"owner"`) || !strings.Contains(readJSON, `"party":"`+offerer.party+`"`) || !strings.Contains(readJSON, `"party":"`+acceptor.party+`"`) {
+	if read.Code != http.StatusOK || !strings.Contains(readJSON, `"approved_by":"owner"`) || strings.Contains(readJSON, `"approved_by":"agent"`) || !strings.Contains(readJSON, `"party":"`+offerer.party+`"`) || !strings.Contains(readJSON, `"party":"`+acceptor.party+`"`) {
 		t.Fatalf("deal read %d %s", read.Code, read.Body.String())
 	}
 	proof, _ := postJSON(t, r, http.MethodGet, "/orp/proof/"+dealID, nil, nil)
 	proofHTML := proof.Body.String()
-	if proof.Code != http.StatusOK || !strings.Contains(proofHTML, "approved_by agent") || !strings.Contains(proofHTML, "An agent approved this step.") || strings.Contains(proofHTML, "approved_by owner") {
+	if proof.Code != http.StatusOK || !strings.Contains(proofHTML, "approved_by owner") || !strings.Contains(proofHTML, "The owner approved this step.") || strings.Contains(proofHTML, "approved_by agent") {
 		t.Fatalf("proof %d %s", proof.Code, proofHTML)
 	}
 	assertNoPersonApprovedClaim(t, "default proof", proofHTML)
 	stored := partiesText(t, db, dealID)
-	if strings.Count(stored, `"approved_by":"agent"`) != 2 || strings.Contains(stored, `"approved_by":"owner"`) {
+	if strings.Count(stored, `"approved_by":"owner"`) != 2 || strings.Contains(stored, `"approved_by":"agent"`) {
 		t.Fatalf("stored approvals %s", stored)
 	}
-	t.Logf("cold walk suggest=%d offer=200 get_approve=%d approve_offerer=200 accept=200 approve_acceptor=%d proof=%d state=active approved_by=agent", suggest.Code, getRec.Code, code, proof.Code)
+	t.Logf("cold walk suggest=%d offer=200 get_approve=%d approve_offerer=200 accept=200 approve_acceptor=%d proof=%d state=active approved_by=owner", suggest.Code, getRec.Code, code, proof.Code)
 }
 
-func TestORP04OwnerOptInApproval(t *testing.T) {
+func TestORP04OwnerApproval(t *testing.T) {
 	db, _, r, cleanup := newORP04(t)
 	defer cleanup()
 	e := &orp04Env{t: t, r: r}
@@ -95,13 +97,10 @@ func TestORP04OwnerOptInApproval(t *testing.T) {
 	settingsReq.AddCookie(cookie)
 	ownerRouter.ServeHTTP(settings, settingsReq)
 	settingsHTML := html.UnescapeString(settings.Body.String())
-	if settings.Code != http.StatusOK || !strings.Contains(settingsHTML, "An ask is approved by the agent. On this host that is a deal waiting with step_ask: the list step on an offer, and the accept step. On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by agent. That is not a person's approval. A 0.3 deal does not include approved_by.") {
-		t.Fatalf("settings default %d %s", settings.Code, settings.Body.String())
+	if settings.Code != http.StatusOK || !strings.Contains(settingsHTML, humanApprovalWords) || strings.Contains(settingsHTML, `name="ask"`) || !strings.Contains(settingsHTML, `name="accept"`) {
+		t.Fatalf("settings %d %s", settings.Code, settings.Body.String())
 	}
-	if strings.Contains(settings.Body.String(), `name="execute"`) || strings.Contains(settings.Body.String(), `name="list"`) || strings.Contains(settings.Body.String(), `name="accept"`) || !strings.Contains(settings.Body.String(), `name="ask"`) {
-		t.Fatalf("settings offers a step the host does not gate %s", settings.Body.String())
-	}
-	assertNoPersonApprovedClaim(t, "settings default", settings.Body.String())
+	assertNoPersonApprovedClaim(t, "settings", settings.Body.String())
 	badStep := httptest.NewRequest(http.MethodPut, "/owner/api/human-approval", strings.NewReader(`{"steps":["execute"]}`))
 	badStep.Header.Set("Content-Type", "application/json")
 	badStep.Header.Set("Origin", base)
@@ -113,24 +112,16 @@ func TestORP04OwnerOptInApproval(t *testing.T) {
 		t.Fatalf("execute step %d %s", badRec.Code, badRec.Body.String())
 	}
 
-	form := url.Values{"csrf": {csrf}, "ask": {"on"}}
-	save := httptest.NewRequest(http.MethodPost, "/owner/human-approval", strings.NewReader(form.Encode()))
-	save.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	save.Header.Set("Origin", base)
-	save.AddCookie(cookie)
-	saved := httptest.NewRecorder()
-	ownerRouter.ServeHTTP(saved, save)
-	if saved.Code != http.StatusSeeOther {
-		t.Fatalf("save form %d %s", saved.Code, saved.Body.String())
+	clear := httptest.NewRequest(http.MethodPut, "/owner/api/human-approval", strings.NewReader(`{"steps":[]}`))
+	clear.Header.Set("Content-Type", "application/json")
+	clear.Header.Set("Origin", base)
+	clear.Header.Set("X-CSRF-Token", csrf)
+	clear.AddCookie(cookie)
+	cleared := httptest.NewRecorder()
+	ownerRouter.ServeHTTP(cleared, clear)
+	if cleared.Code != http.StatusConflict {
+		t.Fatalf("clear ask %d %s", cleared.Code, cleared.Body.String())
 	}
-	opted := httptest.NewRecorder()
-	settingsReq = httptest.NewRequest(http.MethodGet, "/owner/settings", nil)
-	settingsReq.AddCookie(cookie)
-	ownerRouter.ServeHTTP(opted, settingsReq)
-	if opted.Code != http.StatusOK || !strings.Contains(html.UnescapeString(opted.Body.String()), "An ask waits for the owner. On this host that is a deal waiting with step_ask: the list step on an offer, and the accept step. The agent cannot approve it. Sign in, open the approval link, and submit the form. Opening the link does not approve it. On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by owner.") {
-		t.Fatalf("settings opted in %d %s", opted.Code, opted.Body.String())
-	}
-	assertNoPersonApprovedClaim(t, "settings opted in", opted.Body.String())
 
 	agentPut := httptest.NewRequest(http.MethodPut, "/owner/api/human-approval", strings.NewReader(`{"steps":[]}`))
 	agentPut.Header.Set("Content-Type", "application/json")
@@ -138,18 +129,8 @@ func TestORP04OwnerOptInApproval(t *testing.T) {
 	agentPut.Header.Set("Origin", base)
 	agentRec := httptest.NewRecorder()
 	ownerRouter.ServeHTTP(agentRec, agentPut)
-	steps, err := db.HumanApprovalSteps(context.Background(), offerer.owner)
-	if agentRec.Code != http.StatusUnauthorized || len(steps) != 1 || steps[0] != "ask" || err != nil {
-		t.Fatalf("agent clear %d steps %v %v", agentRec.Code, steps, err)
-	}
-	pending, err := db.ListPendingStepApprovals(context.Background(), 50)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range pending {
-		if row.OwnerID == offerer.owner && strings.Contains(string(row.Payload), "human_approval") {
-			t.Fatalf("opt-in is on the pending queue %s", row.Payload)
-		}
+	if agentRec.Code != http.StatusUnauthorized {
+		t.Fatalf("agent clear %d", agentRec.Code)
 	}
 
 	code, opened := e.send(offerer, "0.4", "offer", "", map[string]any{
@@ -252,7 +233,7 @@ func TestORP04OwnerOptInApproval(t *testing.T) {
 	t.Logf("opt-in walk agent_post=%d unsigned_get=%d wrong_account=%d agent_get=%d owner_get=%d owner_post_no_csrf=%d owner_post=%d replay=%d proof=%d approved_by=owner", denied.Code, unsigned.Code, wrong.Code, agentGet.Code, ownerGet.Code, noCSRF.Code, ownerPost.Code, replay.Code, proof.Code)
 }
 
-func TestORP03ActivateAskOptInDoesNotBind(t *testing.T) {
+func TestORP03ActivateAskDoesNotBind(t *testing.T) {
 	db, _, r, cleanup := newORP04(t)
 	defer cleanup()
 	offerer := joinDefault(t, r)
@@ -264,8 +245,8 @@ func TestORP03ActivateAskOptInDoesNotBind(t *testing.T) {
 		t.Fatal(err)
 	}
 	openGet, _ := postJSON(t, r, http.MethodGet, "/orp/approve/"+openEsc, nil, nil)
-	if openGet.Code != http.StatusOK || !strings.Contains(openGet.Body.String(), "does not approve") || !strings.Contains(openGet.Body.String(), "By default an agent approves an ask with its bearer") || strings.Contains(openGet.Body.String(), `method="post"`) {
-		t.Fatalf("default page %d %s", openGet.Code, openGet.Body.String())
+	if openGet.Code != http.StatusForbidden || !strings.Contains(openGet.Body.String(), "owner_approval") {
+		t.Fatalf("signed-out page %d %s", openGet.Code, openGet.Body.String())
 	}
 	assertApproveHeaders(t, openGet)
 	missing, _ := postJSON(t, r, http.MethodGet, "/orp/approve/esc_missing", nil, nil)
@@ -277,9 +258,11 @@ func TestORP03ActivateAskOptInDoesNotBind(t *testing.T) {
 	if err := db.Pool.QueryRow(context.Background(), `SELECT bound FROM orp_deals WHERE id=$1`, openID).Scan(&openBound); err != nil {
 		t.Fatal(err)
 	}
-	changed, err := db.ActivateORPDeal(context.Background(), openID, "active", openBound, nil, time.Now().UTC(), []database.ORPInboxItem{{
-		OwnerID: "00000000-0000-4000-8000-000000000099", Message: []byte(`{"type":"deal"}`),
-	}}, &database.DealApproval{OwnerID: acceptor.owner, Party: acceptor.party, Step: "accept", By: "agent"}, nil)
+	changed, err := db.ActivateORPDeal(context.Background(), database.DealActivation{
+		ID: openID, State: "active", Bound: openBound, UpdatedAt: time.Now().UTC(),
+		Inbox:    []database.ORPInboxItem{{OwnerID: "00000000-0000-4000-8000-000000000099", Message: []byte(`{"type":"deal"}`)}},
+		Approval: &database.DealApproval{OwnerID: acceptor.owner, Party: acceptor.party, Step: "accept", By: "owner"},
+	})
 	if err == nil || changed || countDealApprovals(t, db, openID, "") != 0 {
 		t.Fatalf("inbox error left a row changed %v err %v", changed, err)
 	}
@@ -287,24 +270,18 @@ func TestORP03ActivateAskOptInDoesNotBind(t *testing.T) {
 	if err = db.Pool.QueryRow(context.Background(), `SELECT state FROM orp_deals WHERE id=$1`, openID).Scan(&openState); err != nil || openState != "awaiting" {
 		t.Fatalf("inbox error activated %s %v", openState, err)
 	}
+	setPlacementPublish(t, db, acceptor.owner, "auto")
 	act, actBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+openID+"/activate", nil, bearerHeader(acceptor.token))
 	if act.Code != http.StatusOK || docBody(t, actBody)["state"] != "active" {
-		t.Fatalf("default activate %d %s", act.Code, act.Body.String())
+		t.Fatalf("auto activate %d %s", act.Code, act.Body.String())
 	}
-	if countDealApprovals(t, db, openID, "agent") != 1 || countDealApprovals(t, db, openID, "owner") != 0 {
-		t.Fatalf("agent rows %d", countDealApprovals(t, db, openID, "agent"))
-	}
-	openProof, _ := postJSON(t, r, http.MethodGet, "/orp/proof/"+openID, nil, nil)
-	if openProof.Code != http.StatusOK || !strings.Contains(openProof.Body.String(), "approved_by agent") || strings.Contains(openProof.Body.String(), "approved_by owner") {
-		t.Fatalf("agent proof %d %s", openProof.Code, openProof.Body.String())
+	if countDealApprovals(t, db, openID, "") != 0 {
+		t.Fatalf("approval rows %d", countDealApprovals(t, db, openID, ""))
 	}
 
 	heldOfferer := joinDefault(t, r)
 	held := joinDefault(t, r)
 	setPlacementPublish(t, db, heldOfferer.owner, "auto")
-	if err := db.SaveHumanApprovalSteps(context.Background(), held.owner, []string{"ask"}); err != nil {
-		t.Fatal(err)
-	}
 	heldID, heldHash, heldEsc := proposeDirected03(t, db, r, heldOfferer, held, "m_d111_held1")
 	base := "http://127.0.0.1:8080"
 	cookie, csrf := sessionForOwner(t, db, held.owner, base)
@@ -328,7 +305,7 @@ func TestORP03ActivateAskOptInDoesNotBind(t *testing.T) {
 		t.Fatalf("accept %d %s", accepted.Code, accepted.Body.String())
 	}
 	denied, deniedBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+heldID+"/activate", nil, bearerHeader(held.token))
-	if denied.Code != http.StatusForbidden || deniedBody["reason"] != "owner_approval" || deniedBody["message"] != ownerApprovalMessage || deniedBody["orp"] != nil {
+	if denied.Code != http.StatusForbidden || deniedBody["reason"] != "owner_approval" || !strings.HasPrefix(deniedBody["message"].(string), ownerApprovalMessage) || deniedBody["orp"] != nil {
 		t.Fatalf("opt-in activate %d %s", denied.Code, denied.Body.String())
 	}
 	other, otherBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+heldID+"/activate", nil, bearerHeader(heldOfferer.token))
@@ -575,11 +552,17 @@ func seatSignedDoc(t *testing.T, doc map[string]any, party string) bool {
 	return found && signed
 }
 
+var termsHashField = regexp.MustCompile(`name="terms_hash" value="([^"]+)"`)
+
 func postOwnerApprove(t *testing.T, r http.Handler, path string, cookie *http.Cookie, csrf, origin string, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 	form := url.Values{}
 	if csrf != "" {
 		form.Set("csrf", csrf)
+	}
+	page, _ := serveCookie(t, r, http.MethodGet, path, cookie, nil)
+	if match := termsHashField.FindStringSubmatch(page.Body.String()); match != nil {
+		form.Set("terms_hash", html.UnescapeString(match[1]))
 	}
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -597,15 +580,12 @@ func postOwnerApprove(t *testing.T, r http.Handler, path string, cookie *http.Co
 	return rec
 }
 
-func TestAcceptAutoDoesNotClearAskHold(t *testing.T) {
+func TestOwnerChangingAcceptToAutoReleasesTheHold(t *testing.T) {
 	db, _, r, cleanup := newORP04(t)
 	defer cleanup()
 	e := &orp04Env{t: t, r: r}
 	offerer := joinDefault(t, r)
 	acceptor := joinDefault(t, r)
-	if err := db.SaveHumanApprovalSteps(context.Background(), acceptor.owner, []string{"ask"}); err != nil {
-		t.Fatal(err)
-	}
 	code, opened := e.send(offerer, "0.4", "offer", "", map[string]any{
 		"terms": shareTerms04(), "parties": percentParties([]party04{offerer, acceptor}),
 	})
@@ -619,15 +599,8 @@ func TestAcceptAutoDoesNotClearAskHold(t *testing.T) {
 	}
 	setPlacementPublish(t, db, acceptor.owner, "auto")
 	code, again := e.send(acceptor, "0.4", "accept", dealID, map[string]any{"terms_hash": docBody(t, waited)["terms_hash"]})
-	if code != http.StatusForbidden || again["reason"] != "owner_approval" || again["orp"] != nil {
+	if code != http.StatusOK || !seatSignedDoc(t, again, acceptor.party) || strings.Contains(partiesText(t, db, dealID), "approved_by") {
 		t.Fatalf("auto accept %d %s", code, mustJSON(again))
-	}
-	if seatSignedDoc(t, waited, acceptor.party) || strings.Contains(partiesText(t, db, dealID), `"approved_by":"owner"`) {
-		t.Fatalf("accept signed the hold %s", partiesText(t, db, dealID))
-	}
-	var waiting string
-	if err := db.Pool.QueryRow(context.Background(), `SELECT COALESCE(waiting->>'party', '') FROM orp_deals WHERE id=$1`, dealID).Scan(&waiting); err != nil || waiting != acceptor.party {
-		t.Fatalf("wait cleared %s %v", waiting, err)
 	}
 }
 

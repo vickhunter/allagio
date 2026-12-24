@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -65,9 +66,10 @@ func TestORPFederationOutbound(t *testing.T) {
 		},
 		reply: map[string]any{"orp": "0.3", "type": "deal", "deal": "deal_remote_1", "body": map[string]any{"state": "proposed"}},
 	}
-	_, r := fedHost(t, stub)
+	entry, r := fedHost(t, stub)
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	token, party := joinWithKey(t, r, testJWK(pub, "fed-key-1"))
+	letAgentCommit(t, entry.DB, ownerOfParty(party))
 
 	offer := orpEnvelope("offer", "m_fed_out_1", party, standingOffer())
 	offer["to"] = "orp:other.example/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
@@ -88,11 +90,37 @@ func TestORPFederationOutbound(t *testing.T) {
 	}
 }
 
+func TestORPFederationKeepsTheOwnersChoices(t *testing.T) {
+	stub := &fedStub{}
+	entry, r := fedHost(t, stub)
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	token, party := joinWithKey(t, r, testJWK(pub, "fed-key-1"))
+	send := func(typ, id string, body map[string]any) {
+		t.Helper()
+		msg := orpEnvelope(typ, id, party, body)
+		msg["to"] = "orp:other.example/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+		if typ == "accept" {
+			msg["deal"] = "deal_remote_1"
+		}
+		rec, _ := postJSON(t, r, http.MethodPost, "/orp", signEnvelope(t, msg, priv, "fed-key-1"), bearerHeader(token))
+		if rec.Code != http.StatusForbidden || len(stub.posts) != 0 {
+			t.Fatalf("%s left without its owner: %d %s", id, rec.Code, rec.Body.String())
+		}
+	}
+	send("offer", "m_fed_unclaimed", standingOffer())
+	letAgentCommit(t, entry.DB, ownerOfParty(party))
+	send("accept", "m_fed_accept", map[string]any{"terms_hash": "sha256:" + strings.Repeat("a", 64)})
+	paid := paidMention(1500)
+	paid["obligations"].([]any)[1].(map[string]any)["by"] = "offerer"
+	send("offer", "m_fed_paid", map[string]any{"terms": paid})
+}
+
 // Unsigned messages to a foreign party are refused before any fetch.
 func TestORPFederationUnsigned(t *testing.T) {
 	stub := &fedStub{}
-	_, r := fedHost(t, stub)
+	entry, r := fedHost(t, stub)
 	token, party := joinParty(t, r)
+	letAgentCommit(t, entry.DB, ownerOfParty(party))
 	offer := orpEnvelope("offer", "m_fed_no_1", party, standingOffer())
 	offer["to"] = "orp:other.example/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 	rec, _ := postJSON(t, r, http.MethodPost, "/orp", offer, bearerHeader(token))

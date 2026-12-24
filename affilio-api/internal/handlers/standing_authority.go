@@ -83,6 +83,25 @@ func spendingApproval(c *gin.Context, origin string, waiting map[string]any) {
 	})
 }
 
+// standingCommit finds the owner's spending policy for this agent. It covers a
+// deal only when nothing but the payer's own ask is open, and never a limit
+// the owner set in the permissions.
+func (h *ORPHost) standingCommit(c *gin.Context, grant *database.AgentGrant, deal database.ORPDeal, waiting map[string]any, open []dealSide) (database.StandingCommit, bool, error) {
+	if len(open) != 1 || open[0].Party != deal.AcceptorParty || grant.OwnerID != deal.AcceptorOwner || c.Query("terms_hash") != deal.TermsHash {
+		return database.StandingCommit{}, false, nil
+	}
+	commit, scoped := marketingSpend(deal, waiting)
+	if !scoped || commit.AmountMinor == 0 || !orp.ValidCategories(commit.Categories) {
+		return database.StandingCommit{}, false, nil
+	}
+	p, err := h.Entry.DB.LoadPermissions(c.Request.Context(), grant.OwnerID, grant.ID)
+	if err != nil || p.AcceptAsk || p.Modes.Payout != database.ModeAuto || (p.Limits.Set() && open[0].overLimit()) {
+		return database.StandingCommit{}, false, err
+	}
+	commit.GrantID, commit.OwnerID = grant.ID, grant.OwnerID
+	return commit, true, nil
+}
+
 func marketingSpend(deal database.ORPDeal, waiting map[string]any) (database.StandingCommit, bool) {
 	if len(deal.Parties) > 0 || deal.OfferID != "" || deal.OffererOwner == "" || deal.OffererOwner == deal.AcceptorOwner ||
 		waiting["step"] != "accept" || waiting["party"] != deal.AcceptorParty {

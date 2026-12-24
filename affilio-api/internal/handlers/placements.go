@@ -255,7 +255,7 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 		return
 	}
 	ownerID := ownerForSite(c, h.DB, site.ID)
-	modes, err := h.DB.LoadStepModes(c.Request.Context(), ownerID, site.ID)
+	modes, err := callerStepModes(c, h.DB, ownerID, site.ID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return
@@ -344,7 +344,7 @@ func (h *PlacementsHandler) finishPublish(c *gin.Context, ownerID, siteID string
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return
 	}
-	modes, err := h.DB.LoadStepModes(c.Request.Context(), ownerID, siteID)
+	modes, err := callerStepModes(c, h.DB, ownerID, siteID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return
@@ -515,7 +515,7 @@ func (h *PlacementsHandler) Commit(c *gin.Context) {
 		return
 	}
 	siteID := siteIDFrom(c)
-	modes, err := h.DB.LoadStepModes(c.Request.Context(), ownerForSite(c, h.DB, siteID), siteID)
+	modes, err := callerStepModes(c, h.DB, ownerForSite(c, h.DB, siteID), siteID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return

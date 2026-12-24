@@ -58,7 +58,7 @@ func (h *ORPHost) notifyWaiting(c *gin.Context, effect database.ORPEffect) {
 		if payload, err := json.Marshal(map[string]any{
 			"type":    "deal.waiting",
 			"deal":    dealID,
-			"waiting": waiting,
+			"waiting": orp.WaitingView(waiting, party),
 		}); err == nil {
 			go postSignedWebhook(url, secret, payload)
 		}

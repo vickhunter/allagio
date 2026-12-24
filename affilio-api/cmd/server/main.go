@@ -406,14 +406,18 @@ func main() {
 	// new env to manage, stable across restarts, secret never leaves the box.
 	hostSeed := sha256.Sum256([]byte("orp-host-signing:" + cfg.APIKeySecret))
 	hostSigner := &orp.Signer{Kid: "host", Key: ed25519.NewKeyFromSeed(hostSeed[:])}
-	(&handlers.ORPHost{
+	deals := &handlers.ORPHost{
 		Entry:           agentEntry,
 		SuggestLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
 		MessageLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
 		ValidateLimiter: handlers.NewIPRateLimiter(30, time.Minute),
 		Signer:          hostSigner,
 		Chain:           chainVerifier(cfg),
-	}).Mount(r)
+	}
+	deals.Mount(r)
+	if hosted != nil {
+		hosted.Deals = deals
+	}
 	(&handlers.A2A{Entry: agentEntry, Engine: r}).Mount(r)
 	signals := v1.Group("/agent-signals")
 	signals.Use(middleware.AdminKeyAuth(cfg.AdminAPIKey, audit))

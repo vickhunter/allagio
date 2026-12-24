@@ -40,12 +40,14 @@ VALUES($1,$2,$3,$4,$5,$6,true)`, offerID, ownerOfParty(party), party, raw, hash,
 	}, database.ORPEffect{}); err != nil {
 		t.Fatal(err)
 	}
-	migration, err := os.ReadFile("../migrations/075_orp_offer_board.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Pool.Exec(ctx, string(migration)); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"075_orp_offer_board.sql", "078_deal_permissions.sql"} {
+		migration, err := os.ReadFile("../migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Pool.Exec(ctx, string(migration)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var stored time.Time
 	if err := db.Pool.QueryRow(ctx, `SELECT expires_at FROM orp_offers WHERE id=$1`, offerID).Scan(&stored); err != nil || !stored.Equal(expiry) {

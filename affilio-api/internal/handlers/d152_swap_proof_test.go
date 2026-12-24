@@ -85,6 +85,8 @@ func TestD152SwapReachesVerifiedOnBothSides(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	dealID := offerTerms(t, r, makerToken, maker, publisher, pubToken, "d152swap", swapProofTerms("TEST shout-out swap"))
 
 	doc := dealDoc(t, r, makerToken, dealID)
@@ -208,6 +210,8 @@ func TestD152NonTestDealNeedsARealPublicPage(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	origin := entry.BaseURL
 
 	blocked := offerTerms(t, r, makerToken, maker, publisher, pubToken, "d152live", swapProofTerms("Live swap"))

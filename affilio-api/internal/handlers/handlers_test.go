@@ -131,7 +131,7 @@ func splitKeywordDSN(raw string) []string {
 
 func applyMigrations(t *testing.T, db *database.DB) {
 	t.Helper()
-	applyMigrationsThrough(t, db, "077_product_domain_proof.sql")
+	applyMigrationsThrough(t, db, "078_deal_permissions.sql")
 }
 
 // setupTestDBThrough connects in zone and applies migrations through last,
@@ -290,6 +290,7 @@ func migrationFiles() []string {
 		"075_orp_offer_board.sql",
 		"076_standing_authority.sql",
 		"077_product_domain_proof.sql",
+		"078_deal_permissions.sql",
 	}
 }
 
@@ -307,6 +308,9 @@ DO $$ BEGIN
     END IF;
     IF to_regclass('public.orp_payout_wallets') IS NOT NULL THEN
         EXECUTE 'TRUNCATE TABLE orp_payout_wallets';
+    END IF;
+    IF to_regclass('public.agent_permissions') IS NOT NULL THEN
+        EXECUTE 'TRUNCATE TABLE agent_permissions, orp_deal_spend, orp_held_messages';
     END IF;
     IF to_regclass('public.orp_outcomes') IS NOT NULL THEN
         EXECUTE 'TRUNCATE TABLE orp_outcomes RESTART IDENTITY CASCADE';

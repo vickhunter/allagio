@@ -48,7 +48,7 @@ func TestD151FreshTokenStepsAreAskAndSwapIsMCPOnly(t *testing.T) {
 		return token, party, owner
 	}
 	tokenA, partyA, ownerA := mint()
-	tokenB, partyB, _ := mint()
+	tokenB, partyB, ownerB := mint()
 	if countRows(t, db, `SELECT COUNT(*) FROM agent_step_modes WHERE owner_id=$1`, ownerA) != 0 {
 		t.Fatal("fresh token already had a step-mode row")
 	}
@@ -106,6 +106,12 @@ func TestD151FreshTokenStepsAreAskAndSwapIsMCPOnly(t *testing.T) {
 		t.Fatal("accept activated the deal")
 	}
 
+	if _, text, failed := callSessionToolRaw(t, ctx, sessionB, "approve_deal", map[string]any{"deal_id": dealID}); !failed || !strings.Contains(text, "owner_approval") {
+		t.Fatalf("agent approved its own ask: %v %s", failed, text)
+	}
+	for _, owner := range []string{ownerA, ownerB} {
+		setPlacementPublish(t, db, owner, "auto")
+	}
 	activated := callSessionTool(t, ctx, sessionB, "approve_deal", map[string]any{"deal_id": dealID})
 	activatedBody, _ := activated["body"].(map[string]any)
 	if activatedBody["state"] != "active" {
@@ -135,9 +141,9 @@ func TestD151FreshTokenStepsAreAskAndSwapIsMCPOnly(t *testing.T) {
 func TestD151ApprovePageDoesNotContradictActivate(t *testing.T) {
 	full := llmsFullDocument()
 	for _, phrase := range []string{
-		`POST /orp/approve/{escalation} does not approve a 0.3 deal`,
-		`the message is "This page does not approve."`,
-		`The 0.3 agent's approval is POST /orp/deals/{deal}/activate, or the MCP tool approve_deal`,
+		`A person always answers an ask.`,
+		`Activate never answers an ask.`,
+		`accept leaves the deal awaiting POST /orp/deals/{deal}/activate, or the MCP tool approve_deal`,
 		`Activate before the accept is stored is HTTP 409 state_conflict`,
 	} {
 		if !strings.Contains(full, phrase) {
@@ -164,10 +170,7 @@ func TestD151ApprovePageDoesNotContradictActivate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, step := range []string{
-			database.StepSiteSignup, database.StepOfferMatch, database.StepPlacementPublish,
-			database.StepLinkChange, database.StepPayout, database.StepShare, database.StepRevoke,
-		} {
+		for _, step := range []string{database.StepPlacementPublish, database.StepAccept} {
 			if modes.Get(step) != database.ModeAsk {
 				t.Fatalf("%s default %s", step, modes.Get(step))
 			}
@@ -208,19 +211,26 @@ func TestD151ApprovePageDoesNotContradictActivate(t *testing.T) {
 	}
 
 	page, _ := postJSON(t, r, http.MethodGet, "/orp/approve/"+esc, nil, nil)
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "does not approve") || !strings.Contains(page.Body.String(), "On a 0.3 deal that call is POST /orp/deals/{deal}/activate") {
+	if page.Code != http.StatusForbidden || !strings.Contains(page.Body.String(), "owner_approval") || !strings.Contains(page.Body.String(), "/v1/party-claims") {
 		t.Fatalf("page %d %s", page.Code, page.Body.String())
 	}
 	denied, deniedBody := postJSON(t, r, http.MethodPost, "/orp/approve/"+esc, map[string]any{}, bearerHeader(acceptor.token))
-	deniedInner, _ := deniedBody["body"].(map[string]any)
-	if denied.Code != http.StatusForbidden || deniedInner["message"] != "This page does not approve." || dealState(t, db, dealID) != "awaiting" {
+	if denied.Code != http.StatusForbidden || deniedBody["reason"] != "owner_approval" || dealState(t, db, dealID) != "awaiting" {
 		t.Fatalf("approve post %d %s state %s", denied.Code, denied.Body.String(), dealState(t, db, dealID))
 	}
 
 	act, actBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(acceptor.token))
-	actDeal, _ := actBody["body"].(map[string]any)
-	if act.Code != http.StatusOK || actDeal["state"] != "active" || dealState(t, db, dealID) != "active" {
-		t.Fatalf("activate after accept %d %s", act.Code, act.Body.String())
+	if act.Code != http.StatusForbidden || actBody["reason"] != "owner_approval" || dealState(t, db, dealID) != "awaiting" {
+		t.Fatalf("agent answered its own ask %d %s", act.Code, act.Body.String())
+	}
+	for _, owner := range []string{offerer.owner, acceptor.owner} {
+		claimOwner(t, db, owner)
+	}
+	if code, body := approveDealAt(t, db, r, entry.BaseURL, acceptor.owner, dealID); code != http.StatusOK || dealState(t, db, dealID) != "awaiting" {
+		t.Fatalf("one owner started the deal %d %v", code, body)
+	}
+	if code, body := approveDealAt(t, db, r, entry.BaseURL, offerer.owner, dealID); code != http.StatusOK || dealState(t, db, dealID) != "active" {
+		t.Fatalf("both owners approved %d %v", code, body)
 	}
 }
 
@@ -228,11 +238,7 @@ func assertAskModes(t *testing.T, ctx context.Context, session *mcp.ClientSessio
 	t.Helper()
 	got := callSessionTool(t, ctx, session, "get_step_modes", map[string]any{})
 	modes, _ := got["modes"].(map[string]any)
-	for _, step := range []string{"site_signup", "offer_match", "placement_publish", "link_change", "payout", "share", "revoke"} {
-		if modes[step] != "ask" {
-			t.Fatalf("get_step_modes %s: %s", step, mustJSON(got))
-		}
-	}
+	assertUnsetModes(t, modes)
 }
 
 func assertDealTools(t *testing.T, ctx context.Context, session *mcp.ClientSession) {
@@ -254,7 +260,7 @@ func assertDealTools(t *testing.T, ctx context.Context, session *mcp.ClientSessi
 	}
 	approveRaw, _ := json.Marshal(approve)
 	executeRaw, _ := json.Marshal(execute)
-	if !strings.Contains(approve.Description, "awaiting") || !strings.Contains(approve.Description, "POST /orp/approve/{escalation} does not approve a 0.3 deal") || !strings.Contains(string(approveRaw), "deal_id") {
+	if !strings.Contains(approve.Description, "awaiting") || !strings.Contains(approve.Description, "only a signed-in person answers an ask") || !strings.Contains(string(approveRaw), "deal_id") {
 		t.Fatalf("approve_deal schema %s", approveRaw)
 	}
 	if !strings.Contains(execute.Description, "proof_url") || !strings.Contains(execute.Description, "record_placement_receipt") || !strings.Contains(execute.Description, "does not take a placement_id") {

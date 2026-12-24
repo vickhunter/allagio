@@ -22,7 +22,7 @@ const NewSitePublishDefault = "A new site waits for a person to approve each pla
 
 // MissingRowPublishAsk is the read when no step-mode row is saved for the
 // owner or the site. A stored auto is left as stored.
-const MissingRowPublishAsk = "A site or owner with no saved step-mode row reads every step as ask: site_signup, offer_match, placement_publish, link_change, payout, share, and revoke. A saved auto is left as stored."
+const MissingRowPublishAsk = "A site or owner with no saved step-mode row reads propose, counter, and revoke as auto and every other step as ask. A saved auto is left as stored."
 
 // YoloAfterFirstReason is why a saved yolo site still answers manual
 // until its first approved placement.
