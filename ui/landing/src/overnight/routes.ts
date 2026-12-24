@@ -4,7 +4,7 @@ export const routes = {
   marketplace: '/marketplace/',
   liveDeals: '/live/',
   protocol: `${protocolSite}/`,
-  dashboard: '/owner',
+  dashboard: '/owner/deals',
   connect: '/start/',
   setup: '/agents',
   getCustomers: '/makers/',

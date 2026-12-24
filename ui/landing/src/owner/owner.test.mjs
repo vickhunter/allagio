@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
+import { dayHeadline, openAsks, splitDay } from './day.ts'
+import { approval, dealAnswer, deals, heldOffer, permissions, waitingDeal } from './fixtures.mjs'
+import { changedSteps, toMoney, toPermissions } from './permissions.ts'
+import { askHeadline, eventLine, money, price, promise, speaker } from './wording.ts'
+
+const agents = { grants: [{ client_name: 'Claude' }] }
+
+async function signIn(t, answers = {}) {
+  const visit = await openLanding(t)
+  const known = { deals: { deals }, agents, ...answers }
+  return async (path, viewport = desktop) => {
+    const sent = []
+    const page = await visit('live/', viewport)
+    await page.route(/\/(owner\/api|orp\/approve)\//, (route) => {
+      const request = route.request()
+      const name = new URL(request.url()).pathname.replace(/^\/owner\/api\//, '')
+      if (request.method() !== 'GET') {
+        sent.push([request.method(), name, request.postData()])
+        return route.fulfill({ json: {} })
+      }
+      const answer = known[name] ?? dealAnswer(name.replace('deals/', ''))
+      return answer ? route.fulfill({ json: answer }) : route.fulfill({ status: 404, json: { reason: 'not_found' } })
+    })
+    await page.goto(new URL(path, page.url()).href, { waitUntil: 'networkidle' })
+    return { page, sent, text: () => page.locator('main').innerText() }
+  }
+}
+
+test('terms read as plain promises', () => {
+  assert.equal(
+    promise({ id: 'a', by: 'acceptor', action: 'place', space: { kinds: ['newsletter.issue'] }, destination: 'https://www.app.example/x', due: 'P7D', keep: 'P1M' }),
+    'Publish a mention in a newsletter issue with a link to app.example within 7 days, and keep it there for 1 month',
+  )
+  assert.equal(promise({ id: 'b', by: 'offerer', action: 'pay', per: 'conversion', rate_bps: 3000, cap: { amount_minor: 50050, currency: 'EUR' } }), 'Pay 30% of each sale, €500.50 at most, straight to the other side')
+  assert.equal(promise({ id: 'c', by: 'offerer', action: 'org.example.sing' }), 'Do “org.example.sing”')
+})
+
+test('money keeps the decimals of its currency', () => {
+  assert.equal(money({ amount_minor: 1500, currency: 'JPY' }), '¥1,500')
+  assert.equal(price({ per: 'click', amount: { amount_minor: 50, currency: 'EUR' } }), '€0.50 for each click')
+  assert.deepEqual(toMoney(' 12.5 ', 'EUR'), { amount_minor: 1250, currency: 'EUR' })
+  assert.equal(toMoney('', 'EUR'), null)
+})
+
+test('an answer to a deal names the price only when it is fixed', () => {
+  const amount = { amount_minor: 23000, currency: 'EUR' }
+  assert.equal(askHeadline('accept', 'earning', { per: 'deal', amount }), 'They’ll pay you €230.')
+  assert.equal(askHeadline('accept', 'customers', { per: 'click', amount }), 'A deal is ready for your yes.')
+  assert.equal(askHeadline('propose'), 'Your agent wants to send this offer.')
+})
+
+test('history says who did what', () => {
+  const deal = { parties: [{ id: 'orp:x/me', you: true }, { id: 'orp:x/them', you: false }] }
+  assert.equal(speaker({ from: 'orp:x/host' }, deal), 'Allagio')
+  assert.equal(speaker({ from: 'orp:x/them' }, deal), 'They')
+  assert.equal(speaker({ from: 'orp:x/me' }, deal), 'You')
+  assert.equal(eventLine({ type: 'receipt', result: 'failed' }), 'Checked the work and did not find it.')
+})
+
+test('the day puts each deal in one place', () => {
+  const { recent, underWay } = splitDay(deals, Date.now())
+  assert.deepEqual(recent.map(({ id }) => id), ['deal_talking'])
+  assert.deepEqual(underWay.map(({ id }) => id), ['deal_agreed', 'deal_missing'])
+  assert.deepEqual(openAsks(deals, null).map(({ href }) => href), ['/owner/deals/deal_waiting'])
+  assert.deepEqual(openAsks(deals, [approval, heldOffer]).map(({ href }) => href), ['/owner/deals/deal_waiting', '/owner/deals?ask=ask_2'])
+  assert.equal(dayHeadline('Friday', 2), 'Friday. 2 things need you.')
+})
+
+test('a permission row shows the strictest of its steps and changes them all', () => {
+  const steps = { match: 'auto', propose: 'auto', counter: 'ask', accept: 'off', publish: 'auto' }
+  const before = toPermissions({ steps })
+  assert.deepEqual(before, { search: 'agent', negotiate: 'ask', accept: 'off', report: 'agent' })
+  assert.deepEqual(changedSteps(before, { ...before, negotiate: 'agent' }), { propose: 'auto', counter: 'auto' })
+})
+
+test('the owner reads the terms and says yes to exactly those', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t)
+  const { page, sent, text } = await open('/owner/deals')
+  assert.match(await text(), /One thing needs you/)
+  await page.getByRole('link', { name: 'Read it and decide' }).click()
+  await page.getByRole('heading', { name: /They’ll do it for €260/ }).waitFor()
+  assert.match(await text(), /Publish a mention in an article with a link to tidyledger\.example by Friday,? 8 January/)
+  assert.equal(await page.getByRole('button', { name: 'No, thanks' }).count(), 0)
+  await page.getByRole('button', { name: 'Yes, make the deal' }).click()
+  await page.getByRole('heading', { name: /You said yes/ }).waitFor()
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0][1], '/orp/approve/esc_1')
+  assert.match(sent[0][2], /terms_hash=sha256%3Aabc/)
+})
+
+test('with approvals the owner can also ask for a change or say no', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [approval, heldOffer] } })
+  const { page, sent, text } = await open('/owner/deals/deal_waiting')
+  assert.match(await text(), /above the amount where you want a say/)
+  await page.getByRole('button', { name: 'Ask for a change' }).click()
+  await page.getByLabel('What should your agent ask for?').fill('One sentence more')
+  await page.getByRole('button', { name: 'Send it' }).click()
+  await page.getByRole('heading', { name: /will ask for that change/ }).waitFor()
+  assert.deepEqual(sent, [['POST', 'approvals/ask_1/change', '{"note":"One sentence more"}']])
+
+  const held = await open('/owner/deals?ask=ask_2')
+  assert.match(await held.text(), /Your agent wants to send this offer/)
+  await held.page.getByRole('button', { name: 'No, thanks' }).click()
+  await held.page.getByRole('heading', { name: /You said no/ }).waitFor()
+  assert.equal(held.sent[0][1], 'approvals/ask_2/decline')
+})
+
+test('each state of a deal has its own page', { timeout: 90_000 }, async (t) => {
+  const open = await signIn(t)
+  const expected = {
+    deal_talking: /Still talking[\s\S]*Asked for a change/,
+    deal_agreed: /it’s what you agreed[\s\S]*1 of 1[\s\S]*Pay €260[\s\S]*Checked and found/,
+    deal_missing: /Something you agreed is missing[\s\S]*Checked and not found/,
+    deal_ended: /ended with a no/,
+    deal_unknown: /no such deal/,
+  }
+  for (const [id, words] of Object.entries(expected)) assert.match(await (await open(`/owner/deals/${id}`)).text(), words)
+})
+
+test('permissions are saved step by step, amount by amount, and can stop everything', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { permissions })
+  const { page, sent } = await open('/owner/permissions')
+  await page.getByRole('radiogroup', { name: 'Say the final yes' }).getByRole('radio', { name: 'Agent decides' }).click()
+  await page.getByRole('radio', { name: 'Claude' }).check()
+  await page.getByLabel('Most for one deal').fill('250')
+  await page.getByLabel('Most for one deal').press('Enter')
+  await page.getByLabel('Most for one deal').and(page.locator(':enabled')).waitFor()
+  await page.getByRole('button', { name: 'Stop everything' }).click()
+  await page.waitForTimeout(100)
+  assert.deepEqual(sent.map(([, name, body]) => [name, JSON.parse(body)]), [
+    ['permissions', { steps: { accept: 'auto' } }],
+    ['agents/agent_1/permissions', { max_per_deal: { amount_minor: 25000, currency: 'EUR' } }],
+    ['permissions/paused', { paused: true }],
+  ])
+})
+
+test('without the permissions service the page points to the settings', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t)
+  const { page } = await open('/owner/permissions')
+  assert.equal(await page.getByRole('link', { name: 'Open your approval settings' }).getAttribute('href'), '/owner/settings')
+})
+
+test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { deals: { deals: [] }, agents: { grants: [] } })
+  const { page } = await open('/owner/deals')
+  assert.equal(await page.locator('main').getByRole('link', { name: 'Connect your agent' }).getAttribute('href'), '/start/')
+})
+
+test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
+  const open = await signIn(t, { permissions })
+  for (const path of ['/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/permissions']) {
+    for (const viewport of everyScreen) {
+      const { page } = await open(path, viewport)
+      assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)
+      if (viewport === phone || viewport === desktop) assert.deepEqual(await accessibilityProblems(page), [], `${path} at ${viewport.width}`)
+      await page.context().close()
+    }
+  }
+})

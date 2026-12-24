@@ -1,0 +1,53 @@
+export type Money = { amount_minor: number; currency: string }
+
+export type Pay = { per?: string; amount?: Money; rate_bps?: number; cap?: Money }
+
+export type Obligation = Pay & {
+  id: string
+  by: string
+  action: string
+  space?: { id?: string; kinds?: string[] }
+  content?: { link?: boolean; direct?: boolean; brief?: string; copy?: string; must_include?: string[] }
+  destination?: string
+  target?: string
+  count?: number
+  clicks?: number
+  credits?: number
+  due?: string
+  keep?: string
+}
+
+export type Terms = { title?: string; disclosure?: { label?: string }; obligations?: Obligation[] }
+
+export type ObligationProgress = { id: string; state: string; url?: string; verified_at?: string; test_fixture?: boolean }
+
+export type Deal = {
+  id: string
+  state: string
+  role: string
+  title: string
+  side?: 'customers' | 'earning'
+  pay?: Pay
+  counterparty?: string
+  parties?: { id: string; role?: string; you: boolean }[]
+  waiting_on_you: boolean
+  waiting_step?: string
+  approve_url?: string
+  updated_at: string
+}
+
+export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[] }
+
+export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string }
+
+export type Approval = {
+  id: string
+  step: string
+  deal_id?: string
+  title: string
+  terms?: Terms
+  terms_hash: string
+  reasons?: string[]
+  since: string
+  counterparty?: string
+}

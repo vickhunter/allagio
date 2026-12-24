@@ -39,8 +39,11 @@ func (h *HostedHandler) LoadWorkspace() error {
 }
 
 func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
-	for _, path := range []string{"/products", "/placements", "/earnings", "/deals", "/deal-performance", "/settings", "/review"} {
+	for _, path := range []string{"/products", "/placements", "/earnings", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
+	}
+	for _, path := range []string{"/deals", "/deals/:id", "/permissions"} {
+		owner.GET(path, h.OwnerApp)
 	}
 	owner.POST("/human-approval", h.SaveHumanApprovalForm)
 	owner.POST("/step-modes", h.SaveStepModesForm)
@@ -461,6 +464,26 @@ func executeLandingTemplate(name string, src []byte, data gin.H) ([]byte, error)
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// OwnerApp serves the built page for the owner's deals and permissions. The
+// page reads /owner/api and sends the token in it with every change.
+func (h *HostedHandler) OwnerApp(c *gin.Context) {
+	src, err := os.ReadFile(filepath.Join(h.AssetsPath, "landing-v9", "owner", "index.html"))
+	if os.IsNotExist(err) {
+		http.NotFound(c.Writer, c.Request)
+		return
+	}
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	body, err := executeLandingTemplate("owner", src, gin.H{"CSRF": ownerFrom(c).CSRF})
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
 }
 
 func (h *HostedHandler) landing(c *gin.Context, name string) {

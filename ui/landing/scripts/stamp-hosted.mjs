@@ -203,6 +203,9 @@ for (const name of keepNames) {
 rmSync(assets, { recursive: true, force: true })
 mkdirSync(assets, { recursive: true })
 cpSync(dist, assets, { recursive: true })
+for (const [family, file] of [['bricolage-grotesque', 'latin-opsz-normal'], ['hanken-grotesk', 'latin-wght-normal']]) {
+  cpSync(resolve(root, `node_modules/@fontsource-variable/${family}/files/${family}-${file}.woff2`), resolve(assets, `fonts/${family}.woff2`))
+}
 for (const [name, body] of kept) {
   const dest = resolve(assets, name)
   if (!existsSync(dest)) writeFileSync(dest, body)

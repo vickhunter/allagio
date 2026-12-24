@@ -2,6 +2,15 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: your deals, one deal and permissions in the Overnight design
+
+- `/owner/deals`, `/owner/deals/{id}` and `/owner/permissions` are one built page (`ui/landing/src/owner`), served by `OwnerApp` with the owner's CSRF token. They replace the deals list in `workspace.js`.
+- Your deals shows what moved in the last day, what needs an answer, what is under way, and every deal. One deal shows both sides' promises and, by state, the answer, the history, the proof or what is missing.
+- `GET /owner/api/deals` adds `side` and `pay`. `GET /owner/api/deals/{id}` adds `terms_hash`, the state of each obligation, and `result` on events. An answer is sent with the hash of the terms on screen.
+- Permissions, "Ask for a change" and "No, thanks" use `/owner/api/permissions` and `/owner/api/approvals`. Where those are missing, the page links to the settings and a deal can only be approved.
+- Matches, undo and spending this month have no data source yet, so they are not shown. Trades say "Planned".
+- The other account pages keep their content and take the new colours and type. Sign-in can now return to the deals and permissions pages.
+
 ## 2026-12-24: live deals page and start steps
 
 - `/live` lists the deals from `GET /v1/deals/recent` by kind and stage, with a filter by stage. With no deals it shows a set labelled simulated.

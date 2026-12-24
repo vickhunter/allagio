@@ -87,7 +87,7 @@ async function assertStaticHome(page) {
 async function assertWorkspaceChrome(page) {
     const nav = page.getByRole('navigation', { name: 'Workspace' });
     await expect(nav).toBeVisible();
-    for (const name of ['Overview', 'Products & offers', 'Placements', 'Earnings', 'Deals', 'Setup & agents']) {
+    for (const name of ['Overview', 'Products & offers', 'Placements', 'Earnings', 'Your deals', 'Permissions', 'Setup & agents']) {
         await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
 }
@@ -304,13 +304,24 @@ async function journey() {
     await publisher.goto(fixture.base + '/owner/earnings');
     await expect(publisher.getByText('You confirmed receipt.', { exact: true })).toBeVisible();
     await screenshot(publisher, 'earnings');
+    await publisher.goto(fixture.base + '/owner/deals');
+    await expect(publisher.getByText('They’ll pay you €90.')).toBeVisible();
+    await screenshot(publisher, 'deals');
+    await publisher.getByRole('link', { name: 'Read it and decide' }).click();
+    await expect(publisher.getByRole('heading', { level: 1, name: /They’ll pay you €90/ })).toBeVisible();
+    await expect(publisher.getByText('Marked “Sponsored”')).toBeVisible();
+    await expect(publisher.getByRole('button', { name: 'Yes, make the deal' })).toBeEnabled();
+    await publisher.goto(fixture.base + '/owner/permissions');
+    await expect(publisher.getByRole('heading', { level: 1 })).toBeVisible();
     await publisher.setViewportSize(mobile);
+    await publisher.goto(fixture.base + '/owner/deals/deal_browser');
+    await noHorizontalOverflow(publisher);
     await publisher.goto(fixture.base + '/owner/placements');
     await expect(publisher.getByRole('button', { name: 'Find opportunities' })).toBeVisible();
     await noHorizontalOverflow(publisher);
     await screenshot(publisher, 'placements-mobile-390x844');
     expect(errors).toEqual([]);
-    console.log('Workspace browser integration passed: products, offers, placement approval, tracked link, payment reporting and receipt.');
+    console.log('Workspace browser integration passed: products, offers, deals, placement approval, tracked link, payment reporting and receipt.');
 }
 try {
     if (fixture.mode === 'negative') await proveMissingContent();
