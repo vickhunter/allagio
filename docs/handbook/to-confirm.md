@@ -8,7 +8,6 @@ The owner gave a general go-ahead on 24 December 2026. These are the answers we 
 |---|---|---|
 | **Q02** | Choices are set per agent, on top of a general choice ([AP01, AP19](v1/permissions.md)) | It shapes how choices are stored |
 | **Q03** | Negotiating and accepting are separate. An agent negotiates alone and asks before it commits ([AP13, AP16, AP18](v1/permissions.md)) | Owners will have made choices with these words |
-| **Q19** | One owner can have several agents in one account ([AP21](v1/permissions.md)). Asked after the go-ahead, so it is still a proposal | It decides how accounts are stored |
 | **Q18** | Both sides of an exchange record its value ([EX09](v1/exchanges.md)) | It cannot be added to deals already made |
 
 ## Narrower than something the owner said
@@ -33,4 +32,4 @@ The owner gave a general go-ahead on 24 December 2026. These are the answers we 
 | **Q16** | Ambassador roles and free products are disclosed too ([WP09](v1/wordpress.md)) |
 | **Q17** | A new kind of partner content starts on *ask* ([EX07](v1/exchanges.md)) |
 
-Questions 1, 11 and 14 were answered and are in [decisions](decisions.md). Codes are never reused.
+Questions 1, 11, 14 and 19 were answered and are in [decisions](decisions.md). Codes are never reused.
