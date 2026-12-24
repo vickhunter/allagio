@@ -38,13 +38,13 @@ func (h *ORPHost) space(c *gin.Context, dns string, msg orp.Message, hash, owner
 	}
 	rawSpace, _ := msg.Body["space"].(map[string]any)
 	spaceID, _ := rawSpace["id"].(string)
-	mode, err := h.placementMode(c, ownerID)
+	mode, err := h.listMode(c, ownerID)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
 	if mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("list", "The owner has turned off placement publish, so this agent cannot list a space.")), database.ORPEffect{})
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("list", "The owner has turned off this step, so this agent cannot list a space.")), database.ORPEffect{})
 		return
 	}
 	listed := mode == database.ModeAuto
@@ -293,11 +293,33 @@ func spaceFit(query, haystack string) (int, string) {
 	return score, "Space text matches: " + strings.Join(matched, ", ") + "."
 }
 
+func spaceHash(raw json.RawMessage) string {
+	space, err := decodeObject(raw)
+	if err != nil {
+		return ""
+	}
+	return orp.ContentHash(space)
+}
+
+// listSpace lists a waiting space if it is still the one the owner saw.
+func (h *HostedHandler) listSpace(ctx context.Context, ownerID, id, seen string) (bool, error) {
+	spaces, err := h.DB.ListORPSpacesByOwner(ctx, ownerID)
+	if err != nil {
+		return false, err
+	}
+	for _, space := range spaces {
+		if space.ID == id && seen != "" && seen == spaceHash(space.Space) {
+			return h.DB.ListORPSpaceOwner(ctx, ownerID, id, space.Space)
+		}
+	}
+	return false, nil
+}
+
 // ListSpaceForm is the owner's approval of a waiting space: the list step
 // was ask, and this click lists it.
 func (h *HostedHandler) ListSpaceForm(c *gin.Context) {
 	o := ownerFrom(c)
-	listed, err := h.DB.ListORPSpaceOwner(c.Request.Context(), o.ID, c.Param("id"))
+	listed, err := h.listSpace(c.Request.Context(), o.ID, c.Param("id"), c.PostForm("terms_hash"))
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
@@ -333,7 +355,9 @@ func (h *HostedHandler) offersSection(c *gin.Context, o *database.Owner) (templa
 		} else {
 			b.WriteString(`waiting for your approval</p><form method="post" action="/owner/offers/`)
 			b.WriteString(template.HTMLEscapeString(offer.ID))
-			b.WriteString(`/list"><input type="hidden" name="csrf" value="`)
+			b.WriteString(`/list"><input type="hidden" name="terms_hash" value="`)
+			b.WriteString(template.HTMLEscapeString(offer.TermsHash))
+			b.WriteString(`"><input type="hidden" name="csrf" value="`)
 			b.WriteString(template.HTMLEscapeString(o.CSRF))
 			b.WriteString(`"><button>List it</button></form><p>`)
 		}
@@ -347,7 +371,7 @@ func (h *HostedHandler) offersSection(c *gin.Context, o *database.Owner) (templa
 // list step was ask, and this click lists it.
 func (h *HostedHandler) ListOfferForm(c *gin.Context) {
 	o := ownerFrom(c)
-	listed, err := h.DB.ListORPOfferOwner(c.Request.Context(), o.ID, c.Param("id"))
+	listed, err := h.DB.ListORPOfferOwner(c.Request.Context(), o.ID, c.Param("id"), c.PostForm("terms_hash"))
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
@@ -385,7 +409,9 @@ func (h *HostedHandler) spacesSection(c *gin.Context, o *database.Owner) (templa
 		} else {
 			b.WriteString(` — waiting for your approval</p><form method="post" action="/owner/spaces/`)
 			b.WriteString(template.HTMLEscapeString(sp.ID))
-			b.WriteString(`/list"><input type="hidden" name="csrf" value="`)
+			b.WriteString(`/list"><input type="hidden" name="terms_hash" value="`)
+			b.WriteString(spaceHash(sp.Space))
+			b.WriteString(`"><input type="hidden" name="csrf" value="`)
 			b.WriteString(template.HTMLEscapeString(o.CSRF))
 			b.WriteString(`"><button>List it</button></form><p>`)
 		}

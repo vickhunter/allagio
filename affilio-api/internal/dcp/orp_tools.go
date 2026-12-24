@@ -167,7 +167,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "respond_to_offer",
-		Description: "Accept an offer: give `deal` for a directed offer that showed up in check_deals, or `offer` for a standing offer id from find_partners. Accepting a directed deal stores the accept and moves it to awaiting; either party then calls approve_deal to activate it.",
+		Description: "Accept an offer: give `deal` for a directed offer that showed up in check_deals, or `offer` for a standing offer id from find_partners. Accepting a directed deal stores the accept and moves it to awaiting; either party then calls approve_deal to activate it, once waiting no longer names an owner who has to answer.",
 		InputSchema: schema([]string{"party"}, map[string]interface{}{
 			"party":      str("Your party id from join_agent"),
 			"deal":       str("Deal id to accept (a directed offer)"),
@@ -218,7 +218,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "approve_deal",
-		Description: "Activate an awaiting ORP deal. The counterparty accept must already be stored. This binds both mandates and moves the deal to active. Normally POST /orp/approve/{escalation} does not approve a 0.3 deal for an agent. Supported paid test placements require standing authority and the exact terms_hash, or the payer's human approval. A deal still proposed, or one whose accept is not stored, answers state_conflict and does not go active. When human approval is required, this answers owner_approval and does not bind.",
+		Description: "Activate an awaiting ORP deal. The counterparty accept must already be stored. This binds both mandates and moves the deal to active. It works when both owners allow it: accept is auto, placement_publish is auto for the side that publishes, and the amount is within the payer's limits or a standing authority sent with the exact terms_hash. Otherwise it answers owner_approval and does not bind: send the owner waiting.url from check_deals, because only a signed-in person answers an ask. A deal still proposed, or one whose accept is not stored, answers state_conflict and does not go active.",
 		InputSchema: schema([]string{"deal_id"}, map[string]interface{}{
 			"deal_id":    str("Deal id from check_deals"),
 			"terms_hash": str("Exact hash from check_deals; required to use standing authority on a paid placement"),

@@ -86,6 +86,7 @@ Notes:
 - `042_d062_step_modes.sql` adds `agent_step_modes` and `agent_step_approvals`. Apply it by hand before step modes are read or written. The script does not rewrite existing rows. It is safe to run more than once. Leave `AUTO_MIGRATE` off in production. A site or owner with no saved row reads `placement_publish` as `ask`. The other steps stay `auto`. See `047_d093b_placement_publish_ask.sql`.
 - `047_d093b_placement_publish_ask.sql` inserts one site-scoped row with `placement_publish` `ask` for each site that has no site row and no owner-wide row. A stored row, including `auto`, is left as stored. Apply it by hand. It is safe to run more than once. `AUTO_MIGRATE` stays off unless it is set to `true`.
 - `043_demo_test_clicks.sql` adds `sites.demo` (default false) and allows `clicks.click_class` `test`. Apply it by hand before a binary that records demo go links. Existing sites stay non-demo. Existing clicks keep their class. It is safe to run more than once. Leave `AUTO_MIGRATE` off in production.
+- `078_deal_permissions.sql` must run before the new binary, which reads the new columns on every deal and step. It adds the deal steps to `agent_step_modes`, and the tables for limits, monthly spend and held messages. Stored choices are kept, and `accept` starts on `ask`. It is safe to run more than once.
 
 ## Build and Release
 1. Build image:

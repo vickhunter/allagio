@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths:
       - "docs/handbook/**"
+      - "affilio-api/internal/**"
+      - "affilio-wp/**"
       - ".github/workflows/handbook.yml"
   pull_request:
     paths:
       - "docs/handbook/**"
+      - "affilio-api/internal/**"
+      - "affilio-wp/**"
       - ".github/workflows/handbook.yml"
 
 permissions:

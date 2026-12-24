@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 	"sync"
@@ -210,10 +211,34 @@ func TestORPChainFirstMessageRace(t *testing.T) {
 		// The plain message committed first and the chained prev matched it.
 	case http.StatusConflict:
 		inner, _ := bodyB["body"].(map[string]any)
-		if inner["code"] != "chain_broken" {
-			t.Fatalf("chained loser got %s, want chain_broken", bodyB)
+		if inner["code"] != "chain_broken" && inner["code"] != "state_conflict" {
+			t.Fatalf("chained loser got %s, want chain_broken or state_conflict", bodyB)
 		}
 	default:
 		t.Fatalf("chained message got unexpected status %d", codeB)
+	}
+}
+
+func TestORPChainedMessageLosesToNewTerms(t *testing.T) {
+	entry, r := trustHost(t)
+	makerToken, maker := joinParty(t, r)
+	pubToken, publisher := joinParty(t, r)
+	dealID, _ := directedDealID(t, r, makerToken, maker, publisher, "chain_late")
+	first := orpEnvelope("counter", "m_chain_late_a", publisher, map[string]any{"terms": counterTerms()})
+	first["deal"] = dealID
+	chained := orpEnvelope("counter", "m_chain_late_b", publisher, map[string]any{"terms": counterTerms()})
+	chained["deal"], chained["prev"] = dealID, chainHash(first)
+
+	entry.DB.ORPBeforeEffect = func(context.Context) error {
+		entry.DB.ORPBeforeEffect = nil
+		if rec, body := postJSON(t, r, http.MethodPost, "/orp", first, bearerHeader(pubToken)); rec.Code != http.StatusOK {
+			t.Errorf("first counter: %d %v", rec.Code, body)
+		}
+		return nil
+	}
+	defer func() { entry.DB.ORPBeforeEffect = nil }()
+	rec, body := postJSON(t, r, http.MethodPost, "/orp", chained, bearerHeader(pubToken))
+	if inner, _ := body["body"].(map[string]any); rec.Code != http.StatusConflict || inner["code"] != "state_conflict" {
+		t.Fatalf("chained counter over new terms: %d %v", rec.Code, body)
 	}
 }

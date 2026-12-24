@@ -344,7 +344,12 @@ func TestStandingAuthorityOwnerScopeAndFallback(t *testing.T) {
 		return strings.TrimPrefix(link, f.base)
 	}
 	t.Run("changed hash", func(t *testing.T) { fallback(t, id, "sha256-stale", f.payer.token) })
-	t.Run("wrong grant owner", func(t *testing.T) { fallback(t, id, hash, f.publisher.token) })
+	t.Run("wrong grant owner", func(t *testing.T) {
+		rec, body := f.activate(t, id, hash, f.publisher.token)
+		if rec.Code != http.StatusForbidden || body["reason"] != "owner_approval" || body["owner_approval_url"] != nil {
+			t.Fatalf("other party's hold: %d %s", rec.Code, rec.Body)
+		}
+	})
 	for _, tc := range []struct {
 		name, currency, category string
 		uncapped                 bool

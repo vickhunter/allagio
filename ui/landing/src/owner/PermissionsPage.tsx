@@ -93,9 +93,9 @@ export function PermissionsPage() {
           </div>
         </fieldset>
         <section className={styles.bottom}>
-          <p><b>“Ask me” always means you.</b> Your agent can’t answer for you, and silence is never a yes. The other side never sees your limits.</p>
+          <p><b>“Ask me” always means you.</b> Your agent can’t answer for you, and silence is never a yes. The other side never sees your limits. Stopping your agents does not stop the plugin on your site.</p>
           <button type="button" className={data.paused ? styles.start : styles.stop} disabled={saving} onClick={() => save('/permissions/paused', { paused: !data.paused })}>
-            {data.paused ? 'Stopped. Start again' : 'Stop everything'}
+            {data.paused ? 'Stopped. Start again' : 'Stop my agents'}
           </button>
         </section>
         <p className={styles.problem} role="alert">{problem}</p>

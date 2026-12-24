@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -295,24 +296,44 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 		return
 	}
-	if h.activateNeedsOwner(c, dns, party, deal) {
-		return
-	}
 	waiting, err := decodeObject(deal.Waiting)
 	if err != nil && len(deal.Waiting) > 0 {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
 	}
-	standing, spending := marketingSpend(deal, waiting)
-	if spending {
-		if grant.OwnerID != deal.AcceptorOwner || c.Query("terms_hash") != deal.TermsHash ||
-			standing.AmountMinor == 0 || !orp.ValidCategories(standing.Categories) {
-			spendingApproval(c, origin, waiting)
+	if waiting["step"] != "accept" && needsPerson(waiting) {
+		writeOwnerApproval(c)
+		return
+	}
+	terms, err := decodeObject(deal.Terms)
+	if err != nil {
+		h.writeProblem(c, dns, party, "", internalProblem(), false)
+		return
+	}
+	sides, err := h.storedSides(c.Request.Context(), deal, terms, nil)
+	if err != nil {
+		h.writeProblem(c, dns, party, "", internalProblem(), false)
+		return
+	}
+	for _, side := range sides {
+		if side.Off {
+			writeORP(c, http.StatusForbidden, h.errorDoc(dns, orp.Message{From: party}, stepOff("accept", "An owner on this deal has turned off this step.")), false)
 			return
 		}
-		standing.GrantID, standing.OwnerID = grant.ID, grant.OwnerID
 	}
-	record := h.stepAskRecord(dns, deal, "agent")
+	var standing database.StandingCommit
+	spending := false
+	if open := undecidedSides(sides); len(open) > 0 {
+		standing, spending, err = h.standingCommit(c, grant, deal, waiting, open)
+		if err != nil {
+			h.writeProblem(c, dns, party, "", internalProblem(), false)
+			return
+		}
+		if !spending {
+			h.undecided(c, dns, party, deal, waiting, open[0])
+			return
+		}
+	}
 	now := h.now()
 	state, obligations, err := pendingOutcome(deal)
 	if err != nil {
@@ -336,6 +357,10 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		deal.Obligations = obligations
 	}
 	deal.UpdatedAt = now.UTC()
+	activation := database.DealActivation{
+		ID: deal.ID, State: state, Bound: bound, Obligations: obligations, Tracking: tracking, UpdatedAt: deal.UpdatedAt,
+		Spend: dealSpend(sides), TermsHash: deal.TermsHash, ExpectWaiting: &expectedWaiting,
+	}
 	doc, err := h.dealMessage(dns, party, "", deal, now)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
@@ -346,9 +371,12 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
 	}
-	inbox := h.dealInbox(dns, "", deal, now)
+	activation.Inbox = h.dealInbox(dns, "", deal, now)
 	if spending {
-		err = h.Entry.DB.ActivateStandingORPDeal(c.Request.Context(), deal.ID, standing, bound, deal.UpdatedAt, inbox, tracking)
+		for i := range activation.Spend {
+			activation.Spend[i].MonthCap = nil
+		}
+		err = h.Entry.DB.ActivateStandingORPDeal(c.Request.Context(), standing, activation)
 		if errors.Is(err, database.ErrStandingApprovalRequired) {
 			fresh, found, readErr := h.Entry.DB.GetORPDeal(c.Request.Context(), deal.ID)
 			if readErr == nil && found && h.serveStandingReplay(c, dns, party, grant, fresh) {
@@ -364,7 +392,11 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		writeORPBytes(c, http.StatusOK, raw)
 		return
 	}
-	changed, err := h.Entry.DB.ActivateORPDealAtSnapshot(c.Request.Context(), deal.ID, state, bound, obligations, deal.UpdatedAt, inbox, record, tracking, deal.TermsHash, &expectedWaiting)
+	changed, err := h.Entry.DB.ActivateORPDeal(c.Request.Context(), activation)
+	if errors.Is(err, database.ErrORPState) {
+		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The monthly limit was used up by another deal. Try again to ask the owner."}, false)
+		return
+	}
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
@@ -377,14 +409,18 @@ func (h *ORPHost) Activate(c *gin.Context) {
 }
 
 // Approve shows the terms. It never records an approval.
-// When the waiting owner turned on human approval, the signed-in owner sees
-// the terms and a form, including a 0.3 deal whose parties column is null.
+// The signed-in waiting owner sees the terms and a form, including a 0.3 deal
+// whose parties column is null, and a proposal their agent wants to send.
 // An agent bearer, a prefetch, and a signed-out visit are refused.
 // Submitting the form is ApprovePost.
 func (h *ORPHost) Approve(c *gin.Context) {
 	setApproveFrameHeaders(c)
 	deal, found, err := h.Entry.DB.GetORPDealByEscalation(c.Request.Context(), c.Param("id"))
-	if err != nil || !found {
+	if err == nil && !found {
+		h.approveHeldPage(c)
+		return
+	}
+	if err != nil {
 		writeHTML(c, http.StatusNotFound, "not found")
 		return
 	}
@@ -400,7 +436,7 @@ func (h *ORPHost) Approve(c *gin.Context) {
 	writeHTML(c, http.StatusOK, page)
 }
 
-// writeOwnerForm answers a step_ask wait the owner opted into.
+// writeOwnerForm answers a wait that only the owner can decide.
 // It returns false when the public page is the right response.
 func (h *ORPHost) writeOwnerForm(c *gin.Context, deal database.ORPDeal, terms map[string]any) bool {
 	waiting, err := decodeObject(deal.Waiting)
@@ -413,13 +449,7 @@ func (h *ORPHost) writeOwnerForm(c *gin.Context, deal database.ORPDeal, terms ma
 	if !ok {
 		return false
 	}
-	steps, err := h.Entry.DB.HumanApprovalSteps(c.Request.Context(), ownerID)
-	if err != nil {
-		writeHTML(c, http.StatusInternalServerError, "unavailable")
-		return true
-	}
-	_, spending := marketingSpend(deal, waiting)
-	if !spending && !humanStepOn(steps, waiting) {
+	if !needsPerson(waiting) {
 		return false
 	}
 	if len(deal.Parties) == 0 || string(deal.Parties) == "null" {
@@ -432,40 +462,39 @@ func (h *ORPHost) writeOwnerForm(c *gin.Context, deal database.ORPDeal, terms ma
 			return false
 		}
 	}
+	h.writeApprovalForm(c, ownerID, terms, deal.TermsHash, string(deal.Terms))
+	return true
+}
+
+func (h *ORPHost) writeApprovalForm(c *gin.Context, ownerID string, terms map[string]any, termsHash, rawTerms string) {
 	if purposePreview(c) {
 		writePreview(c)
-		return true
+		return
 	}
 	if strings.TrimSpace(c.GetHeader("Authorization")) != "" {
 		writeOwnerApproval(c)
-		return true
+		return
 	}
 	owner, signedIn := h.signedInOwner(c)
 	if !signedIn {
 		h.writeOwnerApprovalFor(c, ownerID)
-		return true
+		return
 	}
 	if owner.ID != ownerID {
 		c.JSON(http.StatusForbidden, gin.H{
 			"reason":  "forbidden",
 			"message": "This approval link is for the waiting owner.",
 		})
-		return true
+		return
 	}
-	action := "/orp/approve/" + c.Param("id")
-	if spending {
-		writeHTML(c, http.StatusOK, orp.OwnerSpendApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), action, owner.CSRF, deal.TermsHash, string(deal.Terms)))
-		return true
-	}
-	writeHTML(c, http.StatusOK, orp.OwnerApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), action, owner.CSRF))
-	return true
+	writeHTML(c, http.StatusOK, orp.OwnerApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), "/orp/approve/"+c.Param("id"), owner.CSRF, termsHash, rawTerms))
 }
 
 // approveOwnerPost records approved_by owner. The caller has no agent bearer.
 // A prefetch, a missing confirmation token, and the wrong owner do not record.
 func (h *ORPHost) approveOwnerPost(c *gin.Context) {
-	_, dns := h.origin(c)
-	deal, found, err := h.Entry.DB.GetORPDealByEscalation(c.Request.Context(), c.Param("id"))
+	id := c.Param("id")
+	ownerID, found, err := h.waitingOwner(c, id)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
@@ -474,28 +503,7 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"reason": "not_found", "message": "No such deal for this sender."})
 		return
 	}
-	waiting, err := decodeObject(deal.Waiting)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
-		return
-	}
-	if waiting == nil {
-		c.JSON(http.StatusForbidden, gin.H{"reason": "forbidden", "message": "This page does not approve."})
-		return
-	}
-	party, _ := waiting["party"].(string)
-	ownerID, ok := orp.OwnerFromParty(dns, party)
-	if !ok {
-		c.JSON(http.StatusForbidden, gin.H{"reason": "forbidden", "message": "This page does not approve."})
-		return
-	}
-	steps, err := h.Entry.DB.HumanApprovalSteps(c.Request.Context(), ownerID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
-		return
-	}
-	_, spending := marketingSpend(deal, waiting)
-	if !spending && !humanStepOn(steps, waiting) {
+	if ownerID == "" {
 		c.JSON(http.StatusForbidden, gin.H{"reason": "forbidden", "message": "This page does not approve."})
 		return
 	}
@@ -518,8 +526,58 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 		})
 		return
 	}
-	if spending && c.PostForm("terms_hash") != deal.TermsHash {
-		c.JSON(http.StatusConflict, gin.H{"reason": "terms_mismatch", "message": "Reopen the approval page to review the current terms."})
+	h.approveAs(c, owner.ID, id, c.PostForm("terms_hash"))
+}
+
+// waitingOwner names the owner who has to answer one approval id. The owner is
+// empty when the wait is not a question for a person.
+func (h *ORPHost) waitingOwner(c *gin.Context, id string) (string, bool, error) {
+	deal, found, err := h.Entry.DB.GetORPDealByEscalation(c.Request.Context(), id)
+	if err != nil {
+		return "", false, err
+	}
+	if !found {
+		held, found, err := h.Entry.DB.GetHeldMessage(c.Request.Context(), id)
+		if err != nil || !found || held.Decision != "" {
+			return "", false, err
+		}
+		return held.OwnerID, true, nil
+	}
+	waiting, err := decodeObject(deal.Waiting)
+	if err != nil || !needsPerson(waiting) {
+		return "", true, err
+	}
+	party, _ := waiting["party"].(string)
+	_, dns := h.origin(c)
+	ownerID, _ := orp.OwnerFromParty(dns, party)
+	return ownerID, true, nil
+}
+
+// approveAs records the yes of a signed-in owner to the exact terms they saw.
+// The caller has checked the session and its confirmation token.
+func (h *ORPHost) approveAs(c *gin.Context, ownerID, id, termsHash string) {
+	_, dns := h.origin(c)
+	deal, found, err := h.Entry.DB.GetORPDealByEscalation(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	if !found {
+		h.approveHeld(c, dns, ownerID, id, termsHash)
+		return
+	}
+	waiting, err := decodeObject(deal.Waiting)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	party, _ := waiting["party"].(string)
+	if waitingOwner, ok := orp.OwnerFromParty(dns, party); !ok || waitingOwner != ownerID || !needsPerson(waiting) {
+		c.JSON(http.StatusForbidden, gin.H{"reason": "forbidden", "message": "This approval link is for the waiting owner."})
+		return
+	}
+	if termsHash != deal.TermsHash {
+		writeTermsChanged(c)
 		return
 	}
 	terms, err := decodeObject(deal.Terms)
@@ -529,7 +587,7 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 	}
 	step, _ := waiting["step"].(string)
 	if len(deal.Parties) == 0 || string(deal.Parties) == "null" {
-		h.finishOwner03(c, dns, deal, party)
+		h.finishOwner03(c, dns, deal, terms, waiting, party)
 		return
 	}
 	state, obligations, err := pendingOutcome(deal)
@@ -537,6 +595,7 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
+	queued := queuedWait(&deal, waiting)
 	expectHash, expectAt := deal.TermsHash, deal.UpdatedAt
 	now := h.now()
 	deal.State = state
@@ -545,16 +604,57 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 		deal.Obligations = obligations
 	}
 	h.noteApproval(&deal, party, step, "owner")
-	h.signSeat(&deal, party, now)
-	h.refreshMany(&deal, terms, now)
+	if state != "revoked" {
+		deal.Waiting = queued
+		h.signSeat(&deal, party, now)
+		h.refreshMany(&deal, terms, now)
+	}
+	seat, _ := findSeat(mustMany(deal).Seats, party)
+	agents, err := h.Entry.DB.DealAgents(c.Request.Context(), deal.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: party, OwnerID: ownerID, AgentID: agents[ownerID], Role: seat.Role}, terms)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	var spend []database.DealSpend
+	if maker, _ := findSeat(mustMany(deal).Seats, deal.OffererParty); deal.OfferID != "" && step == "accept" && maker.ID != party && !maker.Signed {
+		theirs, err := h.commitmentFor(c.Request.Context(), dealSide{Party: maker.ID, OwnerID: maker.Owner, AgentID: agents[maker.Owner], Role: maker.Role}, terms)
+		switch {
+		case err != nil:
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		case theirs.Off:
+			c.JSON(http.StatusForbidden, gin.H{"reason": "step_off", "message": partyPausedMsg})
+			return
+		case theirs.needsPerson():
+			h.holdMany(&deal, maker.ID, "accept", holdReasons(theirs.Reasons), now)
+		default:
+			h.signSeat(&deal, maker.ID, now)
+			h.refreshMany(&deal, terms, now)
+			spend = seatSpend(c, theirs)
+		}
+	}
+	c.Set(personSentKey, true)
 	msg := orp.Message{ORP: orp.Version04, Type: "accept", ID: orp.NewMessageID(), From: party}
-	bodyHash := orp.ContentHash(map[string]any{"approve": c.Param("id")})
-	h.publishMany(c, dns, msg, bodyHash, deal, mustMany(deal), expectHash, expectAt)
+	bodyHash := orp.ContentHash(map[string]any{"approve": id})
+	if step != "share" && step != "revoke" {
+		spend = append(spend, seatSpend(c, own)...)
+	}
+	h.publishMany(c, dns, msg, bodyHash, deal, expectHash, expectAt, spend...)
 }
 
-// finishOwner03 binds a 0.3 accept the way Activate does and records
-// approved_by owner in that same transaction. Parties stays null.
-func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDeal, party string) {
+func writeTermsChanged(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"reason": "terms_mismatch", "message": "Reopen the approval page to review the current terms."})
+}
+
+// finishOwner03 records approved_by owner on a 0.3 deal. An accept binds the
+// way Activate does once the other owner's choices allow the deal too;
+// otherwise the question passes to that owner. Parties stays null.
+func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDeal, terms, waiting map[string]any, party string) {
 	ready, err := h.acceptReady(c, deal)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
@@ -570,25 +670,44 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
+	step, _ := waiting["step"].(string)
+	record := &database.DealApproval{OwnerID: ownerOf(party, dns), Party: party, Step: step, By: "owner", TermsHash: deal.TermsHash}
+	var spend []database.DealSpend
+	if step == "accept" {
+		agents, err := h.Entry.DB.DealAgents(c.Request.Context(), deal.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+		approved, err := h.Entry.DB.OwnersWhoApproved(c.Request.Context(), deal.ID, deal.TermsHash)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+		approved[record.OwnerID] = true
+		sides, err := h.dealSides(c.Request.Context(), deal, terms, agents, approved)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+		for _, side := range sides {
+			if side.Off && side.Party != party {
+				c.JSON(http.StatusForbidden, gin.H{"reason": "step_off", "message": partyPausedMsg})
+				return
+			}
+		}
+		if open := undecidedSides(sides); len(open) > 0 {
+			origin, _ := h.origin(c)
+			moved, err := h.passDeal(c, dns, &deal, "awaiting", waitingOn(open[0].Party, "accept", holdReasons(open[0].Reasons), origin, now), record, now)
+			h.writePassed(c, dns, party, deal, moved, err)
+			return
+		}
+		spend = dealSpend(sides)
+	}
 	bound, err := bindMandates(deal.Bound, deal.OffererParty, deal.AcceptorParty, now)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
-	}
-	record := h.stepAskRecord(dns, deal, "owner")
-	if waiting, err := decodeObject(deal.Waiting); err == nil {
-		if _, spending := marketingSpend(deal, waiting); spending {
-			mode, err := h.placementMode(c, deal.OffererOwner)
-			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
-				return
-			}
-			if mode == database.ModeOff {
-				c.JSON(http.StatusForbidden, gin.H{"reason": "step_off", "message": "Placement publish is turned off."})
-				return
-			}
-			record = &database.DealApproval{OwnerID: deal.AcceptorOwner, Party: party, Step: "activate", By: "owner"}
-		}
 	}
 	expectedWaiting := deal.Waiting
 	deal.State = state
@@ -599,7 +718,29 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 		deal.Obligations = obligations
 	}
 	deal.UpdatedAt = now.UTC()
-	h.writeActive03(c, dns, party, deal, record, state, obligations, expectedWaiting)
+	h.writeActive03(c, dns, party, deal, database.DealActivation{
+		ID: deal.ID, State: state, Bound: bound, Obligations: obligations, UpdatedAt: deal.UpdatedAt,
+		Approval: record, Spend: spend, TermsHash: deal.TermsHash, ExpectWaiting: &expectedWaiting,
+	})
+}
+
+// writePassed answers the owner whose decision moved the deal on without
+// activating it.
+func (h *ORPHost) writePassed(c *gin.Context, dns, viewer string, deal database.ORPDeal, moved bool, err error) {
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	if !moved {
+		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "The deal is in the wrong state."})
+		return
+	}
+	doc, err := h.dealMessage(dns, viewer, "", deal, deal.UpdatedAt)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	writeORP(c, http.StatusOK, doc, false)
 }
 
 // acceptReady is the Activate gate: the deal is awaiting and the accept is stored.
@@ -639,28 +780,10 @@ func (h *ORPHost) trackingDoc03(dns string, deal database.ORPDeal, state string)
 	return raw
 }
 
-// stepAskRecord is the approval row for a step_ask wait. Nil when the wait is not one.
-func (h *ORPHost) stepAskRecord(dns string, deal database.ORPDeal, by string) *database.DealApproval {
-	if len(deal.Waiting) == 0 || string(deal.Waiting) == "null" {
-		return nil
-	}
-	waiting, err := decodeObject(deal.Waiting)
-	if err != nil || waiting == nil || !reasonHas(waiting, "step_ask") {
-		return nil
-	}
-	party, _ := waiting["party"].(string)
-	step, _ := waiting["step"].(string)
-	ownerID, ok := orp.OwnerFromParty(dns, party)
-	if !ok || party == "" || step == "" {
-		return nil
-	}
-	return &database.DealApproval{OwnerID: ownerID, Party: party, Step: step, By: by}
-}
-
-func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal database.ORPDeal, record *database.DealApproval, state string, obligations, expectedWaiting json.RawMessage) {
-	tracking := h.trackingDoc03(dns, deal, state)
-	if len(tracking) > 0 {
-		deal.Tracking = tracking
+func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal database.ORPDeal, activation database.DealActivation) {
+	activation.Tracking = h.trackingDoc03(dns, deal, activation.State)
+	if len(activation.Tracking) > 0 {
+		deal.Tracking = activation.Tracking
 	}
 	doc, err := h.dealMessage(dns, viewer, "", deal, deal.UpdatedAt)
 	if err != nil {
@@ -672,10 +795,15 @@ func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal databas
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
-	changed, err := h.Entry.DB.ActivateORPDealAtSnapshot(c.Request.Context(), deal.ID, state, deal.Bound, obligations, deal.UpdatedAt, h.dealInbox(dns, "", deal, deal.UpdatedAt), record, tracking, deal.TermsHash, &expectedWaiting)
+	activation.Inbox = h.dealInbox(dns, "", deal, deal.UpdatedAt)
+	changed, err := h.Entry.DB.ActivateORPDeal(c.Request.Context(), activation)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
-		return
+		if errors.Is(err, database.ErrORPState) {
+			changed = false
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
 	}
 	if !changed {
 		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "The deal is in the wrong state."})
@@ -695,17 +823,17 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
 		return
 	}
-	mode, err := h.placementMode(c, ownerID)
+	if msg.To != "" {
+		h.directedOffer(c, dns, msg, hash, ownerID, terms, hashOfTerms)
+		return
+	}
+	mode, err := h.listMode(c, ownerID)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if msg.To != "" {
-		h.directedOffer(c, dns, msg, hash, ownerID, mode, terms, hashOfTerms)
-		return
-	}
 	if mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("list", "The owner has turned off placement publish, so this agent cannot list a placement.")), database.ORPEffect{})
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("list", "The owner has turned off this step, so this agent cannot list an offer.")), database.ORPEffect{})
 		return
 	}
 	limit := openTestDeals
@@ -727,10 +855,9 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 		at, _ := time.Parse(time.RFC3339, expires)
 		expiresAt = &at
 	}
-	// list follows placement publish. A new party has no saved row, so the
-	// mode is ask, which is what join advertises. The offer waits and is not
-	// discoverable, and the maker is not bound by mandate. A saved auto
-	// still lists the offer.
+	// A new party has no saved row, so list is ask, which is what join
+	// advertises. The offer waits and is not discoverable, and the maker is
+	// not bound by mandate. A saved auto lists the offer.
 	listed := mode == database.ModeAuto
 	if !listed {
 		origin, _ := h.origin(c)
@@ -751,12 +878,13 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 		Offer: &database.ORPOffer{
 			ID: offerID, OwnerID: ownerID, Party: msg.From, Terms: termsRaw,
 			TermsHash: hashOfTerms, Limit: limit, CreatedAt: now.UTC(), Listed: listed, ExpiresAt: expiresAt,
+			AgentID: agentID(c),
 		},
 		Inbox: []database.ORPInboxItem{{OwnerID: ownerID, Message: docRaw}},
 	})
 }
 
-func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, hash, ownerID, mode string, terms map[string]any, hashOfTerms string) {
+func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, hash, ownerID string, terms map[string]any, hashOfTerms string) {
 	acceptorOwner, ok := orp.OwnerFromParty(dns, msg.To)
 	if !ok || acceptorOwner == ownerID {
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such party for this sender."}), database.ORPEffect{})
@@ -771,17 +899,27 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such party for this sender."}), database.ORPEffect{})
 		return
 	}
-	if orp.Places(terms, "offerer") && mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("negotiate", "The owner has turned off placement publish, so this agent cannot offer a placement.")), database.ORPEffect{})
-		return
-	}
-	acceptorMode, err := h.placementMode(c, acceptorOwner)
+	own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.From, OwnerID: ownerID, AgentID: agentID(c), Role: "offerer"}, terms)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if orp.Places(terms, "acceptor") && acceptorMode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "That party is not taking this placement."}), database.ORPEffect{})
+	if own.Off && !personSent(c) {
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("negotiate", "The owner has turned off this kind of deal, so this agent cannot offer it.")), database.ORPEffect{})
+		return
+	}
+	other, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.To, OwnerID: acceptorOwner, Role: "acceptor"}, terms)
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return
+	}
+	if other.Off {
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: partyPausedMsg}), database.ORPEffect{})
+		return
+	}
+	if h.holdNegotiation(c, dns, msg, hash, database.StepPropose, database.HeldMessage{
+		OwnerID: ownerID, AgentID: agentID(c), Counterparty: msg.To, Message: envelopeOf(c), Terms: rawJSON(terms), TermsHash: hashOfTerms,
+	}) {
 		return
 	}
 	if h.refuseRoom(c, dns, msg, hash, ownerID, acceptorOwner) {
@@ -789,17 +927,18 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 	}
 	now := h.now()
 	origin, _ := h.origin(c)
-	reasons := holdReasons(acceptorMode, orp.Places(terms, "acceptor"))
-	waiting := waitingOn(msg.To, "accept", reasons, origin, now)
+	waiting := waitingOn(msg.To, "accept", holdReasons(other.Reasons), origin, now)
 	var bound []any
-	if !(orp.Places(terms, "offerer") && mode == database.ModeAsk) {
+	if !own.needsPerson() || personSent(c) {
 		bound = []any{mandate(msg.From, now)}
 	}
 	deal := newTestDeal("", ownerID, acceptorOwner, msg.From, msg.To, terms, hashOfTerms, waiting, bound, now)
 	// SPEC opens a directed offer as proposed. awaiting starts when the
 	// counterparty accept is stored, so the offerer cannot activate alone.
 	deal.State = "proposed"
-	h.commitDeal(c, dns, msg, hash, deal, now, nil)
+	h.commitDeal(c, dns, msg, hash, deal, now, database.ORPEffect{
+		Agents: dealAgent(c, ownerID), Approvals: ownerSaidYes(c, ownerID, msg.From, "negotiate", hashOfTerms),
+	})
 }
 
 func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
@@ -850,13 +989,18 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A party cannot accept its own offer."}), database.ORPEffect{})
 		return
 	}
-	mode, err := h.placementMode(c, ownerID)
+	deal := newTestDeal(offerID, offererOwner, ownerID, offererParty, msg.From, terms, termsHash, nil, nil, h.now())
+	agents := map[string]string{ownerID: agentID(c)}
+	approved := map[string]bool{}
+	if offererOwner != "" {
+		agents[offererOwner], approved[offererOwner] = offer.AgentID, offer.OwnerApproved
+	}
+	sides, err := h.dealSides(c.Request.Context(), deal, terms, agents, approved)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if orp.Places(terms, "acceptor") && mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("accept", "The owner has turned off placement publish, so this agent cannot accept a placement.")), database.ORPEffect{})
+	if h.refuseOff(c, dns, msg, hash, sides) {
 		return
 	}
 	if existing, ok, err := h.Entry.DB.OpenORPDealForOffer(c.Request.Context(), offerID, ownerID); err != nil {
@@ -872,10 +1016,31 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 	}
 	now := h.now()
 	origin, _ := h.origin(c)
-	waiting := waitingOn(msg.From, "accept", holdReasons(mode, orp.Places(terms, "acceptor")), origin, now)
-	bound := []any{mandate(offererParty, offeredAt)}
-	deal := newTestDeal(offerID, offererOwner, ownerID, offererParty, msg.From, terms, termsHash, waiting, bound, now)
-	h.commitDeal(c, dns, msg, hash, deal, now, nil)
+	deal.Waiting = rawJSON(acceptWait(sides, msg.From, origin, now))
+	if !sideOf(sides, offererParty).needsPerson() {
+		deal.Bound = rawJSON([]any{mandate(offererParty, offeredAt)})
+	}
+	effect := database.ORPEffect{Agents: append(dealAgent(c, ownerID), database.ORPDealAgent{OwnerID: offererOwner, AgentID: offer.AgentID})}
+	if approved[offererOwner] {
+		effect.Approvals = []database.DealApproval{{OwnerID: offererOwner, Party: offererParty, Step: "list", By: "owner", TermsHash: termsHash}}
+	}
+	h.commitDeal(c, dns, msg, hash, deal, now, effect)
+}
+
+// refuseOff answers an accept that an owner's choices rule out.
+func (h *ORPHost) refuseOff(c *gin.Context, dns string, msg orp.Message, hash string, sides []dealSide) bool {
+	for _, side := range sides {
+		if !side.Off {
+			continue
+		}
+		problem := orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: partyPausedMsg}
+		if side.Party == msg.From {
+			problem = stepOff("accept", "The owner has turned off this kind of deal, so this agent cannot accept it.")
+		}
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, problem), database.ORPEffect{})
+		return true
+	}
+	return false
 }
 
 func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
@@ -898,22 +1063,17 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}), database.ORPEffect{})
 		return
 	}
-	mode, err := h.placementMode(c, ownerID)
-	if err != nil {
-		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
-		return
-	}
 	terms, err := decodeObject(deal.Terms)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	role := "acceptor"
-	if deal.OffererParty == party {
-		role = "offerer"
+	sides, err := h.storedSides(c.Request.Context(), deal, terms, &database.ORPDealAgent{OwnerID: ownerID, AgentID: agentID(c)})
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return
 	}
-	if orp.Places(terms, role) && mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("accept", "The owner has turned off placement publish, so this agent cannot accept a placement.")), database.ORPEffect{})
+	if h.refuseOff(c, dns, msg, hash, sides) {
 		return
 	}
 	now := h.now()
@@ -923,8 +1083,9 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 	// wait flips to the other party, so the accept must come from waiting.party.
 	if deal.State == "proposed" {
 		waitingParty := deal.AcceptorParty
-		if waiting, err := decodeObject(deal.Waiting); err == nil {
-			if p, _ := waiting["party"].(string); p != "" {
+		asked, err := decodeObject(deal.Waiting)
+		if err == nil {
+			if p, _ := asked["party"].(string); p != "" {
 				waitingParty = p
 			}
 		}
@@ -937,9 +1098,17 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		effect.UpdateDealID = deal.ID
 		effect.UpdateState = "awaiting"
 		effect.UpdateFrom = []string{"proposed"}
+		effect.ReserveOfferID = deal.OfferID
 		effect.ExpectTermsHash = given
 		effect.ExpectWaiting = deal.Waiting
 		effect.UpdatedAt = deal.UpdatedAt
+		origin, _ := h.origin(c)
+		waiting := acceptWait(sides, party, origin, now)
+		if rounds, ok := asked["rounds"]; ok {
+			waiting["rounds"] = rounds
+		}
+		deal.Waiting = rawJSON(waiting)
+		effect.UpdateWaiting = deal.Waiting
 	}
 	doc, err := h.dealMessage(dns, party, msg.ID, deal, now)
 	if err != nil {
@@ -1016,18 +1185,39 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is out of negotiation rounds."}), database.ORPEffect{})
 		return
 	}
-	other, otherOwner, otherRole := deal.AcceptorParty, deal.AcceptorOwner, "acceptor"
+	role, other, otherOwner, otherRole := "offerer", deal.AcceptorParty, deal.AcceptorOwner, "acceptor"
 	if party == deal.AcceptorParty {
-		other, otherOwner, otherRole = deal.OffererParty, deal.OffererOwner, "offerer"
+		role, other, otherOwner, otherRole = "acceptor", deal.OffererParty, deal.OffererOwner, "offerer"
 	}
-	otherMode, err := h.placementMode(c, otherOwner)
+	own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: party, OwnerID: ownerID, AgentID: agentID(c), Role: role}, terms)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
+	if own.Off && !personSent(c) {
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("negotiate", "The owner has turned off this kind of deal, so this agent cannot offer it.")), database.ORPEffect{})
+		return
+	}
+	agents, err := h.Entry.DB.DealAgents(c.Request.Context(), deal.ID)
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return
+	}
+	theirs, err := h.commitmentFor(c.Request.Context(), dealSide{Party: other, OwnerID: otherOwner, AgentID: agents[otherOwner], Role: otherRole}, terms)
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return
+	}
+	if h.holdNegotiation(c, dns, msg, hash, database.StepCounter, database.HeldMessage{
+		OwnerID: ownerID, AgentID: agentID(c), DealID: deal.ID, Counterparty: other, Message: envelopeOf(c),
+		MessageID: strings.Join([]string{"counter", deal.ID, base, hashOfTerms}, ":"),
+		Terms:     rawJSON(terms), TermsHash: hashOfTerms, BaseTermsHash: base,
+	}) {
+		return
+	}
 	now := h.now()
 	origin, _ := h.origin(c)
-	waiting := waitingOn(other, "accept", holdReasons(otherMode, orp.Places(terms, otherRole)), origin, now)
+	waiting := waitingOn(other, "accept", holdReasons(theirs.Reasons), origin, now)
 	waiting["rounds"] = rounds + 1
 	waitingRaw, err := json.Marshal(waiting)
 	if err != nil {
@@ -1067,6 +1257,7 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 		ResetObligations: deal.Obligations,
 		UpdatedAt:        deal.UpdatedAt,
 		Inbox:            h.dealInbox(dns, msg.ID, deal, now),
+		Approvals:        ownerSaidYes(c, ownerID, party, "negotiate", hashOfTerms),
 	})
 }
 
@@ -1184,7 +1375,7 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 	})
 }
 
-func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, now time.Time, source *database.ORPBoardOffer) {
+func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, now time.Time, effect database.ORPEffect) {
 	doc, err := h.dealMessage(dns, msg.From, msg.ID, deal, now)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
@@ -1195,14 +1386,16 @@ func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash s
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	saved, err := h.store(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
-		Deal:        &deal,
-		BoardSource: source,
-		Inbox:       h.dealInbox(dns, msg.ID, deal, now),
-	})
+	effect.Deal, effect.DealID = &deal, deal.ID
+	effect.Inbox = h.dealInbox(dns, msg.ID, deal, now)
+	saved, err := h.store(c, msg, hash, http.StatusOK, raw, effect)
 	if err != nil {
 		if errors.Is(err, database.ErrORPState) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The board offer changed. Read it again before proposing terms."}, false)
+			return
+		}
+		if errors.Is(err, database.ErrORPOfferFull) {
+			h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This offer has opened all its deals."}), database.ORPEffect{})
 			return
 		}
 		if isUnique(err) {
@@ -1304,15 +1497,42 @@ func (h *ORPHost) placementMode(c *gin.Context, ownerID string) (string, error) 
 	return h.modeFor(c, ownerID, database.StepPlacementPublish)
 }
 
+// listMode is the list step. An owner who never publishes lists nothing.
+func (h *ORPHost) listMode(c *gin.Context, ownerID string) (string, error) {
+	publish, err := h.placementMode(c, ownerID)
+	if err != nil || publish == database.ModeOff {
+		return publish, err
+	}
+	return h.modeFor(c, ownerID, database.StepList)
+}
+
 func (h *ORPHost) modeFor(c *gin.Context, ownerID, step string) (string, error) {
 	if h.Entry == nil || h.Entry.DB == nil || ownerID == "" {
 		return database.ModeAsk, nil
 	}
-	modes, err := h.Entry.DB.LoadStepModes(c.Request.Context(), ownerID, "")
+	p, err := h.Entry.DB.LoadPermissions(c.Request.Context(), ownerID, agentID(c))
 	if err != nil {
 		return "", err
 	}
-	return modes.Get(step), nil
+	return p.Modes.Get(step), nil
+}
+
+// dealMode is the step mode for the agent that speaks for this owner on a deal.
+func (h *ORPHost) dealMode(ctx context.Context, dealID, ownerID, step string) (string, error) {
+	if ownerID == "" {
+		return database.ModeAsk, nil
+	}
+	agents, err := h.Entry.DB.DealAgents(ctx, dealID)
+	if err != nil {
+		return "", err
+	}
+	p, err := h.Entry.DB.LoadPermissions(ctx, ownerID, agents[ownerID])
+	return p.Modes.Get(step), err
+}
+
+func (h *ORPHost) hostName(c *gin.Context) string {
+	_, dns := h.origin(c)
+	return dns
 }
 
 // holdDeal stores the message as a held ask: the deal drops to awaiting with a
@@ -1372,6 +1592,7 @@ func (h *ORPHost) bearer(c *gin.Context, dns string) (*database.AgentGrant, bool
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "No credential or a bad credential."}, false)
 		return nil, false
 	}
+	c.Set(agentIDKey, grant.ID)
 	return grant, true
 }
 
@@ -1414,6 +1635,10 @@ func (h *ORPHost) finishRaw(c *gin.Context, msg orp.Message, hash string, status
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
 			return
 		}
+		if errors.Is(err, database.ErrORPOfferFull) {
+			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This offer has opened all its deals."}, false)
+			return
+		}
 		if errors.Is(err, database.ErrORPNotOpener) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the opener may withdraw."}, false)
 			return
@@ -1439,6 +1664,12 @@ func (h *ORPHost) finishRaw(c *gin.Context, msg orp.Message, hash string, status
 func (h *ORPHost) store(c *gin.Context, msg orp.Message, hash string, status int, raw []byte, effect database.ORPEffect) (database.ORPSaved, error) {
 	if msg.Deal != "" && effect.MsgChain == nil {
 		effect.MsgChain = &database.ORPMsgChain{Deal: msg.Deal, Party: msg.From, Prev: msg.Prev, Hash: hash}
+	}
+	if effect.DealID == "" {
+		effect.DealID = msg.Deal
+	}
+	if status == http.StatusOK && effect.Agents == nil && msg.Deal != "" && (msg.Type == "accept" || msg.Type == "counter") {
+		effect.Agents = dealAgent(c, ownerOf(msg.From, h.hostName(c)))
 	}
 	saved, err := h.Entry.DB.CommitORP(c.Request.Context(), database.ORPRecord{
 		Party: msg.From, ID: msg.ID, Hash: hash, Status: status, Reply: raw,
@@ -1670,14 +1901,6 @@ func waitingOn(party, step string, reasons []any, origin string, now time.Time) 
 	}
 }
 
-func holdReasons(mode string, places bool) []any {
-	reasons := []any{"claims_unchecked"}
-	if places && mode == database.ModeAsk {
-		reasons = []any{"step_ask", "claims_unchecked"}
-	}
-	return reasons
-}
-
 func mandate(party string, at time.Time) map[string]any {
 	return map[string]any{
 		"party":     party,
@@ -1762,48 +1985,4 @@ func setApproveFrameHeaders(c *gin.Context) {
 	c.Header("X-Frame-Options", "DENY")
 	c.Header("Content-Security-Policy", "frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
 	c.Header("Referrer-Policy", "no-referrer")
-}
-
-// askHeld reports a step_ask wait whose owner turned ask on.
-// party limits the check to a wait already on that party. An empty party matches any wait.
-func (h *ORPHost) askHeld(c *gin.Context, deal database.ORPDeal, party string) (bool, error) {
-	if len(deal.Waiting) == 0 || string(deal.Waiting) == "null" {
-		return false, nil
-	}
-	waiting, err := decodeObject(deal.Waiting)
-	if err != nil {
-		return false, err
-	}
-	if waiting == nil || !reasonHas(waiting, "step_ask") {
-		return false, nil
-	}
-	waitingParty, _ := waiting["party"].(string)
-	if party != "" && waitingParty != party {
-		return false, nil
-	}
-	_, dns := h.origin(c)
-	ownerID, ok := orp.OwnerFromParty(dns, waitingParty)
-	if !ok {
-		return false, nil
-	}
-	steps, err := h.Entry.DB.HumanApprovalSteps(c.Request.Context(), ownerID)
-	if err != nil {
-		return false, err
-	}
-	return humanStepOn(steps, waiting), nil
-}
-
-// activateNeedsOwner refuses a 0.3 activate when the waiting owner holds ask
-// and the wait is step_ask. The caller has already checked that an accept is stored.
-func (h *ORPHost) activateNeedsOwner(c *gin.Context, dns, caller string, deal database.ORPDeal) bool {
-	held, err := h.askHeld(c, deal, "")
-	if err != nil {
-		h.writeProblem(c, dns, caller, "", internalProblem(), false)
-		return true
-	}
-	if !held {
-		return false
-	}
-	writeOwnerApproval(c)
-	return true
 }

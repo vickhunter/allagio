@@ -17,7 +17,8 @@ func (h *ORPHost) decline(c *gin.Context, dns string, msg orp.Message, hash, own
 	if !ok {
 		return
 	}
-	if deal.State != "proposed" && deal.State != "awaiting" {
+	running := len(deal.Parties) > 0 && mustMany(deal).Live
+	if running || (deal.State != "proposed" && deal.State != "awaiting" && deal.State != "pending") {
 		h.stateConflict(c, dns, msg, hash)
 		return
 	}
@@ -27,7 +28,7 @@ func (h *ORPHost) decline(c *gin.Context, dns string, msg orp.Message, hash, own
 	deal.UpdatedAt = now.UTC()
 	h.finishDeal(c, dns, msg, hash, party, deal, now, database.ORPEffect{
 		UpdateDealID: deal.ID, UpdateState: "declined",
-		UpdateFrom: []string{"proposed", "awaiting"}, ClearWaiting: true, UpdatedAt: deal.UpdatedAt,
+		UpdateFrom: []string{"proposed", "awaiting", "pending"}, ClearWaiting: true, UpdatedAt: deal.UpdatedAt,
 	})
 }
 
@@ -114,6 +115,9 @@ func (h *ORPHost) revoke(c *gin.Context, dns string, msg orp.Message, hash, owne
 			origin, _ := h.origin(c)
 			waiting := waitingOn(party, "revoke", []any{"step_ask"}, origin, now)
 			waiting["scope"] = "deal"
+			if deal.State != "active" {
+				waiting[orp.HeldFrom] = map[string]any{"state": deal.State, "waiting": deal.Waiting}
+			}
 			hold(waiting)
 			return
 		}
@@ -146,7 +150,7 @@ func (h *ORPHost) revokeOffer(c *gin.Context, dns string, msg orp.Message, hash,
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such listed offer for this sender."}), database.ORPEffect{})
 		return
 	}
-	offer.Listed = false
+	offer.Listed, offer.Withdrawn = false, true
 	h.finish(c, msg, hash, http.StatusOK, orp.ListedOffer(dns, msg.From, msg.ID, map[string]any{
 		"offer": offerID, "listed": false, "revoked": true,
 	}, h.now()), database.ORPEffect{OfferUpdate: &offer})

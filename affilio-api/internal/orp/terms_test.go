@@ -18,7 +18,7 @@ func TestCatalogTermsPercent(t *testing.T) {
 	if hash != TermsHash(terms) {
 		t.Fatalf("hash %s", hash)
 	}
-	if !Places(terms, "acceptor") || Places(terms, "offerer") {
+	if !Places(terms, "orp:h/a", "acceptor") || Places(terms, "orp:h/b", "offerer") {
 		t.Fatalf("roles %+v", terms["obligations"])
 	}
 	pay := ObligationMap(terms, "commission")

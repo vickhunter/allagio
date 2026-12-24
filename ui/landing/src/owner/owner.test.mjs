@@ -136,7 +136,7 @@ test('each state of a deal has its own page', { timeout: 90_000 }, async (t) => 
   for (const [id, words] of Object.entries(expected)) assert.match(await (await open(`/owner/deals/${id}`)).text(), words)
 })
 
-test('permissions are saved step by step, amount by amount, and can stop everything', { timeout: 60_000 }, async (t) => {
+test('permissions are saved step by step, amount by amount, and agents can be stopped', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t, { permissions })
   const { page, sent } = await open('/owner/permissions')
   await page.getByRole('radiogroup', { name: 'Say the final yes' }).getByRole('radio', { name: 'Agent decides' }).click()
@@ -144,7 +144,7 @@ test('permissions are saved step by step, amount by amount, and can stop everyth
   await page.getByLabel('Most for one deal').fill('250')
   await page.getByLabel('Most for one deal').press('Enter')
   await page.getByLabel('Most for one deal').and(page.locator(':enabled')).waitFor()
-  await page.getByRole('button', { name: 'Stop everything' }).click()
+  await page.getByRole('button', { name: 'Stop my agents' }).click()
   await page.waitForTimeout(100)
   assert.deepEqual(sent.map(([, name, body]) => [name, JSON.parse(body)]), [
     ['permissions', { steps: { accept: 'auto' } }],

@@ -113,11 +113,7 @@ func TestGuidedUSD500PlacementDraftPreservesTermsAndOwnerApproval(t *testing.T) 
 		t.Fatalf("propose created %d payouts", got)
 	}
 
-	// 3. Turn on human owner approval for the acceptor before accept + activate.
-	if err := db.SaveHumanApprovalSteps(ctx, ownerAcceptor, []string{"ask"}); err != nil {
-		t.Fatalf("SaveHumanApprovalSteps: %v", err)
-	}
-
+	// 3. The acceptor's choices are the defaults, so accepting asks a person.
 	accepted := callSessionTool(t, ctx, sessionAcceptor, "respond_to_offer", map[string]any{
 		"party": partyAcceptor, "deal": dealID, "terms_hash": draftHash,
 	})
@@ -141,14 +137,15 @@ func TestGuidedUSD500PlacementDraftPreservesTermsAndOwnerApproval(t *testing.T) 
 		t.Fatalf("blocked activate created %d payouts", got)
 	}
 
-	// 5. Clear human approval opt-in and activate: terms/hash stay exact and still no payment created.
-	if err := db.SaveHumanApprovalSteps(ctx, ownerAcceptor, []string{}); err != nil {
-		t.Fatalf("clear HumanApprovalSteps: %v", err)
+	// 5. Each owner says yes in person: terms/hash stay exact and still no payment created.
+	code, _ := approveDealAt(t, db, r, base, ownerAcceptor, dealID)
+	if code != http.StatusOK || dealState(t, db, dealID) != "awaiting" {
+		t.Fatalf("first owner approval %d %s", code, dealState(t, db, dealID))
 	}
-	activated := callSessionTool(t, ctx, sessionAcceptor, "approve_deal", map[string]any{"deal_id": dealID})
+	code, activated := approveDealAt(t, db, r, base, ownerOfParty(partyOfferer), dealID)
 	activatedBody, _ := activated["body"].(map[string]any)
-	if activatedBody["state"] != "active" || activatedBody["terms_hash"] != draftHash {
-		t.Fatalf("activate failed: %s", mustJSON(activated))
+	if code != http.StatusOK || activatedBody["state"] != "active" || activatedBody["terms_hash"] != draftHash {
+		t.Fatalf("activate failed: %d %s", code, mustJSON(activated))
 	}
 	if got := countRows(t, db, `SELECT COUNT(*) FROM orp_payouts WHERE deal_id=$1`, dealID); got != 0 {
 		t.Fatalf("activate created %d payouts before verified proof", got)

@@ -99,6 +99,7 @@ func TestORPCounterWrongState(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 	dealID, termsHash := counterDeal(t, r, makerToken, maker, publisher)
 	activateDeal(t, entry.DB, r, pubToken, publisher, dealID, termsHash)
 
@@ -238,23 +239,23 @@ func TestORPOfferBoardPrivateNegotiation(t *testing.T) {
 		t.Fatalf("offer missing from MCP board: %v", listed)
 	}
 	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "ask")
-	if err := entry.DB.SaveHumanApprovalSteps(ctx, ownerOfParty(publisher), []string{"ask"}); err != nil {
-		t.Fatal(err)
+	setSteps(t, entry.DB, ownerOfParty(publisher), map[string]string{database.StepPropose: database.ModeAsk})
+	held := request(http.MethodPost, path+"/proposals", proposal, pubToken, http.StatusForbidden)
+	link, _ := held["owner_approval_url"].(string)
+	if held["reason"] != "owner_approval" || !strings.Contains(link, "/orp/approve/esc_") {
+		t.Fatalf("unexpected approval answer: %v", held)
 	}
-	rejected := docBody(t, request(http.MethodPost, path+"/proposals", proposal, pubToken, http.StatusConflict))
-	if rejected["code"] != "proposer_approval_required" || !strings.Contains(mustJSON(rejected), "standard approval flow") {
-		t.Fatalf("unexpected approval error: %v", rejected)
-	}
-	if _, msg, failed := callSessionToolRaw(t, ctx, mcpPub, "propose_different_terms", map[string]any{"offer_id": offer, "changes": changes}); !failed || !strings.Contains(msg, "proposer_approval_required") || !strings.Contains(msg, "standard approval flow") {
+	if _, msg, failed := callSessionToolRaw(t, ctx, mcpPub, "propose_different_terms", map[string]any{"offer_id": offer, "changes": changes}); !failed || !strings.Contains(msg, "owner_approval") || !strings.Contains(msg, link) {
 		t.Fatalf("MCP approval error=%v: %s", failed, msg)
 	}
 	var count int
 	if err := entry.DB.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM orp_deals WHERE offer_id=$1`, offer).Scan(&count); err != nil || count != 0 {
-		t.Fatalf("rejected proposal stored %d deals: %v", count, err)
+		t.Fatalf("held proposal stored %d deals: %v", count, err)
 	}
-	if err := entry.DB.SaveHumanApprovalSteps(ctx, ownerOfParty(publisher), nil); err != nil {
-		t.Fatal(err)
+	if inbox := request(http.MethodGet, "/orp/inbox", nil, makerToken, http.StatusOK); strings.Contains(mustJSON(inbox), publisher) {
+		t.Fatalf("held proposal reached the offer owner: %v", inbox)
 	}
+	setSteps(t, entry.DB, ownerOfParty(publisher), map[string]string{database.StepPropose: database.ModeAuto})
 	proposed := callSessionTool(t, ctx, mcpPub, "propose_different_terms", map[string]any{"offer_id": offer, "changes": changes})
 	deal, _ := proposed["deal"].(string)
 	initial := proposed["body"].(map[string]any)

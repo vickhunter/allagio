@@ -385,6 +385,7 @@ func TestORPAttestation(t *testing.T) {
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
 	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	dealID := offerTerms(t, r, makerToken, maker, publisher, pubToken, "att1", attestTerms())
 
 	// P2: the obligor cannot attest its own obligation.
@@ -468,6 +469,7 @@ func TestORPAttestationNotPayer(t *testing.T) {
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
 	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	dealID := offerTerms(t, r, makerToken, maker, publisher, pubToken, "att2", terms)
 
 	ok := attestation(publisher, "m_rcpt_att2", "place", "verified", "attestation")
@@ -523,6 +525,7 @@ func TestORPKeepRecheck(t *testing.T) {
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
 	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
+	allowSpend(t, entry.DB, ownerOfParty(maker), "EUR", 1_000_000)
 	dealID := offerTerms(t, r, makerToken, maker, publisher, pubToken, "keep1", keepTerms())
 
 	// The page carries the tracked link at execute time.

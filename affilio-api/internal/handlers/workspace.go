@@ -45,7 +45,6 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	for _, path := range []string{"/deals", "/deals/:id", "/permissions"} {
 		owner.GET(path, h.OwnerApp)
 	}
-	owner.POST("/human-approval", h.SaveHumanApprovalForm)
 	owner.POST("/step-modes", h.SaveStepModesForm)
 	owner.POST("/notify", h.SaveNotifyForm)
 	owner.POST("/payout-wallets", h.SavePayoutWalletsForm)
@@ -61,6 +60,15 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.GET("/deal-performance", h.ownerDealPerformance)
 	api.GET("/human-approval", h.GetHumanApproval)
 	api.PUT("/human-approval", h.PutHumanApproval)
+	api.GET("/permissions", h.getPermissions)
+	api.PUT("/permissions", h.putPermissions)
+	api.PUT("/permissions/paused", h.putAgentsPaused)
+	api.GET("/agents/:id/permissions", h.getAgentPermissions)
+	api.PUT("/agents/:id/permissions", h.putAgentPermissions)
+	api.GET("/approvals", h.listApprovals)
+	api.POST("/approvals/:id/approve", h.approveApproval)
+	api.POST("/approvals/:id/decline", h.declineApproval)
+	api.POST("/approvals/:id/change", h.changeApproval)
 	api.GET("/standing-authority", h.listStandingPolicies)
 	api.POST("/standing-authority", h.createStandingPolicy)
 	api.POST("/standing-authority/:id/revoke", h.revokeStandingPolicy)

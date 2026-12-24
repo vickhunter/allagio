@@ -31,7 +31,7 @@ func TestWorkspaceBrowser(t *testing.T) {
 	if assets == "" {
 		assets = "../../../affilio-wp/admin/build"
 	}
-	h := &HostedHandler{DB: db, BaseURL: base, LoopbackURL: base, AssetsPath: assets, DownloadsPath: os.Getenv("AFFILIO_WORKSPACE_DOWNLOADS"), Login: &fakeOwnerLogin{}}
+	h := &HostedHandler{DB: db, BaseURL: base, LoopbackURL: base, AssetsPath: assets, DownloadsPath: os.Getenv("AFFILIO_WORKSPACE_DOWNLOADS"), Login: &fakeOwnerLogin{}, Deals: &ORPHost{Entry: &AgentEntry{DB: db, BaseURL: base}}}
 	if err := h.LoadWorkspace(); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestWorkspaceBrowser(t *testing.T) {
 INSERT INTO orp_deals(id,offerer_owner,acceptor_owner,offerer_party,acceptor_party,terms,terms_hash,state,waiting,obligations,created_at,updated_at)
 VALUES('deal_browser',$1,$2,'orp:test/maker',$3,
 '{"title":"Mention in a tutorial","disclosure":{"label":"Sponsored"},"obligations":[{"id":"place","by":"acceptor","action":"place","space":{"kinds":["web.article"]},"destination":"https://inboxpilot.example/","proof":["link"]},{"id":"pay","by":"offerer","action":"pay","per":"deal","amount":{"amount_minor":9000,"currency":"EUR"},"after":"place"}]}',
-'sha256-browser','awaiting',jsonb_build_object('party',$3::text,'step','accept','escalation','esc_browser'),
+'sha256-browser','awaiting',jsonb_build_object('party',$3::text,'step','accept','escalation','esc_browser','reasons',jsonb_build_array('step_ask')),
 '[{"id":"place","state":"pending"},{"id":"pay","state":"pending"}]',NOW(),NOW())`,
 		builder.ID, publisher.ID, "orp:"+server.Listener.Addr().String()+"/"+publisher.ID); err != nil {
 		t.Fatal(err)

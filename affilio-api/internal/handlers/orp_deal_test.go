@@ -142,7 +142,7 @@ func TestORPTestDealProof(t *testing.T) {
 	esc := waiting["escalation"].(string)
 	approveRec, _ := postJSON(t, r, http.MethodGet, "/orp/approve/"+esc, nil, nil)
 	approveHTML := approveRec.Body.String()
-	if approveRec.Code != http.StatusOK || !strings.Contains(approveHTML, "zqtestmention") || !strings.Contains(approveHTML, "does not approve") {
+	if approveRec.Code != http.StatusForbidden || !strings.Contains(approveHTML, "owner_approval") || strings.Contains(approveHTML, "zqtestmention") {
 		t.Fatalf("approve %d %s", approveRec.Code, approveHTML)
 	}
 
@@ -339,6 +339,7 @@ func TestORPTestDealProof(t *testing.T) {
 	if countRows(t, db, `SELECT COUNT(*) FROM orp_messages WHERE party=$1 AND status=200 AND reply->>'type'='deal' AND reply->>'deal'=$2`, publisher, dirID) != 1 {
 		t.Fatal("counterparty accept was not stored")
 	}
+	setPlacementPublish(t, db, ownerOfParty(publisher), "auto")
 	dirAct, dirActBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+dirID+"/activate", nil, bearerHeader(makerToken))
 	if dirAct.Code != http.StatusOK || dirActBody["body"].(map[string]any)["state"] != "active" {
 		t.Fatalf("activate after accept %d %s", dirAct.Code, dirAct.Body.String())
@@ -729,6 +730,12 @@ func TestORPLLMsWalkthrough(t *testing.T) {
 	if strangerRec.Code != http.StatusNotFound || strangerInner["code"] != "not_found" || strangerInner["message"] != "No such deal for this sender." {
 		t.Fatalf("activate stranger %d %s", strangerRec.Code, strangerRec.Body.String())
 	}
+	unclaimed, unclaimedBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(acceptorToken))
+	if unclaimed.Code != http.StatusForbidden || unclaimedBody["reason"] != "owner_approval" {
+		t.Fatalf("activate before a claim %d %s", unclaimed.Code, unclaimed.Body.String())
+	}
+	setPlacementPublish(t, db, ownerOfParty(offerer), "auto")
+	setPlacementPublish(t, db, ownerOfParty(acceptor), "auto")
 	actRec, actBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(acceptorToken))
 	if actRec.Code != http.StatusOK || !strings.Contains(actRec.Header().Get("Content-Type"), "application/json") || actBody["type"] != "deal" {
 		t.Fatalf("activate %d %s", actRec.Code, actRec.Body.String())
@@ -826,6 +833,7 @@ func TestORPConcurrentActivate(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, db, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, db, ownerOfParty(publisher), "auto")
 
 	directed := orpEnvelope("offer", "m_d107_raceof", maker, standingOffer())
 	directed["to"] = publisher
@@ -955,16 +963,60 @@ func testTerms() map[string]any {
 	}
 }
 
+// setPlacementPublish makes the owner a person who took the account over and
+// gives the steps that commit them to a deal one mode.
 func setPlacementPublish(t *testing.T, db *database.DB, ownerID, mode string) {
 	t.Helper()
-	if _, err := db.Pool.Exec(context.Background(), `DELETE FROM agent_step_modes WHERE owner_id=$1 AND site_id IS NULL`, ownerID); err != nil {
+	commit := mode
+	if mode == database.ModeOff {
+		commit = database.ModeAuto
+	}
+	claimOwner(t, db, ownerID)
+	modes := database.StepModes{PlacementPublish: mode, List: commit, Accept: commit}
+	if err := db.SaveStepModes(context.Background(), ownerID, "", modes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool.Exec(context.Background(), `
-INSERT INTO agent_step_modes(scope_key, owner_id, placement_publish)
-VALUES('owner:' || $1::text, $1::uuid, $2)`, ownerID, mode); err != nil {
+}
+
+func claimOwner(t *testing.T, db *database.DB, ownerID string) {
+	t.Helper()
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE owners SET human_login=true WHERE id=$1::uuid`, ownerID); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func setSteps(t *testing.T, db *database.DB, ownerID string, steps map[string]string) {
+	t.Helper()
+	modes, err := db.LoadStepModes(context.Background(), ownerID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for step, mode := range steps {
+		if !modes.Set(step, mode) {
+			t.Fatalf("unknown step %s", step)
+		}
+	}
+	if err = db.SaveStepModes(context.Background(), ownerID, "", modes); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func allowSpend(t *testing.T, db *database.DB, ownerID, currency string, perDeal int64) {
+	t.Helper()
+	modes, err := db.LoadStepModes(context.Background(), ownerID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.SaveGeneralPermissions(context.Background(), ownerID, "", modes, database.PermissionLimits{Currency: currency, MaxPerDealMinor: &perDeal}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func letAgentCommit(t *testing.T, db *database.DB, ownerID string) {
+	t.Helper()
+	claimOwner(t, db, ownerID)
+	setSteps(t, db, ownerID, map[string]string{"placement_publish": database.ModeAuto, "list": database.ModeAuto, "accept": database.ModeAuto})
+	allowSpend(t, db, ownerID, "USD", 1_000_000)
 }
 
 func ownerOfParty(party string) string {
@@ -1103,9 +1155,11 @@ func inboxHasReceipt(t *testing.T, messages []any) bool {
 }
 
 func TestORP03TrackingMinted(t *testing.T) {
-	_, r := trustHost(t)
+	host, r := trustHost(t)
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
+	setPlacementPublish(t, host.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, host.DB, ownerOfParty(publisher), "auto")
 
 	directed := orpEnvelope("offer", "m_track_offer", maker, standingOffer())
 	directed["to"] = publisher

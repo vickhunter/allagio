@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"affilio-api/internal/database"
@@ -225,7 +226,7 @@ func (h *ORPHost) boardOfferNotFound(c *gin.Context, dns, party string) {
 }
 
 func (h *ORPHost) proposeDifferentTerms(c *gin.Context) {
-	origin, dns := h.origin(c)
+	_, dns := h.origin(c)
 	grant, ok := h.bearer(c, dns)
 	if !ok {
 		return
@@ -243,8 +244,16 @@ func (h *ORPHost) proposeDifferentTerms(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", orp.Invalid("Provide changes to one or more declared negotiable fields.", "/changes"), false)
 		return
 	}
+	h.sendBoardProposal(c, dns, grant.OwnerID, c.Param("id"), changes, "")
+}
+
+// sendBoardProposal opens a deal on changed terms of a listed offer. A
+// non-empty seenHash is the hash of the terms the proposer's owner approved.
+func (h *ORPHost) sendBoardProposal(c *gin.Context, dns, ownerID, offerID string, changes map[string]any, seenHash string) {
+	origin, _ := h.origin(c)
+	party := orp.MemberParty(dns, ownerID)
 	now := h.now()
-	offer, found, err := h.Entry.DB.GetORPBoardOffer(c.Request.Context(), now, c.Param("id"))
+	offer, found, err := h.Entry.DB.GetORPBoardOffer(c.Request.Context(), now, offerID)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
@@ -258,7 +267,7 @@ func (h *ORPHost) proposeDifferentTerms(c *gin.Context) {
 		h.boardOfferNotFound(c, dns, party)
 		return
 	}
-	if offer.OwnerID == grant.OwnerID {
+	if offer.OwnerID == ownerID {
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A party cannot negotiate its own offer."}, false)
 		return
 	}
@@ -284,45 +293,40 @@ func (h *ORPHost) proposeDifferentTerms(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", orp.Invalid("The proposal must change the listed terms.", "/changes"), false)
 		return
 	}
-	ownerMode, err := h.placementMode(c, offer.OwnerID)
+	if seenHash != "" && revised != seenHash {
+		writeTermsChanged(c)
+		return
+	}
+	deal := newTestDeal(offer.ID, offer.OwnerID, ownerID, offer.Party, party, terms, revised, nil, nil, now)
+	sides, err := h.dealSides(c.Request.Context(), deal, terms, map[string]string{ownerID: agentID(c), offer.OwnerID: offer.AgentID}, nil)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
 	}
-	proposerMode, err := h.placementMode(c, grant.OwnerID)
-	if err != nil {
-		h.writeProblem(c, dns, party, "", internalProblem(), false)
-		return
-	}
-	proposerPlaces := orp.Places(terms, "acceptor")
-	if (orp.Places(terms, "offerer") && ownerMode == database.ModeOff) ||
-		(proposerPlaces && proposerMode == database.ModeOff) {
+	own, theirs := sideOf(sides, party), sideOf(sides, offer.Party)
+	if theirs.Off || (own.Off && !personSent(c)) {
 		h.writeProblem(c, dns, party, "", stepOff("negotiate", "A party is not taking this placement."), false)
 		return
 	}
-	if proposerPlaces && proposerMode == database.ModeAsk {
-		steps, err := h.Entry.DB.HumanApprovalSteps(c.Request.Context(), grant.OwnerID)
-		if err != nil {
-			h.writeProblem(c, dns, party, "", internalProblem(), false)
-			return
-		}
-		if humanStepOn(steps, map[string]any{"step": "accept", "reasons": holdReasons(proposerMode, proposerPlaces)}) {
-			h.writeProblem(c, dns, party, "", orp.Problem{
-				Status: http.StatusConflict, Code: "proposer_approval_required",
-				Message: "This placement requires the proposer's human approval. Use the standard approval flow instead.",
-			}, false)
-			return
-		}
-	}
+	proposal := map[string]any{"offer": offer.ID, "changes": changes}
 	msg := orp.Message{ORP: orp.Version, ID: orp.NewMessageID(), From: party}
-	hash := orp.ContentHash(obj)
-	if h.refuseRoom(c, dns, msg, hash, offer.OwnerID, grant.OwnerID) {
+	hash := orp.ContentHash(proposal)
+	if h.holdNegotiation(c, dns, msg, hash, database.StepPropose, database.HeldMessage{
+		OwnerID: ownerID, AgentID: agentID(c), Counterparty: offer.Party, Message: rawJSON(proposal),
+		MessageID: strings.Join([]string{"board", offer.ID, revised}, ":"), Terms: rawJSON(terms), TermsHash: revised,
+	}) {
 		return
 	}
-	waiting := waitingOn(offer.Party, "accept", holdReasons(ownerMode, orp.Places(terms, "offerer")), origin, now)
-	deal := newTestDeal(offer.ID, offer.OwnerID, grant.OwnerID, offer.Party, party, terms, revised, waiting, nil, now)
+	if h.refuseRoom(c, dns, msg, hash, offer.OwnerID, ownerID) {
+		return
+	}
+	deal.Waiting = rawJSON(waitingOn(offer.Party, "accept", holdReasons(theirs.Reasons), origin, now))
 	deal.State = "proposed"
-	h.commitDeal(c, dns, msg, hash, deal, now, &offer)
+	h.commitDeal(c, dns, msg, hash, deal, now, database.ORPEffect{
+		BoardSource: &offer,
+		Agents:      append(dealAgent(c, ownerID), database.ORPDealAgent{OwnerID: offer.OwnerID, AgentID: offer.AgentID}),
+		Approvals:   ownerSaidYes(c, ownerID, party, "negotiate", revised),
+	})
 }
 
 func (h *ORPHost) counterOffer(c *gin.Context) {
@@ -351,6 +355,7 @@ func (h *ORPHost) counterOffer(c *gin.Context) {
 		"from": party, "deal": c.Param("id"), "body": map[string]any{"terms": terms},
 		"ext": map[string]any{counterBaseExtension: base},
 	}
+	c.Set(envelopeKey, envelope)
 	msg, problem, ok := orp.ParseEnvelope(envelope)
 	if !ok {
 		h.writeProblem(c, dns, party, id, problem, false)

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"affilio-api/internal/database"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -42,6 +43,19 @@ func discoverSpaces(t *testing.T, r http.Handler, token, from, id string) []any 
 
 // A fresh party's list step is ask: put stores the space waiting, and it is
 // not discoverable until the owner lists it.
+func listSpaceAs(db *database.DB, ownerID, id string) (bool, error) {
+	spaces, err := db.ListORPSpacesByOwner(context.Background(), ownerID)
+	if err != nil {
+		return false, err
+	}
+	for _, space := range spaces {
+		if space.ID == id {
+			return db.ListORPSpaceOwner(context.Background(), ownerID, id, space.Space)
+		}
+	}
+	return false, nil
+}
+
 func TestORPSpacePutAskWaiting(t *testing.T) {
 	_, r := trustHost(t)
 	pubToken, publisher := joinParty(t, r)
@@ -65,7 +79,7 @@ func TestORPSpaceListedAndDiscovered(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 
 	putSpace(t, r, pubToken, publisher, "m_space02", "sp_news_1")
-	listed, err := entry.DB.ListORPSpaceOwner(context.Background(), ownerOfParty(publisher), "sp_news_1")
+	listed, err := listSpaceAs(entry.DB, ownerOfParty(publisher), "sp_news_1")
 	if err != nil || !listed {
 		t.Fatalf("owner list %v %v", listed, err)
 	}
@@ -91,7 +105,7 @@ func TestORPRequestDelivers(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 
 	putSpace(t, r, pubToken, publisher, "m_space03", "sp_news_1")
-	if listed, _ := entry.DB.ListORPSpaceOwner(context.Background(), ownerOfParty(publisher), "sp_news_1"); !listed {
+	if listed, _ := listSpaceAs(entry.DB, ownerOfParty(publisher), "sp_news_1"); !listed {
 		t.Fatal("space not listed")
 	}
 
@@ -124,7 +138,7 @@ func TestORPSpaceWithdraw(t *testing.T) {
 	pubToken, publisher := joinParty(t, r)
 	makerToken, maker := joinParty(t, r)
 	putSpace(t, r, pubToken, publisher, "m_space04", "sp_news_1")
-	entry.DB.ListORPSpaceOwner(context.Background(), ownerOfParty(publisher), "sp_news_1")
+	listSpaceAs(entry.DB, ownerOfParty(publisher), "sp_news_1")
 
 	msg := orpEnvelope("space", "m_spacwd", publisher, map[string]any{"action": "withdraw", "id": "sp_news_1"})
 	rec, body := postJSON(t, r, http.MethodPost, "/orp", msg, bearerHeader(pubToken))
@@ -162,7 +176,7 @@ func TestORPOfferOwnerListApproval(t *testing.T) {
 		t.Fatalf("waiting offer discoverable %s", miss.Body.String())
 	}
 
-	listed, err := entry.DB.ListORPOfferOwner(context.Background(), ownerOfParty(maker), offerID)
+	listed, err := entry.DB.ListORPOfferOwner(context.Background(), ownerOfParty(maker), offerID, inner["terms_hash"].(string))
 	if err != nil || !listed {
 		t.Fatalf("owner list %v %v", listed, err)
 	}

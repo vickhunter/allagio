@@ -13,12 +13,12 @@ type ORPBoardOffer struct {
 	NegotiableFields []string
 }
 
-const boardOfferCols = "id, owner_id::text, party, terms, terms_hash, negotiable_fields, created_at"
+const boardOfferCols = "id, owner_id::text, party, terms, terms_hash, negotiable_fields, created_at, COALESCE(agent_id::text,'')"
 const boardOfferListed = "listed AND (expires_at IS NULL OR expires_at > $1)"
 
 func scanBoardOffer(row pgx.Row) (ORPBoardOffer, error) {
 	var o ORPBoardOffer
-	err := row.Scan(&o.ID, &o.OwnerID, &o.Party, &o.Terms, &o.TermsHash, &o.NegotiableFields, &o.CreatedAt)
+	err := row.Scan(&o.ID, &o.OwnerID, &o.Party, &o.Terms, &o.TermsHash, &o.NegotiableFields, &o.CreatedAt, &o.AgentID)
 	return o, err
 }
 

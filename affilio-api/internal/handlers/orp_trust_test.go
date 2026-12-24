@@ -113,6 +113,7 @@ func TestORPRevoke(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 	keepRevokeAuto(t, entry.DB, ownerOfParty(publisher))
 
 	// scope=deal on an active deal
@@ -181,6 +182,7 @@ func TestORPDispute(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
 
 	early := orpEnvelope("dispute", "m_trust_dsp00", maker, map[string]any{
@@ -236,6 +238,7 @@ func TestORPReputation(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
 	activateDeal(t, entry.DB, r, pubToken, publisher, dealID, termsHash)
 
@@ -302,6 +305,7 @@ func TestORPDisputeWithdrawOpenerOnly(t *testing.T) {
 	pubToken, publisher := joinParty(t, r)
 	thirdToken, third := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
 	activateDeal(t, entry.DB, r, pubToken, publisher, dealID, termsHash)
@@ -462,6 +466,7 @@ func TestORPObligationRevokeObligor(t *testing.T) {
 	pubToken, publisher := joinParty(t, r)
 	thirdToken, third := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 	keepRevokeAuto(t, entry.DB, ownerOfParty(publisher))
 
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
@@ -597,6 +602,7 @@ func TestORPDisputeIDCollisionAndLateRespond(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
 	activateDeal(t, entry.DB, r, pubToken, publisher, dealID, termsHash)
@@ -633,6 +639,7 @@ func TestORPDisputeOpenerWithoutPeerOwner(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 	keepRevokeAuto(t, entry.DB, ownerOfParty(publisher))
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
 	activateDeal(t, entry.DB, r, pubToken, publisher, dealID, termsHash)
@@ -690,6 +697,7 @@ func TestORPExecuteKeepsTerminalObligations(t *testing.T) {
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
 	setPlacementPublish(t, entry.DB, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, entry.DB, ownerOfParty(publisher), "auto")
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
 	activateDeal(t, entry.DB, r, pubToken, publisher, dealID, termsHash)
 	if _, err := entry.DB.Pool.Exec(context.Background(), `

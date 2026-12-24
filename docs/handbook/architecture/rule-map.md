@@ -1,13 +1,14 @@
 # Rule map
 
-Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
+Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, unless it starts with `affilio-wp`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
 
 Rules tagged `Recommended` are not listed unless part of them is built. Differences are in [gaps](gaps.md).
 
 | Rule | Where |
 |---|---|
 | AP01 | `database/step_modes.go` `LoadStepModes` |
-| AP02 | `handlers/orp_deal.go` `activateNeedsOwner` |
+| AP02 | `handlers/deal_permissions.go` `commitmentFor` |
+| AP03 | `handlers/deal_permissions.go` `func needsPerson` |
 | AP04 | `database/step_modes.go` `ValidStepMode` |
 | AP05 | `entry/mode.go` `AgentMaySetMode` |
 | AP06 | `database/step_modes.go` `filled` |
@@ -15,7 +16,13 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP08 | `database/agent_join.go` `AgentJoinTTL` |
 | AP09 | `handlers/orp_claim.go` `24 * time.Hour` |
 | AP10 | `database/standing_authority.go` `StandingPolicy` |
+| AP11 | `database/permissions.go` `AskAboveMinor` |
+| AP13 | `database/step_modes.go` `StepPropose` |
+| AP14 | `database/step_modes.go` `func defaultStepMode` |
 | AP15 | `handlers/orp_deal.go` `openTestDeals` |
+| AP17 | `handlers/deal_permissions.go` `!p.Claimed` |
+| AP18 | `handlers/deal_permissions.go` `func (h *ORPHost) dealSides` |
+| AP19 | `database/permissions.go` `func (d *DB) LoadPermissions` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
 | LM02 | `services/readiness.go` `Assess` |
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
@@ -50,3 +57,10 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | PV04 | `services/draft_pii.go` `StripDraftPII` |
 | PV05 | `handlers/stats.go` `PublicDeals` |
 | PV06 | `handlers/go_privacy.go` `PurgeClickSignals` |
+| WP01 | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` |
+| WP02 | `affilio-wp/includes/class-affilio-writer.php` `WAITING_LIMIT` |
+| WP03 | `affilio-wp/includes/class-affilio-writer.php` `require_evidence` |
+| WP04 | `services/author_experience.go` `ClaimsAuthorExperience` |
+| WP13 | `affilio-wp/includes/class-affilio-changes.php` `PERMISSIONS_OPTION` |
+| WP14 | `affilio-wp/includes/class-affilio-changes.php` `public static function undo` |
+| WP15 | `affilio-wp/includes/class-affilio-portability.php` `release_links` |

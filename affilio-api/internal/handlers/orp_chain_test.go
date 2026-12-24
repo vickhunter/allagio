@@ -121,6 +121,8 @@ func TestORPChainPayoutVerifiedOnChain(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	letAgentCommit(t, db, ownerOfParty(maker))
+	letAgentCommit(t, db, ownerOfParty(publisher))
 	chainDeal(t, r, makerToken, maker, pubToken, publisher, "1")
 	record := lastPayoutRecord(t, inboxMessages(t, r, pubToken))
 	payoutID, _ := record["payout"].(string)
@@ -231,16 +233,18 @@ func TestORPChainPayoutMismatchTakesNewRef(t *testing.T) {
 	if err := db.SetORPPayoutWallet(ctx, ownerOfParty(publisher), "eip155:84532", chainTestWallet); err != nil {
 		t.Fatal(err)
 	}
+	letAgentCommit(t, db, ownerOfParty(maker))
+	letAgentCommit(t, db, ownerOfParty(publisher))
 	chainDeal(t, r, makerToken, maker, pubToken, publisher, "m")
 	payoutID, _ := lastPayoutRecord(t, inboxMessages(t, r, pubToken))["payout"].(string)
 
-	if err := db.SaveStepModes(ctx, ownerOfParty(maker), "", database.StepModes{Payout: "off"}); err != nil {
+	if err := db.SaveStepModes(ctx, ownerOfParty(maker), "", database.StepModes{Payout: "off", PlacementPublish: "auto", List: "auto", Accept: "auto"}); err != nil {
 		t.Fatal(err)
 	}
 	if rec, _ := postJSON(t, r, http.MethodPost, "/orp/payouts/"+payoutID+"/sent", map[string]any{"ref": chainTestTx}, bearerHeader(makerToken)); rec.Code != http.StatusForbidden {
 		t.Fatalf("payout step off %d %s", rec.Code, rec.Body.String())
 	}
-	if err := db.SaveStepModes(ctx, ownerOfParty(maker), "", database.StepModes{Payout: "ask"}); err != nil {
+	if err := db.SaveStepModes(ctx, ownerOfParty(maker), "", database.StepModes{Payout: "ask", PlacementPublish: "auto", List: "auto", Accept: "auto"}); err != nil {
 		t.Fatal(err)
 	}
 

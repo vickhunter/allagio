@@ -630,7 +630,7 @@ func JoinResponse(origin, dns, ownerID, token string) map[string]any {
 		"token": token,
 		"claim": strings.TrimRight(origin, "/") + "/owner",
 		"steps": map[string]any{
-			"list": "ask", "negotiate": "ask", "accept": "ask", "execute": "ask",
+			"list": "ask", "negotiate": "auto", "accept": "ask", "execute": "ask",
 			"amend": "ask", "settle": "ask", "share": "ask", "revoke": "auto",
 		},
 		"limits": map[string]any{
