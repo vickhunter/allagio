@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
 import { askedDeals, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldSpace, heldStep, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
@@ -143,6 +143,23 @@ test('the owner can also ask for a change or say no', { timeout: 60_000 }, async
   assert.deepEqual(space.sent[0].slice(1), ['approvals/ask_3/approve', '{"terms_hash":"sha256:def"}'])
 })
 
+test('questions from outside a deal show what the owner agrees to', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [heldPlacement, heldPayout] } })
+  const placement = await open('/owner/deals?ask=ask_4', phone)
+  assert.match(await placement.text(), /Read this before it goes out[\s\S]*CodeLens finds bugs before you merge[\s\S]*affiliate link[\s\S]*30% of the first sale/)
+  assert.equal(await placement.page.getByRole('button', { name: 'Ask for a change' }).count(), 0)
+  assert.equal(await sidewaysScroll(placement.page), 0)
+  assert.deepEqual(await accessibilityProblems(placement.page), [])
+  await placement.page.getByRole('button', { name: 'Yes, go ahead' }).click()
+  await placement.page.getByRole('heading', { name: /^Done/ }).waitFor()
+  assert.deepEqual(placement.sent[0].slice(1), ['approvals/ask_4/approve', '{"terms_hash":"sha256:ghi"}'])
+
+  const payout = await open('/owner/deals?ask=ask_5')
+  assert.match(await payout.text(), /A payment waits for your yes[\s\S]*Confirm that you received this payment[\s\S]*\$40\.00/)
+  await payout.page.getByRole('button', { name: 'No, thanks' }).click()
+  await payout.page.getByRole('heading', { name: /Nothing was changed/ }).waitFor()
+})
+
 test('each state of a deal has its own page', { timeout: 90_000 }, async (t) => {
   const open = await signIn(t)
   const expected = {
@@ -157,7 +174,7 @@ test('each state of a deal has its own page', { timeout: 90_000 }, async (t) => 
 })
 
 const tradeAnswers = {
-  approvals: { approvals: [tradeApproval, heldStep] },
+  approvals: { approvals: [tradeApproval, heldPayout] },
   trades: { trades: Object.values(trades) },
   ...Object.fromEntries(tradeDeals.map((deal) => [`deals/${deal.id}`, { deal, events }])),
   ...Object.fromEntries(Object.entries(trades).map(([id, trade]) => [`trades/${id}`, trade])),
@@ -169,7 +186,7 @@ test('an owner reads a trade and says yes to it', { timeout: 60_000 }, async (t)
   assert.match(await text(), /Two for one, and no money\.[\s\S]*Freelance Contracts[\s\S]*Show a card in a spot in an app[\s\S]*No money moves/)
   await page.getByRole('button', { name: 'Yes, trade' }).click()
   await page.getByRole('heading', { name: /You said yes/ }).waitFor()
-  assert.equal(sent[0][1], 'approvals/ask_4/approve')
+  assert.equal(sent[0][1], 'approvals/ask_6/approve')
 })
 
 test('an ask to end a trade is not shown as a new trade', { timeout: 60_000 }, async (t) => {
@@ -214,13 +231,6 @@ test('the spot in an app can be emptied at once', { timeout: 60_000 }, async (t)
   await page.getByRole('button', { name: 'Empty it now' }).click()
   await page.waitForTimeout(100)
   assert.deepEqual(sent, [['PUT', 'slots/slot_1', '{"empty":true}']])
-})
-
-test('a step without deal terms is asked plainly', { timeout: 60_000 }, async (t) => {
-  const open = await signIn(t, tradeAnswers)
-  const { page, text } = await open('/owner/deals?ask=ask_5')
-  assert.match(await text(), /Read this before it goes out[\s\S]*Change a link on your site/)
-  assert.equal(await page.getByRole('button', { name: 'Ask for a change' }).count(), 0)
 })
 
 test('permissions are saved step by step, amount by amount, and agents can be stopped', { timeout: 60_000 }, async (t) => {

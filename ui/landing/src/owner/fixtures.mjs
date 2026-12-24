@@ -55,6 +55,8 @@ export const permissions = {
 
 export const approval = { id: 'ask_1', kind: 'deal', step: 'accept', deal_id: 'deal_waiting', title: terms.title, terms, terms_hash: 'sha256:abc', reasons: ['over_threshold'], since: lately, counterparty: 'orp:allagio.example/them' }
 export const heldOffer = { ...approval, id: 'ask_2', kind: 'proposal', step: 'propose', deal_id: 'deal_not_sent', title: 'An offer to a podcast', reasons: ['step_ask'] }
+export const heldPlacement = { id: 'ask_4', kind: 'placement', step: 'placement_publish', title: 'Placement: CodeLens', terms: { offer_id: 'offer_1', product: 'CodeLens', surface_url: 'https://blog.example/post', copy: 'CodeLens finds bugs before you merge.', disclosure: 'Contains an affiliate link.', terms: { commission_type: 'percentage', commission_value_minor: 3000, currency: 'EUR' }, expires_at: '2027-01-08T00:00:00Z' }, terms_hash: 'sha256:ghi', reasons: ['step_ask'] }
+export const heldPayout = { id: 'ask_5', kind: 'step', step: 'payout', title: 'This payout action', terms: { action: 'confirm_received', payout_id: 'payout_1', amount: 40, currency: 'USD' }, terms_hash: 'sha256:jkl', reasons: ['step_ask'], since: lately }
 export const heldSpace = { id: 'ask_3', kind: 'space', step: 'list', title: 'Indie Stack Weekly', terms: { title: 'Indie Stack Weekly', kind: 'newsletter.issue', locator: 'https://indiestack.example/issues' }, terms_hash: 'sha256:def', reasons: ['step_ask'] }
 
 const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
@@ -83,6 +85,5 @@ const tradeTerms = {
 }
 
 export const tradeDeals = Object.keys(trades).map((id) => ({ ...deal(id, id === 'trade_waiting' ? 'awaiting' : id === 'trade_ended' ? 'completed' : 'active', { title: tradeTerms.title, side: undefined, pay: undefined }), terms: tradeTerms }))
-export const tradeApproval = { ...approval, id: 'ask_4', deal_id: 'trade_waiting', title: tradeTerms.title, terms: tradeTerms, reasons: ['new_counterparty'] }
-export const heldStep = { id: 'ask_5', kind: 'step', step: 'link_change', title: 'Change a link on your site', terms_hash: 'sha256:ghi', reasons: ['step_ask'] }
+export const tradeApproval = { ...approval, id: 'ask_6', deal_id: 'trade_waiting', title: tradeTerms.title, terms: tradeTerms, reasons: ['new_counterparty'] }
 export const slots = [{ id: 'slot_1', space_id: 'space_1', name: 'Tidy Ledger', listed: true, empty: false, loaded_at: lately, showing: { deal_id: 'trade_running', title: 'Five clauses I put in every contract' }, snippet: '' }]

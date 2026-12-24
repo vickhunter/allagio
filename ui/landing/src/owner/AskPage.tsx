@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { orNull, ownerApi, useOwnerData } from './api'
+import { AskDetails } from './AskDetails'
 import { greeting } from './day'
 import { DealScene } from './DealScene'
 import { Decision } from './Decision'
@@ -46,7 +47,12 @@ export function AskPage({ id }: { id: string }) {
   return (
     <OwnerPage title="Your answer" ground="morning">
       {approval.kind === 'space' && <SpaceScene terms={approval.terms} headline={headline} />}
-      {!withTerms.includes(approval.kind) && approval.kind !== 'space' && <Notice action={<p>{approval.title}</p>}>{headline}</Notice>}
+      {!withTerms.includes(approval.kind) && approval.kind !== 'space' && (
+        <>
+          <Notice action={<p>{approval.title}</p>}>{headline}</Notice>
+          <AskDetails facts={approval.terms ?? {}} />
+        </>
+      )}
       {withTerms.includes(approval.kind) && (
         <>
           <DealScene time="morning" headline={headline} terms={approval.terms} sides={sides}>{approval.title}</DealScene>

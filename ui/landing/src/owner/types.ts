@@ -41,13 +41,33 @@ export type DealEvent = { type: string; from: string; ts: string; state?: string
 
 export type Space = { title?: string; kind?: string; locator?: string }
 
+export type AskFacts = {
+  name?: string
+  email?: string
+  domain?: string
+  role?: string
+  product?: string
+  surface_url?: string
+  copy?: string
+  disclosure?: string
+  context?: string
+  action?: string
+  amount?: number
+  currency?: string
+  reference?: string
+  provider_reference?: string
+  instructions?: string
+  expires_at?: string
+  terms?: { commission_type?: string; commission_value_minor?: number; currency?: string }
+}
+
 export type Approval = {
   id: string
   kind: 'deal' | 'proposal' | 'counter' | 'offer' | 'space' | 'step' | 'placement'
   step: string
   deal_id?: string
   title: string
-  terms?: Terms & Space
+  terms?: Terms & Space & AskFacts
   terms_hash: string
   reasons?: string[]
   since?: string

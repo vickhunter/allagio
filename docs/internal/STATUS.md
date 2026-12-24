@@ -9,7 +9,8 @@ Add a dated note at the top for each behavior change.
 - "Your deals" asks for the owner when a side of a trade goes missing.
 - Permissions lists the owner's app slots from `/owner/api/slots`, and empties or fills one.
 - `/start` has a trade path: a spot in an app, or a mention in an article, and up to three pieces for one mention. `/start/?goal=trade` opens it. `/trade` and the home page no longer say "Planned".
-- Approvals of a kind the pages don't know show their title and the yes and no buttons, without terms.
+- Approvals of the kinds `step` and `placement` show what the owner agrees to: product, page, text, disclosure, amount and what they earn. The service starts to send them with the pull request that brings those asks to the owner.
+- Only an agent that joined with `POST /v1/agent-tokens` can trade. A connected (OAuth) agent cannot make deals yet, so the trade path offers no other way to connect.
 - Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
 
 ## 2026-12-24: planned trades page

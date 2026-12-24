@@ -4,6 +4,12 @@ import type { Approval } from './types'
 import { whyItAsks } from './wording'
 import styles from './Decision.module.css'
 
+const refusals: Partial<Record<Approval['kind'], string>> = {
+  deal: 'You said no. They only hear that the answer is no.',
+  step: 'You said no. Nothing was changed.',
+  placement: 'You said no. It will not be published.',
+}
+
 type DecisionProps = {
   approval: Approval
   trade?: boolean
@@ -52,7 +58,7 @@ export function Decision({ approval, trade = false, onAnswered }: DecisionProps)
       <div className={styles.answers}>
         <button type="button" className={styles.yes} disabled={busy} onClick={approve}>{trade ? 'Yes, trade' : step === 'accept' ? 'Yes, make the deal' : 'Yes, go ahead'}</button>
         {canChange(approval) && <button type="button" className={styles.change} disabled={busy} aria-expanded={changing} onClick={() => setChanging(!changing)}>{trade ? 'Change the trade' : 'Ask for a change'}</button>}
-        <button type="button" className={styles.no} disabled={busy} onClick={() => answer(tell('decline', {}), approval.kind === 'deal' ? 'You said no. They only hear that the answer is no.' : 'You said no. It was not sent.')}>No, thanks</button>
+        <button type="button" className={styles.no} disabled={busy} onClick={() => answer(tell('decline', {}), refusals[approval.kind] ?? 'You said no. It was not sent.')}>No, thanks</button>
       </div>
       {changing && (
         <form className={styles.note} onSubmit={askForChange}>

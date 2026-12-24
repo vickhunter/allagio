@@ -1,4 +1,4 @@
-import type { Deal, DealEvent, Money, Obligation, Pay } from './types'
+import type { AskFacts, Deal, DealEvent, Money, Obligation, Pay } from './types'
 
 const placeNames: Record<string, string> = {
   'web.article': 'an article',
@@ -92,11 +92,49 @@ export function askHeadline(step: string, side?: Deal['side'], pay?: Pay) {
   if (step === 'propose' || step === 'negotiate') return 'Your agent wants to send this offer.'
   if (step === 'counter' || step === 'amend') return 'Your agent wants to ask for this change.'
   if (step === 'list') return 'Your agent wants to list this.'
-  if (step === 'publish' || step === 'execute' || step === 'link_change') return 'Read this before it goes out.'
-  if (step === 'pay' || step === 'settle') return 'A payment waits for your yes.'
+  if (step === 'site_signup') return 'Your agent wants to open an account.'
+  if (step === 'offer_match') return 'Your agent wants to look for offers for this article.'
+  if (step === 'link_change') return 'Your agent wants to promote this product.'
+  if (step === 'publish' || step === 'placement_publish' || step === 'execute') return 'Read this before it goes out.'
+  if (step === 'pay' || step === 'settle' || step === 'payout') return 'A payment waits for your yes.'
   if (step === 'share') return 'Your agent wants to share this.'
   if (step === 'stop' || step === 'revoke') return 'Your agent wants to end this deal.'
   return 'Your agent needs an answer.'
+}
+
+const payoutActions: Record<string, string> = {
+  confirm_received: 'Confirm that you received this payment',
+  mark_paid: 'Mark this payment as paid',
+  report_payment: 'Report that you paid this',
+  save_profile: 'Change how you get paid',
+  batch: 'Prepare a payment of what you earned',
+}
+
+function commission({ commission_type: type, commission_value_minor: value, currency }: NonNullable<AskFacts['terms']>) {
+  if (!value) return ''
+  if (type === 'percentage') return `${value / 100}% of the first sale to each customer`
+  return currency ? `${money({ amount_minor: value, currency })} for the first sale to each customer` : ''
+}
+
+export function askFacts(facts: AskFacts) {
+  const { action, amount, currency, terms, expires_at: expires } = facts
+  const all: [string, string | undefined][] = [
+    ['What', action && (payoutActions[action] ?? action)],
+    ['Amount', amount && currency ? new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount) : ''],
+    ['Product', facts.product],
+    ['Name', facts.name],
+    ['Email', facts.email],
+    ['Website', facts.domain],
+    ['Page', facts.surface_url],
+    ['Text', facts.copy],
+    ['Marked as', facts.disclosure],
+    ['You earn', terms && commission(terms)],
+    ['Article', facts.context],
+    ['Payment reference', facts.reference ?? facts.provider_reference],
+    ['How you get paid', facts.instructions],
+    ['Answer by', expires && day(expires)],
+  ]
+  return all.filter((fact): fact is [string, string] => Boolean(fact[1]))
 }
 
 const reasons: Record<string, string> = {
