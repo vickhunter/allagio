@@ -335,7 +335,7 @@ func (h *PlacementsHandler) Prepare(c *gin.Context) {
 	h.finishPublish(c, ownerID, site.ID, p, score)
 }
 
-// finishPublish leaves an ask on the operator queue. Auto approves and commits
+// finishPublish leaves an ask in the owner's list. Auto approves and commits
 // when the domain is verified and the claims check is live. A later mode change
 // does not release a placement that is already waiting.
 func (h *PlacementsHandler) finishPublish(c *gin.Context, ownerID, siteID string, p *database.Placement, score int) {

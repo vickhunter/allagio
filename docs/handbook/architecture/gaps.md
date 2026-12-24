@@ -21,10 +21,9 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G19** | EX04 | A missed deadline lets the other side pause | This works for a trade that fills a slot. For other deals the deadline is read and stored, and nothing acts on it. The protocol says the obligation fails | `orp/terms.go` `obj["due"]` | Use the trade's deadlines for every exchange |
 | **G20** | EX11 | A placement is proved when it was seen in place | This holds for a trade that fills a slot. In other deals without a click target, one visit by a person verifies it | `database/orp_store.go` `target := 1` | Check the page for exchanges without a slot too |
 | **G21** | EX05 | An identifier is added only with the visitor's agreement | Every live tracked link adds one, as the protocol requires (section 10, T3) | `handlers/orp_many.go` `param = "via"` | Needs a change in the protocol: a link that only counts |
-| **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner is not shown the choices as one list | `database/step_modes.go` `seedNewSitePublishAsk` | Close G28 first. Starting on *ask* today would leave an agent that joins a campaign waiting for the operator |
+| **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner is not shown the choices as one list | `database/step_modes.go` `seedNewSitePublishAsk` | Decide first who answers for an account nobody has claimed. Starting on *ask* today would leave its agent waiting for the operator |
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | Turning the plugin off points its links at Allagio. They then stop working if Allagio is offline too | `affilio-wp/includes/class-affilio-portability.php` `release_links` | Point them at the seller's own page instead |
-| **G28** | AP03 | The owner answers an *ask* | Deals follow this. For joining, matching, publishing through `/v1/placements`, changing a link and paying, the *ask* waits for Allagio's operator instead | `handlers/step_modes.go` `Ask is stored on the operator queue` | Show these in the owner's own list of approvals |
 | **G29** | AP01, AP21 | An owner can have several agents, each with its own choices | Taking over a second agent moves the owner's sign-in to that agent's account. The first account keeps its deals, but the owner can no longer sign in to it | `database/identity.go` `func (d *DB) ClaimParty` | Add the agent to the owner's account |
 
 ## Closed gaps
@@ -42,6 +41,7 @@ Codes are never reused.
 | **G22** | WP04 | The writing instruction forbids speaking as the author, and text that claims the author used or tested a product is refused |
 | **G23** | WP15 | Turning the plugin off points its links at Allagio, and turning it on restores them. What is left is G27 |
 | **G25** | AP17 | A deal starts only when both accounts have been claimed |
+| **G28** | AP03 | Asks for joining, matching, publishing, changing a link and paying wait in the owner's own list, no longer with the operator |
 
 ## Documents that disagree with each other
 
