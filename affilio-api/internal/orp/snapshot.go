@@ -96,6 +96,10 @@ func envelope(dns, to, re, dealID, typ string, body map[string]any, now time.Tim
 	return doc
 }
 
+// HeldFrom is the key of a stored wait that remembers what the deal was before
+// a held stop. It is never on the wire.
+const HeldFrom = "held_from"
+
 // WaitingView hides escalation reasons and the approval URL from everyone
 // except the party that is waiting.
 func WaitingView(waiting map[string]any, viewer string) map[string]any {
@@ -107,7 +111,9 @@ func WaitingView(waiting map[string]any, viewer string) map[string]any {
 	if viewer == party {
 		out := map[string]any{}
 		for key, value := range waiting {
-			out[key] = value
+			if key != HeldFrom {
+				out[key] = value
+			}
 		}
 		return out
 	}

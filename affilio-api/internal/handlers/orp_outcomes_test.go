@@ -54,6 +54,8 @@ func TestORPOutcomeSweep(t *testing.T) {
 
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
+	setPlacementPublish(t, db, ownerOfParty(maker), "auto")
+	setPlacementPublish(t, db, ownerOfParty(publisher), "auto")
 	dealID, termsHash := directedDeal(t, r, makerToken, maker, publisher)
 	activateDeal(t, db, r, pubToken, publisher, dealID, termsHash)
 

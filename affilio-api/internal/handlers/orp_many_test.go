@@ -723,7 +723,7 @@ func TestORP04ApproveAtomic(t *testing.T) {
 	waitingOn, _ := heldBody["waiting"].(map[string]any)
 	esc, _ := waitingOn["escalation"].(string)
 	getRec, _ := postJSON(t, r, http.MethodGet, "/orp/approve/"+esc, nil, nil)
-	if getRec.Code != http.StatusOK || !strings.Contains(getRec.Body.String(), "does not approve") {
+	if getRec.Code != http.StatusForbidden || !strings.Contains(getRec.Body.String(), "owner_approval") {
 		t.Fatalf("get approve %d %s", getRec.Code, getRec.Body.String())
 	}
 	var afterGet string
@@ -731,12 +731,13 @@ func TestORP04ApproveAtomic(t *testing.T) {
 	if afterGet != "awaiting" {
 		t.Fatalf("get approved %s", afterGet)
 	}
+	claimOwner(t, db, asker.owner)
 	inboxBefore = countRows(t, db, `SELECT COUNT(*) FROM orp_inbox`)
 	db.ORPBeforeCommit = func(context.Context) error { return errors.New("boom") }
-	postRec, _ := postJSON(t, r, http.MethodPost, "/orp/approve/"+esc, map[string]any{}, bearerHeader(asker.token))
+	approveCode, approveBody := approveDealAt(t, db, r, "http://127.0.0.1:8080", asker.owner, askID)
 	db.ORPBeforeCommit = nil
-	if postRec.Code != http.StatusInternalServerError {
-		t.Fatalf("post approve %d %s", postRec.Code, postRec.Body.String())
+	if approveCode != http.StatusInternalServerError {
+		t.Fatalf("post approve %d %v", approveCode, approveBody)
 	}
 	if countRows(t, db, `SELECT COUNT(*) FROM orp_inbox`) != inboxBefore {
 		t.Fatal("failed approve wrote inbox")
@@ -1007,7 +1008,7 @@ func TestORP04OfferAsk(t *testing.T) {
 		},
 	})
 	assertAskWait(t, db, code, opened, first.party)
-	code, opened = postApprove(t, r, first.token, opened)
+	code, opened = postApprove(t, db, r, first, opened)
 	if code != http.StatusOK || docBody(t, opened)["state"] != "pending" || waitingNames(t, opened, first.party) {
 		t.Fatalf("offerer approve %d %s", code, mustJSON(opened))
 	}
@@ -1019,7 +1020,7 @@ func TestORP04OfferAsk(t *testing.T) {
 	if code != http.StatusOK || !waitingNames(t, opened, second.party) {
 		t.Fatalf("second hold %d %s", code, mustJSON(opened))
 	}
-	code, opened = postApprove(t, r, second.token, opened)
+	code, opened = postApprove(t, db, r, second, opened)
 	if code != http.StatusOK || docBody(t, opened)["state"] != "pending" || waitingNames(t, opened, second.party) {
 		t.Fatalf("second approve %d %s", code, mustJSON(opened))
 	}
@@ -1027,7 +1028,7 @@ func TestORP04OfferAsk(t *testing.T) {
 	if code != http.StatusOK || !waitingNames(t, opened, third.party) {
 		t.Fatalf("third hold %d %s", code, mustJSON(opened))
 	}
-	code, opened = postApprove(t, r, third.token, opened)
+	code, opened = postApprove(t, db, r, third, opened)
 	if code != http.StatusOK || docBody(t, opened)["state"] != "active" || docBody(t, opened)["waiting"] != nil {
 		t.Fatalf("last approve %d %s", code, mustJSON(opened))
 	}
@@ -1039,14 +1040,23 @@ func waitingNames(t *testing.T, doc map[string]any, party string) bool {
 	return waiting["party"] == party
 }
 
-func postApprove(t *testing.T, r http.Handler, token string, doc map[string]any) (int, map[string]any) {
+// postApprove submits the approval form as the owner the deal waits for.
+func postApprove(t *testing.T, db *database.DB, r http.Handler, owner party04, doc map[string]any) (int, map[string]any) {
 	t.Helper()
-	waiting, _ := docBody(t, doc)["waiting"].(map[string]any)
-	esc, _ := waiting["escalation"].(string)
-	if esc == "" {
-		t.Fatalf("no escalation %s", mustJSON(doc))
+	dealID, _ := doc["deal"].(string)
+	return approveDealAt(t, db, r, "http://127.0.0.1:8080", owner.owner, dealID)
+}
+
+func approveDealAt(t *testing.T, db *database.DB, r http.Handler, base, ownerID, dealID string) (int, map[string]any) {
+	t.Helper()
+	var esc string
+	if err := db.Pool.QueryRow(context.Background(), `SELECT COALESCE(waiting->>'escalation','') FROM orp_deals WHERE id=$1`, dealID).Scan(&esc); err != nil || esc == "" {
+		t.Fatalf("no escalation for %s: %v", dealID, err)
 	}
-	rec, body := postJSON(t, r, http.MethodPost, "/orp/approve/"+esc, map[string]any{}, bearerHeader(token))
+	cookie, csrf := sessionForOwner(t, db, ownerID, base)
+	rec := postOwnerApprove(t, r, "/orp/approve/"+esc, cookie, csrf, base, nil)
+	var body map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
 	return rec.Code, body
 }
 
@@ -1245,7 +1255,7 @@ func TestORP04LinkClickVerifies(t *testing.T) {
 		map[string]any{"id": acceptor.party, "role": "acceptor", "required": true, "terms": map[string]any{"percent": 20}},
 	}})
 	assertAskWait(t, db, code, opened, offerer.party)
-	code, opened = postApprove(t, r, offerer.token, opened)
+	code, opened = postApprove(t, db, r, offerer, opened)
 	if code != http.StatusOK || docBody(t, opened)["state"] != "pending" {
 		t.Fatalf("offerer approve %d %s", code, mustJSON(opened))
 	}
@@ -1253,7 +1263,7 @@ func TestORP04LinkClickVerifies(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("curator accept %d %s", code, mustJSON(opened))
 	}
-	code, opened = postApprove(t, r, curator.token, opened)
+	code, opened = postApprove(t, db, r, curator, opened)
 	if code != http.StatusOK || docBody(t, opened)["state"] != "pending" {
 		t.Fatalf("curator approve %d %s", code, mustJSON(opened))
 	}
@@ -1261,7 +1271,7 @@ func TestORP04LinkClickVerifies(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("acceptor accept %d %s", code, mustJSON(opened))
 	}
-	code, opened = postApprove(t, r, acceptor.token, opened)
+	code, opened = postApprove(t, db, r, acceptor, opened)
 	body := docBody(t, opened)
 	if code != http.StatusOK || body["state"] != "active" || body["waiting"] != nil {
 		t.Fatalf("active %d %s", code, mustJSON(opened))
@@ -1797,7 +1807,7 @@ func TestORP04ClickShareRead(t *testing.T) {
 		map[string]any{"id": acceptor.party, "role": "acceptor", "required": true, "terms": map[string]any{"percent": 20}},
 	}})
 	assertAskWait(t, db, code, opened, offerer.party)
-	code, opened = postApprove(t, r, offerer.token, opened)
+	code, opened = postApprove(t, db, r, offerer, opened)
 	if code != http.StatusOK {
 		t.Fatalf("offerer approve %d %s", code, mustJSON(opened))
 	}
@@ -1805,7 +1815,7 @@ func TestORP04ClickShareRead(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("curator accept %d %s", code, mustJSON(opened))
 	}
-	code, opened = postApprove(t, r, curator.token, opened)
+	code, opened = postApprove(t, db, r, curator, opened)
 	if code != http.StatusOK {
 		t.Fatalf("curator approve %d %s", code, mustJSON(opened))
 	}
@@ -1813,7 +1823,7 @@ func TestORP04ClickShareRead(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("acceptor accept %d %s", code, mustJSON(opened))
 	}
-	code, opened = postApprove(t, r, acceptor.token, opened)
+	code, opened = postApprove(t, db, r, acceptor, opened)
 	body := docBody(t, opened)
 	if code != http.StatusOK || body["state"] != "active" {
 		t.Fatalf("active %d %s", code, mustJSON(opened))

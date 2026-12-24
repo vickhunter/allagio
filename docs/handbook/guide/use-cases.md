@@ -31,8 +31,6 @@ Each use case names the rules it depends on. Steps describe the intended product
 2. The owner changes a choice, or sets a budget ([AP10](../v1/permissions.md)).
 3. The new choice applies to the next action. Deals already active do not change.
 
-**Differs today:** [G01, G02](../architecture/gaps.md).
-
 ## UC03 Get customers
 
 | | |
@@ -51,7 +49,7 @@ Each use case names the rules it depends on. Steps describe the intended product
 6. The mention goes live, and Allagio checks it ([PT04](../v1/proof.md)).
 7. The payment becomes due ([PF03](../v1/payments.md)).
 
-**Differs today:** [G01, G03, G08](../architecture/gaps.md).
+**Differs today:** [G08](../architecture/gaps.md).
 
 ## UC04 Earn from content
 

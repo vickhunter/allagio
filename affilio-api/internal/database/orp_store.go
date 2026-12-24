@@ -21,6 +21,9 @@ var ErrORPReplay = errors.New("orp replay")
 // The message transaction rolls back, so the accept is not stored.
 var ErrORPState = errors.New("orp state")
 
+// ErrORPOfferFull is an accept past the number of deals an offer may open.
+var ErrORPOfferFull = errors.New("orp offer full")
+
 // ErrORPNotOpener is a dispute withdraw whose sender is not the known opener.
 var ErrORPNotOpener = errors.New("orp opener")
 
@@ -64,6 +67,12 @@ type ORPOffer struct {
 	CreatedAt time.Time
 	Listed    bool
 	ExpiresAt *time.Time
+	// AgentID is the agent that listed the offer. OwnerApproved is true when a
+	// person listed these exact terms.
+	AgentID       string
+	OwnerApproved bool
+	// Withdrawn marks an update that takes the offer back for good.
+	Withdrawn bool
 }
 
 // ORPDeal is a test-pool deal. It is not a placement and it is not a payout.
@@ -133,6 +142,9 @@ type ORPEffect struct {
 	// is an error.
 	UpdateState string
 	UpdateFrom  []string
+	// ReserveOfferID takes one of the offer's places for the deal this accept
+	// opens.
+	ReserveOfferID string
 	// UpdateWaiting replaces the deal's waiting marker in the same update;
 	// ClearWaiting removes it. Neither set leaves the marker as stored.
 	UpdateWaiting json.RawMessage
@@ -171,6 +183,12 @@ type ORPEffect struct {
 	// Chain carries the E8 envelope for one party message that names a deal.
 	// Set on every stored party message with a deal field.
 	MsgChain *ORPMsgChain
+	// Agents names the agent acting for each owner on DealID, Approvals the
+	// people who said yes, and Spend the money each owner commits.
+	DealID    string
+	Agents    []ORPDealAgent
+	Approvals []DealApproval
+	Spend     []DealSpend
 }
 
 // ORPMsgChain is one link in a sender's per-deal hash chain.
@@ -308,8 +326,8 @@ func applyORPEffect(ctx context.Context, tx pgx.Tx, effect ORPEffect) error {
 	if effect.Offer != nil {
 		offer := effect.Offer
 		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed, expires_at)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, offer.ID, offer.OwnerID, offer.Party, offer.Terms, offer.TermsHash, offer.Limit, offer.CreatedAt, offer.Listed, offer.ExpiresAt); err != nil {
+INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed, expires_at, agent_id)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,'')::uuid)`, offer.ID, offer.OwnerID, offer.Party, offer.Terms, offer.TermsHash, offer.Limit, offer.CreatedAt, offer.Listed, offer.ExpiresAt, offer.AgentID); err != nil {
 			return err
 		}
 	}
@@ -319,6 +337,8 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, offer.ID, offer.OwnerID, offer.Party, offer
 			if err := lockBoardSource(ctx, tx, *effect.BoardSource, deal.CreatedAt); err != nil {
 				return err
 			}
+		} else if err := reserveOfferDeal(ctx, tx, deal.OfferID); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `
 INSERT INTO orp_deals(
@@ -374,8 +394,9 @@ WHERE id = $1 AND terms_hash = $14 AND updated_at = $15`,
 	if effect.OfferUpdate != nil {
 		offer := effect.OfferUpdate
 		tag, err := tx.Exec(ctx, `
-UPDATE orp_offers SET terms=$2, terms_hash=$3, listed=$4, created_at=$5
-WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offer.Listed, offer.CreatedAt, offer.OwnerID)
+UPDATE orp_offers SET terms=$2, terms_hash=$3, listed=$4, created_at=$5,
+    withdrawn_at=CASE WHEN $7 THEN NOW() ELSE withdrawn_at END
+WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offer.Listed, offer.CreatedAt, offer.OwnerID, offer.Withdrawn)
 		if err != nil {
 			return err
 		}
@@ -390,6 +411,9 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 		if err := requireDisputeOpener(ctx, tx, effect.UpdateDealID, effect.DisputeWithdrawFrom); err != nil {
 			return err
 		}
+	}
+	if err := reserveOfferDeal(ctx, tx, effect.ReserveOfferID); err != nil {
+		return err
 	}
 	if effect.UpdateState != "" {
 		if effect.UpdateDealID == "" || len(effect.UpdateFrom) == 0 {
@@ -430,16 +454,10 @@ WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`, effect.SpaceWithdra
 			return err
 		}
 	}
-	for _, item := range effect.Inbox {
-		if item.OwnerID == "" || len(item.Message) == 0 {
-			continue
-		}
-		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, item.OwnerID, item.Message); err != nil {
-			return err
-		}
+	if err := applyDealAuthority(ctx, tx, effect); err != nil {
+		return err
 	}
-	return nil
+	return insertORPInbox(ctx, tx, effect.Inbox)
 }
 
 // revokeLockedObligation applies SPEC §15.1 to the locked deal row.
@@ -869,12 +887,36 @@ func JSONList(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// GetORPOffer reads one standing offer.
+// reserveOfferDeal refuses a deal past the number the offerer said the offer
+// may open. A proposal takes no place yet, and a deal that ended frees its own.
+// A catalog offer has no stored row and no limit.
+func reserveOfferDeal(ctx context.Context, tx pgx.Tx, offerID string) error {
+	if offerID == "" {
+		return nil
+	}
+	var limit, open int
+	err := tx.QueryRow(ctx, `SELECT deal_limit FROM orp_offers WHERE id=$1 FOR UPDATE`, offerID).Scan(&limit)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err = tx.QueryRow(ctx, `SELECT COUNT(*) FROM orp_deals WHERE offer_id=$1 AND state NOT IN ('proposed','declined','expired','revoked')`, offerID).Scan(&open); err != nil {
+		return err
+	}
+	if open >= limit {
+		return ErrORPOfferFull
+	}
+	return nil
+}
+
+// GetORPOffer reads one standing offer that is listed and has not expired.
 func (d *DB) GetORPOffer(ctx context.Context, id string) (ORPOffer, bool, error) {
 	var offer ORPOffer
 	err := d.Pool.QueryRow(ctx, `
-SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
-FROM orp_offers WHERE id=$1 AND listed`, id).Scan(&offer.ID, &offer.OwnerID, &offer.Party, &offer.Terms, &offer.TermsHash, &offer.Limit, &offer.CreatedAt, &offer.Listed)
+SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed, COALESCE(agent_id::text,''), owner_approved
+FROM orp_offers WHERE id=$1 AND listed AND (expires_at IS NULL OR expires_at > NOW())`, id).Scan(&offer.ID, &offer.OwnerID, &offer.Party, &offer.Terms, &offer.TermsHash, &offer.Limit, &offer.CreatedAt, &offer.Listed, &offer.AgentID, &offer.OwnerApproved)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPOffer{}, false, nil
 	}
@@ -888,9 +930,9 @@ FROM orp_offers WHERE id=$1 AND listed`, id).Scan(&offer.ID, &offer.OwnerID, &of
 func (d *DB) GetORPOfferOwned(ctx context.Context, id, ownerID string) (ORPOffer, bool, error) {
 	var offer ORPOffer
 	err := d.Pool.QueryRow(ctx, `
-SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
+SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed, COALESCE(agent_id::text,''), owner_approved
 FROM orp_offers WHERE id=$1 AND owner_id=$2::uuid`, id, ownerID).Scan(
-		&offer.ID, &offer.OwnerID, &offer.Party, &offer.Terms, &offer.TermsHash, &offer.Limit, &offer.CreatedAt, &offer.Listed)
+		&offer.ID, &offer.OwnerID, &offer.Party, &offer.Terms, &offer.TermsHash, &offer.Limit, &offer.CreatedAt, &offer.Listed, &offer.AgentID, &offer.OwnerApproved)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPOffer{}, false, nil
 	}
@@ -1323,7 +1365,7 @@ func (d *DB) ListORPOffers(ctx context.Context, limit int) ([]ORPOffer, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
 FROM orp_offers
-WHERE listed
+WHERE listed AND (expires_at IS NULL OR expires_at > NOW())
 ORDER BY created_at DESC
 LIMIT $1`, limit)
 	if err != nil {
@@ -1382,59 +1424,78 @@ SELECT EXISTS(
 	return ok, err
 }
 
-// ActivateORPDeal moves one awaiting deal to active and stores the snapshots.
-// changed is false when the row is no longer awaiting.
-// approval is written in this same transaction, and only after the update
-// matches one row. A later inbox error rolls the approval back with the deal.
-// ActivateORPDeal resolves one awaiting deal to state and stores the snapshots.
-// obligations, when set, replaces the obligation rows in the same transaction —
-// a held share claim or obligation revoke lands on approval.
-// changed is false when the row is no longer awaiting.
-func (d *DB) ActivateORPDeal(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage) (bool, error) {
-	return d.ActivateORPDealAtSnapshot(ctx, id, state, bound, obligations, updated, inbox, approval, tracking, "", nil)
+// DealActivation is the snapshot one awaiting deal resolves to. TermsHash and
+// ExpectWaiting, when set, must still match the row. Obligations, when set,
+// replaces the obligation rows: a held share claim or obligation revoke lands
+// on approval.
+type DealActivation struct {
+	ID            string
+	State         string
+	Bound         json.RawMessage
+	Obligations   json.RawMessage
+	Tracking      json.RawMessage
+	UpdatedAt     time.Time
+	Inbox         []ORPInboxItem
+	Approval      *DealApproval
+	Spend         []DealSpend
+	TermsHash     string
+	ExpectWaiting *json.RawMessage
 }
 
-func (d *DB) ActivateORPDealAtSnapshot(ctx context.Context, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage, expectedHash string, expectedWaiting *json.RawMessage) (bool, error) {
+// ActivateORPDeal resolves one awaiting deal and stores the snapshots.
+// changed is false when the row is no longer awaiting. The approval is written
+// in this same transaction, and only after the update matches one row. A later
+// inbox error rolls the approval back with the deal.
+func (d *DB) ActivateORPDeal(ctx context.Context, a DealActivation) (bool, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback(ctx)
-	changed, err := activateORPDeal(ctx, tx, id, state, bound, obligations, updated, inbox, approval, tracking, expectedHash, expectedWaiting)
+	changed, err := activateORPDeal(ctx, tx, a)
 	if err != nil || !changed {
-		return changed, err
+		return false, err
 	}
 	return true, tx.Commit(ctx)
 }
 
-func activateORPDeal(ctx context.Context, tx pgx.Tx, id, state string, bound, obligations json.RawMessage, updated time.Time, inbox []ORPInboxItem, approval *DealApproval, tracking json.RawMessage, expectedHash string, expectedWaiting *json.RawMessage) (bool, error) {
+func activateORPDeal(ctx context.Context, tx pgx.Tx, a DealActivation) (bool, error) {
 	var waiting any
-	if expectedWaiting != nil {
-		waiting = nullJSON(*expectedWaiting)
+	if a.ExpectWaiting != nil {
+		waiting = nullJSON(*a.ExpectWaiting)
 	}
 	tag, err := tx.Exec(ctx, `
 UPDATE orp_deals
 SET state=$2, waiting=NULL, bound=$3, updated_at=$4, obligations=COALESCE($5, obligations), tracking=COALESCE($6, tracking)
 WHERE id=$1 AND state='awaiting' AND ($7='' OR terms_hash=$7)
-  AND (NOT $8 OR waiting IS NOT DISTINCT FROM $9::jsonb)`, id, state, JSONList(bound), updated, nullJSON(obligations), nullJSON(tracking), expectedHash, expectedWaiting != nil, waiting)
+  AND (NOT $8 OR waiting IS NOT DISTINCT FROM $9::jsonb)`, a.ID, a.State, JSONList(a.Bound), a.UpdatedAt, nullJSON(a.Obligations), nullJSON(a.Tracking), a.TermsHash, a.ExpectWaiting != nil, waiting)
 	if err != nil {
 		return false, err
 	}
 	if tag.RowsAffected() != 1 {
 		return false, nil
 	}
-	if err = insertDealApproval(ctx, tx, id, approval); err != nil {
+	if err = insertDealApproval(ctx, tx, a.ID, a.Approval); err != nil {
 		return false, err
 	}
+	for _, spend := range a.Spend {
+		if err = recordDealSpend(ctx, tx, a.ID, spend); err != nil {
+			return false, err
+		}
+	}
+	return true, insertORPInbox(ctx, tx, a.Inbox)
+}
+
+func insertORPInbox(ctx context.Context, tx pgx.Tx, inbox []ORPInboxItem) error {
 	for _, item := range inbox {
 		if item.OwnerID == "" || len(item.Message) == 0 {
 			continue
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, item.OwnerID, item.Message); err != nil {
-			return false, err
+		if _, err := tx.Exec(ctx, `INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, item.OwnerID, item.Message); err != nil {
+			return err
 		}
 	}
-	return true, nil
+	return nil
 }
 
 func insertDealApproval(ctx context.Context, tx pgx.Tx, dealID string, row *DealApproval) error {
@@ -1442,7 +1503,7 @@ func insertDealApproval(ctx context.Context, tx pgx.Tx, dealID string, row *Deal
 		return nil
 	}
 	payload, err := json.Marshal(map[string]any{
-		"kind": "deal_approval", "deal_id": dealID, "party": row.Party, "step": row.Step, "approved_by": row.By,
+		"kind": "deal_approval", "deal_id": dealID, "party": row.Party, "step": row.Step, "approved_by": row.By, "terms_hash": row.TermsHash,
 	})
 	if err != nil {
 		return err
@@ -1687,10 +1748,11 @@ WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY updated_at DESC`, owne
 }
 
 // ListORPSpaceOwner marks one space listed after the owner's ask-step approval.
-func (d *DB) ListORPSpaceOwner(ctx context.Context, ownerID, id string) (bool, error) {
+// It does nothing when the space is no longer the one the owner saw.
+func (d *DB) ListORPSpaceOwner(ctx context.Context, ownerID, id string, seen json.RawMessage) (bool, error) {
 	tag, err := d.Pool.Exec(ctx, `
 UPDATE orp_spaces SET listed=true, updated_at=NOW()
-WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`, ownerID, id)
+WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL AND space=$3::jsonb`, ownerID, id, seen)
 	return tag.RowsAffected() == 1, err
 }
 
@@ -1706,7 +1768,7 @@ func (d *DB) OwnerSiteDomain(ctx context.Context, ownerID string) (string, error
 func (d *DB) ListORPOffersByOwner(ctx context.Context, ownerID string) ([]ORPOffer, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT id, owner_id::text, party, terms, terms_hash, deal_limit, created_at, listed
-FROM orp_offers WHERE owner_id=$1::uuid ORDER BY created_at DESC`, ownerID)
+FROM orp_offers WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY created_at DESC`, ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -1723,10 +1785,41 @@ FROM orp_offers WHERE owner_id=$1::uuid ORDER BY created_at DESC`, ownerID)
 }
 
 // ListORPOfferOwner marks one standing offer listed after the owner's
-// ask-step approval.
-func (d *DB) ListORPOfferOwner(ctx context.Context, ownerID, id string) (bool, error) {
-	tag, err := d.Pool.Exec(ctx, `UPDATE orp_offers SET listed=true WHERE owner_id=$1::uuid AND id=$2`, ownerID, id)
+// ask-step approval. It does nothing when the terms are no longer the ones the
+// owner saw.
+func (d *DB) ListORPOfferOwner(ctx context.Context, ownerID, id, termsHash string) (bool, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE orp_offers SET listed=true, owner_approved=true WHERE owner_id=$1::uuid AND id=$2 AND terms_hash=$3 AND withdrawn_at IS NULL`, ownerID, id, termsHash)
 	return tag.RowsAffected() == 1, err
+}
+
+// DeclineORPOfferOwner closes one offer the owner does not want listed.
+func (d *DB) DeclineORPOfferOwner(ctx context.Context, ownerID, id string) (bool, error) {
+	tag, err := d.Pool.Exec(ctx, `UPDATE orp_offers SET withdrawn_at=NOW() WHERE owner_id=$1::uuid AND id=$2 AND NOT listed AND withdrawn_at IS NULL`, ownerID, id)
+	return tag.RowsAffected() == 1, err
+}
+
+// ListORPDealsWaitingFor lists deals that wait for this party to answer.
+func (d *DB) ListORPDealsWaitingFor(ctx context.Context, party string) ([]ORPDeal, error) {
+	rows, err := d.Pool.Query(ctx, `
+SELECT id FROM orp_deals WHERE state IN ('awaiting','pending') AND waiting->>'party'=$1 ORDER BY updated_at DESC LIMIT 50`, party)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	deals := make([]ORPDeal, 0, len(ids))
+	for _, id := range ids {
+		deal, found, err := d.GetORPDeal(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			deals = append(deals, deal)
+		}
+	}
+	return deals, nil
 }
 
 // ErrA2ATaskTaken is a task id stored under another owner.

@@ -26,6 +26,7 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 				return
 			}
 			c.Set("site_id", g.SiteID)
+			c.Set("agent_id", g.ID)
 			c.Set("agent_access", true)
 			c.Next()
 			return

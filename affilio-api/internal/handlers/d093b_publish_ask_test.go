@@ -52,7 +52,7 @@ func TestVerifiedSiteWithoutRowAsksAndSavedAutoPublishes(t *testing.T) {
 	if len(content) > 0 {
 		text, _ = content[0].(map[string]any)["text"].(string)
 	}
-	if result["isError"] != false || !strings.Contains(text, `"placement_publish": "ask"`) || !strings.Contains(text, `"offer_match": "ask"`) || !strings.Contains(text, `"payout": "ask"`) || !strings.Contains(text, `"site_signup": "ask"`) || !strings.Contains(text, `"link_change": "ask"`) || !strings.Contains(text, `"share": "ask"`) || !strings.Contains(text, `"revoke": "ask"`) {
+	if result["isError"] != false || !strings.Contains(text, `"placement_publish": "ask"`) || !strings.Contains(text, `"offer_match": "ask"`) || !strings.Contains(text, `"payout": "ask"`) || !strings.Contains(text, `"site_signup": "ask"`) || !strings.Contains(text, `"link_change": "ask"`) || !strings.Contains(text, `"share": "ask"`) || !strings.Contains(text, `"revoke": "auto"`) {
 		t.Fatalf("get_step_modes: %d %s", mcpRec.Code, mcpRec.Body.String())
 	}
 

@@ -76,6 +76,65 @@ func (h *ORPHost) foreignGrant(c *gin.Context, dns string, msg orp.Message, valu
 	return &database.AgentGrant{OwnerID: ownerID, Join: true}, true
 }
 
+var relayedSteps = map[string]string{
+	"offer":   database.StepPropose,
+	"counter": database.StepCounter,
+	"accept":  database.StepAccept,
+	"payout":  database.StepPayout,
+	"revoke":  database.StepRevoke,
+}
+
+// refuseRelay applies the owner's choices to a message for another host. That
+// host cannot ask this owner, so only what the agent may do alone goes out: an
+// offer or a counter must also pass as an accept of its own terms, and money
+// or terms this host cannot read never leave without a person.
+func (h *ORPHost) refuseRelay(c *gin.Context, dns string, msg orp.Message, ownerID string) bool {
+	step, limited := relayedSteps[msg.Type]
+	if !limited {
+		return false
+	}
+	p, err := h.Entry.DB.LoadPermissions(c.Request.Context(), ownerID, agentID(c))
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return true
+	}
+	if p.Foreign {
+		return false
+	}
+	alone := p.Modes.Get(step) == database.ModeAuto && msg.Type != "accept"
+	if terms, ok := msg.Body["terms"].(map[string]any); ok && alone {
+		for _, role := range relayRoles(msg) {
+			own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.From, OwnerID: ownerID, AgentID: agentID(c), Role: role}, terms)
+			if err != nil {
+				h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+				return true
+			}
+			alone = alone && !own.Off && !own.needsPerson() && own.Spend == nil
+		}
+	}
+	if alone {
+		return false
+	}
+	h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Your owner has to decide this, and a deal on another host cannot ask them yet."}, false)
+	return true
+}
+
+// relayRoles are the roles the sender may hold. A counter does not say which
+// side its sender is on, so it is checked as both.
+func relayRoles(msg orp.Message) []string {
+	parties, _ := msg.Body["parties"].([]any)
+	for _, item := range parties {
+		if party, _ := item.(map[string]any); party["id"] == msg.From {
+			role, _ := party["role"].(string)
+			return []string{role}
+		}
+	}
+	if msg.Type == "counter" {
+		return []string{"offerer", "acceptor"}
+	}
+	return []string{"offerer"}
+}
+
 // relayForeign forwards an envelope addressed to orp:<otherhost>/<x> to that
 // host's ORP endpoint. The remote verifies the sender's signature, so only
 // signed envelopes relay. The reply is relayed verbatim; the remote host owns

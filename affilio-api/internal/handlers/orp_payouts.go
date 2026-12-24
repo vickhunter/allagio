@@ -126,7 +126,7 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 // releases it — the test rail moves nothing, so sent records the release.
 // ask and off leave it payable for the owner to send on the dashboard.
 func (h *ORPHost) settlePayout(c *gin.Context, dns string, p database.ORPPayout, now time.Time) {
-	mode, err := h.modeFor(c, p.PayerOwner, database.StepPayout)
+	mode, err := h.dealMode(c.Request.Context(), p.DealID, p.PayerOwner, database.StepPayout)
 	if err != nil {
 		log.Printf("orp payout settle mode: %v", err)
 		mode = database.ModeAsk

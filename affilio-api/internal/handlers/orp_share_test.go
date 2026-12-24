@@ -28,14 +28,8 @@ func setStepMode(t *testing.T, db *database.DB, ownerID, column, mode string) {
 	if column != "share" && column != "revoke" {
 		t.Fatalf("step column %s", column)
 	}
-	if _, err := db.Pool.Exec(context.Background(), `DELETE FROM agent_step_modes WHERE owner_id=$1 AND site_id IS NULL`, ownerID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Pool.Exec(context.Background(), `
-INSERT INTO agent_step_modes(scope_key, owner_id, `+column+`)
-VALUES('owner:' || $1::text, $1::uuid, $2)`, ownerID, mode); err != nil {
-		t.Fatal(err)
-	}
+	letAgentCommit(t, db, ownerID)
+	setSteps(t, db, ownerID, map[string]string{column: mode})
 }
 
 func shareTerms() map[string]any {
@@ -104,9 +98,11 @@ func TestORPShareAskHold(t *testing.T) {
 		t.Fatal("share claim landed before approval")
 	}
 
-	actRec, actBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(pubToken))
-	if actRec.Code != http.StatusOK || actBody["body"].(map[string]any)["state"] != "active" {
-		t.Fatalf("approve held share %d %s", actRec.Code, actRec.Body.String())
+	if actRec, _ := postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(pubToken)); actRec.Code != http.StatusForbidden {
+		t.Fatalf("agent answered its own share ask %d %s", actRec.Code, actRec.Body.String())
+	}
+	if code, answer := approveDealAt(t, entry.DB, r, entry.BaseURL, ownerOfParty(publisher), dealID); code != http.StatusOK || dealState(t, entry.DB, dealID) != "active" {
+		t.Fatalf("approve held share %d %v", code, answer)
 	}
 	if got := obligationState(t, entry.DB, dealID, "share"); got != "claimed" {
 		t.Fatalf("share obligation state %s", got)
@@ -168,9 +164,11 @@ func TestORPRevokeAskHold(t *testing.T) {
 		t.Fatalf("revoke should hold %d %s", rec.Code, rec.Body.String())
 	}
 
-	actRec, actBody := postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(pubToken))
-	if actRec.Code != http.StatusOK || actBody["body"].(map[string]any)["state"] != "revoked" {
-		t.Fatalf("approve held revoke %d %s", actRec.Code, actRec.Body.String())
+	if actRec, _ := postJSON(t, r, http.MethodPost, "/orp/deals/"+dealID+"/activate", nil, bearerHeader(pubToken)); actRec.Code != http.StatusForbidden {
+		t.Fatalf("agent answered its own revoke ask %d %s", actRec.Code, actRec.Body.String())
+	}
+	if code, answer := approveDealAt(t, entry.DB, r, entry.BaseURL, ownerOfParty(publisher), dealID); code != http.StatusOK || dealState(t, entry.DB, dealID) != "revoked" {
+		t.Fatalf("approve held revoke %d %v", code, answer)
 	}
 	if got := dealState(t, entry.DB, dealID); got != "revoked" {
 		t.Fatalf("deal state %s", got)

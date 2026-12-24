@@ -21,6 +21,7 @@ func MakerKeyAuth(db *database.DB, resources ...string) gin.HandlerFunc {
 				return
 			}
 			c.Set("maker_id", g.MakerID)
+			c.Set("agent_id", g.ID)
 			c.Set("agent_access", true)
 			c.Next()
 			return

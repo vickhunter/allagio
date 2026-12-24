@@ -18,8 +18,12 @@ func TestStandingAuthorityReplayDoesNotApproveRevocation(t *testing.T) {
 		t.Fatalf("standing retry altered the held revocation: %d %s", rec.Code, rec.Body)
 	}
 	f.assertRevocationHeld(t, id)
-	rec, result = postJSON(t, f.orp, http.MethodPost, "/orp/deals/"+id+"/activate", nil, bearerHeader(f.publisher.token))
-	if rec.Code != http.StatusOK || docBody(t, result)["state"] != "revoked" {
-		t.Fatalf("explicit revoke confirmation: %d %s", rec.Code, rec.Body)
+	rec, _ = postJSON(t, f.orp, http.MethodPost, "/orp/deals/"+id+"/activate", nil, bearerHeader(f.publisher.token))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("agent confirmed its own revoke ask: %d %s", rec.Code, rec.Body)
+	}
+	f.assertRevocationHeld(t, id)
+	if code, body := approveDealAt(t, f.db, f.orp, f.base, f.publisher.owner, id); code != http.StatusOK || dealState(t, f.db, id) != "revoked" {
+		t.Fatalf("owner revoke confirmation: %d %v", code, body)
 	}
 }

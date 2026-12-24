@@ -503,12 +503,15 @@ func TestJoinBearerCannotEscalate(t *testing.T) {
 	if loose.Code != http.StatusForbidden || looseBody["error"] != "a person approves this step" {
 		t.Fatalf("owner-wide auto: %d %s", loose.Code, loose.Body.String())
 	}
-	wide, wideBody := postJSON(t, r, http.MethodPut, "/v1/step-modes", map[string]any{"offer_match": "off"}, auth)
-	if wide.Code != http.StatusForbidden || wideBody["error"] != "a person approves this step" {
-		t.Fatalf("owner-wide mode: %d %s", wide.Code, wide.Body.String())
-	}
 	if countRows(t, db, `SELECT COUNT(*) FROM agent_step_modes WHERE owner_id=$1`, ownerID) != 0 {
-		t.Fatal("join bearer wrote a step mode before a site existed")
+		t.Fatal("join bearer wrote a refused step mode")
+	}
+	tighter, _ := postJSON(t, r, http.MethodPut, "/v1/step-modes", map[string]any{"offer_match": "off"}, auth)
+	if tighter.Code != http.StatusOK || countRows(t, db, `SELECT COUNT(*) FROM agent_step_modes WHERE owner_id=$1 AND offer_match='off'`, ownerID) != 1 {
+		t.Fatalf("stricter mode: %d %s", tighter.Code, tighter.Body.String())
+	}
+	if _, err := db.Pool.Exec(context.Background(), `DELETE FROM agent_step_modes WHERE owner_id=$1`, ownerID); err != nil {
+		t.Fatal(err)
 	}
 
 	place, _ := postJSON(t, r, http.MethodPost, "/v1/placements", map[string]any{}, auth)
@@ -642,11 +645,7 @@ func TestJoinBearerFreshOwnerPlacementIsNotApproved(t *testing.T) {
 	}
 	got, gotBody := postJSON(t, r, http.MethodGet, "/v1/step-modes", nil, bearerHeader(token))
 	modes := modeMap(t, gotBody)
-	for _, step := range []string{"site_signup", "offer_match", "placement_publish", "link_change", "payout", "share", "revoke"} {
-		if modes[step] != "ask" {
-			t.Fatalf("fresh %s: %d %s", step, got.Code, got.Body.String())
-		}
-	}
+	assertUnsetModes(t, modes)
 	if got.Code != http.StatusOK {
 		t.Fatalf("fresh modes: %d %s", got.Code, got.Body.String())
 	}
@@ -968,5 +967,19 @@ func TestJoinOneLinerFromCleanFolder(t *testing.T) {
 	}
 	if names["register_maker"] {
 		t.Fatal("register_maker was offered")
+	}
+}
+
+func assertUnsetModes(t *testing.T, modes map[string]any) {
+	t.Helper()
+	for _, step := range database.StepNames {
+		want := database.ModeAsk
+		switch step {
+		case database.StepPropose, database.StepCounter, database.StepRevoke:
+			want = database.ModeAuto
+		}
+		if modes[step] != want {
+			t.Fatalf("unset %s is %v, want %s", step, modes[step], want)
+		}
 	}
 }

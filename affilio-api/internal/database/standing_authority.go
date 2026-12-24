@@ -2,7 +2,6 @@ package database
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -121,7 +120,6 @@ func reserveStandingAuthority(ctx context.Context, tx pgx.Tx, dealID string, a S
 SELECT acceptor_owner::text, offerer_owner::text FROM orp_deals
 WHERE id=$1 AND terms_hash=$2 AND state='awaiting' AND parties IS NULL AND offer_id IS NULL
   AND waiting->>'step'='accept' AND waiting->>'party'=acceptor_party
-  AND NOT (waiting->'reasons' ? 'step_ask')
 FOR UPDATE`, dealID, a.TermsHash).Scan(&payer, &publisher)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && payer != a.OwnerID) {
 		return ErrStandingApprovalRequired
@@ -149,7 +147,7 @@ SELECT COALESCE((SELECT payout FROM agent_step_modes
 	if err != nil {
 		return err
 	}
-	if payout != ModeAuto || publish != ModeAuto {
+	if payout != ModeAuto || publish == ModeOff {
 		return ErrStandingApprovalRequired
 	}
 	var id string
@@ -186,16 +184,16 @@ ON CONFLICT (deal_id, step) DO NOTHING`, id, dealID, a.TermsHash, a.AmountMinor,
 	return err
 }
 
-func (d *DB) ActivateStandingORPDeal(ctx context.Context, id string, a StandingCommit, bound json.RawMessage, updated time.Time, inbox []ORPInboxItem, tracking json.RawMessage) error {
+func (d *DB) ActivateStandingORPDeal(ctx context.Context, commit StandingCommit, a DealActivation) error {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if err = reserveStandingAuthority(ctx, tx, id, a); err != nil {
+	if err = reserveStandingAuthority(ctx, tx, a.ID, commit); err != nil {
 		return err
 	}
-	changed, err := activateORPDeal(ctx, tx, id, "active", bound, nil, updated, inbox, nil, tracking, a.TermsHash, nil)
+	changed, err := activateORPDeal(ctx, tx, a)
 	if err != nil {
 		return err
 	}

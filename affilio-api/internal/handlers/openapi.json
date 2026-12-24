@@ -3551,94 +3551,126 @@
         "summary": "Current per-step modes (off/ask/auto) for the bearer party",
         "responses": {
           "200": {
-            "description": "{steps:{…}}",
+            "description": "owner_id, site_id and modes",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "list": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
+                    "owner_id": {
+                      "type": "string"
                     },
-                    "negotiate": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
+                    "site_id": {
+                      "type": "string"
                     },
-                    "accept": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
-                    },
-                    "execute": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
-                    },
-                    "amend": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
-                    },
-                    "settle": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
-                    },
-                    "share": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
-                    },
-                    "revoke": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
-                    },
-                    "publish": {
-                      "type": "string",
-                      "enum": [
-                        "off",
-                        "ask",
-                        "auto"
-                      ]
+                    "modes": {
+                      "type": "object",
+                      "properties": {
+                        "site_signup": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "offer_match": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "list": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "propose": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "counter": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "accept": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "placement_publish": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "link_change": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "payout": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "share": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        },
+                        "revoke": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ask",
+                            "auto"
+                          ]
+                        }
+                      }
                     }
                   }
                 },
                 "example": {
-                  "steps": {
+                  "owner_id": "",
+                  "site_id": "",
+                  "modes": {
+                    "site_signup": "ask",
+                    "offer_match": "ask",
                     "list": "ask",
-                    "negotiate": "ask",
+                    "propose": "auto",
+                    "counter": "auto",
                     "accept": "ask",
-                    "execute": "ask",
-                    "amend": "ask",
-                    "settle": "ask",
+                    "placement_publish": "ask",
+                    "link_change": "ask",
+                    "payout": "ask",
                     "share": "ask",
                     "revoke": "auto"
                   }
@@ -3663,7 +3695,7 @@
             "description": "Saved"
           },
           "403": {
-            "description": "owner or site required"
+            "description": "Owner or site required, or an agent tried to loosen a choice"
           }
         },
         "requestBody": {
@@ -3673,6 +3705,22 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "site_signup": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "ask",
+                      "auto"
+                    ]
+                  },
+                  "offer_match": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "ask",
+                      "auto"
+                    ]
+                  },
                   "list": {
                     "type": "string",
                     "enum": [
@@ -3681,7 +3729,15 @@
                       "auto"
                     ]
                   },
-                  "negotiate": {
+                  "propose": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "ask",
+                      "auto"
+                    ]
+                  },
+                  "counter": {
                     "type": "string",
                     "enum": [
                       "off",
@@ -3697,7 +3753,7 @@
                       "auto"
                     ]
                   },
-                  "execute": {
+                  "placement_publish": {
                     "type": "string",
                     "enum": [
                       "off",
@@ -3705,7 +3761,7 @@
                       "auto"
                     ]
                   },
-                  "amend": {
+                  "link_change": {
                     "type": "string",
                     "enum": [
                       "off",
@@ -3713,7 +3769,7 @@
                       "auto"
                     ]
                   },
-                  "settle": {
+                  "payout": {
                     "type": "string",
                     "enum": [
                       "off",
@@ -3736,14 +3792,6 @@
                       "ask",
                       "auto"
                     ]
-                  },
-                  "publish": {
-                    "type": "string",
-                    "enum": [
-                      "off",
-                      "ask",
-                      "auto"
-                    ]
                   }
                 }
               }
@@ -3757,6 +3805,7 @@
         ]
       }
     },
+
     "/v1/step-approvals/{id}": {
       "get": {
         "tags": [
@@ -5946,6 +5995,407 @@
           "400": {"description": "Invalid date range or group_by."}
         },
         "security": [{"cookieAuth": []}]
+      }
+    },
+    "/owner/api/permissions": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "What agents may do alone, for all agents and for each one",
+        "responses": {
+          "200": {
+            "description": "general, paused and agents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Save the general choices and limits; an omitted field stays, null clears a limit",
+        "responses": {
+          "200": {
+            "description": "The saved choices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A step, amount or currency is not valid"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "steps": {
+                  "accept": "auto",
+                  "publish": "ask"
+                },
+                "max_per_deal": {
+                  "amount_minor": 25000,
+                  "currency": "EUR"
+                },
+                "max_per_month": {
+                  "amount_minor": 100000,
+                  "currency": "EUR"
+                },
+                "ask_above": {
+                  "amount_minor": 10000,
+                  "currency": "EUR"
+                },
+                "min_price": null
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/permissions/paused": {
+      "put": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Stop or restart every agent of this owner",
+        "responses": {
+          "200": {
+            "description": "The saved choices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A step, amount or currency is not valid"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "paused": true
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/agents/{id}/permissions": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "One agent's own choices and the ones in force",
+        "responses": {
+          "200": {
+            "description": "own and effective",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such connected agent"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Save one agent's own choices; null returns a step or limit to the general choice",
+        "responses": {
+          "200": {
+            "description": "own and effective",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A step, amount or currency is not valid"
+          },
+          "404": {
+            "description": "No such connected agent"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "steps": {
+                  "accept": "auto",
+                  "publish": "ask"
+                },
+                "max_per_deal": {
+                  "amount_minor": 25000,
+                  "currency": "EUR"
+                },
+                "max_per_month": {
+                  "amount_minor": 100000,
+                  "currency": "EUR"
+                },
+                "ask_above": {
+                  "amount_minor": 10000,
+                  "currency": "EUR"
+                },
+                "min_price": null
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/approvals": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Questions that wait for this owner",
+        "responses": {
+          "200": {
+            "description": "approvals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/approvals/{id}/approve": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say yes to the exact terms shown",
+        "responses": {
+          "200": {
+            "description": "The deal, or ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The question does not wait for this owner"
+          },
+          "409": {
+            "description": "The terms changed or the question is already answered"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "terms_hash": "sha256-..."
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/approvals/{id}/decline": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say no",
+        "responses": {
+          "200": {
+            "description": "The deal, or ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The question does not wait for this owner"
+          },
+          "409": {
+            "description": "The terms changed or the question is already answered"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/approvals/{id}/change": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Return a proposal to the owner's own agent with a note",
+        "responses": {
+          "200": {
+            "description": "The deal, or ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The question does not wait for this owner"
+          },
+          "409": {
+            "description": "The terms changed or the question is already answered"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "note": "Ask for two weeks instead of four."
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/owner/api/human-approval": {

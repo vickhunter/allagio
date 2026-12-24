@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -16,15 +17,20 @@ const (
 	StepPayout           = "payout"
 	StepShare            = "share"
 	StepRevoke           = "revoke"
+	StepList             = "list"
+	StepPropose          = "propose"
+	StepCounter          = "counter"
+	StepAccept           = "accept"
 	ModeAuto             = "auto"
 	ModeAsk              = "ask"
 	ModeOff              = "off"
 )
 
 // StepModes is the owner's choice for each agent step.
-// An empty field on a missing row reads as ask. A saved value, including
-// auto, is left as stored. A new site row can still store auto for the
-// steps the site seed writes.
+// An empty field on a missing row reads as ask, except propose, counter and
+// revoke, which commit the owner to nothing new and read as auto. A saved
+// value, including auto, is left as stored. A new site row can still store
+// auto for the steps the site seed writes.
 type StepModes struct {
 	SiteSignup       string
 	OfferMatch       string
@@ -33,77 +39,88 @@ type StepModes struct {
 	Payout           string
 	Share            string
 	Revoke           string
+	List             string
+	Propose          string
+	Counter          string
+	Accept           string
+}
+
+// StepNames lists every step an owner can set, in display order.
+var StepNames = []string{
+	StepSiteSignup, StepOfferMatch, StepList, StepPropose, StepCounter, StepAccept,
+	StepPlacementPublish, StepLinkChange, StepPayout, StepShare, StepRevoke,
+}
+
+func (m *StepModes) field(step string) *string {
+	switch step {
+	case StepSiteSignup:
+		return &m.SiteSignup
+	case StepOfferMatch:
+		return &m.OfferMatch
+	case StepPlacementPublish:
+		return &m.PlacementPublish
+	case StepLinkChange:
+		return &m.LinkChange
+	case StepPayout:
+		return &m.Payout
+	case StepShare:
+		return &m.Share
+	case StepRevoke:
+		return &m.Revoke
+	case StepList:
+		return &m.List
+	case StepPropose:
+		return &m.Propose
+	case StepCounter:
+		return &m.Counter
+	case StepAccept:
+		return &m.Accept
+	default:
+		return nil
+	}
+}
+
+func defaultStepMode(step string) string {
+	switch step {
+	case StepPropose, StepCounter, StepRevoke:
+		return ModeAuto
+	default:
+		return ModeAsk
+	}
 }
 
 func (m StepModes) Get(step string) string {
-	var mode string
-	switch step {
-	case StepSiteSignup:
-		mode = m.SiteSignup
-	case StepOfferMatch:
-		mode = m.OfferMatch
-	case StepPlacementPublish:
-		mode = m.PlacementPublish
-	case StepLinkChange:
-		mode = m.LinkChange
-	case StepPayout:
-		mode = m.Payout
-	case StepShare:
-		mode = m.Share
-	case StepRevoke:
-		mode = m.Revoke
+	if mode := m.field(step); mode != nil && *mode != "" {
+		return *mode
 	}
-	if mode == "" {
-		return ModeAsk
-	}
-	return mode
+	return defaultStepMode(step)
 }
 
 func (m *StepModes) Set(step, mode string) bool {
-	switch step {
-	case StepSiteSignup:
-		m.SiteSignup = mode
-	case StepOfferMatch:
-		m.OfferMatch = mode
-	case StepPlacementPublish:
-		m.PlacementPublish = mode
-	case StepLinkChange:
-		m.LinkChange = mode
-	case StepPayout:
-		m.Payout = mode
-	case StepShare:
-		m.Share = mode
-	case StepRevoke:
-		m.Revoke = mode
-	default:
+	field := m.field(step)
+	if field == nil {
 		return false
 	}
+	*field = mode
 	return true
 }
 
 func (m StepModes) filled() StepModes {
-	if m.SiteSignup == "" {
-		m.SiteSignup = ModeAsk
-	}
-	if m.OfferMatch == "" {
-		m.OfferMatch = ModeAsk
-	}
-	if m.PlacementPublish == "" {
-		m.PlacementPublish = ModeAsk
-	}
-	if m.LinkChange == "" {
-		m.LinkChange = ModeAsk
-	}
-	if m.Payout == "" {
-		m.Payout = ModeAsk
-	}
-	if m.Share == "" {
-		m.Share = ModeAsk
-	}
-	if m.Revoke == "" {
-		m.Revoke = ModeAsk
+	for _, step := range StepNames {
+		m.Set(step, m.Get(step))
 	}
 	return m
+}
+
+// Loosens reports whether next gives an agent more freedom than m does.
+func (m StepModes) Loosens(next StepModes, steps ...string) bool {
+	rank := map[string]int{ModeOff: 0, ModeAsk: 1, ModeAuto: 2}
+	for _, step := range steps {
+		if rank[next.Get(step)] > rank[m.Get(step)] {
+			return true
+		}
+	}
+	return false
 }
 
 func ValidStepMode(mode string) bool {
@@ -124,54 +141,44 @@ func stepScopeKey(ownerID, siteID string) (string, bool) {
 }
 
 // LoadStepModes returns the saved modes for this owner and site.
-// A site row wins over an owner-wide row. No row means every step is ask.
-// A saved auto stays auto.
+// A site row wins over an owner-wide row, except that off in either row wins.
+// No row reads each step as its default. A saved auto stays auto.
 func (d *DB) LoadStepModes(ctx context.Context, ownerID, siteID string) (StepModes, error) {
 	if ownerID == "" && siteID == "" {
 		return StepModes{}.filled(), nil
 	}
-	var m StepModes
-	err := d.Pool.QueryRow(ctx, `
-SELECT site_signup, offer_match, placement_publish, link_change, payout, share, revoke
+	rows, err := d.Pool.Query(ctx, `
+SELECT site_signup, offer_match, placement_publish, link_change, payout, share, revoke, list, propose, counter, accept
 FROM agent_step_modes
 WHERE (NULLIF($2,'') IS NOT NULL AND site_id = NULLIF($2,'')::uuid)
    OR (NULLIF($1,'') IS NOT NULL AND owner_id = NULLIF($1,'')::uuid AND site_id IS NULL)
 ORDER BY CASE
   WHEN site_id IS NOT NULL AND owner_id IS NOT NULL THEN 0
   WHEN site_id IS NOT NULL THEN 1
-  ELSE 2 END
-LIMIT 1`, ownerID, siteID).Scan(&m.SiteSignup, &m.OfferMatch, &m.PlacementPublish, &m.LinkChange, &m.Payout, &m.Share, &m.Revoke)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return StepModes{}.filled(), nil
-	}
+  ELSE 2 END`, ownerID, siteID)
 	if err != nil {
 		return StepModes{}, err
 	}
-	return m.filled(), nil
-}
-
-// StepModeRowExists reports whether this owner or site has a saved step-mode row.
-// The match is the same one LoadStepModes uses: a site row, or an owner-wide row.
-// No row is not the same as a saved ask. LoadStepModes still fills a missing row as ask.
-func (d *DB) StepModeRowExists(ctx context.Context, ownerID, siteID string) (bool, error) {
-	if ownerID == "" && siteID == "" {
-		return false, nil
+	saved, err := pgx.CollectRows(rows, pgx.RowToStructByPos[StepModes])
+	if err != nil || len(saved) == 0 {
+		return StepModes{}.filled(), err
 	}
-	var exists bool
-	err := d.Pool.QueryRow(ctx, `
-SELECT EXISTS(
-  SELECT 1 FROM agent_step_modes
-  WHERE (NULLIF($2,'') IS NOT NULL AND site_id = NULLIF($2,'')::uuid)
-     OR (NULLIF($1,'') IS NOT NULL AND owner_id = NULLIF($1,'')::uuid AND site_id IS NULL)
-)`, ownerID, siteID).Scan(&exists)
-	return exists, err
+	modes := saved[0].filled()
+	for _, row := range saved[1:] {
+		for _, step := range StepNames {
+			if row.Get(step) == ModeOff {
+				modes.Set(step, ModeOff)
+			}
+		}
+	}
+	return modes, nil
 }
 
 // seedNewSitePublishAsk stores placement publish as ask for a site that was
 // just created, and payout as ask so money steps wait on the owner. The
 // other steps on that new site row stay auto. An existing row is left alone,
 // and an owner-wide row is left alone, so a site that already chose its modes
-// keeps them. A missing row reads every step as ask.
+// keeps them. A missing row reads propose, counter and revoke as auto and the rest as ask.
 func seedNewSitePublishAsk(ctx context.Context, tx pgx.Tx, ownerID, siteID string) error {
 	if siteID == "" {
 		return errors.New("site required")
@@ -194,14 +201,20 @@ ON CONFLICT (scope_key) DO NOTHING`, key, ownerID, siteID)
 
 // SaveStepModes upserts one owner/site row. It does not rewrite other rows.
 func (d *DB) SaveStepModes(ctx context.Context, ownerID, siteID string, modes StepModes) error {
+	return saveStepModes(ctx, d.Pool, ownerID, siteID, modes)
+}
+
+func saveStepModes(ctx context.Context, q interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, ownerID, siteID string, modes StepModes) error {
 	key, ok := stepScopeKey(ownerID, siteID)
 	if !ok {
 		return errors.New("owner or site required")
 	}
 	modes = modes.filled()
-	_, err := d.Pool.Exec(ctx, `
-INSERT INTO agent_step_modes(scope_key, owner_id, site_id, site_signup, offer_match, placement_publish, link_change, payout, share, revoke)
-VALUES($1, NULLIF($2,'')::uuid, NULLIF($3,'')::uuid, $4, $5, $6, $7, $8, $9, $10)
+	_, err := q.Exec(ctx, `
+INSERT INTO agent_step_modes(scope_key, owner_id, site_id, site_signup, offer_match, placement_publish, link_change, payout, share, revoke, list, propose, counter, accept)
+VALUES($1, NULLIF($2,'')::uuid, NULLIF($3,'')::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT (scope_key) DO UPDATE SET
   site_signup = EXCLUDED.site_signup,
   offer_match = EXCLUDED.offer_match,
@@ -210,7 +223,11 @@ ON CONFLICT (scope_key) DO UPDATE SET
   payout = EXCLUDED.payout,
   share = EXCLUDED.share,
   revoke = EXCLUDED.revoke,
-  updated_at = NOW()`, key, ownerID, siteID, modes.SiteSignup, modes.OfferMatch, modes.PlacementPublish, modes.LinkChange, modes.Payout, modes.Share, modes.Revoke)
+  list = EXCLUDED.list,
+  propose = EXCLUDED.propose,
+  counter = EXCLUDED.counter,
+  accept = EXCLUDED.accept,
+  updated_at = NOW()`, key, ownerID, siteID, modes.SiteSignup, modes.OfferMatch, modes.PlacementPublish, modes.LinkChange, modes.Payout, modes.Share, modes.Revoke, modes.List, modes.Propose, modes.Counter, modes.Accept)
 	return err
 }
 
@@ -410,93 +427,14 @@ AND conversion_id IN (
 	return payoutID, true, tx.Commit(ctx)
 }
 
-// ErrUnknownHumanStep is a step name this host does not store for human approval.
-var ErrUnknownHumanStep = errors.New("unknown human approval step")
-
-var humanApprovalStepNames = map[string]bool{
-	"ask": true,
-}
-
-// HumanApprovalSteps returns the steps this owner holds for a signed-in person.
-// No row means the agent approves an ask. The result is never nil.
-func (d *DB) HumanApprovalSteps(ctx context.Context, ownerID string) ([]string, error) {
-	if ownerID == "" {
-		return []string{}, nil
-	}
-	var payload []byte
-	err := d.Pool.QueryRow(ctx, `
-SELECT payload FROM agent_step_approvals
-WHERE owner_id=$1::uuid AND payload->>'kind'='human_approval'
-ORDER BY decided_at DESC NULLS LAST, created_at DESC
-LIMIT 1`, ownerID).Scan(&payload)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return []string{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var doc struct {
-		Steps []string `json:"steps"`
-	}
-	if err = json.Unmarshal(payload, &doc); err != nil {
-		return nil, err
-	}
-	if doc.Steps == nil {
-		return []string{}, nil
-	}
-	return doc.Steps, nil
-}
-
-// SaveHumanApprovalSteps stores the owner's opt-in. An empty list clears it.
-// The row is status approved so it is not an operator queue item.
-// The step column is the placement_publish bucket. The choice lives in payload.
-func (d *DB) SaveHumanApprovalSteps(ctx context.Context, ownerID string, steps []string) error {
-	if ownerID == "" {
-		return errors.New("owner required")
-	}
-	clean := make([]string, 0, len(steps))
-	seen := map[string]bool{}
-	for _, step := range steps {
-		if !humanApprovalStepNames[step] {
-			return ErrUnknownHumanStep
-		}
-		if seen[step] {
-			continue
-		}
-		seen[step] = true
-		clean = append(clean, step)
-	}
-	tx, err := d.Pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err = tx.Exec(ctx, `
-DELETE FROM agent_step_approvals
-WHERE owner_id=$1::uuid AND payload->>'kind'='human_approval'`, ownerID); err != nil {
-		return err
-	}
-	if len(clean) == 0 {
-		return tx.Commit(ctx)
-	}
-	payload, err := json.Marshal(map[string]any{"kind": "human_approval", "steps": clean})
-	if err != nil {
-		return err
-	}
-	if _, err = tx.Exec(ctx, `
-INSERT INTO agent_step_approvals(step, owner_id, status, payload, result, decided_at)
-VALUES('placement_publish', $1::uuid, 'approved', $2::jsonb, '{"kind":"human_approval"}'::jsonb, NOW())`, ownerID, payload); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
-// DealApproval is who approved one 0.3 step. It is written in the activate transaction.
+// DealApproval is who approved one step of a deal. TermsHash names the exact
+// terms a person said yes to.
 type DealApproval struct {
-	OwnerID string
-	Party   string
-	Step    string
-	By      string
+	OwnerID   string
+	Party     string
+	Step      string
+	By        string
+	TermsHash string
 }
 
 // DealOwnerApprovals reads approvals recorded for one deal.

@@ -1,6 +1,21 @@
-# Allagio host policy for ORP revoke and dispute
+# Allagio host policy for ORP permissions, revoke and dispute
 
 This note is Allagio host policy. It is not part of frozen ORP 0.3. It does not amend `docs/protocol/SPEC.md`, `docs/protocol/GAPS.md`, `docs/protocol/schema/0.3`, `docs/protocol/schema/examples`, or the bundled copies of those files. Those stay byte-identical to commit `8a6c6fa`, which `TestORP03MatchesFrozenCommit` pins.
+
+## Permissions
+
+The frozen text lets the waiting party's agent answer an ask. This host is stricter: only a signed-in owner answers one.
+
+- Each step is `auto`, `ask` or `off`. `propose`, `counter` and `revoke` start on `auto`. Every other step starts on `ask`.
+- A choice for one agent beats the site's, which beats the owner's general one. `off` at any level wins. An agent may make a choice stricter, never looser.
+- A side commits to exact terms only when its account is claimed, `accept` is `auto`, `placement_publish` is `auto` if that side publishes, and the amounts fit its limits. This is checked for both sides, whoever proposed, when a deal is accepted and again when it is activated.
+- The limits are the most per deal, the most per UTC month, an amount to always ask above, and a lowest price to earn. A payment without a budget, in another currency, or without a fixed total always asks. An amount set for one agent replaces the general one, and the general amounts it does not set still hold.
+- A person's yes counts for the exact terms hash they saw. New terms are a new question. A person may go over the monthly limit.
+- Pausing agents turns every step off except `revoke`, and keeps the saved choices.
+- A proposal or counter held by `ask` is not shown to the other party. Declining it, or asking for different terms, tells only the owner's own agent. Refusing a held stop puts the deal back where it was.
+- A message for another host leaves only when the agent may send it alone. A payment, or terms this host cannot read, never do, because the other host cannot ask this owner.
+
+`waiting.reasons` names why: `step_ask`, `over_budget`, or `over_threshold`.
 
 ## Obligation revoke
 

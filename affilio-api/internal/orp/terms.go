@@ -1043,12 +1043,12 @@ func personalAt(value any, path string) string {
 	}
 }
 
-// Places reports whether role owes a place obligation.
-func Places(terms map[string]any, role string) bool {
+// Places reports whether this party owes a place obligation.
+func Places(terms map[string]any, party, role string) bool {
 	raw, _ := terms["obligations"].([]any)
 	for _, item := range raw {
 		obj, _ := item.(map[string]any)
-		if obj["action"] == "place" && obj["by"] == role {
+		if obj["action"] == "place" && OwedBy(obj, party, role) {
 			return true
 		}
 	}

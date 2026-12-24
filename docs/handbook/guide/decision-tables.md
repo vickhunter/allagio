@@ -13,7 +13,6 @@ Implements [AP01, AP03, AP04, AP10, AP11, AP18](../v1/permissions.md).
 | alone | no | Waits for the person |
 | alone | yes | Done, and the owner can see it |
 
-Today an *ask* is answered by the agent unless the owner turned on approval by a person. See [G01](../architecture/gaps.md).
 
 ## DT02 May a mention be published? (as built)
 

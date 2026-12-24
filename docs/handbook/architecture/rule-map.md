@@ -7,7 +7,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | Rule | Where |
 |---|---|
 | AP01 | `database/step_modes.go` `LoadStepModes` |
-| AP02 | `handlers/orp_deal.go` `activateNeedsOwner` |
+| AP02 | `handlers/deal_permissions.go` `commitmentFor` |
+| AP03 | `handlers/deal_permissions.go` `func needsPerson` |
 | AP04 | `database/step_modes.go` `ValidStepMode` |
 | AP05 | `entry/mode.go` `AgentMaySetMode` |
 | AP06 | `database/step_modes.go` `filled` |
@@ -15,7 +16,13 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP08 | `database/agent_join.go` `AgentJoinTTL` |
 | AP09 | `handlers/orp_claim.go` `24 * time.Hour` |
 | AP10 | `database/standing_authority.go` `StandingPolicy` |
+| AP11 | `database/permissions.go` `AskAboveMinor` |
+| AP13 | `database/step_modes.go` `StepPropose` |
+| AP14 | `database/step_modes.go` `func defaultStepMode` |
 | AP15 | `handlers/orp_deal.go` `openTestDeals` |
+| AP17 | `handlers/deal_permissions.go` `!p.Claimed` |
+| AP18 | `handlers/deal_permissions.go` `func (h *ORPHost) dealSides` |
+| AP19 | `database/permissions.go` `func (d *DB) LoadPermissions` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
 | LM02 | `services/readiness.go` `Assess` |
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |

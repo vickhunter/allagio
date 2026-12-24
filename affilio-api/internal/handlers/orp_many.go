@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"sort"
@@ -34,13 +35,13 @@ func (h *ORPHost) offerFresh(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
 		return
 	}
-	mode, err := h.placementMode(c, ownerID)
+	mode, err := h.listMode(c, ownerID)
 	if err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
 	if mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("list", "The owner has turned off placement publish, so this agent cannot list a placement.")), database.ORPEffect{})
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("list", "The owner has turned off this step, so this agent cannot list an offer.")), database.ORPEffect{})
 		return
 	}
 	now := h.now()
@@ -79,6 +80,7 @@ func (h *ORPHost) offerFresh(c *gin.Context, dns string, msg orp.Message, hash, 
 		Offer: &database.ORPOffer{
 			ID: offerID, OwnerID: ownerID, Party: msg.From, Terms: termsRaw,
 			TermsHash: hashOfTerms, Limit: limit, CreatedAt: now.UTC(), Listed: listed,
+			AgentID: agentID(c),
 		},
 		Inbox: []database.ORPInboxItem{{OwnerID: ownerID, Message: docRaw}},
 	})
@@ -148,13 +150,20 @@ func (h *ORPHost) offerMany(c *gin.Context, dns string, msg orp.Message, hash, o
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
 		return
 	}
-	mode, err := h.placementMode(c, ownerID)
+	seat, _ := findSeat(seats, msg.From)
+	own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.From, OwnerID: ownerID, AgentID: agentID(c), Role: seat.Role}, terms)
 	if err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	if mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("negotiate", "The owner has turned off placement publish, so this agent cannot offer a placement.")), database.ORPEffect{})
+	if own.Off && !personSent(c) {
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("negotiate", "The owner has turned off this kind of deal, so this agent cannot offer it.")), database.ORPEffect{})
+		return
+	}
+	if h.holdNegotiation(c, dns, msg, hash, database.StepPropose, database.HeldMessage{
+		OwnerID: ownerID, AgentID: agentID(c), Counterparty: strings.Join(otherSeats(seats, msg.From), ", "),
+		Message: envelopeOf(c), Terms: rawJSON(terms), TermsHash: hashed,
+	}) {
 		return
 	}
 	if h.refuseRoom(c, dns, msg, hash, owners...) {
@@ -163,17 +172,25 @@ func (h *ORPHost) offerMany(c *gin.Context, dns string, msg orp.Message, hash, o
 	now := h.now()
 	doc := orp.Many{Seats: seats, Round: 1}
 	deal := h.newManyDeal(dns, "", terms, hashed, nil, nil, doc, now)
-	if mode == database.ModeAuto {
+	effect := database.ORPEffect{Agents: dealAgent(c, ownerID), Approvals: ownerSaidYes(c, ownerID, msg.From, "negotiate", hashed)}
+	if own.needsPerson() && !personSent(c) {
+		h.holdMany(&deal, msg.From, "list", holdReasons(own.Reasons), now)
+	} else {
 		h.signSeat(&deal, msg.From, now)
 		h.refreshMany(&deal, terms, now)
-	} else {
-		// A fresh join has no saved step row, so placement publish is ask.
-		// That is the 0.3 list path: the offer waits, the offerer is not
-		// signed, and nothing is bound. Step negotiate signed nobody and
-		// left bound nil, which the NOT NULL column rejected.
-		h.holdMany(&deal, msg.From, "list", []any{"step_ask", "claims_unchecked"}, now)
+		effect.Spend = seatSpend(c, own)
 	}
-	h.insertMany(c, dns, msg, hash, deal, now)
+	h.insertMany(c, dns, msg, hash, deal, now, effect)
+}
+
+func otherSeats(seats []orp.Seat, party string) []string {
+	var out []string
+	for _, seat := range seats {
+		if seat.ID != party {
+			out = append(out, seat.ID)
+		}
+	}
+	return out
 }
 
 func (h *ORPHost) accept04(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) bool {
@@ -224,15 +241,17 @@ func (h *ORPHost) acceptFresh(c *gin.Context, dns string, msg orp.Message, hash,
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such offer for this sender."}), database.ORPEffect{})
 		return
 	}
-	mode, err := h.placementMode(c, ownerID)
+	pair := newTestDeal(offer.ID, offer.OwnerID, ownerID, offer.Party, msg.From, terms, offer.TermsHash, nil, nil, h.now())
+	sides, err := h.dealSides(c.Request.Context(), pair, terms,
+		map[string]string{ownerID: agentID(c), offer.OwnerID: offer.AgentID}, map[string]bool{offer.OwnerID: offer.OwnerApproved})
 	if err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	if mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("accept", "The owner has turned off placement publish, so this agent cannot accept a placement.")), database.ORPEffect{})
+	if h.refuseOff(c, dns, msg, hash, sides) {
 		return
 	}
+	own, maker := sideOf(sides, msg.From), sideOf(sides, offer.Party)
 	if existing, ok, err := h.Entry.DB.OpenORPDealForOffer(c.Request.Context(), offer.ID, ownerID); err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
 		return
@@ -256,20 +275,23 @@ func (h *ORPHost) acceptFresh(c *gin.Context, dns string, msg orp.Message, hash,
 	now := h.now()
 	hashed := orp.DealHash(terms, seats)
 	doc := orp.Many{Seats: seats, Round: 1}
-	if offer.Listed {
-		h.signSeatDoc(&doc, offer.Party, now)
-	}
+	effect := database.ORPEffect{Agents: append(dealAgent(c, ownerID), database.ORPDealAgent{OwnerID: offer.OwnerID, AgentID: offer.AgentID})}
 	deal := h.newManyDeal(dns, offer.ID, terms, hashed, nil, nil, doc, now)
-	if offer.Listed {
-		deal.Bound = rawJSON([]any{mandate(offer.Party, offer.CreatedAt)})
+	if !maker.needsPerson() {
+		h.signSeat(&deal, offer.Party, offer.CreatedAt)
+		effect.Spend = append(effect.Spend, seatSpend(c, maker.commitment)...)
 	}
-	if mode == database.ModeAuto {
+	if own.needsPerson() {
+		h.holdMany(&deal, msg.From, "accept", holdReasons(own.Reasons), now)
+	} else {
 		h.signSeat(&deal, msg.From, now)
 		h.refreshMany(&deal, terms, now)
-	} else {
-		h.holdMany(&deal, msg.From, "accept", manyReasons(mode), now)
+		effect.Spend = append(effect.Spend, seatSpend(c, own.commitment)...)
+		if maker.needsPerson() {
+			h.holdMany(&deal, offer.Party, "accept", holdReasons(maker.Reasons), now)
+		}
 	}
-	h.insertMany(c, dns, msg, hash, deal, now)
+	h.insertMany(c, dns, msg, hash, deal, now, effect)
 }
 
 func (h *ORPHost) acceptMany(c *gin.Context, dns string, msg orp.Message, hash, ownerID string, deal database.ORPDeal) {
@@ -284,20 +306,11 @@ func (h *ORPHost) acceptMany(c *gin.Context, dns string, msg orp.Message, hash, 
 		return
 	}
 	if seatSigned(doc.Seats, msg.From) {
-		h.publishMany(c, dns, msg, hash, deal, doc, "")
+		h.publishMany(c, dns, msg, hash, deal, deal.TermsHash, deal.UpdatedAt)
 		return
 	}
 	if deal.State != "pending" && deal.State != "awaiting" && deal.State != "active" {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}), database.ORPEffect{})
-		return
-	}
-	mode, err := h.placementMode(c, ownerID)
-	if err != nil {
-		h.failOpen(c, dns, msg, internalProblem())
-		return
-	}
-	if mode == database.ModeOff {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("accept", "The owner has turned off placement publish, so this agent cannot accept a placement.")), database.ORPEffect{})
 		return
 	}
 	expectHash, expectAt := deal.TermsHash, deal.UpdatedAt
@@ -307,22 +320,24 @@ func (h *ORPHost) acceptMany(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	if mode == database.ModeAsk {
-		h.holdMany(&deal, msg.From, "accept", manyReasons(mode), now)
-	} else {
-		held, heldErr := h.askHeld(c, deal, msg.From)
-		if heldErr != nil {
-			h.failOpen(c, dns, msg, internalProblem())
-			return
-		}
-		if held {
-			writeOwnerApproval(c)
-			return
-		}
-		h.signSeat(&deal, msg.From, now)
-		h.refreshMany(&deal, terms, now)
+	seat, _ := findSeat(doc.Seats, msg.From)
+	own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.From, OwnerID: ownerID, AgentID: agentID(c), Role: seat.Role}, terms)
+	if err != nil {
+		h.failOpen(c, dns, msg, internalProblem())
+		return
 	}
-	h.publishMany(c, dns, msg, hash, deal, mustMany(deal), expectHash, expectAt)
+	if own.Off {
+		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("accept", "The owner has turned off this kind of deal, so this agent cannot accept it.")), database.ORPEffect{})
+		return
+	}
+	if own.needsPerson() {
+		h.holdMany(&deal, msg.From, "accept", holdReasons(own.Reasons), now)
+		h.publishMany(c, dns, msg, hash, deal, expectHash, expectAt)
+		return
+	}
+	h.signSeat(&deal, msg.From, now)
+	h.refreshMany(&deal, terms, now)
+	h.publishMany(c, dns, msg, hash, deal, expectHash, expectAt, seatSpend(c, own)...)
 }
 
 func (h *ORPHost) leave04(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
@@ -372,7 +387,7 @@ func (h *ORPHost) leave04(c *gin.Context, dns string, msg orp.Message, hash, own
 	h.putMany(&deal, doc)
 	h.refreshMany(&deal, terms, now)
 	_ = ownerID
-	h.publishMany(c, dns, msg, hash, deal, mustMany(deal), expectHash, expectAt)
+	h.publishMany(c, dns, msg, hash, deal, expectHash, expectAt)
 }
 
 func (h *ORPHost) seat04(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
@@ -436,13 +451,11 @@ func (h *ORPHost) seat04(c *gin.Context, dns string, msg orp.Message, hash, owne
 	h.putMany(&deal, doc)
 	h.refreshMany(&deal, terms, now)
 	_ = ownerID
-	h.publishMany(c, dns, msg, hash, deal, mustMany(deal), expectHash, expectAt)
+	h.publishMany(c, dns, msg, hash, deal, expectHash, expectAt)
 }
 
-// ApprovePost signs the waiting party on a 0.4 deal.
-// By default the waiting party's bearer records approved_by agent.
-// When that owner turned on human approval, the bearer is refused.
-// A 0.3 deal is left untouched.
+// ApprovePost records the signed-in owner's yes. An agent's bearer is always
+// refused: an ask means a person.
 func (h *ORPHost) ApprovePost(c *gin.Context) {
 	setApproveFrameHeaders(c)
 	if purposePreview(c) {
@@ -454,75 +467,20 @@ func (h *ORPHost) ApprovePost(c *gin.Context) {
 		return
 	}
 	_, dns := h.origin(c)
-	grant, ok := h.bearer(c, dns)
-	if !ok {
+	if _, ok := h.bearer(c, dns); !ok {
 		return
 	}
-	deal, found, err := h.Entry.DB.GetORPDealByEscalation(c.Request.Context(), c.Param("id"))
-	if err != nil {
+	ownerID, found, err := h.waitingOwner(c, c.Param("id"))
+	switch {
+	case err != nil:
 		h.writeProblem(c, dns, "", "", internalProblem(), false)
-		return
-	}
-	if !found {
+	case !found:
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such deal for this sender."}, false)
-		return
-	}
-	if len(deal.Parties) == 0 || string(deal.Parties) == "null" {
-		held, err := h.askHeld(c, deal, "")
-		if err != nil {
-			h.writeProblem(c, dns, "", "", internalProblem(), false)
-			return
-		}
-		if held {
-			writeOwnerApproval(c)
-			return
-		}
+	case ownerID == "":
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "This page does not approve."}, false)
-		return
-	}
-	party := orp.MemberParty(dns, grant.OwnerID)
-	waiting, err := decodeObject(deal.Waiting)
-	if err != nil {
-		h.writeProblem(c, dns, party, "", internalProblem(), false)
-		return
-	}
-	if waiting["party"] != party {
-		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the waiting party may approve."}, false)
-		return
-	}
-	steps, err := h.Entry.DB.HumanApprovalSteps(c.Request.Context(), grant.OwnerID)
-	if err != nil {
-		h.writeProblem(c, dns, party, "", internalProblem(), false)
-		return
-	}
-	if humanStepOn(steps, waiting) {
+	default:
 		writeOwnerApproval(c)
-		return
 	}
-	state, obligations, err := pendingOutcome(deal)
-	if err != nil {
-		h.writeProblem(c, dns, party, "", internalProblem(), false)
-		return
-	}
-	expectHash, expectAt := deal.TermsHash, deal.UpdatedAt
-	now := h.now()
-	deal.State = state
-	deal.Waiting = nil
-	if len(obligations) > 0 {
-		deal.Obligations = obligations
-	}
-	terms, err := decodeObject(deal.Terms)
-	if err != nil {
-		h.writeProblem(c, dns, party, "", internalProblem(), false)
-		return
-	}
-	step, _ := waiting["step"].(string)
-	h.noteApproval(&deal, party, step, "agent")
-	h.signSeat(&deal, party, now)
-	h.refreshMany(&deal, terms, now)
-	msg := orp.Message{ORP: orp.Version04, Type: "accept", ID: orp.NewMessageID(), From: party}
-	bodyHash := orp.ContentHash(map[string]any{"approve": c.Param("id")})
-	h.publishMany(c, dns, msg, bodyHash, deal, mustMany(deal), expectHash, expectAt)
 }
 
 // Go redirects a tracked link and attributes the click by split.
@@ -778,7 +736,7 @@ func (h *ORPHost) holdMany(deal *database.ORPDeal, party, step string, reasons [
 	deal.UpdatedAt = now.UTC()
 }
 
-func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, now time.Time) {
+func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, now time.Time, effect database.ORPEffect) {
 	doc, err := h.manySnapshot(dns, msg.From, msg.ID, deal, now)
 	if err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
@@ -789,11 +747,14 @@ func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash s
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	saved, err := h.store(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
-		Deal:  &deal,
-		Inbox: h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), now),
-	})
+	effect.Deal, effect.DealID = &deal, deal.ID
+	effect.Inbox = h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), now)
+	saved, err := h.store(c, msg, hash, http.StatusOK, raw, effect)
 	if err != nil {
+		if errors.Is(err, database.ErrORPOfferFull) {
+			h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This offer has opened all its deals."}), database.ORPEffect{})
+			return
+		}
 		if isUnique(err) {
 			h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This party already has a deal for this offer."}), database.ORPEffect{})
 			return
@@ -804,14 +765,7 @@ func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash s
 	writeORPBytes(c, saved.Status, saved.Reply)
 }
 
-func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, doc orp.Many, expectHash string, expectAt ...time.Time) {
-	at := deal.UpdatedAt
-	if len(expectAt) > 0 {
-		at = expectAt[0]
-	}
-	if expectHash == "" {
-		expectHash = deal.TermsHash
-	}
+func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, expectHash string, expectAt time.Time, spend ...database.DealSpend) {
 	snap, err := h.manySnapshot(dns, msg.From, msg.ID, deal, h.now())
 	if err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
@@ -822,11 +776,12 @@ func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash 
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	_ = doc
 	h.finishRaw(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
 		ManyUpdate:     &deal,
 		ManyExpectHash: expectHash,
-		ManyExpectAt:   at,
+		ManyExpectAt:   expectAt,
+		DealID:         deal.ID,
+		Spend:          spend,
 		Inbox:          h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), h.now()),
 	})
 }
