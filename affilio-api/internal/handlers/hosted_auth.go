@@ -1040,6 +1040,11 @@ func (h *HostedHandler) OwnerAccount(c *gin.Context) {
 			c.JSON(409, gin.H{"error": "account already linked"})
 			return
 		}
+	} else if role == "maker" && c.PostForm("separate") == "1" {
+		if err := h.DB.CreateSeparateMakerAccount(c.Request.Context(), o); err != nil {
+			c.JSON(409, gin.H{"error": "account already linked"})
+			return
+		}
 	} else {
 		domain := normalizeDomain(c.PostForm("domain"))
 		if role == "publisher" && !validDomain(domain) {
@@ -1288,7 +1293,11 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 		if role == "publisher" {
 			body.WriteString(`<label>Publisher domain <input name="domain" placeholder="your-blog.com"></label>`)
 		}
-		body.WriteString(`<label>Existing account? Enter its owner API key <input type="password" name="api_key" autocomplete="off"></label><button>Connect account</button></form></section>`)
+		body.WriteString(`<label>Existing account? Enter its owner API key <input type="password" name="api_key" autocomplete="off"></label><button>Connect account</button></form>`)
+		if role == "maker" && c.Query("setup") == "maker" {
+			fmt.Fprintf(&body, `<p>A maker account already uses your email.</p><form method="post" action="/owner/accounts"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="role" value="maker"><input type="hidden" name="separate" value="1"><button>I don't have its key, create a new account</button></form>`, csrf)
+		}
+		body.WriteString(`</section>`)
 	}
 	if o.SiteID != "" {
 		placements, err := h.DB.ListPlacements(c.Request.Context(), o.SiteID)

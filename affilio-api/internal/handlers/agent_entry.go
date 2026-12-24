@@ -454,7 +454,7 @@ func (h *AgentEntry) notifyAccountRegistered(c *gin.Context, role, name, email s
 		url, secret, err := h.DB.OwnerNotify(c.Request.Context(), owner.ID)
 		if err == nil && url != "" && secret != "" && !sent[url] {
 			sent[url] = true
-			go postSignedWebhook(url, secret, payload)
+			go postSignedWebhook(h.BaseURL, url, secret, payload)
 		}
 		go telegramDM(h.DB, h.Telegram, owner.ID, fmt.Sprintf("An agent registered %s (%s) for %s — review it at %s/owner", name, role, email, strings.TrimRight(h.BaseURL, "/")))
 	}

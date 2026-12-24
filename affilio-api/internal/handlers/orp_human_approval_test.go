@@ -606,7 +606,7 @@ func TestOwnerChangingAcceptToAutoReleasesTheHold(t *testing.T) {
 
 func assertApproveHeaders(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	if rec.Header().Get("X-Frame-Options") != "DENY" || rec.Header().Get("Content-Security-Policy") != "frame-ancestors 'none'; form-action 'self'; base-uri 'none'" || rec.Header().Get("Referrer-Policy") != "no-referrer" {
+	if rec.Header().Get("X-Frame-Options") != "DENY" || rec.Header().Get("Content-Security-Policy") != "frame-ancestors 'none'; form-action 'self'; base-uri 'none'" || rec.Header().Get("Referrer-Policy") != "strict-origin" {
 		t.Fatalf("frame headers frame %q csp %q referrer %q", rec.Header().Get("X-Frame-Options"), rec.Header().Get("Content-Security-Policy"), rec.Header().Get("Referrer-Policy"))
 	}
 }

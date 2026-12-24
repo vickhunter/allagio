@@ -86,7 +86,8 @@ func fetchMetadata(ctx context.Context, rawURL string, client *http.Client) (str
 		return "", ""
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 4 * time.Second}
+		client = NewPublicHTTPClient(4 * time.Second)
+		defer client.CloseIdleConnections()
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {

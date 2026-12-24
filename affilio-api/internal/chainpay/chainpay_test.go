@@ -77,7 +77,8 @@ func TestParseRef(t *testing.T) {
 		{"usdc.base-sepolia", strings.ToUpper(testTx[:2]) + testTx[2:], "", false},
 		{"usdc.base-sepolia", testTx, "eip155:84532", true},
 		{"usdc.base", "0x1234", "", false},
-		{"x402", "eip155:84532:" + testTx, "eip155:84532", true},
+		{"x402", "eip155:8453:" + testTx, "eip155:8453", true},
+		{"x402", "eip155:84532:" + testTx, "", false},
 		{"x402", "eip155:1:" + testTx, "", false},
 		{"x402", testTx, "", false},
 		{"stripe", testTx, "", false},
@@ -91,7 +92,7 @@ func TestParseRef(t *testing.T) {
 	if !IsChainRail("x402") || !IsChainRail("usdc.base") || IsChainRail("manual") {
 		t.Fatal("IsChainRail")
 	}
-	if got := RailNetworks("x402"); len(got) != 2 {
+	if got := RailNetworks("x402"); len(got) != 1 {
 		t.Fatalf("x402 networks %v", got)
 	}
 }
