@@ -98,7 +98,7 @@ func TestPayoutActionsAskAndOff(t *testing.T) {
 		t.Fatalf("ask confirm: %d %s", askConfirm.Code, askConfirm.Body.String())
 	}
 	requireHold(t, askConfirmBody, "step_ask")
-	if approveStep(t, r, askConfirmBody["approval_id"].(string))["result"].(map[string]any)["status"] != "received" || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND received_at IS NOT NULL`, paidOff) != 1 {
+	if ownerApproveStep(t, h, r, cookie, owner.CSRF, askConfirmBody["approval_id"].(string))["result"].(map[string]any)["status"] != "received" || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND received_at IS NOT NULL`, paidOff) != 1 {
 		t.Fatal("approved confirm did not stamp receipt")
 	}
 	askPaid, askPaidBody := postJSON(t, r, http.MethodPost, "/v1/payout-batches/"+pendingOff+"/mark-paid", map[string]any{"provider_reference": "ask-ref"}, admin)
@@ -106,7 +106,7 @@ func TestPayoutActionsAskAndOff(t *testing.T) {
 		t.Fatalf("ask mark paid: %d %s", askPaid.Code, askPaid.Body.String())
 	}
 	requireHold(t, askPaidBody, "step_ask")
-	if approveStep(t, r, askPaidBody["approval_id"].(string))["result"].(map[string]any)["status"] != "paid" || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND status='paid' AND provider_reference='ask-ref'`, pendingOff) != 1 {
+	if ownerApproveStep(t, h, r, cookie, owner.CSRF, askPaidBody["approval_id"].(string))["result"].(map[string]any)["status"] != "paid" || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND status='paid' AND provider_reference='ask-ref'`, pendingOff) != 1 {
 		t.Fatal("approved mark paid did not pay")
 	}
 	askProfile, askProfileBody := serveOwner(t, r, h, cookie, owner.CSRF, http.MethodPost, "/owner/api/payout-profile", map[string]any{"instructions": "wire to ask"})
@@ -114,7 +114,7 @@ func TestPayoutActionsAskAndOff(t *testing.T) {
 		t.Fatalf("ask profile: %d %s", askProfile.Code, askProfile.Body.String())
 	}
 	requireHold(t, askProfileBody, "step_ask")
-	if approveStep(t, r, askProfileBody["approval_id"].(string))["result"].(map[string]any)["saved"] != true || countRows(t, db, `SELECT COUNT(*) FROM sites WHERE id=$1 AND payout_instructions='wire to ask'`, siteID) != 1 {
+	if ownerApproveStep(t, h, r, cookie, owner.CSRF, askProfileBody["approval_id"].(string))["result"].(map[string]any)["saved"] != true || countRows(t, db, `SELECT COUNT(*) FROM sites WHERE id=$1 AND payout_instructions='wire to ask'`, siteID) != 1 {
 		t.Fatal("approved profile did not save")
 	}
 	reportPayout := insertPaidPayout(t, db, siteID, makerID, "pending", "live")
@@ -123,7 +123,7 @@ func TestPayoutActionsAskAndOff(t *testing.T) {
 		t.Fatalf("ask report: %d %s", askReport.Code, askReport.Body.String())
 	}
 	requireHold(t, askReportBody, "step_ask")
-	if approveStep(t, r, askReportBody["approval_id"].(string))["result"].(map[string]any)["status"] != "payment_reported" || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND status='paid' AND provider_reference='ask-pay'`, reportPayout) != 1 {
+	if ownerApproveStep(t, h, r, cookie, owner.CSRF, askReportBody["approval_id"].(string))["result"].(map[string]any)["status"] != "payment_reported" || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND status='paid' AND provider_reference='ask-pay'`, reportPayout) != 1 {
 		t.Fatal("approved report did not pay")
 	}
 
@@ -172,6 +172,8 @@ func TestPayoutBatchAskSkipsOffAndAutoPays(t *testing.T) {
 	_, offerID := seedListedOffer(t, db, "batch-maker-key", "batch-maker@example.com", "CodeLens")
 	insertClearedLedger(t, db, autoSite, offerID, "batch-auto")
 	insertClearedLedger(t, db, askSite, offerID, "batch-ask")
+	_, secondOffer := seedListedOffer(t, db, "batch-second-key", "batch-second@example.com", "LogLens")
+	insertClearedLedger(t, db, askSite, secondOffer, "batch-ask-second")
 	insertClearedLedger(t, db, offSite, offerID, "batch-off")
 	putStepModes(t, r, autoKey, map[string]any{"payout": "auto"})
 	putStepModes(t, r, askKey, map[string]any{"payout": "ask"})
@@ -179,17 +181,18 @@ func TestPayoutBatchAskSkipsOffAndAutoPays(t *testing.T) {
 
 	ran, body := postJSON(t, r, http.MethodPost, "/v1/payout-batches/run", map[string]any{"min_payout": 10}, map[string]string{"X-Admin-Key": "test-admin"})
 	payouts, _ := body["payouts"].([]any)
+	postJSON(t, r, http.MethodPost, "/v1/payout-batches/run", map[string]any{"min_payout": 10}, map[string]string{"X-Admin-Key": "test-admin"})
 	if ran.Code != http.StatusOK || len(payouts) != 1 || payouts[0].(map[string]any)["site_id"] != autoSite {
 		t.Fatalf("batch: %d %s", ran.Code, ran.Body.String())
 	}
-	if countRows(t, db, `SELECT COUNT(*) FROM agent_step_approvals WHERE site_id=$1 AND step='payout' AND status='pending'`, askSite) != 1 {
-		t.Fatal("ask site was not queued")
+	if countRows(t, db, `SELECT COUNT(*) FROM agent_step_approvals WHERE site_id=$1 AND step='payout' AND status='pending'`, askSite) != 2 {
+		t.Fatal("ask site was not queued once for each payer")
 	}
 	if countRows(t, db, `SELECT COUNT(*) FROM ledger_entries WHERE site_id=$1 AND payout_id IS NULL`, offSite) != 1 || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE site_id=$1`, offSite) != 0 {
 		t.Fatal("off site was paid or stamped")
 	}
 	var approvalID string
-	if err := db.Pool.QueryRow(context.Background(), `SELECT id::text FROM agent_step_approvals WHERE site_id=$1 AND status='pending'`, askSite).Scan(&approvalID); err != nil {
+	if err := db.Pool.QueryRow(context.Background(), `SELECT id::text FROM agent_step_approvals WHERE site_id=$1 AND status='pending' LIMIT 1`, askSite).Scan(&approvalID); err != nil {
 		t.Fatal(err)
 	}
 	approved := approveStep(t, r, approvalID)

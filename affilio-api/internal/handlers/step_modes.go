@@ -113,7 +113,8 @@ func callerStepModes(c *gin.Context, db *database.DB, ownerID, siteID string) (d
 }
 
 // holdStep stops the handler when the step is ask or off.
-// Auto returns false and the caller continues. Ask is stored on the operator queue.
+// Auto returns false and the caller continues. Ask is stored for the owner to answer, or for the
+// operator while no person holds the account.
 func holdStep(c *gin.Context, db *database.DB, step, ownerID, siteID string, payload map[string]any) bool {
 	modes, err := callerStepModes(c, db, ownerID, siteID)
 	if err != nil {

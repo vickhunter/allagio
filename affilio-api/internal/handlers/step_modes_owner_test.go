@@ -75,7 +75,7 @@ func TestOwnerConfirmReceivedOffAndAsk(t *testing.T) {
 	if asked.Code != http.StatusAccepted || !strings.Contains(asked.Body.String(), "step_ask") || !strings.Contains(asked.Body.String(), "This payout action is waiting for approval.") || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND received_at IS NULL`, payoutID) != 1 {
 		t.Fatalf("form ask: %d %s", asked.Code, asked.Body.String())
 	}
-	approved := approveStep(t, r, approvalIDFromPage(t, asked.Body.String()))
+	approved := ownerApproveStep(t, h, r, cookie, owner.CSRF, approvalIDFromPage(t, asked.Body.String()))
 	if approved["result"].(map[string]any)["status"] != "received" || countRows(t, db, `SELECT COUNT(*) FROM payouts WHERE id=$1 AND received_at IS NOT NULL`, payoutID) != 1 {
 		t.Fatalf("approved receipt: %v", approved)
 	}
@@ -153,7 +153,7 @@ func TestOwnerMatchPublishAndCommitOffAndAsk(t *testing.T) {
 		t.Fatalf("match ask: %d %s", askedMatch.Code, askedMatch.Body.String())
 	}
 	requireHold(t, askedMatchBody, "step_ask")
-	matched := approveStep(t, r, askedMatchBody["approval_id"].(string))
+	matched := ownerApproveStep(t, h, r, cookie, owner.CSRF, askedMatchBody["approval_id"].(string))
 	found, _ := matched["result"].(map[string]any)["opportunities"].([]any)
 	if len(found) == 0 || found[0].(map[string]any)["offer_id"] != offerID {
 		t.Fatalf("approved match: %v", matched)
