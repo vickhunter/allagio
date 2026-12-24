@@ -241,6 +241,24 @@ func TestPublicCopyUnknownExtensionFails(t *testing.T) {
 	}
 }
 
+func TestSupportPage(t *testing.T) {
+	r := gin.New()
+	(&AgentEntry{}).Mount(r)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/support", nil))
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("GET /support returned %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	for _, link := range []string{`href="https://github.com/vickhunter/allagio/issues"`, `href="/docs"`} {
+		if !strings.Contains(rec.Body.String(), link) {
+			t.Errorf("support page missing %s", link)
+		}
+	}
+	if hits := publicCopyHits(stripEmbeddedCode(rec.Body.String())); len(hits) > 0 {
+		t.Errorf("support page contains banned copy: %v", hits)
+	}
+}
+
 func TestPublicPagesAvoidBannedCopy(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	var hits, unknown []string

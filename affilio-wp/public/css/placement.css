@@ -6,3 +6,76 @@ p[class*="affilio-placement-"] a[rel~="sponsored"] {
   padding: 10px 12px;
   line-height: 24px;
 }
+
+.affilio-card {
+  --card-ink: var(--wp--preset--color--contrast, #232720);
+  --card-paper: var(--wp--preset--color--base, #fdfbf5);
+  color: var(--card-ink);
+  background: var(--card-paper);
+  font-family: inherit;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+  margin-block: 2em;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 8px;
+}
+
+.affilio-card .affilio-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+
+.affilio-card .affilio-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font: 600 0.875rem/1.5 var(--wp--preset--font-family--system, system-ui);
+}
+
+.affilio-card .affilio-sponsored {
+  border: 1px solid;
+  padding: 0.125rem 0.5rem;
+  border-radius: 4px;
+}
+
+.affilio-card :is(h3, p, hr) {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+}
+
+.affilio-card h3 {
+  font-size: 1.4em;
+  line-height: 1.2;
+}
+
+.affilio-card hr {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  width: 100%;
+}
+
+.affilio-card a.affilio-cta {
+  justify-self: start;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  background: var(--card-ink);
+  color: var(--card-paper);
+  border-radius: 5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.affilio-card .affilio-cta:hover {
+  text-decoration: underline;
+}
+
+.affilio-card .affilio-cta:focus-visible {
+  outline: 3px solid var(--wp--preset--color--contrast, #232720);
+  outline-offset: 3px;
+}

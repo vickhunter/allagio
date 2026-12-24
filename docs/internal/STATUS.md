@@ -12,7 +12,7 @@ Add a dated note at the top for each behavior change.
 - `/owner/deals`, `/owner/deals/{id}` and `/owner/permissions` are one built page (`ui/landing/src/owner`), served by `OwnerApp` with the owner's CSRF token. They replace the deals list in `workspace.js`.
 - Your deals shows what moved in the last day, what needs an answer, what is under way, and every deal. One deal shows both sides' promises and, by state, the answer, the history, the proof or what is missing.
 - `GET /owner/api/deals` adds `side` and `pay`. `GET /owner/api/deals/{id}` adds `terms_hash`, the state of each obligation, and `result` on events. An answer is sent with the hash of the terms on screen.
-- Permissions, "Ask for a change" and "No, thanks" use `/owner/api/permissions` and `/owner/api/approvals`. Where those are missing, the page links to the settings and a deal can only be approved.
+- Questions, answers and permissions use `/owner/api/approvals` and `/owner/api/permissions`. An answer is sent with the hash of the terms on screen.
 - Matches, undo and spending this month have no data source yet, so they are not shown. Trades say "Planned".
 - The other account pages keep their content and take the new colours and type. Sign-in can now return to the deals and permissions pages.
 
@@ -36,6 +36,37 @@ Add a dated note at the top for each behavior change.
 - The post preview stays at `/try`. The home page no longer repeats it.
 - Marked as planned on the page: the four-row permission table, trading a spot in an app for a mention, and moving a deal to another agent.
 - The share image is made from `ui/landing/scripts/social-preview.html`.
+
+## 2026-12-24: WordPress plugin 0.2.0
+
+- **Improve posts** (`affilio/v1/improve`): finds unmarked paid links, missing disclosures, prices older than 90 days, and partners mentioned without the blogger's link. It runs on the site and sends nothing out. A person sees each change first, and undo returns the earlier text. If that text was edited since, undo refuses instead of guessing.
+- **Partners** (`affiliate`, `ambassador`, `free_product`, `own`, `other`) are stored in the `affilio_relationships` option. Existing links are never replaced.
+- **Write** (`affilio/v1/write/questions|outline|draft`): uses the WordPress AI Client, so text goes to the provider the site chose. A review or comparison needs first-hand notes, or it says it was not tested and lists sources. Claims are compared with the sources. The result is a draft, and at most five can wait.
+- **Agents** use the Abilities API: `allagio/list-posts-to-improve`, `allagio/check-post`, `allagio/propose-change`. Each kind of change is on ask, alone, or never, and starts on ask. Requests with an application password, or without a browser session, cannot approve, apply, undo, or change permissions, and cannot publish a post Allagio drafted.
+- **Links after removal**: deactivation points local `/go/<id>` links at the service, and activation restores them.
+- **Connecting** needs no address. Connect uses `AFFILIO_DEFAULT_API_URL` (allagio.dev) when no address is set, saves it only if the connection succeeds, and sends nothing before that. A download from another service connects to that service, and one from localhost has no default. Defining `AFFILIO_API_URL`, even as blank, turns the default off.
+- **Generated copy**: the prompt no longer imitates the author. Text that claims the author used, tested, or prefers a product is refused, including copies saved earlier (`services.ClaimsAuthorExperience`).
+- The plugin is named Allagio on every screen. The readme lists the outside services it uses, and setup shows how many posts it will send.
+
+## D-234 · A2UI 1.0 placement cards
+
+WordPress checks the article for an existing commission disclosure before appending the Sponsored card, so card text cannot suppress the approved notice.
+
+For pending, unexpired placements, hosted review shows the selected confirmation form. Decline uses the existing owner revocation action. The fallback review link shows both choices. Only a signed-in owner's CSRF-protected POST changes the placement.
+
+WordPress renders an optional committed Sponsored surface as a native Gutenberg HTML block. It retains the site-local tracking proxy, approved copy, disclosure, receipt and removal/restore flow. Missing or invalid surfaces use the existing paragraph. The [card contract](../../design/offer-rails.md) defines the supported message and frozen component lists. The current placement API supplies legacy data, so native rendering requires a producer to include the surface.
+
+The [React reference preview](../../packages/a2ui-preview/) shows sample owner and reader cards in light and dark themes. Approve and Decline open hosted owner review with a decision intent. The owner must confirm there. Run `npm ci && npm test && npm run build` in `packages/a2ui-preview`, then open `index.html` locally. `npm run fixture` regenerates the standalone WordPress article with PHP. `npx playwright install chromium && npm run proof` checks both widths.
+
+## D-237 — MCP directory readiness
+
+Hosted `/mcp` accepts browser requests from `https://claude.ai` and `https://chatgpt.com` with the usual bearer authentication. Preflight and transport responses allow `Mcp-Session-Id` and `MCP-Protocol-Version` alongside the existing request headers and expose `Mcp-Session-Id`. The extra origins apply only to `/mcp`.
+
+`GET /support` serves a public HTML page linking to GitHub Issues and `/docs`. The registry document and MCP server card now describe Allagio as a free, open-source MCP server for AI agents to find and negotiate sponsorship offers.
+
+## User program validation (D-208)
+
+`POST /v1/user-programs` requires a nonblank `name` (up to 255 characters) and a valid `domain` unique to the site. Pasted HTTP(S) URLs contribute only the host and optional port. Internationalized domains use their ASCII DNS form. The optional `affiliate_link` may be blank or an HTTP(S) URL up to 512 characters. Invalid requests return HTTP 400 with `error` and `field`. The field is `body` for malformed JSON, a non-object payload or a request over 32 KiB.
 
 ## Verified listings need domain proof
 

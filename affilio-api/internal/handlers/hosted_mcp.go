@@ -10,6 +10,7 @@ import (
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/dcp"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -267,7 +268,7 @@ func offerListing(offer map[string]any) map[string]any {
 // so a configured trusted proxy supplies the visitor address instead of the
 // platform connection address.
 func (h *HostedHandler) MCP(c *gin.Context) {
-	if origin := c.Request.Header.Get("Origin"); origin != "" && origin != h.BaseURL {
+	if origin := c.GetHeader("Origin"); origin != "" && origin != h.BaseURL && !middleware.IsMCPClientOrigin(origin) {
 		http.Error(c.Writer, "origin not allowed", http.StatusForbidden)
 		return
 	}

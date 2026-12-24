@@ -1102,12 +1102,23 @@ func (h *HostedHandler) ReviewPlacement(c *gin.Context) {
 		approvedBy += `</p>`
 	}
 	body := fmt.Sprintf(`<p>Status: %s · Expires: %s</p>%s<p><a href="%s">%s</a></p><h2>Recommendation</h2><pre>%s</pre><h2>Disclosure</h2><pre>%s</pre><h2>Terms</h2><pre>%s</pre>`, template.HTMLEscapeString(PlacementDashboardLabel(p.Status, p.RemovedAt)), p.ExpiresAt.Format(time.RFC3339), approvedBy, template.HTMLEscapeString(p.SurfaceURL), template.HTMLEscapeString(p.SurfaceURL), template.HTMLEscapeString(p.Copy), template.HTMLEscapeString(p.Disclosure), template.HTMLEscapeString(summary))
-	if p.Status == "pending" && p.ExpiresAt.After(time.Now()) {
+	// A preview intent only selects a confirmation form for a pending placement.
+	pending := p.Status == "pending" && p.ExpiresAt.After(time.Now())
+	intent := c.Query("intent")
+	decline := pending && intent == "decline"
+	if pending && !decline {
 		body += fmt.Sprintf(`<form method="post" action="/owner/placements/%s/approve"><input type="hidden" name="csrf" value="%s"><button>Approve this exact placement</button></form>`, p.ID, template.HTMLEscapeString(o.CSRF))
 	}
-	body += `<p>Approval lets your agent create the tracked link. Publish from WordPress or your existing publishing tool.</p>`
-	if p.Status != "revoked" {
-		body += fmt.Sprintf(`<form method="post" action="/owner/placements/%s/revoke"><input type="hidden" name="csrf" value="%s"><button>Revoke placement</button></form>`, p.ID, template.HTMLEscapeString(o.CSRF))
+	if !decline {
+		body += `<p>Approval lets your agent create the tracked link. Publish from WordPress or your existing publishing tool.</p>`
+	}
+	if p.Status != "revoked" && !(pending && intent == "approve") {
+		label := "Revoke placement"
+		if decline {
+			body += `<p>Declining revokes this placement. Your agent will no longer be able to create its tracked link.</p>`
+			label = "Decline and revoke placement"
+		}
+		body += fmt.Sprintf(`<form method="post" action="/owner/placements/%s/revoke"><input type="hidden" name="csrf" value="%s"><button>%s</button></form>`, p.ID, template.HTMLEscapeString(o.CSRF), label)
 	}
 	body += string(h.placementReceiptHTML(p))
 	if p.Status == "approved" {

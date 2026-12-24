@@ -42,6 +42,19 @@ WP_FILES = {
     "affilio-wp/includes/class-affilio-onboarding.php",
     "affilio-wp/includes/class-affilio-distribution.php",
     "affilio-wp/includes/class-affilio-cli.php",
+    "affilio-wp/includes/class-affilio-text.php",
+    "affilio-wp/includes/class-affilio-relationships.php",
+    "affilio-wp/includes/class-affilio-audit.php",
+    "affilio-wp/includes/class-affilio-changes.php",
+    "affilio-wp/includes/class-affilio-improve.php",
+    "affilio-wp/includes/class-affilio-writer.php",
+    "affilio-wp/includes/class-affilio-abilities.php",
+    "affilio-wp/includes/class-affilio-patterns.php",
+    "affilio-wp/includes/class-affilio-portability.php",
+    "affilio-wp/admin/build/improve.js",
+    "affilio-wp/admin/build/write.js",
+    "affilio-wp/admin/build/editor-checks.js",
+    "affilio-wp/admin/css/allagio-studio.css",
     "affilio-wp/admin/build/onboarding.js",
     "affilio-wp/admin/build/distribution.js",
     "affilio-wp/admin/build/distribution.css",
@@ -56,7 +69,7 @@ WP_FILES = {
     "affilio-wp/readme.txt",
 }
 PLUGIN_ROOT = "affilio-wp/"
-PLUGIN_VERSION = "0.1.33"
+PLUGIN_VERSION = "0.2.0"
 TEST_ONLY_PLUGIN_SEAMS = ("affilio_go_utc_date", "affilio_rewrite_requires_wp_rewrite")
 PACKAGED_OUT = {"e2e", "tests", "test-results", "playwright-report"}
 PACKAGED_FILES = {"phpunit.xml", "phpunit.xml.dist", ".phpunit.result.cache"}

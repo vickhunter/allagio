@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/class-affilio-a2ui.php';
+
 if (class_exists('Affilio_Distribution')) {
     return;
 }
@@ -68,7 +70,7 @@ class Affilio_Distribution {
             'placement_id' => (string) $placement_id,
             'post_id' => (int) $post_id,
             'reason' => (string) $reason,
-            'message' => 'The Offer Rails box is live without a receipt.',
+            'message' => 'The Allagio box is live without a receipt.',
         );
         update_option('affilio_unreceipted_boxes', $notices);
     }
@@ -522,15 +524,14 @@ class Affilio_Distribution {
         $fallback = (isset($placement['fallback_url']) && is_string($placement['fallback_url'])) ? $placement['fallback_url'] : '';
         $copy_text = (isset($placement['copy']) && is_string($placement['copy'])) ? $placement['copy'] : '';
         $disclosure_text = (isset($placement['disclosure']) && is_string($placement['disclosure'])) ? $placement['disclosure'] : '';
-        $this->remember_box($id, $post->ID, $copy_text, $disclosure_text, $fallback, 'pending');
+        $surface = Affilio_A2UI::validated_surface($placement, $id);
+        $this->remember_box($id, $post->ID, $copy_text, $disclosure_text, $fallback, 'pending', $surface);
         if (class_exists('Affilio_Plugin_Ack') && defined('AFFILIO_PLUGIN_ACK_PLACED')) {
-            $copy = $copy_text;
-            $disclosure = $disclosure_text;
-            $confirmed = $this->confirm_box($post->ID, $id, true, AFFILIO_PLUGIN_ACK_PLACED, function ($current) use ($copy, $disclosure, $id) {
+            $confirmed = $this->confirm_box($post->ID, $id, true, AFFILIO_PLUGIN_ACK_PLACED, function ($current) use ($placement, $id) {
                 if (self::box_in_content($current, $id)) {
                     return $current;
                 }
-                return $this->append_box($current, array('copy' => $copy, 'disclosure' => $disclosure), $id);
+                return $this->append_box($current, $placement, $id);
             });
             if ($confirmed === false && is_array($this->last_ack_refusal)) {
                 // Publish inserts before the acknowledgement. A one-box refusal
@@ -575,9 +576,17 @@ class Affilio_Distribution {
         $href = self::local_go_href($id);
         $copy = isset($placement['copy']) ? (string) $placement['copy'] : '';
         $disclosure = isset($placement['disclosure']) ? (string) $placement['disclosure'] : '';
-        $inner = esc_html($copy) . ' <a class="affilio-product-link" href="' . esc_url($href) . '" rel="sponsored nofollow">Vedi&nbsp;il&nbsp;prodotto</a> (link sponsorizzato)';
-        $content .= "\n" . $this->paragraph_block('<p class="' . $class . '">' . $inner . '</p>', $class);
-        if (!self::disclosure_suppressed($content) && ($disclosure === '' || strpos($content, esc_html($disclosure)) === false)) {
+        $card = Affilio_A2UI::render($placement, $id, $href);
+        if ($card !== '') {
+            // Card headlines and labels are not evidence of a pre-existing disclosure.
+            $disclosure_source = $content;
+            $content .= "\n<!-- wp:html -->\n" . $card . "\n<!-- /wp:html -->";
+        } else {
+            $inner = esc_html($copy) . ' <a class="affilio-product-link" href="' . esc_url($href) . '" rel="sponsored nofollow">Vedi&nbsp;il&nbsp;prodotto</a> (link sponsorizzato)';
+            $content .= "\n" . $this->paragraph_block('<p class="' . $class . '">' . $inner . '</p>', $class);
+            $disclosure_source = $content;
+        }
+        if (!self::disclosure_suppressed($disclosure_source) && ($disclosure === '' || strpos($disclosure_source, esc_html($disclosure)) === false)) {
             $disclosure_class = 'affilio-disclosure-' . $id;
             $content .= "\n" . $this->paragraph_block('<p class="' . $disclosure_class . '">' . esc_html($disclosure) . '</p>', $disclosure_class);
         }
@@ -789,7 +798,7 @@ class Affilio_Distribution {
             if (!is_array($notice)) {
                 continue;
             }
-            $message = isset($notice['message']) ? (string) $notice['message'] : 'The Offer Rails box is live without a receipt.';
+            $message = isset($notice['message']) ? (string) $notice['message'] : 'The Allagio box is live without a receipt.';
             $placement_id = isset($notice['placement_id']) ? (string) $notice['placement_id'] : '';
             $post_id = isset($notice['post_id']) ? (string) $notice['post_id'] : '';
             echo '<div class="notice notice-error"><p>' . esc_html($message) . ' Placement ' . esc_html($placement_id) . ', post ' . esc_html($post_id) . '.</p></div>';
@@ -830,7 +839,7 @@ class Affilio_Distribution {
     public static function admin_client_error_line($code) {
         $code = (int) $code;
         if ($code === 401) {
-            return 'Chiave API non valida: controlla la chiave in Impostazioni › Offer Rails.';
+            return 'Chiave API non valida: controlla la chiave in Impostazioni › Allagio.';
         }
         return 'Errore dall\'API (' . $code . '), non riprovo.';
     }
@@ -1149,13 +1158,11 @@ class Affilio_Distribution {
             $index = function_exists('get_option') ? get_option('affilio_box_index', array()) : array();
             $box = (is_array($index) && isset($index[$placement_id]) && is_array($index[$placement_id])) ? $index[$placement_id] : array();
         }
-        $copy = isset($box['copy']) ? (string) $box['copy'] : '';
-        $disclosure = isset($box['disclosure']) ? (string) $box['disclosure'] : '';
-        return $this->confirm_box($post_id, $placement_id, true, AFFILIO_PLUGIN_ACK_RESTORED, function ($content) use ($placement_id, $copy, $disclosure) {
+        return $this->confirm_box($post_id, $placement_id, true, AFFILIO_PLUGIN_ACK_RESTORED, function ($content) use ($placement_id, $box) {
             if (self::box_in_content($content, $placement_id)) {
                 return $content;
             }
-            return $this->append_box($content, array('copy' => $copy, 'disclosure' => $disclosure), $placement_id);
+            return $this->append_box($content, $box, $placement_id);
         });
     }
 
@@ -1715,7 +1722,7 @@ class Affilio_Distribution {
             $message = self::ack_field($response, 'error');
         }
         if ($message === '') {
-            $message = 'Offer Rails could not confirm the box change.';
+            $message = 'Allagio could not confirm the box change.';
         }
         $this->remember_ack_error($placement_id, $status, $message);
     }
@@ -1781,7 +1788,7 @@ class Affilio_Distribution {
         $this->remember_phase($id, $post_id, $action);
     }
 
-    private function remember_box($id, $post_id, $copy, $disclosure, $fallback, $phase) {
+    private function remember_box($id, $post_id, $copy, $disclosure, $fallback, $phase, $surface = null) {
         if (!function_exists('get_option') || !function_exists('update_option')) {
             return;
         }
@@ -1797,6 +1804,13 @@ class Affilio_Distribution {
             'fallback_url' => $fallback !== '' ? $fallback : (isset($prev['fallback_url']) ? $prev['fallback_url'] : ''),
             'phase' => $phase,
         );
+        // Phase-only updates must retain the original card for a later restore.
+        if ($copy === '' && isset($prev['a2ui_surface'])) {
+            $surface = $prev['a2ui_surface'];
+        }
+        if ($surface !== null) {
+            $index[$id]['a2ui_surface'] = $surface;
+        }
         update_option('affilio_box_index', $index, false);
         if ($fallback !== '' && class_exists('Affilio_Go')) {
             Affilio_Go::remember_fallback($id, $fallback);
@@ -1820,7 +1834,7 @@ class Affilio_Distribution {
             $notices = array();
         }
         if (!is_string($message) || $message === '') {
-            $message = 'Offer Rails could not confirm the box change.';
+            $message = 'Allagio could not confirm the box change.';
         }
         $notices[] = array(
             'placement_id' => (string) $placement_id,
@@ -1843,7 +1857,7 @@ class Affilio_Distribution {
             if (!is_array($notice)) {
                 continue;
             }
-            $message = isset($notice['message']) ? (string) $notice['message'] : 'Offer Rails could not confirm the box change.';
+            $message = isset($notice['message']) ? (string) $notice['message'] : 'Allagio could not confirm the box change.';
             $placement_id = isset($notice['placement_id']) ? (string) $notice['placement_id'] : '';
             $post_id = isset($notice['post_id']) ? (string) $notice['post_id'] : '';
             echo '<div class="notice notice-error"><p>' . esc_html($message) . ' Placement ' . esc_html($placement_id) . ', post ' . esc_html($post_id) . '.</p></div>';

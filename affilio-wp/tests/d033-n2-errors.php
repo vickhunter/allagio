@@ -92,6 +92,7 @@ if (!function_exists('is_wp_error')) {
 if (!class_exists('Affilio_API')) {
     class Affilio_API {
         public static function resolve_base_url() { return 'https://api.example.test/v1'; }
+        public static function connect_url() { return self::resolve_base_url(); }
     }
 }
 

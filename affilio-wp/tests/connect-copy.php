@@ -1,6 +1,7 @@
 <?php
 
 require __DIR__ . '/bootstrap.php';
+define('AFFILIO_API_URL', '');
 require dirname(__DIR__) . '/affilio.php';
 
 $failures = array();

@@ -7,7 +7,7 @@ const (
 	RegistrySchema      = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
 	RegistryName        = "io.github.vickhunter/allagio"
 	RegistryTitle       = "Allagio"
-	RegistryDescription = "Your agent finds a sponsor for your post; you approve it. MCP server, test mode."
+	RegistryDescription = "Free, open-source MCP server for AI agents to find and negotiate sponsorship offers."
 	RegistryVersion     = "0.3.0"
 	RegistryRepository  = "https://github.com/vickhunter/allagio"
 	RegistrySource      = "github"

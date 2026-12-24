@@ -108,10 +108,11 @@ func NormalizeSiteLanguage(language string) string {
 
 // SanitizeReaderCopy accepts reader-facing text only when it does not share
 // the internal reason. Scoring phrases, hidden characters, mixed scripts, and
-// raw HTML are rejected whole. Nothing is stripped out of a blurb and then published.
+// raw HTML are rejected whole, and so is a claim about the author's experience.
+// Nothing is stripped out of a blurb and then published.
 func SanitizeReaderCopy(text, internalReason string) (string, bool) {
 	raw := strings.TrimSpace(text)
-	if raw == "" || !readerCopyOK(raw) || !ReaderCopySafe(raw) || sharesInternalReason(raw, internalReason) {
+	if raw == "" || !readerCopyOK(raw) || !ReaderCopySafe(raw) || sharesInternalReason(raw, internalReason) || ClaimsAuthorExperience(raw) {
 		return "", false
 	}
 	return raw, true

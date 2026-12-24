@@ -119,7 +119,7 @@ const stateNews: Record<string, string> = {
   awaiting: 'Waiting for a yes',
   active: 'Agreed. The work can start',
   completed: 'Done, and checked',
-  disputed: 'Something is missing',
+  disputed: 'One side says something is wrong',
   declined: 'Ended with a no',
   expired: 'Ran out of time',
   revoked: 'Called off',
@@ -140,7 +140,7 @@ const eventNews: Record<string, string> = {
   revoke: 'Called it off.',
   payout: 'Updated the payment.',
   outcome: 'Reported a sale.',
-  dispute: 'Something is missing.',
+  dispute: 'Said something is wrong.',
 }
 
 export function eventLine({ type, state = '', result }: DealEvent) {

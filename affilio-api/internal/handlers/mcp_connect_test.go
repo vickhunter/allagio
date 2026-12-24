@@ -247,15 +247,19 @@ func missingTools(got map[string]bool, want []string) []string {
 }
 
 func mcpBearerStatus(r http.Handler, token string) int {
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, mcpInitializeRequest(token))
+	return rec.Code
+}
+
+func mcpInitializeRequest(token string) *http.Request {
 	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, req)
-	return rec.Code
+	return req
 }
 
 func mcpToolNames(t *testing.T, ctx context.Context, endpoint, token string) map[string]bool {

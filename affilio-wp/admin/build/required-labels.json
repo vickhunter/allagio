@@ -4,7 +4,10 @@
   "discovery.js": ["<p>No items pending.</p>"],
   "distribution.js": ["Nessuna offerta idonea al momento."],
   "earnings.js": ["Guadagni"],
+  "editor-checks.js": ["Guarda e correggi"],
+  "improve.js": ["Guarda la modifica"],
   "marketplace.js": ["Marketplace Offerte"],
   "onboarding.js": ["Trova opportunità di guadagno nei tuoi articoli"],
-  "sidebar.js": ["Analisi in corso..."]
+  "sidebar.js": ["Analisi in corso..."],
+  "write.js": ["Scrivi la bozza"]
 }

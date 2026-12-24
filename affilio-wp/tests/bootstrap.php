@@ -186,10 +186,14 @@ if (!function_exists('add_action')) {
     function delete_transient($key) { unset($GLOBALS['transients'][$key]); }
     function absint($value) { return abs((int) $value); }
     function wp_strip_all_tags($value) { return strip_tags((string) $value); }
-    function wp_slash($value) { return addslashes((string) $value); }
+    function wp_slash($value) { return is_array($value) ? array_map('wp_slash', $value) : (is_string($value) ? addslashes($value) : $value); }
     function wp_unslash($value) { return stripslashes((string) $value); }
     function wp_kses_post($value) { return (string) $value; }
-    function wp_update_post($values, $error = false) { return $values['ID']; }
+    function wp_update_post($values, $error = false) {
+        $post = get_post($values['ID']);
+        if ($post && isset($values['post_content']) && !empty($GLOBALS['store_posts'])) { $post->post_content = wp_unslash($values['post_content']); }
+        return $values['ID'];
+    }
     function get_current_screen() { return isset($GLOBALS['screen']) ? $GLOBALS['screen'] : null; }
     function add_menu_page() { return 'affilio'; }
     function add_submenu_page() { return 'affilio'; }
