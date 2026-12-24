@@ -104,9 +104,9 @@ func heldResponse(step, reason, message string) gin.H {
 }
 
 // callerStepModes returns the modes that bind this caller. The pause and the
-// choices for one agent do not bind the owner's own dashboard.
+// choices for one agent do not bind the owner's dashboard or their plugin.
 func callerStepModes(c *gin.Context, db *database.DB, ownerID, siteID string) (database.StepModes, error) {
-	if _, person := c.Get("owner"); person {
+	if !c.GetBool("agent_access") {
 		return db.LoadStepModes(c.Request.Context(), ownerID, siteID)
 	}
 	return db.AgentStepModes(c.Request.Context(), ownerID, siteID, agentID(c))

@@ -76,12 +76,17 @@ func (h *ORPHost) foreignGrant(c *gin.Context, dns string, msg orp.Message, valu
 	return &database.AgentGrant{OwnerID: ownerID, Join: true}, true
 }
 
-var relayedSteps = map[string]string{
-	"offer":   database.StepPropose,
-	"counter": database.StepCounter,
-	"accept":  database.StepAccept,
-	"payout":  database.StepPayout,
-	"revoke":  database.StepRevoke,
+// relayedSteps are the steps an agent needs on its own before a message leaves
+// for another host. An execute does not say whether it publishes or shares.
+var relayedSteps = map[string][]string{
+	"offer":   {database.StepPropose},
+	"request": {database.StepPropose},
+	"seat":    {database.StepPropose},
+	"counter": {database.StepCounter},
+	"accept":  {database.StepAccept},
+	"space":   {database.StepList},
+	"execute": {database.StepPlacementPublish, database.StepShare},
+	"revoke":  {database.StepRevoke},
 }
 
 // refuseRelay applies the owner's choices to a message for another host. That
@@ -89,7 +94,7 @@ var relayedSteps = map[string]string{
 // offer or a counter must also pass as an accept of its own terms, and money
 // or terms this host cannot read never leave without a person.
 func (h *ORPHost) refuseRelay(c *gin.Context, dns string, msg orp.Message, ownerID string) bool {
-	step, limited := relayedSteps[msg.Type]
+	steps, limited := relayedSteps[msg.Type]
 	if !limited {
 		return false
 	}
@@ -101,7 +106,10 @@ func (h *ORPHost) refuseRelay(c *gin.Context, dns string, msg orp.Message, owner
 	if p.Foreign {
 		return false
 	}
-	alone := p.Modes.Get(step) == database.ModeAuto && msg.Type != "accept"
+	alone := msg.Type != "accept"
+	for _, step := range steps {
+		alone = alone && p.Modes.Get(step) == database.ModeAuto
+	}
 	if terms, ok := msg.Body["terms"].(map[string]any); ok && alone {
 		for _, role := range relayRoles(msg) {
 			own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.From, OwnerID: ownerID, AgentID: agentID(c), Role: role}, terms)

@@ -11,8 +11,9 @@ The frozen text lets the waiting party's agent answer an ask. This host is stric
 - A side commits to exact terms only when its account is claimed, `accept` is `auto`, `placement_publish` is `auto` if that side publishes, and the amounts fit its limits. This is checked for both sides, whoever proposed, when a deal is accepted and again when it is activated.
 - The limits are the most per deal, the most per UTC month, an amount to always ask above, and a lowest price to earn. A payment without a budget, in another currency, or without a fixed total always asks. An amount set for one agent replaces the general one, and the general amounts it does not set still hold.
 - A person's yes counts for the exact terms hash they saw. New terms are a new question. A person may go over the monthly limit.
-- Pausing agents turns every step off except `revoke`, and keeps the saved choices.
-- A proposal or counter held by `ask` is not shown to the other party. Declining it, or asking for different terms, tells only the owner's own agent. Refusing a held stop puts the deal back where it was.
+- Pausing agents turns every step off except `revoke`, and keeps the saved choices. It binds agents, not the owner's dashboard or the plugin on their site.
+- A proposal or counter held by `ask` is not shown to the other party. Declining it, or asking for different terms, tells only the owner's own agent. Refusing a held stop puts the deal back where it was. When two owners of a many-party deal have to answer, they are asked in turn.
+- A many-party deal that runs cannot be declined. A party leaves it or stops it.
 - A message for another host leaves only when the agent may send it alone. A payment, or terms this host cannot read, never do, because the other host cannot ask this owner.
 
 `waiting.reasons` names why: `step_ask`, `over_budget`, or `over_threshold`.

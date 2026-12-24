@@ -595,6 +595,7 @@ func (h *ORPHost) approveAs(c *gin.Context, ownerID, id, termsHash string) {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
+	queued := queuedWait(&deal, waiting)
 	expectHash, expectAt := deal.TermsHash, deal.UpdatedAt
 	now := h.now()
 	deal.State = state
@@ -604,6 +605,7 @@ func (h *ORPHost) approveAs(c *gin.Context, ownerID, id, termsHash string) {
 	}
 	h.noteApproval(&deal, party, step, "owner")
 	if state != "revoked" {
+		deal.Waiting = queued
 		h.signSeat(&deal, party, now)
 		h.refreshMany(&deal, terms, now)
 	}
@@ -619,7 +621,7 @@ func (h *ORPHost) approveAs(c *gin.Context, ownerID, id, termsHash string) {
 		return
 	}
 	var spend []database.DealSpend
-	if maker, _ := findSeat(mustMany(deal).Seats, deal.OffererParty); maker.ID != party && maker.ID != "" && !maker.Signed && state != "revoked" {
+	if maker, _ := findSeat(mustMany(deal).Seats, deal.OffererParty); deal.OfferID != "" && step == "accept" && maker.ID != party && !maker.Signed {
 		theirs, err := h.commitmentFor(c.Request.Context(), dealSide{Party: maker.ID, OwnerID: maker.Owner, AgentID: agents[maker.Owner], Role: maker.Role}, terms)
 		switch {
 		case err != nil:
@@ -630,7 +632,7 @@ func (h *ORPHost) approveAs(c *gin.Context, ownerID, id, termsHash string) {
 			return
 		case theirs.needsPerson():
 			h.holdMany(&deal, maker.ID, "accept", holdReasons(theirs.Reasons), now)
-		case deal.OfferID != "":
+		default:
 			h.signSeat(&deal, maker.ID, now)
 			h.refreshMany(&deal, terms, now)
 			spend = seatSpend(c, theirs)

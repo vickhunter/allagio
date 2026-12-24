@@ -17,7 +17,8 @@ func (h *ORPHost) decline(c *gin.Context, dns string, msg orp.Message, hash, own
 	if !ok {
 		return
 	}
-	if deal.State != "proposed" && deal.State != "awaiting" && deal.State != "pending" {
+	running := len(deal.Parties) > 0 && mustMany(deal).Live
+	if running || (deal.State != "proposed" && deal.State != "awaiting" && deal.State != "pending") {
 		h.stateConflict(c, dns, msg, hash)
 		return
 	}
@@ -114,7 +115,7 @@ func (h *ORPHost) revoke(c *gin.Context, dns string, msg orp.Message, hash, owne
 			origin, _ := h.origin(c)
 			waiting := waitingOn(party, "revoke", []any{"step_ask"}, origin, now)
 			waiting["scope"] = "deal"
-			if !wasActive(deal) {
+			if deal.State != "active" {
 				waiting[orp.HeldFrom] = map[string]any{"state": deal.State, "waiting": deal.Waiting}
 			}
 			hold(waiting)

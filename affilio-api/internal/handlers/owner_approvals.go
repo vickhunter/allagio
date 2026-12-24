@@ -244,7 +244,7 @@ func (h *ORPHost) declineAs(c *gin.Context, dns, ownerID string, item approvalIt
 		writeDecided(c, false, err)
 		return
 	}
-	if (item.Step == "accept" || item.Step == "list") && !runsWithout(deal, party) {
+	if item.Step == "list" || (item.Step == "accept" && !runsWithout(deal, party)) {
 		h.decline(c, dns, msg, orp.ContentHash(map[string]any{"decline": item.ID}), ownerID)
 		return
 	}

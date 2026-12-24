@@ -706,6 +706,22 @@ func (h *ORPHost) refreshMany(deal *database.ORPDeal, terms map[string]any, now 
 	h.putMany(deal, doc)
 }
 
+// queuedWait is the question that an answered one had pushed aside. A question
+// whose party has signed or left since is skipped.
+func queuedWait(deal *database.ORPDeal, waiting map[string]any) json.RawMessage {
+	for {
+		from, _ := waiting[orp.HeldFrom].(map[string]any)
+		waiting, _ = from["waiting"].(map[string]any)
+		if waiting == nil {
+			return nil
+		}
+		party, _ := waiting["party"].(string)
+		if seat, found := findSeat(mustMany(*deal).Seats, party); found && !seat.Signed {
+			return rawJSON(waiting)
+		}
+	}
+}
+
 // clearSignedWaiting drops waiting once the named party has signed.
 // waiting names a party that still owes a step. A later required seat
 // can still be unsigned; that seat is not this waiting record.
@@ -721,7 +737,7 @@ func clearSignedWaiting(deal *database.ORPDeal) {
 	if party == "" || !seatSigned(mustMany(*deal).Seats, party) {
 		return
 	}
-	deal.Waiting = nil
+	deal.Waiting = queuedWait(deal, waiting)
 }
 
 func (h *ORPHost) holdMany(deal *database.ORPDeal, party, step string, reasons []any, now time.Time) {
@@ -730,6 +746,13 @@ func (h *ORPHost) holdMany(deal *database.ORPDeal, party, step string, reasons [
 		origin, _ = orp.Origin(h.Entry.BaseURL, "https", "")
 	}
 	waiting := waitingOn(party, step, reasons, origin, now)
+	if asked, err := decodeObject(deal.Waiting); err == nil && needsPerson(asked) {
+		if asked["party"] != party {
+			waiting[orp.HeldFrom] = map[string]any{"state": deal.State, "waiting": asked}
+		} else if earlier, ok := asked[orp.HeldFrom]; ok {
+			waiting[orp.HeldFrom] = earlier
+		}
+	}
 	raw, _ := json.Marshal(waiting)
 	deal.Waiting = raw
 	deal.State = "awaiting"

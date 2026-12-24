@@ -528,6 +528,12 @@ func TestOptionalPartyCannotEndARunningDeal(t *testing.T) {
 	if code, body := f.decide(f.payer, "decline"); code != http.StatusOK || dealState(t, f.db, id) != "active" {
 		t.Fatalf("an optional no ended the deal: %d %v %s", code, body, dealState(t, f.db, id))
 	}
+	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE orp_deals SET state='pending' WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := f.send(f.payer, "0.3", "decline", id, map[string]any{"reason": "other"}); code != http.StatusConflict || dealState(t, f.db, id) != "pending" {
+		t.Fatalf("an agent declined a running deal: %d", code)
+	}
 }
 
 func TestAnsweredCounterCanBeAskedAgain(t *testing.T) {
@@ -589,5 +595,27 @@ func TestRefusedStopRestoresAnOpenDeal(t *testing.T) {
 	}
 	if code, body := f.decide(f.payer, "approve"); code != http.StatusOK || dealState(t, f.db, id) != "active" {
 		t.Fatalf("approve: %d %v", code, body)
+	}
+}
+
+func TestTwoOwnersAreAskedInTurn(t *testing.T) {
+	f := setupPermissions(t)
+	f.permit(f.payer, map[string]any{"steps": map[string]any{"publish": "auto"}})
+	f.permit(f.publisher, map[string]any{"steps": map[string]any{"accept": "ask"}})
+	code, deal := f.send(f.payer, "0.4", "offer", "", map[string]any{"terms": testTerms(), "parties": percentParties([]party04{f.payer, f.publisher})})
+	if code != http.StatusOK {
+		t.Fatalf("offer: %d %v", code, deal)
+	}
+	id := deal["deal"].(string)
+	if code, body := acceptSeat(f.orp04Env, f.publisher, deal); code != http.StatusOK || strings.Contains(mustJSON(body), "held_from") {
+		t.Fatalf("accept: %d %v", code, body)
+	}
+	for _, owner := range []party04{f.publisher, f.payer} {
+		if code, body := f.decide(owner, "approve"); code != http.StatusOK {
+			t.Fatalf("approve: %d %v", code, body)
+		}
+	}
+	if state := dealState(t, f.db, id); state != "active" {
+		t.Fatalf("both owners said yes and the deal is %s", state)
 	}
 }
