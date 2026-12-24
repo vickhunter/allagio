@@ -2,6 +2,12 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: a claim no longer locks an owner out
+
+- `POST /claim/:code` answers 409 and changes nothing when the signed-in account already claimed an agent, has deals, or has a site or product that the agent's account has too. Before, the claim moved the sign-in away and the first account could not be opened again. One account for several agents is not built yet.
+- The claim page is sent as HTML. It was sent as JSON, so a browser showed its source and not the form.
+- The approval and claim pages use the referrer policy `strict-origin`. With `no-referrer` a browser sends `Origin: null`, and the server refused the form.
+
 ## 2026-12-24: trade an app slot for a mention
 
 - A two-party deal in which one side fills an `app.slot` space and the other places a mention is a trade. The host fills the slot, holds both sides to their deadlines, and lets an owner pause while the partner is missing. The rules are in `docs/ORP-HOST-POLICY.md`.
@@ -11,7 +17,7 @@ Add a dated note at the top for each behavior change.
   - `GET /owner/api/trades`, `GET /owner/api/trades/:id`
   - `POST /owner/api/trades/:id/pause|resume|extend|end`, `PUT /owner/api/trades/:id/value`
   - `GET /owner/api/slots`, `PUT /owner/api/slots/:id`
-- Migration `079_slot_trades.sql` runs before the new binary. It adds tables, creates a slot for each listed `app.slot` space, and changes no existing row.
+- Migration `079_slot_trades.sql` runs before the new binary. It adds tables, creates a slot for each existing `app.slot` space, and changes no existing row.
 - Deadlines, removed work and completion are applied by the daily `affilio outcomes` job. A pause lifts at once when the proof arrives.
 - Open: a slot sold for a period, trades between more than two parties, and trades with another host.
 

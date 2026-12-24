@@ -2044,10 +2044,11 @@ func writeHTML(c *gin.Context, status int, body string) {
 	c.Data(status, "text/html; charset=utf-8", []byte(body))
 }
 
-// setApproveFrameHeaders keeps the approval document out of a frame.
-// Approve and ApprovePost set it before any return.
+// setApproveFrameHeaders keeps the approval and claim documents out of a
+// frame. Their handlers set it before any return. The referrer policy has to
+// let a form send its Origin, which no-referrer turns into null.
 func setApproveFrameHeaders(c *gin.Context) {
 	c.Header("X-Frame-Options", "DENY")
 	c.Header("Content-Security-Policy", "frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
-	c.Header("Referrer-Policy", "no-referrer")
+	c.Header("Referrer-Policy", "strict-origin")
 }
