@@ -16,6 +16,20 @@ Copyright 2017 IBM Corp.
 
 Licensed under the SIL Open Font License, Version 1.1.
 
+The public site also serves two variable fonts from `landing-v9/assets`: Bricolage Grotesque for headings and Hanken Grotesk for text.
+
+## Bricolage Grotesque
+
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+
+Licensed under the SIL Open Font License, Version 1.1.
+
+## Hanken Grotesk
+
+Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+
+Licensed under the SIL Open Font License, Version 1.1.
+
 ## SIL Open Font License, Version 1.1
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at https://openfontlicense.org and is also included below.
@@ -80,3 +94,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## Pictures on the public site
+
+The canal scene (`canal-dusk`, `canal-night` and the share image) was made with an AI image generator for Allagio.
+
+The two photographs on the home page are from Pexels, photos 9869377 and 13509190, cropped. They are covered by the Pexels License (https://www.pexels.com/license/), not by the license of this repository.
