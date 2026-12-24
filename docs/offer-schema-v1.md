@@ -33,7 +33,7 @@ JSON null. Text fields such as `terms` and `maker_name` can be empty.
 | `cookie_duration_days` | integer | Attribution window in days |
 | `refund_window_days` | integer | Refund window in days |
 | `terms` | string | Publisher conditions |
-| `listing_trust` | string | Listing tier (`verified`, `joined` or `unverified`) |
+| `listing_trust` | string | Listing tier. `verified`: the maker proved it controls the listing domain. `joined`: an affiliate link is on file. `unverified`: public program information, or a maker listing without domain proof |
 | `last_checked` | string | UTC listing check date (YYYY-MM-DD) or empty |
 | `source_url` | string | Listing source |
 | `commission_text` | string | Quoted commission terms |

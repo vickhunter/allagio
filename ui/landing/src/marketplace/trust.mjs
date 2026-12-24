@@ -39,6 +39,7 @@ export const makerCheckLabel = 'Open the maker check'
 export const verifiedLabel = 'Verified'
 export const joinedLabel = 'Affiliate link on file'
 export const unverifiedTag = 'Listed by Allagio from public program info. Not a partner of Allagio.'
+export const makerListingTag = 'Listed by the maker. Domain not proved yet.'
 export const joinedNote = 'Not open for publisher placement yet.'
 export const programPageLabel = 'Program page'
 export const quotedFromLabel = 'Quoted from the program page'
@@ -170,6 +171,7 @@ export function adaptOffer(raw) {
     name,
     tagline: cleanText(raw.product_tagline),
     listing_trust: trust,
+    maker_listing: raw.listing_trust === 'unverified' && !cleanText(raw.source_url),
     category: cleanText(raw.category),
     terms_rank: cleanText(raw.commission_text).toLowerCase() === 'terms on application' ? 1 : 0,
     last_checked: cleanText(raw.last_checked),
@@ -315,7 +317,7 @@ export function renderedCopy(offers) {
   const lines = [
     pageTitle, agentLine, filterAll, filterVerified, filterJoined, filterPublic,
     loadingLine, errorLine, errorNext, retryLabel, emptyLine, emptyNext, makerCheckLabel,
-    verifiedLabel, joinedLabel, unverifiedTag, joinedNote, programPageLabel, quotedFromLabel,
+    verifiedLabel, joinedLabel, unverifiedTag, makerListingTag, joinedNote, programPageLabel, quotedFromLabel,
     lastCheckedLabel, applyLabel, claimLabel, productPageLabel, filterEmptyLine, seeAllLabel,
     searchLabel, categoryLabel, allCategoriesLabel, searchButton, clearFiltersLabel, clearFiltersHint,
     noSearchMatch, noCategoryMatch, noVerified, noJoined, noFilterMatch, offerMissing, backToOffers,

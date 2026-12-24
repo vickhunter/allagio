@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Maker struct {
@@ -31,6 +33,9 @@ type Product struct {
 	ReadinessStatus string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+
+	VerificationToken string
+	VerifiedAt        *time.Time
 }
 
 type BuyerFields struct {
@@ -145,12 +150,12 @@ RETURNING id`, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingU
 	return id, err
 }
 
-const productColumns = `id, maker_id, name, COALESCE(tagline,''), website_url, COALESCE(docs_url,''), COALESCE(pricing_url,''), product_type, COALESCE(payment_provider,''), COALESCE(primary_category,''), COALESCE(tags,'{}'), COALESCE(keywords,'{}'), readiness_score, readiness_status, created_at, updated_at,
+const productColumns = `id, maker_id, name, COALESCE(tagline,''), website_url, COALESCE(docs_url,''), COALESCE(pricing_url,''), product_type, COALESCE(payment_provider,''), COALESCE(primary_category,''), COALESCE(tags,'{}'), COALESCE(keywords,'{}'), readiness_score, readiness_status, created_at, updated_at, verification_token, verified_at,
 	buyer_summary, audience_tags, buyer_terms_url, pricing_kind, pricing_amount_minor, pricing_currency, pricing_billing_period, pricing_source_url, pricing_checked_at`
 
 func scanProduct(row interface{ Scan(...interface{}) error }) (*Product, error) {
 	var p Product
-	fields := []any{&p.ID, &p.MakerID, &p.Name, &p.Tagline, &p.WebsiteURL, &p.DocsURL, &p.PricingURL, &p.ProductType, &p.PaymentProvider, &p.PrimaryCategory, &p.Tags, &p.Keywords, &p.ReadinessScore, &p.ReadinessStatus, &p.CreatedAt, &p.UpdatedAt}
+	fields := []any{&p.ID, &p.MakerID, &p.Name, &p.Tagline, &p.WebsiteURL, &p.DocsURL, &p.PricingURL, &p.ProductType, &p.PaymentProvider, &p.PrimaryCategory, &p.Tags, &p.Keywords, &p.ReadinessScore, &p.ReadinessStatus, &p.CreatedAt, &p.UpdatedAt, &p.VerificationToken, &p.VerifiedAt}
 	if err := row.Scan(append(fields, p.scanDestinations()...)...); err != nil {
 		return nil, err
 	}
@@ -180,28 +185,51 @@ func (d *DB) GetProduct(ctx context.Context, makerID, productID string) (*Produc
 }
 
 func (d *DB) UpdateProduct(ctx context.Context, p *Product) error {
-	_, err := d.Pool.Exec(ctx, `
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
 UPDATE products
-SET name=$3, tagline=$4, website_url=$5, docs_url=$6, pricing_url=$7,
+SET name=$3, tagline=$4, website_url=$5::text, docs_url=$6, pricing_url=$7,
     product_type=$8, payment_provider=$9, primary_category=$10, tags=$11, keywords=$12,
     buyer_summary=$13, audience_tags=COALESCE($14::text[],'{}'), buyer_terms_url=$15, pricing_kind=$16, pricing_amount_minor=$17,
     pricing_currency=$18, pricing_billing_period=$19, pricing_source_url=$20, pricing_checked_at=$21,
+    verified_at=CASE WHEN website_url=$5::text THEN verified_at END,
     updated_at=NOW()
 WHERE id=$1 AND maker_id=$2`, p.ID, p.MakerID, p.Name, p.Tagline, p.WebsiteURL, p.DocsURL, p.PricingURL, p.ProductType, p.PaymentProvider, p.PrimaryCategory, p.Tags, p.Keywords,
-		p.BuyerSummary, p.AudienceTags, p.BuyerTermsURL, p.PricingKind, p.PricingAmountMinor, p.PricingCurrency, p.PricingBillingPeriod, p.PricingSourceURL, p.PricingCheckedAt)
-	return err
+			p.BuyerSummary, p.AudienceTags, p.BuyerTermsURL, p.PricingKind, p.PricingAmountMinor, p.PricingCurrency, p.PricingBillingPeriod, p.PricingSourceURL, p.PricingCheckedAt)
+		if err != nil {
+			return err
+		}
+		return refreshOfferTrust(ctx, tx, p.ID)
+	})
 }
 
 func (d *DB) CreateOffer(ctx context.Context, o *Offer) (string, error) {
-	// Maker offers are verified. The column default is unverified, so this
-	// insert sets the value instead of leaving it to the default.
-	o.ListingTrust = "verified"
 	var id string
-	err := d.Pool.QueryRow(ctx, `
-INSERT INTO offers (product_id, commission_type, commission_value, commission_unit, commission_currency, cookie_duration_days, refund_window_days, landing_url, ref_param, terms, listing_trust)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-RETURNING id`, o.ProductID, o.CommissionType, o.CommissionValue, o.CommissionUnit, o.CommissionCurrency, o.CookieDurationDays, o.RefundWindowDays, o.LandingURL, o.RefParam, o.Terms, o.ListingTrust).Scan(&id)
+	err := pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `
+INSERT INTO offers (product_id, commission_type, commission_value, commission_unit, commission_currency, cookie_duration_days, refund_window_days, landing_url, ref_param, terms)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+RETURNING id`, o.ProductID, o.CommissionType, o.CommissionValue, o.CommissionUnit, o.CommissionCurrency, o.CookieDurationDays, o.RefundWindowDays, o.LandingURL, o.RefParam, o.Terms).Scan(&id); err != nil {
+			return err
+		}
+		return refreshOfferTrust(ctx, tx, o.ProductID)
+	})
 	return id, err
+}
+
+func (d *DB) UpdateOfferTerms(ctx context.Context, o *Offer) error {
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+UPDATE offers
+SET commission_type=$2, commission_value=$3, commission_unit=$4, commission_currency=$5,
+    cookie_duration_days=$6, refund_window_days=$7, landing_url=$8, ref_param=$9, terms=$10,
+    updated_at=NOW()
+WHERE id=$1`, o.ID, o.CommissionType, o.CommissionValue, o.CommissionUnit, o.CommissionCurrency,
+			o.CookieDurationDays, o.RefundWindowDays, o.LandingURL, o.RefParam, o.Terms); err != nil {
+			return err
+		}
+		return refreshOfferTrust(ctx, tx, o.ProductID)
+	})
 }
 
 const offerColumns = `o.id, o.product_id, o.status, o.commission_type, o.commission_value, COALESCE(o.commission_unit,''), o.commission_currency, o.cookie_duration_days, o.refund_window_days, o.landing_url, o.ref_param, COALESCE(o.terms,''), o.program_id, COALESCE(o.review_reason,''), COALESCE(o.review_message,''), o.created_at, o.updated_at, o.listing_trust, COALESCE(o.placement_scope,''), COALESCE(o.source_url,''), COALESCE(o.commission_text,''), COALESCE(o.commission_source,''), o.last_checked, COALESCE(o.apply_url,'')`

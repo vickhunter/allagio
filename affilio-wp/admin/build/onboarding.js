@@ -7,8 +7,8 @@
     const catalog = (key, fallback) => (copy[key] ? String(copy[key]) : fallback);
     root.innerHTML = '<h2></h2><p data-description></p><p data-posts hidden></p><p data-legal hidden><a data-terms target="_blank" rel="noopener"></a> · <a data-privacy target="_blank" rel="noopener"></a></p><p data-progress role="status" aria-live="polite"></p><ul data-skipped hidden></ul><p data-error role="alert"></p><button type="button" class="button button-primary" data-connect></button><p><a data-dashboard hidden></a></p>';
     root.querySelector('h2').textContent = t('Find earning opportunities in your posts', 'Trova opportunità di guadagno nei tuoi articoli');
-    root.querySelector('[data-description]').textContent = t('Connect to create your site account and analyze published posts with Allagio. Your domain, site name and published article content are sent to ', 'Collega per creare il tuo account e analizzare gli articoli pubblicati con Allagio. Dominio, nome del sito e contenuto degli articoli pubblicati vengono inviati a ') + AffilioSetup.serviceUrl + '. ' + t('You review suggestions before anything is inserted.', 'Puoi rivedere i suggerimenti prima di ogni inserimento.');
     const origin = String(AffilioSetup.serviceUrl || '').replace(/\/v1\/?$/, '');
+    root.querySelector('[data-description]').textContent = t('Connect to create your site account and analyze published posts with Allagio. Your domain, site name and published article content are sent to ', 'Collega per creare il tuo account e analizzare gli articoli pubblicati con Allagio. Dominio, nome del sito e contenuto degli articoli pubblicati vengono inviati a ') + origin + '. ' + t('You review suggestions before anything is inserted.', 'Puoi rivedere i suggerimenti prima di ogni inserimento.');
     if (/^https:\/\//.test(origin)) {
         const terms = root.querySelector('[data-terms]');
         terms.href = origin + '/terms/';

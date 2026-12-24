@@ -319,6 +319,7 @@ func productJSON(p *database.Product) gin.H {
 		},
 		"readiness_score":  p.ReadinessScore,
 		"readiness_status": p.ReadinessStatus,
+		"verification":     productVerificationJSON(p, p.VerifiedAt != nil),
 		"created_at":       p.CreatedAt,
 		"updated_at":       p.UpdatedAt,
 	}

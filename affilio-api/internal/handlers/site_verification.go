@@ -99,22 +99,10 @@ func (h *SitesHandler) Verify(c *gin.Context) {
 		writeVerifyResult(c, http.StatusConflict, "domain_verified", "This domain is already verified.")
 		return
 	}
-	wellKnown, home, err := siteVerificationURLs(host)
+	proved, sawPage, err := domainProof(c.Request.Context(), h.Fetch, host, rec.Token)
 	if err != nil {
 		writeVerifyResult(c, http.StatusUnprocessableEntity, "verification_unreachable", "The domain could not be checked for the verification file or home page.")
 		return
-	}
-	sawPage := false
-	proved := false
-	if doc, fetchErr := h.Fetch.FetchDocument(c.Request.Context(), wellKnown); fetchErr == nil {
-		sawPage = true
-		proved = fileProves(doc, rec.Token)
-	}
-	if !proved {
-		if doc, fetchErr := h.Fetch.FetchDocument(c.Request.Context(), home); fetchErr == nil {
-			sawPage = true
-			proved = metaProves(doc, rec.Token)
-		}
 	}
 	if !proved {
 		if sawPage {

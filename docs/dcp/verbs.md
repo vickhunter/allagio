@@ -13,7 +13,7 @@ are required.
 | `list_products` | — | `{products: Product[]}` |
 | `get_product` | product_id* | Product |
 | `update_product` | product_id* + any register_product field | Product |
-| `run_assessment` | product_id*, ref_param | `{assessment_id, readiness_status, readiness_score, checks[], ai_summary}` |
+| `run_assessment` | product_id*, ref_param | `{assessment_id, readiness_status, readiness_score, checks[], ai_summary, verification}` |
 | `list_assessments` | product_id* | `{assessments: Assessment[]}` |
 | `create_offer` | product_id*, commission_type*, commission_value*, commission_currency, cookie_duration_days, refund_window_days, landing_url, ref_param, terms | Offer |
 | `list_offers` | — | `{offers: Offer[]}` — each offer includes `review_reason` and `message`, null when listed |

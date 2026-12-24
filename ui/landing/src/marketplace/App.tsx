@@ -10,7 +10,7 @@ import {
   emptyFilterCopy, emptyLine, emptyNext, endLine, errorLine, errorNext, filterAll, filterJoined,
   filterPublic, filterVerified, formatChecked, howAgentHeading, howAgentNote, joinedLabel, joinedNote,
   lastCheckedLabel, limitErrorLine, loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel,
-  makerHeading, makerVerifyReturn, moreErrorLine, offerHref, offerIdFromPath, offerMissing, offersHomeHref,
+  makerHeading, makerListingTag, makerVerifyReturn, moreErrorLine, offerHref, offerIdFromPath, offerMissing, offersHomeHref,
   pageTitle, placementHistoryLine, productPageLabel, programPageLabel, quoteHeading, quotedFromLabel, refundLabel, retryLabel,
   searchButton, searchLabel, showingLine, termsHeading, trustFromSearch, unverifiedTag, verifiedLabel,
   type CatalogOffer, type ListingTrust,
@@ -45,7 +45,7 @@ function filterHref(trust: ListingTrust | null) {
   return query ? `?${query}` : window.location.pathname
 }
 
-function TrustBadge({ trust }: { trust: ListingTrust }) {
+function TrustBadge({ trust, makerListing }: { trust: ListingTrust; makerListing: boolean }) {
   switch (trust) {
     case 'verified':
       return (
@@ -64,7 +64,7 @@ function TrustBadge({ trust }: { trust: ListingTrust }) {
     case 'unverified':
       return (
         <span className="inline-flex max-w-prose rounded-md border border-line bg-s0 px-2 py-1 text-[13px] font-medium leading-snug text-t2">
-          {unverifiedTag}
+          {makerListing ? makerListingTag : unverifiedTag}
         </span>
       )
     default: {
@@ -94,7 +94,7 @@ function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; sourc
         <h2 className="font-display text-lg font-semibold tracking-tight">
           <a data-offer-link href={offerHref(offer.id)} className="underline underline-offset-4">{offer.name}</a>
         </h2>
-        <TrustBadge trust={offer.listing_trust} />
+        <TrustBadge trust={offer.listing_trust} makerListing={offer.maker_listing} />
         <PlacementHistory history={offer.placement_history} />
       </div>
       {offer.tagline ? <p className="text-sm leading-relaxed text-t2">{offer.tagline}</p> : null}
@@ -120,7 +120,9 @@ function OfferCard({ offer, source, primaryApply }: { offer: CatalogOffer; sourc
           {offer.apply_url ? (
             <a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={offer.apply_url} {...(primaryApply ? { 'data-primary-action': true } : {})}>{applyLabel}</a>
           ) : null}
-          <a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={claimHref} data-claim="1">{claimLabel}</a>
+          {!offer.maker_listing ? (
+            <a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={claimHref} data-claim="1">{claimLabel}</a>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -182,7 +184,7 @@ function OfferPage({ id }: { id: string }) {
           <article className="mt-4 max-w-3xl">
             <h1 className="h-display text-3xl sm:text-4xl">{offer.name}</h1>
             <div className="mt-3 flex flex-col items-start gap-2">
-              <TrustBadge trust={offer.listing_trust} />
+              <TrustBadge trust={offer.listing_trust} makerListing={offer.maker_listing} />
               <PlacementHistory history={offer.placement_history} />
             </div>
             {offer.maker ? <p className="mt-4 text-base leading-relaxed text-t1"><span className="font-semibold">{makerHeading}. </span>{offer.maker}</p> : null}
@@ -220,7 +222,7 @@ function OfferPage({ id }: { id: string }) {
             {offer.listing_trust === 'verified' && offer.website_url ? (
               <p className="mt-4"><a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={offer.website_url}>{productPageLabel}</a></p>
             ) : null}
-            {offer.listing_trust === 'unverified' ? (
+            {offer.listing_trust === 'unverified' && !offer.maker_listing ? (
               <p className="mt-2"><a className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={claimHref} data-claim="1">{claimLabel}</a></p>
             ) : null}
           </article>

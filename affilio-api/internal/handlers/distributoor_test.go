@@ -93,6 +93,14 @@ func markProductReady(t *testing.T, db *database.DB, productID string) {
 	}
 }
 
+func markProductVerified(t *testing.T, db *database.DB, productID, website string) {
+	t.Helper()
+	marked, err := db.MarkProductVerified(context.Background(), productID, website)
+	if err != nil || !marked {
+		t.Fatalf("mark product verified: %v %v", marked, err)
+	}
+}
+
 func doJSON(t *testing.T, r *gin.Engine, method, path, makerKey string, payload interface{}) (*httptest.ResponseRecorder, map[string]interface{}) {
 	t.Helper()
 	var req *http.Request

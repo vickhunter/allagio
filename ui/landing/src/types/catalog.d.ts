@@ -12,6 +12,7 @@ declare module '@/marketplace/trust.mjs' {
     name: string
     tagline: string
     listing_trust: ListingTrust
+    maker_listing: boolean
     last_checked: string
     source_url: string | null
     commission_text: string
@@ -49,6 +50,7 @@ declare module '@/marketplace/trust.mjs' {
   export const verifiedLabel: string
   export const joinedLabel: string
   export const unverifiedTag: string
+  export const makerListingTag: string
   export const joinedNote: string
   export const programPageLabel: string
   export const quotedFromLabel: string

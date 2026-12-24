@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/preview"
 	"affilio-api/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -18,6 +19,7 @@ import (
 type AssessmentsHandler struct {
 	DB     *database.DB
 	Engine *services.ReadinessEngine
+	Fetch  preview.Fetcher
 	// Telegram pushes assessment.finished to a linked chat; BaseURL builds
 	// the workspace link in that message.
 	Telegram *services.TelegramClient
@@ -73,6 +75,11 @@ func (h *AssessmentsHandler) Assess(c *gin.Context) {
 	if result.Category != "" || len(result.Keywords) > 0 || len(result.Tags) > 0 {
 		_ = h.DB.FillProductTaxonomy(c.Request.Context(), product.ID, result.Category, result.Keywords, result.Tags)
 	}
+	verified, err := h.verifyProduct(c.Request.Context(), product)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to verify product domain"})
+		return
+	}
 	h.notifyOwner(c, product, result)
 	c.JSON(http.StatusOK, gin.H{
 		"assessment_id":    assessmentID,
@@ -83,6 +90,7 @@ func (h *AssessmentsHandler) Assess(c *gin.Context) {
 		"fix_hints":        fixHints(result.Checks),
 		"next_step":        assessNextStep(result),
 		"ai_summary":       result.AISummary,
+		"verification":     productVerificationJSON(product, verified),
 	})
 }
 
