@@ -246,19 +246,27 @@ func TestHostedMakerSetupCreatesOnlyNewOwnedAccount(t *testing.T) {
 		t.Fatal("existing-account recovery form missing")
 	}
 	session, err := h.DB.OwnerSession(context.Background(), services.HashAPIKey(foreignCookie.Value))
+	if err != nil || session.MakerID != "" {
+		t.Fatalf("an unproven email linked maker %q: %v", session.MakerID, err)
+	}
+	linked := ownerForm(t, h, r, foreignCookie, "/owner/accounts", url.Values{"role": {"maker"}, "api_key": {"existing-maker-owner"}, "csrf": {session.CSRF}})
+	if linked.Code != 303 {
+		t.Fatalf("link by owner key: %d %s", linked.Code, linked.Body.String())
+	}
+	session, err = h.DB.OwnerSession(context.Background(), services.HashAPIKey(foreignCookie.Value))
 	if err != nil || session.MakerID != foreign {
-		t.Fatalf("verified email did not link the maker: %v", err)
+		t.Fatalf("owner key did not link the maker: %v", err)
 	}
 	if err = db.Pool.QueryRow(context.Background(), `SELECT count(*) FROM makers WHERE lower(email)=lower($1)`, "existing-setup@example.com").Scan(&count); err != nil || count != 1 {
 		t.Fatal("email link duplicated the maker")
 	}
 }
 
-func TestOIDCSignInLinksMakerByEmail(t *testing.T) {
+func TestOIDCSignInDoesNotLinkMakerByEmail(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
 	h, r, _ := hostedTestServer(t, db)
-	makerID, err := db.CreateMaker(context.Background(), services.HashAPIKey("oidc-maker-key"), services.KeyPrefix("oidc-maker-key"), "Publisher@Example.com", "OIDC Maker")
+	_, err := db.CreateMaker(context.Background(), services.HashAPIKey("oidc-maker-key"), services.KeyPrefix("oidc-maker-key"), "Publisher@Example.com", "OIDC Maker")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,16 +296,8 @@ func TestOIDCSignInLinksMakerByEmail(t *testing.T) {
 		t.Fatal("missing session cookie")
 	}
 	o, err := h.DB.OwnerSession(context.Background(), services.HashAPIKey(ownerCookie.Value))
-	if err != nil || o.MakerID != makerID {
-		t.Fatalf("sign-in linked %q, want %s (%v)", o.MakerID, makerID, err)
-	}
-	other, _ := testOwnerSession(t, h, "someone-else", "other@example.com")
-	if other.MakerID != "" {
-		t.Fatal("unrelated email linked a maker")
-	}
-	second, _ := testOwnerSession(t, h, "another-subject", "publisher@example.com")
-	if second.MakerID != "" {
-		t.Fatal("email match transferred ownership")
+	if err != nil || o.MakerID != "" {
+		t.Fatalf("sign-in linked maker %q (%v)", o.MakerID, err)
 	}
 }
 

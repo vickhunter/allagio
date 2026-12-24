@@ -46,6 +46,10 @@ The owner deal-event list selects `message->>'deal'`. It includes the host snaps
 
 `check_deals` returns `GET /orp/inbox` as stored. No client in this repository skips a row because `From` is the caller, and none refuses to answer its own echo. A consumer that acts on inbox rows must compare `From` with its own party id and not treat that row as a counterparty action.
 
+## Networks for x402
+
+SPEC §14.3 lets an `x402` payout name either Base network. This host accepts `eip155:8453` (Base) only, in `pay_to` and in `ref`. A deal that wants test tokens names the rail `usdc.base-sepolia`, so both parties agreed to them.
+
 ## Missing or ambiguous history
 
 The replay reads `orp_inbox` rows whose `type` or `Type` is `dispute` and whose `deal` or `Deal` is this deal, ordered by inbox `id`. Other inbox rows are ignored. `respond` is skipped and is not itself a rejection. A later copy of the same sender and message id with the same action is skipped, even when other fields differ. The host does not compare the rest of the body.

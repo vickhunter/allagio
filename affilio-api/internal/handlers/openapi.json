@@ -8499,7 +8499,7 @@
                   "ref": {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "usdc.base / usdc.base-sepolia: the 0x transaction hash. x402: <caip2>:<hash>. Other rails: the rail's own reference."
+                    "description": "usdc.base / usdc.base-sepolia: the 0x transaction hash. x402: eip155:8453:<hash>, Base only. Other rails: the rail's own reference."
                   }
                 }
               }

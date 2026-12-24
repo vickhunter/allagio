@@ -202,6 +202,12 @@ func (e *ReadinessEngine) httpClient() *http.Client {
 	return client
 }
 
+// NewPublicHTTPClient reaches public addresses only. The address is checked
+// when each connection is dialed, so redirects and DNS changes are covered.
+func NewPublicHTTPClient(timeout time.Duration) *http.Client {
+	return (&ReadinessEngine{Client: &http.Client{Timeout: timeout}}).httpClient()
+}
+
 func dialPublicProbe(ctx context.Context, network, address string) (net.Conn, error) {
 	return (&ReadinessEngine{}).dialPublic(ctx, network, address)
 }
