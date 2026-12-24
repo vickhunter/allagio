@@ -1,0 +1,99 @@
+.boat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  color: var(--color-ink);
+}
+
+.cargo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 40px -52px 34px;
+  padding: 20px 22px 62px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--color-white);
+  font-size: 17px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cargo small {
+  color: var(--color-ink-soft);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cargo h2 {
+  font: 700 27px/1.08 var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.cargo h2 a {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.cargo h2 a:not(:hover) {
+  text-decoration: none;
+}
+
+.price {
+  font: 800 25px/1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.cargo blockquote {
+  margin: 0;
+  padding-left: 14px;
+  box-shadow: inset 3px 0 0 var(--color-gold);
+}
+
+.history {
+  font-weight: 700;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin-top: auto;
+}
+
+.links a,
+.cargo blockquote a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.checked {
+  color: var(--color-ink-soft);
+  font-size: 16px;
+}
+
+.hull {
+  position: relative;
+  width: 100%;
+  fill: var(--color-sun);
+  stroke: var(--color-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 820px) {
+  .cargo {
+    margin: 0 30px -42px 26px;
+    padding: 18px 18px 52px;
+  }
+
+  .cargo h2 {
+    font-size: 25px;
+  }
+}

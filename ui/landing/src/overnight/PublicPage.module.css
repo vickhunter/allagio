@@ -1,0 +1,11 @@
+.noon {
+  background: var(--color-noon);
+}
+
+.dusk {
+  background: var(--color-dusk);
+}
+
+.day {
+  background: var(--color-day);
+}

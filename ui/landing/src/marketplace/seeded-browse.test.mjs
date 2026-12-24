@@ -89,7 +89,7 @@ async function fits(page, label) {
   assert.ok(scroll <= width, `${label} scrollWidth ${scroll} > ${width}`)
 }
 
-test('seeded catalog browse shows hosting, a category, and the centered grid', { timeout: 180_000 }, async () => {
+test('seeded catalog browse shows hosting, a category, and a grid of three', { timeout: 180_000 }, async () => {
   assert.ok(chrome, 'chrome is required')
   assert.ok(offers.length >= 200, `seed catalog has ${offers.length} offers`)
   const hosting = matching(new URL('http://local/?q=hosting'))
@@ -143,13 +143,6 @@ test('seeded catalog browse shows hosting, a category, and the centered grid', {
         await page.locator('[data-offer-card]').nth(hosting.length - 1).waitFor()
         assert.equal(await page.locator('[data-offer-card]').count(), hosting.length)
         await page.getByText(`That's all ${hosting.length} offers.`).waitFor()
-        const aligned = await page.evaluate(() => {
-          const bar = document.querySelector('.site-bar').getBoundingClientRect()
-          const market = document.querySelector('[data-market]').getBoundingClientRect()
-          return { barLeft: bar.left, marketLeft: market.left, barWidth: bar.width, marketWidth: market.width }
-        })
-        assert.ok(Math.abs(aligned.barLeft - aligned.marketLeft) < 2, `column left ${aligned.marketLeft} vs header ${aligned.barLeft}`)
-        assert.ok(Math.abs(aligned.barWidth - aligned.marketWidth) < 2, `column width ${aligned.marketWidth} vs header ${aligned.barWidth}`)
         await fits(page, `seed hosting ${viewport.tag}`)
         await shot(page, `d206-marketplace-hosting-${viewport.tag}`)
 

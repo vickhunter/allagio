@@ -23,7 +23,7 @@ const CONTROL = /[\u0000-\u001F\u007F]/
 
 export const TRUSTS = ['verified', 'joined', 'unverified']
 
-export const pageTitle = 'Offers'
+export const pageTitle = 'Who’s in the harbour'
 export const agentLine = 'An agent lists these offers in one call: browse_offers.'
 export const filterAll = 'All'
 export const filterVerified = 'Verified'

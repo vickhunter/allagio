@@ -186,8 +186,8 @@ test.describe('public landing contrast and tap targets', () => {
         const box = await page.getByRole('link', { name, exact: true }).first().boundingBox();
         expect(box.height).toBeGreaterThanOrEqual(44);
       }
-      await page.locator('a.skip').focus();
-      const skip = await page.locator('a.skip').boundingBox();
+      await page.getByRole('link', { name: 'Skip to content' }).focus();
+      const skip = await page.getByRole('link', { name: 'Skip to content' }).boundingBox();
       expect(skip.height).toBeGreaterThanOrEqual(44);
 
       await page.goto((await demo.ready) + '/demo', { waitUntil: 'networkidle' });
