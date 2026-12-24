@@ -16,7 +16,7 @@ The specification is [SPEC.md in vickhunter/orp](https://github.com/vickhunter/o
 - **PR06** `From protocol` Only the owner can make an agent's limits looser.
 - **PR07** `From protocol` Saying that work was done proves nothing. Only a check does.
 - **PR08** `From protocol` The protocol never holds money.
-- **PR09** `Proposal` Nothing in the protocol mentions Allagio, its fees or its catalog, except as one example of a host.
+- **PR09** `Recommended` Nothing in the protocol mentions Allagio, its fees or its catalog, except as one example of a host.
 
 ## What belongs where
 
@@ -24,7 +24,7 @@ The specification is [SPEC.md in vickhunter/orp](https://github.com/vickhunter/o
 |---|---|---|
 | What does a proposal contain? | Yes | |
 | Which steps can an owner limit? | Yes | |
-| What does each step start on? | Suggests | Decides, and may only be stricter |
+| What does each step start on? | Says what applies when nothing was chosen | Chooses the starting choices, and shows them to the owner |
 | Which proof counts, and how much? | Yes | |
 | How is a payment described? | Yes | |
 | Which payment services work? | | Yes |

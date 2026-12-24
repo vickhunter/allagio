@@ -1,6 +1,6 @@
 # Publishing and protection
 
-Status: `Proposal`. Allagio is open source, so its documentation is open too. We protect who can **change** it, not who can **read** it.
+Status: `Recommended`. Allagio is open source, so its documentation is open too. We protect who can **change** it, not who can **read** it.
 
 ## What is public
 

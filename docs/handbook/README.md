@@ -1,8 +1,8 @@
 # Allagio handbook
 
-> **Draft, 24 December 2026.** Only rules marked `Confirmed` are decided. Everything else waits for the owner's review.
+> **Version of 24 December 2026.** The owner gave a general go-ahead to build from these rules. Only rules marked `Confirmed` were decided one by one.
 
-This folder says what Allagio does and why. When the code and a `Confirmed` rule disagree, the code is wrong. When the code and any other rule disagree, nobody has decided yet: see [gaps](architecture/gaps.md).
+This folder says what Allagio does and why. When the code disagrees with a `Confirmed` or `Recommended` rule, change the code. The known differences are in [gaps](architecture/gaps.md).
 
 The structure follows the [arc42](https://arc42.org) template for architecture, and Ian Sommerville's *Software Engineering* for requirements: actors, use cases, rules that can be traced to code, and quality scenarios.
 
@@ -10,10 +10,11 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 
 | Tag | Meaning | May code rely on it? |
 |---|---|---|
-| `Confirmed` | The owner decided it. It has a row in [decisions](decisions.md). | Yes |
-| `From code` | The code does this today. Nobody has confirmed it is wanted. | Keep the behaviour, do not extend it |
-| `From protocol` | The protocol specification requires it of any host. | Yes, for protocol messages |
-| `Proposal` | Inferred by the author of this draft. Neither decided nor necessarily built. | No |
+| `Confirmed` | The owner decided this rule. It has a row in [decisions](decisions.md) | Yes |
+| `Recommended` | Written by the author of this handbook. Covered by the owner's general go-ahead of 24 December 2026, not confirmed one by one | Yes. The owner may still change it |
+| `From code` | The code does this today, and no gap says otherwise | Yes. Keep the behaviour |
+| `From protocol` | The protocol specification requires it of any host | Yes |
+| `Proposal` | A new idea that came after the go-ahead | No |
 
 ## What is here
 
@@ -31,6 +32,8 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 | [Deals](v1/deals.md) `DL` | How does a deal start, change and end? |
 | [Placements and proof](v1/proof.md) `PT` | How do we know the work was done? |
 | [Payments and fees](v1/payments.md) `PF` | Who owes what, and who moves the money? |
+| [Exchanges](v1/exchanges.md) `EX` | What can people trade without money? |
+| [WordPress plugin](v1/wordpress.md) `WP` | What may the plugin write, insert and send? |
 | [Privacy](v1/privacy.md) `PV` | What does each side learn? |
 | [Architecture](architecture/README.md) | How is it built? |
 | [Rule map](architecture/rule-map.md) | Where is each rule in the code? |
@@ -39,7 +42,7 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 | [Technical decisions](technical-decisions/README.md) | Why is it built this way? |
 | [Publishing](publishing.md) | What is public, and how are the docs rendered and protected? |
 | [Later](later.md) | What do we expect to change? |
-| [To confirm](to-confirm.md) | What must the owner decide next? |
+| [Answers to check](to-confirm.md) | Which recommended answers are we building on, and which would be costly to change? |
 | [The protocol](protocol/README.md) `PR` | What belongs to the protocol and not to Allagio? |
 
 ## How to change it

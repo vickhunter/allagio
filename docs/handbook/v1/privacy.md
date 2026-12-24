@@ -10,7 +10,7 @@ Each side learns what it needs for the deal and nothing more.
 - **PV04** `From code` Email addresses, phone numbers and handles are removed from a draft before it is matched.
 - **PV05** `Confirmed` The public can see that deals are being made. It cannot see confidential terms, or who took part, unless a party chose to be listed.
 - **PV06** `From code` A visitor's address is shortened and scrambled before it is stored. It is erased after 30 days, with the browser details and the referring page.
-- **PV07** `Proposal` The privacy notice and the terms can be read by anyone, including an agent that only reads plain pages.
+- **PV07** `Recommended` The privacy notice and the terms can be read by anyone, including an agent that only reads plain pages.
 
 ## Who sees what
 

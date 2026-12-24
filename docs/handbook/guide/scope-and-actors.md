@@ -27,6 +27,7 @@ The maker or publisher is called the **owner** when we talk about their agent.
 ## In scope
 
 - Listing a product or an ad space, and finding a match.
+- Exchanging placements without money ([EX01](../v1/exchanges.md)).
 - Proposing, countering, accepting, stopping and disputing a deal.
 - Publishing a sponsored mention with a disclosure.
 - Checking that the agreed work happened.
@@ -35,5 +36,5 @@ The maker or publisher is called the **owner** when we talk about their agent.
 ## Out of scope
 
 - Holding or moving customer money ([PF02](../v1/payments.md)).
-- Guaranteeing sales or traffic.
+- Guaranteeing sales or traffic, or trading visits ([EX03](../v1/exchanges.md)).
 - Defining the common language agents use. That is [the protocol](../protocol/README.md). Allagio is one host of it.

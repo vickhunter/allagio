@@ -17,7 +17,7 @@ Two references give this handbook its shape. This page says how we apply them, s
 | System models | [Product map](product-map.md) and the diagrams next to the rules |
 | System evolution | [Later](../later.md) |
 
-Every rule must pass five checks before the owner confirms it:
+Every rule must pass five checks:
 
 1. **Valid:** someone in [actors](scope-and-actors.md) needs it.
 2. **Consistent:** it contradicts no other rule.

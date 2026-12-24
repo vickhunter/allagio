@@ -2,7 +2,7 @@
 
 Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
 
-Rules tagged `Proposal` are not listed unless part of them is built. Differences are in [gaps](gaps.md).
+Rules tagged `Recommended` are not listed unless part of them is built. Differences are in [gaps](gaps.md).
 
 | Rule | Where |
 |---|---|
@@ -11,7 +11,7 @@ Rules tagged `Proposal` are not listed unless part of them is built. Differences
 | AP04 | `database/step_modes.go` `ValidStepMode` |
 | AP05 | `entry/mode.go` `AgentMaySetMode` |
 | AP06 | `database/step_modes.go` `filled` |
-| AP07 | `database/step_modes.go` `seedNewSitePublishAsk` |
+| AP07 | `database/step_modes.go` `A site row wins over an owner-wide row` |
 | AP08 | `database/agent_join.go` `AgentJoinTTL` |
 | AP09 | `handlers/orp_claim.go` `24 * time.Hour` |
 | AP10 | `database/standing_authority.go` `StandingPolicy` |

@@ -1,17 +1,35 @@
-# To confirm
+# Answers to check
 
-Each line needs a yes, a no or a correction from the owner. A yes turns the rule into `Confirmed` and adds a row to [decisions](decisions.md). The most important come first. Answered questions are removed, and their codes are not reused.
+The owner gave a general go-ahead on 24 December 2026. These are the answers we build on. The owner has not confirmed them one by one, and can change any of them. A change becomes a row in [decisions](decisions.md).
 
-| Code | Question | Recommendation |
+## Costly to change later
+
+| Code | We build on this | Why it is costly |
 |---|---|---|
-| **Q01** | When a step is on *ask*, must a person answer? ([AP03](v1/permissions.md)) | Yes. Otherwise *ask* and *alone* mean almost the same |
-| **Q02** | Are permissions set per agent, or once for all of an owner's agents? ([AP01](v1/permissions.md)) | Per agent, with a general choice as the starting point |
-| **Q03** | May an agent negotiate alone but ask before it commits? ([AP13](v1/permissions.md)) | Yes. Make it the starting choice for a new owner |
-| **Q04** | Should "ask me above this amount" exist from the start? ([AP11](v1/permissions.md)) | Yes. It is the easiest limit to understand |
-| **Q05** | Who decides a dispute, and how fast? ([DL10](v1/deals.md)) | The operator, within 7 days |
-| **Q06** | What does *verified* promise? ([LM05](v1/listings.md)) | Control of the domain, and nothing more |
-| **Q07** | Do offers with a price on request take part in matching? ([LM06](v1/listings.md)) | Yes, clearly marked |
-| **Q08** | Do unanswered proposals expire after 7 days? ([DL05](v1/deals.md)) | Yes |
-| **Q09** | Are terms that cannot be settled yet refused at the start? ([PF10](v1/payments.md)) | Yes |
-| **Q10** | Are the words *Maker* and *Publisher* right for users? ([Glossary](guide/glossary.md)) | Keep them in the docs. The product can say "Get customers" and "Earn from content" |
-| **Q12** | Are the rules marked `From code` wanted? | Confirm module by module, permissions first |
+| **Q02** | Choices are set per agent, on top of a general choice ([AP01, AP19](v1/permissions.md)) | It shapes how choices are stored |
+| **Q03** | Negotiating and accepting are separate. An agent negotiates alone and asks before it commits ([AP13, AP16, AP18](v1/permissions.md)) | Owners will have made choices with these words |
+| **Q18** | Both sides of an exchange record its value ([EX09](v1/exchanges.md)) | It cannot be added to deals already made |
+
+## Narrower than something the owner said
+
+| Code | We build on this | What it narrows |
+|---|---|---|
+| **Q13** | Posts are not generated in bulk, even as drafts ([WP02](v1/wordpress.md)) | The owner decides what an agent may do alone. With WP01, which is confirmed, this is the only exception |
+
+## Easy to change
+
+| Code | We build on this |
+|---|---|
+| **Q04** | "Ask me above this amount" exists from the start ([AP11](v1/permissions.md)) |
+| **Q05** | The operator decides a dispute within 7 days ([DL10](v1/deals.md)) |
+| **Q06** | *Verified* promises control of the domain, and nothing more ([LM05](v1/listings.md)) |
+| **Q07** | Offers with a price on request take part in matching, clearly marked ([LM06](v1/listings.md)) |
+| **Q08** | Unanswered proposals expire after 7 days ([DL05](v1/deals.md)) |
+| **Q09** | Terms that cannot be settled yet are refused at the start ([PF10](v1/payments.md)) |
+| **Q10** | The docs say *Maker* and *Publisher*. The product can say "Get customers" and "Earn from content" ([Glossary](guide/glossary.md)) |
+| **Q12** | Rules tagged `From code` stay as they are, unless a [gap](architecture/gaps.md) says otherwise |
+| **Q15** | Every placement is labelled as advertising, unpaid swaps included ([EX02](v1/exchanges.md)) |
+| **Q16** | Ambassador roles and free products are disclosed too ([WP09](v1/wordpress.md)) |
+| **Q17** | A new kind of partner content starts on *ask* ([EX07](v1/exchanges.md)) |
+
+Questions 1, 11 and 14 were answered and are in [decisions](decisions.md). Codes are never reused.

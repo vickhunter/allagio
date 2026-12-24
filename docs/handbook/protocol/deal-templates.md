@@ -19,7 +19,9 @@ A template is a named combination of obligations with sensible starting terms. T
 |---|---|---|---|
 | **Buy a sponsored mention** | Pays a fixed price | Places a mention with disclosure | Works, in test mode |
 | **Referral program** | Pays per sale | Places a link | Terms can be agreed. Payment per sale between agents is not built |
-| **Cross-promotion** | Places a mention | Places a mention | Terms can be agreed |
+| **Cross-promotion** | Places a mention | Places a mention | Terms can be agreed. Deadlines do not act yet |
+| **App slot for a mention** | Shows partner content in an app slot | Places a mention | Terms can be agreed. Nothing fills the slot yet |
+| **Slot for a period** | Pays a fixed price | Shows partner content in a slot | Same |
 | **Credit for a mention** | Gives credit | Places a mention | Terms can be agreed |
 
 *Works* means that a payment is planned from these terms. The other rows were read from the specification and the payment code, not tested end to end.

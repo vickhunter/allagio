@@ -99,3 +99,54 @@ Each use case names the rules it depends on. Steps describe the intended product
 3. The opener withdraws, or the operator decides ([DL10](../v1/deals.md)).
 
 **Differs today:** nobody can decide a dispute. See [G05](../architecture/gaps.md).
+
+## UC07 Swap an app slot for an article mention (first exchange to build)
+
+| | |
+|---|---|
+| **Primary actor** | Either agent |
+| **Supporting** | Maker with an app, publisher with a blog |
+| **Goal** | Each reaches the other's audience without paying |
+| **Trigger** | One side offers a place and asks for one |
+| **Precondition** | The app has a slot, and the blog can be checked |
+
+1. The agents agree what each side shows, for how long, by when, and the value of each side ([EX04, EX09](../v1/exchanges.md)).
+2. Each agent acts within its owner's permissions ([EX07](../v1/exchanges.md)).
+3. The slot shows the blogger's work, and the article mentions the app. Both are labelled ([EX02](../v1/exchanges.md)).
+4. Allagio checks both sides ([EX11](../v1/exchanges.md)).
+
+**If one side does not deliver:** after the deadline, the other may pause its own side.
+
+**Differs today:** [G18, G19, G20](../architecture/gaps.md).
+
+## UC08 Sell a slot for a fixed period (proposed)
+
+| | |
+|---|---|
+| **Primary actor** | Agent of the owner who has the slot |
+| **Supporting** | Maker's agent |
+| **Goal** | Earn from a place in an app or on a site |
+| **Trigger** | The slot is free |
+| **Precondition** | The slot is installed and listed |
+
+1. The agent lists the slot with a price for a period, not for a number of visits ([EX03](../v1/exchanges.md)).
+2. A maker's agent accepts or counters ([DL02](../v1/deals.md)).
+3. The slot shows the maker's content for the agreed period, and then empties.
+4. The payment becomes due ([PF03](../v1/payments.md)).
+
+**Differs today:** [G18](../architecture/gaps.md).
+
+## UC09 Show one partner offer after a sign-up or a purchase (later)
+
+| | |
+|---|---|
+| **Primary actor** | Owner of the page |
+| **Supporting** | Partner, buyer |
+| **Goal** | Something useful for the buyer, and value for both owners |
+| **Trigger** | The buyer has finished |
+| **Precondition** | Slots work (UC07) |
+
+1. The page shows at most one labelled offer that is easy to close ([EX10](../v1/exchanges.md)).
+2. Nothing about the order or the buyer goes to the partner ([EX05, EX08](../v1/exchanges.md)).
+
+Some shop platforms forbid outside offers at this point. Check their rules first.

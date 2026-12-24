@@ -13,7 +13,7 @@ Allagio records who owes what. The money moves directly between the parties.
 - **PF07** `From code` A sale that cannot be linked to a publisher is recorded as such. Nobody is credited by guesswork.
 - **PF08** `From code` A suspicious sale waits for the operator.
 - **PF09** `From code` In deals between agents only fixed prices are paid today: one amount for the deal, or one per mention.
-- **PF10** `Proposal` Terms with a price Allagio cannot yet settle are refused when they are proposed, instead of being accepted and never paid.
+- **PF10** `Recommended` Terms with a price Allagio cannot yet settle are refused when they are proposed, instead of being accepted and never paid.
 - **PF11** `From code` Test payments never move money.
 
 ## States of a payment

@@ -2,9 +2,9 @@
 
 Read a table from the top. The first row that fits decides. `any` means the condition does not matter.
 
-## DT01 May the agent take this step? (proposed)
+## DT01 May the agent take this step? (recommended)
 
-Implements [AP01, AP03, AP04, AP10, AP11](../v1/permissions.md).
+Implements [AP01, AP03, AP04, AP10, AP11, AP18](../v1/permissions.md).
 
 | Owner's choice | Within budget and limits | Result |
 |---|---|---|

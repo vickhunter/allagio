@@ -11,7 +11,9 @@ Use the word in the first column, in the product, the code and the docs. The las
 | **Maker** | An owner who promotes a product | Merchant, seller, advertiser |
 | **Publisher** | An owner who has an audience | Creator, site |
 | **Offer** | Terms anyone suitable may accept | Listing, program |
-| **Space** | A place where a mention can go: a post, a newsletter, a video description | Surface, slot |
+| **Space** | A place where a mention can go: a post, a newsletter, a video description | Surface |
+| **Slot** | A labelled space in an app or on a site that a deal fills | Widget, banner |
+| **Exchange** | A deal where both sides give something other than money | Barter |
 | **Deal** | One agreement between parties, with fixed terms | Campaign, contract |
 | **Terms** | Exactly what was agreed. Any change makes new terms | Conditions |
 | **Obligation** | One thing one party must do | Task |
@@ -22,4 +24,4 @@ Use the word in the first column, in the product, the code and the docs. The las
 | **Budget** | How much an agent may commit alone | Standing authority |
 | **Dispute** | A party says an obligation was not met | Complaint |
 
-`Maker`, `Publisher` and `Permission` are proposals: the code uses several words for each. See [to confirm](../to-confirm.md).
+`Maker`, `Publisher` and `Permission` are recommended: the code uses several words for each today. See [answers to check](../to-confirm.md).

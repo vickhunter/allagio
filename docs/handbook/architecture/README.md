@@ -1,12 +1,12 @@
 # Architecture
 
-Follows the twelve sections of [arc42](https://arc42.org/overview). Read from the code on 24 December 2026, commit `d243ab5`. File paths start at the repository root.
+Follows the twelve sections of [arc42](https://arc42.org/overview). Read from the code on 24 December 2026. File paths start at the repository root.
 
 ## 1. Introduction and goals
 
 Allagio is a host for deals between agents. The [scope](../guide/scope-and-actors.md) says for whom.
 
-The three quality goals that decide between options, in order (`Proposal`):
+The three quality goals that decide between options, in order (`Recommended`):
 
 1. **Trust:** an agent never does more than its owner allowed. QS01, QS02.
 2. **Privacy:** no personal data passes between parties. QS03.

@@ -12,7 +12,7 @@ const pages = readdirSync(root, { recursive: true }).filter((path) => path.endsW
 const productPages = pages.filter((path) => /^(guide|v1)\//.test(path) && path !== "guide/method.md");
 
 const RULE = /^- \*\*([A-Z]{2}\d{2})\*\* `([^`]+)` (.+)$/gm;
-const TAGS = new Set(["Confirmed", "From code", "From protocol", "Proposal", "Withdrawn"]);
+const TAGS = new Set(["Confirmed", "From code", "From protocol", "Recommended", "Proposal", "Withdrawn"]);
 const rules = pages.flatMap((page) =>
   [...read(page).matchAll(RULE)].map(([, id, tag, text]) => ({ id, tag, text, page })),
 );
@@ -35,7 +35,7 @@ test("every rule code that is mentioned exists", () => {
     for (const [, id] of read(page).matchAll(/^(?:\| |## )\**([A-Z]{1,2}\d{2})\b/gm)) known.add(id);
   }
   const unknown = pages.flatMap((page) =>
-    [...read(page).matchAll(/\b(?:AP|LM|DL|PT|PF|PV|PR|QS|DT|G|Q)\d{2}\b/g)]
+    [...read(page).matchAll(/\b(?:AP|LM|DL|PT|PF|PV|PR|EX|WP|QS|DT|G|Q)\d{2}\b/g)]
       .filter(([id]) => !known.has(id))
       .map(([id]) => `${page}: ${id}`),
   );
@@ -55,11 +55,11 @@ test("every rule taken from the code is in the rule map", () => {
 
 test("every pointer to code still finds its target", () => {
   const pointers = ["architecture/rule-map.md", "architecture/gaps.md"].flatMap((page) =>
-    [...read(page).matchAll(/`([\w/]+\.go)` `([^`]+)`/g)].map(([, file, name]) => ({ file, name })),
+    [...read(page).matchAll(/`([\w/-]+\.(?:go|php))` `([^`]+)`/g)].map(([, file, name]) => ({ file, name })),
   );
   assert.ok(pointers.length > 0);
   const stale = pointers.filter(({ file, name }) => {
-    const path = join(code, file);
+    const path = file.startsWith("affilio-wp/") ? join(repo, file) : join(code, file);
     return !existsSync(path) || !readFileSync(path, "utf8").includes(name);
   });
   assert.deepEqual(stale, []);

@@ -1,6 +1,6 @@
 # Quality scenarios
 
-Every target is a `Proposal` unless the last column names a rule. A scenario with no check is a wish, so each one says how to check it.
+Every target is `Recommended` unless the last column names a rule. A scenario with no check is a wish, so each one says how to check it.
 
 | Code | When | Allagio must | How to check |
 |---|---|---|---|
