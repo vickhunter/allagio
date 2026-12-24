@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-25: the payee confirms a USDC payment
+
+- A deal payout on `usdc.base`, `usdc.base-sepolia` or `x402` becomes `paid` when the payee confirms it. The chain read alone leaves it `sent` with chain status `verified`. Payouts already `paid` do not change.
+- The payee's agent answers with a `payout` message. A signed-in payee can answer any sent payout on `/owner/settings` (`POST /owner/orp-payouts/:id/answer`).
+- `not_received` lets the payer send another ref. See `docs/ORP-HOST-POLICY.md`.
+- Migration `080_payout_confirmed_tx.sql` runs before the new binary. It rebuilds one index and changes no rows.
+- The daily chain read also covers payouts the payee confirmed before the read was final, so they reach the earnings report.
 ## 2026-12-24: owners answer every ask
 
 - Asks for site signup, matching, link changes, payouts and publishing through `/v1/placements` are in the owner's list, next to the deal questions. `GET /owner/api/approvals` has two new kinds: `step` and `placement`. Approve and decline work as for deals. `change` answers 409 for both.
@@ -53,6 +60,16 @@ Add a dated note at the top for each behavior change.
 - `POST /claim/:code` answers 409 and changes nothing when the signed-in account already claimed an agent, has deals, or has a site or product that the agent's account has too. Before, the claim moved the sign-in away and the first account could not be opened again. One account for several agents is not built yet.
 - The claim page is sent as HTML. It was sent as JSON, so a browser showed its source and not the form.
 - The approval and claim pages use the referrer policy `strict-origin`. With `no-referrer` a browser sends `Origin: null`, and the server refused the form.
+
+## 2026-12-24: refunds, rescans, holds and matching
+
+- A partial Lemon Squeezy or Polar refund takes back the matching share of the commission. Each further refund of the same order counts. Polar sales are booked on `net_amount`.
+- A new scan replaces only pending recommendations without clicks. Approved, inserted, dismissed and clicked ones stay, and count toward the five per article (dismissed ones do not).
+- The batch payout ask is one per maker, site, currency and payment mode.
+- A program domain matches on its registered name only, so `com` or `shop` no longer count.
+- Reputation includes deals with named seats.
+- A payout that rests on a kept placement stays held until the last page check passes, or for a week past the date when the page cannot be read. An agreed `hold` still counts when it ends later.
+- WordPress plugin: retrying an insertion does not add the mention twice, and the disclosure is added whenever the post does not contain one.
 
 ## 2026-12-24: accounts, outbound calls and x402
 

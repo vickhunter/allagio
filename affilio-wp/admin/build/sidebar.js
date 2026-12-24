@@ -56,8 +56,9 @@
                 setScore(data.monetization_score || 0);
                 setPotential(data.potential || 'low');
                 setDetections(data.detections || []);
-                setRecs(data.recommendations || []);
-                if ((data.recommendations || []).length === 0) {
+                const open = (data.recommendations || []).filter(rec => rec.status !== 'inserted' && rec.status !== 'dismissed');
+                setRecs(open);
+                if (open.length === 0) {
                     setStatus(t('Analyzed. No recommendations yet.', 'Analisi completata. Nessuna raccomandazione al momento.'));
                     return;
                 }

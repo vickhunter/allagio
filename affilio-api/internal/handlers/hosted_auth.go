@@ -149,6 +149,7 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	owner.POST("/placements/:id/revoke", h.requirePublisher, h.RevokePlacement)
 	owner.POST("/payouts/:id/confirm-received", h.requirePublisher, h.ConfirmReceived)
 	owner.POST("/orp-payouts/:id/sent", h.SendORPPayout)
+	owner.POST("/orp-payouts/:id/answer", h.AnswerORPPayout)
 	if h.Payments != nil {
 		owner.GET("/products/:id/connection", h.Payments.Form)
 		owner.POST("/products/:id/connection", h.Payments.Connect)

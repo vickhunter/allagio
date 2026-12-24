@@ -131,7 +131,7 @@ func splitKeywordDSN(raw string) []string {
 
 func applyMigrations(t *testing.T, db *database.DB) {
 	t.Helper()
-	applyMigrationsThrough(t, db, "079_slot_trades.sql")
+	applyMigrationsThrough(t, db, "080_payout_confirmed_tx.sql")
 }
 
 // setupTestDBThrough connects in zone and applies migrations through last,
@@ -292,6 +292,7 @@ func migrationFiles() []string {
 		"077_product_domain_proof.sql",
 		"078_deal_permissions.sql",
 		"079_slot_trades.sql",
+		"080_payout_confirmed_tx.sql",
 	}
 }
 
