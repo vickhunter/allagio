@@ -17,6 +17,7 @@ type OutcomeStats struct {
 	Sent      int
 	Finals    int
 	Rechecked int
+	Trades    int
 }
 
 // SweepORPOutcomes runs one outcome pass (SPEC 14.1). Every active deal
@@ -55,7 +56,8 @@ func SweepORPOutcomes(ctx context.Context, db *database.DB, publicBaseURL string
 		return stats, err
 	}
 	stats.Rechecked = checked
-	return stats, nil
+	stats.Trades, err = sweepTrades(ctx, db, publicBaseURL, dns, now)
+	return stats, err
 }
 
 // sendOutcome builds one party's rows for the due period and commits them.

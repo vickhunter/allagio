@@ -446,6 +446,9 @@ ON CONFLICT (owner_id, id) DO UPDATE
 SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, sp.ID, sp.OwnerID, sp.Party, sp.Space, sp.Listed, effect.UpdatedAt); err != nil {
 			return err
 		}
+		if err := ensureSlot(ctx, tx, *sp); err != nil {
+			return err
+		}
 	}
 	if effect.SpaceWithdraw != nil {
 		if _, err := tx.Exec(ctx, `
@@ -1440,6 +1443,8 @@ type DealActivation struct {
 	Spend         []DealSpend
 	TermsHash     string
 	ExpectWaiting *json.RawMessage
+	// Trade starts with the deal when the terms fill a slot.
+	Trade *Trade
 }
 
 // ActivateORPDeal resolves one awaiting deal and stores the snapshots.
@@ -1480,6 +1485,11 @@ WHERE id=$1 AND state='awaiting' AND ($7='' OR terms_hash=$7)
 	}
 	for _, spend := range a.Spend {
 		if err = recordDealSpend(ctx, tx, a.ID, spend); err != nil {
+			return false, err
+		}
+	}
+	if a.Trade != nil {
+		if err = startTrade(ctx, tx, *a.Trade, a.UpdatedAt); err != nil {
 			return false, err
 		}
 	}

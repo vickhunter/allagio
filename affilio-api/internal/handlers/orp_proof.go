@@ -622,6 +622,10 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 		return 0, err
 	}
 	parties, version := dealProofParties(deal)
+	trade, err := db.GetTrade(ctx, deal.ID)
+	if err != nil {
+		return 0, err
+	}
 	var inbox []database.ORPInboxItem
 	checked := 0
 	changed := false
@@ -634,7 +638,7 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 			continue
 		}
 		next, err := time.Parse(time.RFC3339, nextRaw)
-		if err != nil || next.After(now) {
+		if err != nil || next.After(now) || sidePaused(trade, str(row["id"])) {
 			continue
 		}
 		checked++
@@ -659,13 +663,21 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 		} else {
 			page, status, ok = fetch(ctx, fetchURL)
 		}
-		if !ok {
-			// No evidence either way: try again tomorrow.
+		gone := status == http.StatusNotFound || status == http.StatusGone
+		if !ok && (!gone || row["gone_since"] == nil) {
+			// No evidence either way, or a page that is gone for the first
+			// time: try again tomorrow.
 			row["next_check"] = now.Add(24 * time.Hour).UTC().Format(time.RFC3339)
+			if gone {
+				row["gone_since"] = at
+			}
 			changed = true
-			_ = status
 			continue
 		}
+		if gone {
+			page = ""
+		}
+		delete(row, "gone_since")
 		if method == "platform_check" {
 			if embed, unwrapped := embedText(page); unwrapped {
 				page = embed
@@ -705,34 +717,7 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 					log.Printf("orp recheck reverse deal %s: %v", deal.ID, err)
 				}
 			}
-			for _, target := range parties {
-				if target.owner == "" {
-					continue
-				}
-				doc := map[string]any{
-					"orp": version, "type": "dispute", "id": orp.NewMessageID(),
-					"ts": orp.Stamp(now), "from": orp.HostParty(dns), "to": target.party,
-					"deal": deal.ID,
-					"body": map[string]any{
-						"action":     "open",
-						"obligation": obligationID,
-						"claim":      "removed_early",
-						"statement":  "The host rechecked the proof page and no longer finds the obligation.",
-					},
-				}
-				raw, err := json.Marshal(doc)
-				if err != nil {
-					continue
-				}
-				var value any
-				if err := json.Unmarshal(raw, &value); err == nil {
-					if _, problem, ok := orp.ParseEnvelope(value); !ok {
-						log.Printf("orp recheck dispute deal %s party %s skipped: %s", deal.ID, target.party, problem.Message)
-						continue
-					}
-				}
-				inbox = append(inbox, database.ORPInboxItem{OwnerID: target.owner, Message: raw})
-			}
+			inbox = append(inbox, removedDispute(dns, deal, obligationID, now)...)
 		}
 		inbox = append(inbox, receiptInbox(dns, "", deal.ID, version, parties, body, receiptID, now)...)
 		changed = true
@@ -754,6 +739,41 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 		return checked, nil
 	}
 	return checked, nil
+}
+
+// removedDispute is the dispute this host opens when agreed work is gone.
+func removedDispute(dns string, deal database.ORPDeal, obligationID string, now time.Time) []database.ORPInboxItem {
+	parties, version := dealProofParties(deal)
+	var out []database.ORPInboxItem
+	for _, target := range parties {
+		if target.owner == "" {
+			continue
+		}
+		doc := map[string]any{
+			"orp": version, "type": "dispute", "id": orp.NewMessageID(),
+			"ts": orp.Stamp(now), "from": orp.HostParty(dns), "to": target.party,
+			"deal": deal.ID,
+			"body": map[string]any{
+				"action":     "open",
+				"obligation": obligationID,
+				"claim":      "removed_early",
+				"statement":  "The host checked again and no longer finds the obligation.",
+			},
+		}
+		raw, err := json.Marshal(doc)
+		if err != nil {
+			continue
+		}
+		var value any
+		if err := json.Unmarshal(raw, &value); err == nil {
+			if _, problem, ok := orp.ParseEnvelope(value); !ok {
+				log.Printf("orp recheck dispute deal %s party %s skipped: %s", deal.ID, target.party, problem.Message)
+				continue
+			}
+		}
+		out = append(out, database.ORPInboxItem{OwnerID: target.owner, Message: raw})
+	}
+	return out
 }
 
 func str(v any) string {

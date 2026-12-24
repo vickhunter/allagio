@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"affilio-api/internal/database"
 
@@ -94,7 +95,7 @@ func (f *permissionFixture) propose(terms map[string]any) (int, map[string]any) 
 	f.t.Helper()
 	f.n++
 	offer := orpEnvelope("offer", "m_perm_offer_"+itoa(f.n), f.payer.party, map[string]any{"terms": terms})
-	offer["to"] = f.publisher.party
+	offer["to"], offer["ts"] = f.publisher.party, f.stamp().Format(time.RFC3339)
 	rec, body := postJSON(f.t, f.r, http.MethodPost, "/orp", offer, bearerHeader(f.payer.token))
 	return rec.Code, body
 }
