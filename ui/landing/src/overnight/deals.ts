@@ -12,12 +12,16 @@ const kindNames: Record<string, string> = {
   comment: 'Comment',
   cross_sell: 'Cross-promotion',
   partnership: 'Partnership',
+  traffic_swap: 'Traffic swap',
+  data: 'Data sharing',
 }
 
 const stages: Record<string, DealStage> = {
   proposed: 'bargaining',
+  pending: 'waiting',
   awaiting: 'waiting',
   active: 'agreed',
+  disputed: 'agreed',
   completed: 'delivered',
 }
 
@@ -38,9 +42,8 @@ export const exampleDeals: DealSummary[] = [
 
 export function summarizeDeals(deals: PublicDeal[]): DealSummary[] {
   return deals.flatMap(({ kind = '', state = '' }) => {
-    const name = kindNames[kind]
     const stage = stages[state]
-    return name && stage ? [{ name, stage }] : []
+    return stage ? [{ name: kindNames[kind] ?? 'Deal', stage }] : []
   })
 }
 

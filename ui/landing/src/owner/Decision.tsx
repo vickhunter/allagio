@@ -1,20 +1,18 @@
 import { useState, type FormEvent } from 'react'
-import { approveDeal, ownerApi } from './api'
+import { ownerApi } from './api'
 import type { Approval } from './types'
+import { whyItAsks } from './wording'
 import styles from './Decision.module.css'
 
 type DecisionProps = {
-  step: string
-  reason: string
-  termsHash: string
-  approval?: Approval
-  approveUrl?: string
+  approval: Approval
   onAnswered: (answer: string) => void
 }
 
 const canChange = ({ kind, step }: Approval) => kind === 'proposal' || kind === 'counter' || (kind === 'deal' && step === 'accept')
 
-export function Decision({ step, reason, termsHash, approval, approveUrl, onAnswered }: DecisionProps) {
+export function Decision({ approval, onAnswered }: DecisionProps) {
+  const { step } = approval
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [changing, setChanging] = useState(false)
@@ -31,10 +29,10 @@ export function Decision({ step, reason, termsHash, approval, approveUrl, onAnsw
     }
   }
 
-  const tell = (path: string, body: object) => () => ownerApi(`/approvals/${encodeURIComponent(approval?.id ?? '')}/${path}`, 'POST', body)
+  const tell = (path: string, body: object) => () => ownerApi(`/approvals/${encodeURIComponent(approval.id)}/${path}`, 'POST', body)
 
   const approve = () => answer(
-    approval ? tell('approve', { terms_hash: termsHash }) : () => approveDeal(approveUrl ?? '', termsHash),
+    tell('approve', { terms_hash: approval.terms_hash }),
     step === 'accept' ? 'You said yes. Your agent carries on from here.' : 'Done. Your agent carries on from here.',
   )
 
@@ -47,17 +45,13 @@ export function Decision({ step, reason, termsHash, approval, approveUrl, onAnsw
   return (
     <section className={styles.decision}>
       <div>
-        <p className={styles.reason}>{reason}</p>
-        <p>Nothing happens until you answer.{!approval && ' To change something or say no, tell your agent.'}</p>
+        <p className={styles.reason}>{whyItAsks(approval.reasons)}</p>
+        <p>Nothing happens until you answer.</p>
       </div>
       <div className={styles.answers}>
         <button type="button" className={styles.yes} disabled={busy} onClick={approve}>{step === 'accept' ? 'Yes, make the deal' : 'Yes, go ahead'}</button>
-        {approval && (
-          <>
-            {canChange(approval) && <button type="button" className={styles.change} disabled={busy} aria-expanded={changing} onClick={() => setChanging(!changing)}>Ask for a change</button>}
-            <button type="button" className={styles.no} disabled={busy} onClick={() => answer(tell('decline', {}), approval.kind === 'deal' ? 'You said no. They only hear that the answer is no.' : 'You said no. It was not sent.')}>No, thanks</button>
-          </>
-        )}
+        {canChange(approval) && <button type="button" className={styles.change} disabled={busy} aria-expanded={changing} onClick={() => setChanging(!changing)}>Ask for a change</button>}
+        <button type="button" className={styles.no} disabled={busy} onClick={() => answer(tell('decline', {}), approval.kind === 'deal' ? 'You said no. They only hear that the answer is no.' : 'You said no. It was not sent.')}>No, thanks</button>
       </div>
       {changing && (
         <form className={styles.note} onSubmit={askForChange}>

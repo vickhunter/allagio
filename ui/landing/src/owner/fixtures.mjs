@@ -15,12 +15,13 @@ const deal = (id, state, changes = {}) => ({
   id, state, role: 'offerer', side: 'customers', pay, title: terms.title, counterparty: 'orp:allagio.example/them', waiting_on_you: false, updated_at: lastWeek, ...changes,
 })
 
-export const waitingDeal = deal('deal_waiting', 'awaiting', { waiting_on_you: true, waiting_step: 'accept', approve_url: '/orp/approve/esc_1' })
+export const waitingDeal = deal('deal_waiting', 'awaiting', { waiting_on_you: true, waiting_step: 'accept' })
 export const deals = [
   waitingDeal,
-  deal('deal_talking', 'proposed', { title: 'Freelance designer on Instagram', updated_at: lately }),
+  deal('deal_talking', 'proposed', { waiting_on_you: true, title: 'Freelance designer on Instagram', updated_at: lately }),
   deal('deal_agreed', 'active', { title: 'Bookkeeping blog' }),
   deal('deal_missing', 'disputed', { title: 'Small business newsletter' }),
+  deal('deal_disputed', 'disputed', { title: 'A podcast' }),
   deal('deal_ended', 'declined', { title: 'A video', side: 'earning', role: 'acceptor' }),
 ]
 

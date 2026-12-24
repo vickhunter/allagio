@@ -5,18 +5,18 @@ const dayInMs = 24 * 60 * 60 * 1000
 
 export type Ask = { href: string; step: string; title: string; reasons?: string[]; side?: Deal['side']; pay?: Deal['pay'] }
 
-export function openAsks(deals: Deal[], approvals: Approval[] | null): Ask[] {
-  if (!approvals) {
-    return deals.filter((deal) => deal.waiting_on_you).map((deal) => ({ href: `/owner/deals/${deal.id}`, step: deal.waiting_step ?? '', title: deal.title, side: deal.side, pay: deal.pay }))
-  }
+export function openAsks(deals: Deal[], approvals: Approval[]): Ask[] {
   return approvals.map(({ id, kind, deal_id, step, title, reasons }) => {
     const deal = deals.find((candidate) => candidate.id === deal_id)
     return { href: kind === 'deal' ? `/owner/deals/${deal_id}` : `/owner/deals?ask=${encodeURIComponent(id)}`, step, title, reasons, side: deal?.side, pay: deal?.pay }
   })
 }
 
-export function splitDay(deals: Deal[], now: number) {
-  const others = deals.filter((deal) => !deal.waiting_on_you)
+export const askedDeals = (approvals: Approval[]) => approvals.filter(({ kind }) => kind === 'deal').map(({ deal_id: id }) => id)
+
+export function splitDay(deals: Deal[], approvals: Approval[], now: number) {
+  const asked = askedDeals(approvals)
+  const others = deals.filter(({ id }) => !asked.includes(id))
   const isRecent = (deal: Deal) => now - Date.parse(deal.updated_at) < dayInMs
   return {
     recent: others.filter(isRecent),

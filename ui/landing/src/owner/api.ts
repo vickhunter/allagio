@@ -28,10 +28,6 @@ export async function ownerApi<T>(path: string, method = 'GET', body?: unknown):
   }))
 }
 
-export async function approveDeal(url: string, termsHash: string) {
-  await read(await fetch(url, { method: 'POST', body: new URLSearchParams({ csrf: token(), terms_hash: termsHash }) }))
-}
-
 export async function orNull<T>(request: Promise<T>): Promise<T | null> {
   try {
     return await request

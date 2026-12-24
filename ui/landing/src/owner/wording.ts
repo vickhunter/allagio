@@ -26,10 +26,11 @@ export function money({ amount_minor, currency }: Money) {
 }
 
 export function price({ per, amount, rate_bps }: Pay) {
-  const value = rate_bps ? `${rate_bps / 100}%` : amount ? money(amount) : ''
+  const value = [amount && money(amount), rate_bps && `${rate_bps / 100}%`].filter(Boolean).join(' and ')
   if (!value) return ''
   if (per === 'conversion') return `${value} ${rate_bps ? 'of each sale' : 'for each sale'}`
   if (per === 'click') return `${value} for each click`
+  if (per === 'placement') return `${value} for each mention`
   return value
 }
 
@@ -81,7 +82,7 @@ export function promise(obligation: Obligation) {
 
 export function askHeadline(step: string, side?: Deal['side'], pay?: Pay) {
   if (step === 'accept') {
-    const sum = pay?.amount && (pay.per === 'deal' || pay.per === 'placement') ? money(pay.amount) : ''
+    const sum = pay?.amount && !pay.rate_bps && pay.per === 'deal' ? money(pay.amount) : ''
     if (sum && side === 'customers') return `They’ll do it for ${sum}.`
     if (sum && side === 'earning') return `They’ll pay you ${sum}.`
     return 'A deal is ready for your yes.'
@@ -110,7 +111,7 @@ const reasons: Record<string, string> = {
   claims_unchecked: 'What they say about the product has not been checked.',
 }
 
-export const whyItAsks = (codes: string[] = []) => codes.flatMap((code) => reasons[code] ?? []).join(' ') || reasons.step_ask
+export const whyItAsks = (codes: string[] = []) => codes.flatMap((code) => reasons[code] ?? []).join(' ') || 'Your agent needs your answer.'
 
 const stateNews: Record<string, string> = {
   proposed: 'The offer is on the table',
@@ -124,7 +125,10 @@ const stateNews: Record<string, string> = {
   revoked: 'Called off',
 }
 
-export const dealNews = ({ state, waiting_on_you }: Pick<Deal, 'state' | 'waiting_on_you'>) => (waiting_on_you ? 'Waiting for you' : stateNews[state] ?? state)
+export function dealNews({ state, waiting_on_you: agentsTurn }: Pick<Deal, 'state' | 'waiting_on_you'>, asked = false) {
+  if (asked) return 'Waiting for you'
+  return agentsTurn ? 'Your agent’s turn' : stateNews[state] ?? state
+}
 
 const eventNews: Record<string, string> = {
   request: 'Asked for an offer.',

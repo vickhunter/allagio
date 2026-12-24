@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { ButtonLink } from '@/overnight/ButtonLink'
 import { PermissionSteps } from '@/overnight/PermissionSteps'
 import type { Permissions } from '@/overnight/permissions'
-import { orNull, ownerApi, useOwnerData } from './api'
+import { ownerApi, useOwnerData } from './api'
 import { Notice, OwnerPage } from './OwnerPage'
 import { changedSteps, toMoney, toPermissions, typedAmount, type OwnerPermissions, type Rules } from './permissions'
 import styles from './PermissionsPage.module.css'
@@ -16,7 +15,7 @@ const amounts: { key: AmountKey; name: string }[] = [
   { key: 'min_price', name: 'Least for one mention' },
 ]
 
-const loadPermissions = () => orNull(ownerApi<OwnerPermissions>('/permissions'))
+const loadPermissions = () => ownerApi<OwnerPermissions>('/permissions')
 
 export function PermissionsPage() {
   const { data, error, reload } = useOwnerData(loadPermissions)
@@ -26,14 +25,6 @@ export function PermissionsPage() {
 
   if (error) return <OwnerPage title="Permissions" ground="morning"><Notice>Your permissions could not be loaded. {error}</Notice></OwnerPage>
   if (data === undefined) return <OwnerPage title="Permissions" ground="morning"><Notice>One moment.</Notice></OwnerPage>
-  if (data === null) {
-    return (
-      <OwnerPage title="Permissions" ground="morning">
-        <Notice action={<ButtonLink href="/owner/settings" track="owner_settings" tone="ink">Open your approval settings</ButtonLink>}>For now, you choose what your agent may do in your settings.</Notice>
-      </OwnerPage>
-    )
-  }
-
   const agent = data.agents.find(({ id }) => id === chosen)
   const rules = agent?.effective ?? data.general
 
@@ -53,6 +44,16 @@ export function PermissionsPage() {
   const change = (changes: Rules) => save(agent ? `/agents/${encodeURIComponent(agent.id)}/permissions` : '/permissions', changes)
   const changeSteps = (next: Permissions) => change({ steps: changedSteps(toPermissions(rules), next) })
   const currency = amounts.map(({ key }) => rules[key]?.currency).find(Boolean) ?? 'EUR'
+
+  function changeAmount(key: AmountKey, typed: string) {
+    setProblem('')
+    if (typed.trim() === typedAmount(rules[key])) return
+    try {
+      void change({ [key]: toMoney(typed, currency) })
+    } catch (failure) {
+      setProblem((failure as Error).message)
+    }
+  }
 
   return (
     <OwnerPage title="Permissions" ground="morning">
@@ -83,7 +84,7 @@ export function PermissionsPage() {
                     inputMode="decimal"
                     placeholder="–"
                     defaultValue={typedAmount(rules[key])}
-                    onBlur={({ target }) => { if (target.value.trim() !== typedAmount(rules[key])) void change({ [key]: toMoney(target.value, currency) }) }}
+                    onBlur={({ target }) => changeAmount(key, target.value)}
                     onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
                   />
                 </i>

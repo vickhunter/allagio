@@ -131,6 +131,13 @@ func TestOwnerDealViewSaysWhichSidePays(t *testing.T) {
 	}
 }
 
+func TestOwnerDealPayReadsPartyIDs(t *testing.T) {
+	terms := map[string]any{"obligations": []any{map[string]any{"id": "pay", "by": "orp:x/me", "action": "pay", "per": "deal"}}}
+	if side, _ := ownerDealPay(terms, ownerSeats(ownerDeal{Role: "acceptor", Parties: []ownerDealParty{{ID: "orp:x/me", Role: "acceptor", You: true}, {ID: "orp:x/them", Role: "offerer"}}})); side != "customers" {
+		t.Fatalf("payer side = %q", side)
+	}
+}
+
 func TestOwnerDealObligationsKeepOnlyWhatTheOwnerReads(t *testing.T) {
 	rows := ownerDealObligations(json.RawMessage(`[{"id":"place","state":"verified","url":"https://blog.example/post","verified_at":"2026-12-24T09:00:00Z","verified_by":"orp:x/1","receipt":"m_1"},{"id":"pay","state":"pending"}]`))
 	if len(rows) != 2 || rows[0]["url"] != "https://blog.example/post" || rows[1]["state"] != "pending" {

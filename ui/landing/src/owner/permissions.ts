@@ -40,7 +40,8 @@ const decimals = (currency: string) => new Intl.NumberFormat('en', { style: 'cur
 export const typedAmount = (money?: Money | null) => (money ? String(money.amount_minor / 10 ** decimals(money.currency)) : '')
 
 export function toMoney(typed: string, currency: string): Money | null {
-  const value = Number(typed.trim())
-  if (!typed.trim() || !Number.isFinite(value) || value < 0) return null
-  return { amount_minor: Math.round(value * 10 ** decimals(currency)), currency }
+  const amount = typed.trim()
+  if (!amount) return null
+  if (!/^\d+(\.\d+)?$/.test(amount)) throw new Error('Type the amount as a number, like 1200 or 12.50.')
+  return { amount_minor: Math.round(Number(amount) * 10 ** decimals(currency)), currency }
 }

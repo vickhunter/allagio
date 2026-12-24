@@ -32,7 +32,6 @@ export type Deal = {
   parties?: { id: string; role?: string; you: boolean }[]
   waiting_on_you: boolean
   waiting_step?: string
-  approve_url?: string
   updated_at: string
 }
 

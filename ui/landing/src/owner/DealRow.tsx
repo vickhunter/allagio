@@ -4,12 +4,12 @@ import styles from './DealRow.module.css'
 
 const shortDate = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
-export function DealRow({ deal, dated = false }: { deal: Deal; dated?: boolean }) {
+export function DealRow({ deal, asked = false, dated = false }: { deal: Deal; asked?: boolean; dated?: boolean }) {
   return (
     <a className={styles.row} href={`/owner/deals/${deal.id}`}>
       <b>{deal.title || 'Untitled deal'}</b>
       <span>{deal.pay && price(deal.pay)}</span>
-      <small>{dealNews(deal)}{dated && `, ${shortDate(deal.updated_at)}`}</small>
+      <small>{dealNews(deal, asked)}{dated && `, ${shortDate(deal.updated_at)}`}</small>
     </a>
   )
 }

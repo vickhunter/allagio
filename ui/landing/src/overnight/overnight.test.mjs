@@ -4,7 +4,7 @@ import { desktop, openLanding } from '../testing/landing-page.mjs'
 import { summarizeDeals } from './deals.ts'
 import { overnightOutcome, permissionChoices, permissionSteps, startingPermissions } from './permissions.ts'
 
-test('public deals become boats, and ended or unknown ones stay out', () => {
+test('public deals become boats, and ended ones stay out', () => {
   assert.deepEqual(
     summarizeDeals([
       { kind: 'affiliate', state: 'proposed' },
@@ -13,6 +13,7 @@ test('public deals become boats, and ended or unknown ones stay out', () => {
       { kind: 'repost', state: 'completed' },
       { kind: 'affiliate', state: 'declined' },
       { kind: 'traffic_swap', state: 'active' },
+      { state: 'pending' },
       {},
     ]),
     [
@@ -20,6 +21,8 @@ test('public deals become boats, and ended or unknown ones stay out', () => {
       { name: 'Sponsored mention', stage: 'waiting' },
       { name: 'Mention swap', stage: 'agreed' },
       { name: 'Repost', stage: 'delivered' },
+      { name: 'Traffic swap', stage: 'agreed' },
+      { name: 'Deal', stage: 'waiting' },
     ],
   )
 })

@@ -1,4 +1,5 @@
-import type { Deal, Obligation, ObligationProgress, Terms } from './types'
+import { partyName, type Sides } from './sides'
+import type { Obligation, ObligationProgress, Terms } from './types'
 import { promise } from './wording'
 import styles from './TermsColumns.module.css'
 
@@ -10,9 +11,9 @@ const progressNames: Record<string, string> = {
   waived: 'No longer needed',
 }
 
-type TermsColumnsProps = { terms?: Terms; role: Deal['role']; progress?: ObligationProgress[] }
+type TermsColumnsProps = { terms?: Terms; sides: Sides; progress?: ObligationProgress[] }
 
-function Promises({ obligations, progress = [], label }: { obligations: Obligation[]; progress?: ObligationProgress[]; label?: string }) {
+function Promises({ obligations, progress = [], label, signed = false }: { obligations: Obligation[]; progress?: ObligationProgress[]; label?: string; signed?: boolean }) {
   if (obligations.length === 0) return <p>Nothing in these terms.</p>
   return (
     <ul>
@@ -22,6 +23,7 @@ function Promises({ obligations, progress = [], label }: { obligations: Obligati
         return (
           <li key={obligation.id}>
             {promise(obligation)}
+            {signed && <small>{partyName(obligation.by)}</small>}
             {obligation.action === 'place' && label && <small>Marked “{label}”</small>}
             {brief && <small>{brief}</small>}
             {copy && <blockquote>{copy}</blockquote>}
@@ -34,18 +36,19 @@ function Promises({ obligations, progress = [], label }: { obligations: Obligati
   )
 }
 
-export function TermsColumns({ terms, role, progress }: TermsColumnsProps) {
+export function TermsColumns({ terms, sides: { isYours, others }, progress }: TermsColumnsProps) {
   const obligations = terms?.obligations ?? []
   const label = terms?.disclosure?.label
   return (
     <section className={styles.terms}>
       <div className={styles.yours}>
         <h2>You</h2>
-        <Promises obligations={obligations.filter(({ by }) => by === role)} progress={progress} label={label} />
+        <Promises obligations={obligations.filter(({ by }) => isYours(by))} progress={progress} label={label} />
       </div>
       <div className={styles.theirs}>
         <h2>They</h2>
-        <Promises obligations={obligations.filter(({ by }) => by !== role)} progress={progress} label={label} />
+        {others.length > 0 && <p className={styles.names}>{others.map(partyName).join(', ')}</p>}
+        <Promises obligations={obligations.filter(({ by }) => !isYours(by))} progress={progress} label={label} signed={others.length > 1} />
       </div>
       <div className={styles.proof}>
         <h2>How you’ll know it happened</h2>

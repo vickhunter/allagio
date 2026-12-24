@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/url"
+	"slices"
 	"sort"
 	"time"
 
@@ -174,7 +175,7 @@ func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
 		}
 	}
 	if terms, err := decodeObject(deal.Terms); err == nil {
-		view.Side, view.Pay = ownerDealPay(terms, view.Role)
+		view.Side, view.Pay = ownerDealPay(terms, ownerSeats(view))
 	}
 	if waiting, err := decodeObject(deal.Waiting); err == nil && waiting != nil {
 		step, _ := waiting["step"].(string)
@@ -190,10 +191,25 @@ func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
 	return view
 }
 
+// ownerSeats lists the names that terms use for this owner: the role on 0.3,
+// the party id on 0.4.
+func ownerSeats(view ownerDeal) []any {
+	seats := []any{}
+	for _, party := range view.Parties {
+		if party.You {
+			seats = append(seats, party.ID)
+		}
+	}
+	if len(seats) == 0 {
+		seats = append(seats, view.Role)
+	}
+	return seats
+}
+
 // ownerDealPay returns the first payment in the terms and which side of it the
 // owner is on: the one who pays gets customers, the one who is paid is earning.
 // A deal without a payment has no side.
-func ownerDealPay(terms map[string]any, role string) (string, map[string]any) {
+func ownerDealPay(terms map[string]any, seats []any) (string, map[string]any) {
 	obligations, _ := terms["obligations"].([]any)
 	for _, raw := range obligations {
 		obligation, _ := raw.(map[string]any)
@@ -201,7 +217,7 @@ func ownerDealPay(terms map[string]any, role string) (string, map[string]any) {
 			continue
 		}
 		pay := pickKeys(obligation, "per", "amount", "rate_bps", "cap")
-		if obligation["by"] == role {
+		if slices.Contains(seats, obligation["by"]) {
 			return "customers", pay
 		}
 		return "earning", pay

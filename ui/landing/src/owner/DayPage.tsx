@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
-import { orNull, ownerApi, useOwnerData } from './api'
-import { dayHeadline, nightTitle, openAsks, splitDay } from './day'
+import { ownerApi, useOwnerData } from './api'
+import { askedDeals, dayHeadline, nightTitle, openAsks, splitDay } from './day'
 import { DealRow } from './DealRow'
 import { Notice, OwnerPage } from './OwnerPage'
 import type { OwnerPermissions } from './permissions'
@@ -17,13 +17,13 @@ const sides: { id: Side; name: string }[] = [
 ]
 
 async function loadDay() {
-  const [{ deals }, approvals, permissions, agents] = await Promise.all([
+  const [{ deals }, { approvals }, { general }, agents] = await Promise.all([
     ownerApi<{ deals: Deal[] }>('/deals'),
-    orNull(ownerApi<{ approvals: Approval[] }>('/approvals')),
-    orNull(ownerApi<OwnerPermissions>('/permissions')),
+    ownerApi<{ approvals: Approval[] }>('/approvals'),
+    ownerApi<OwnerPermissions>('/permissions'),
     ownerApi<{ grants?: unknown[] }>('/agents'),
   ])
-  return { loadedAt: new Date(), deals, approvals: approvals?.approvals ?? null, rules: permissions?.general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
+  return { loadedAt: new Date(), deals, approvals, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
 }
 
 export function DayPage() {
@@ -37,7 +37,8 @@ export function DayPage() {
   const asks = openAsks(data.deals, data.approvals)
   const [first, ...rest] = asks
   const deals = data.deals.filter((deal) => !side || !deal.side || deal.side === side)
-  const { recent, underWay } = splitDay(deals, now.getTime())
+  const { recent, underWay } = splitDay(deals, data.approvals, now.getTime())
+  const asked = askedDeals(data.approvals)
   const bothSides = sides.every(({ id }) => data.deals.some((deal) => deal.side === id))
 
   return (
@@ -90,14 +91,14 @@ export function DayPage() {
       <section className={styles.below}>
         <div>
           <h2>Your limits</h2>
-          {data.rules?.max_per_month ? <p className={styles.month}><b>{money(data.rules.max_per_month)}</b> at most in a month</p> : <p>No monthly limit set here.</p>}
-          {data.rules?.max_per_deal && <p>{money(data.rules.max_per_deal)} at most for one deal.</p>}
+          {data.rules.max_per_month ? <p className={styles.month}><b>{money(data.rules.max_per_month)}</b> at most in a month</p> : <p>No monthly limit set here.</p>}
+          {data.rules.max_per_deal && <p>{money(data.rules.max_per_deal)} at most for one deal.</p>}
           <p><a href="/owner/permissions">Change what your agent may do</a></p>
         </div>
         <div>
           <h2>All your deals</h2>
           {deals.length === 0 && <p>None yet. <a href="/marketplace/">See what is on offer</a></p>}
-          {deals.map((deal) => <DealRow key={deal.id} deal={deal} dated />)}
+          {deals.map((deal) => <DealRow key={deal.id} deal={deal} asked={asked.includes(deal.id)} dated />)}
           <p><a href="/owner/deal-performance">See what your deals brought in</a></p>
         </div>
       </section>
