@@ -1,0 +1,51 @@
+# Rule map
+
+Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
+
+Rules tagged `Proposal` are not listed unless part of them is built. Differences are in [gaps](gaps.md).
+
+| Rule | Where |
+|---|---|
+| AP01 | `database/step_modes.go` `LoadStepModes` |
+| AP02 | `handlers/orp_deal.go` `activateNeedsOwner` |
+| AP04 | `database/step_modes.go` `ValidStepMode` |
+| AP05 | `entry/mode.go` `AgentMaySetMode` |
+| AP06 | `database/step_modes.go` `filled` |
+| AP07 | `database/step_modes.go` `seedNewSitePublishAsk` |
+| AP08 | `database/agent_join.go` `AgentJoinTTL` |
+| AP09 | `handlers/orp_claim.go` `24 * time.Hour` |
+| AP10 | `database/standing_authority.go` `StandingPolicy` |
+| AP15 | `handlers/orp_deal.go` `openTestDeals` |
+| LM01 | `handlers/offers.go` `Every submission lists` |
+| LM02 | `services/readiness.go` `Assess` |
+| LM03 | `handlers/listing_review.go` `failedListingCheck` |
+| LM04 | `services/site_profiler.go` `RelevanceFloor` |
+| DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
+| DL02 | `handlers/orp_deal.go` `rounds >= 20` |
+| DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |
+| DL07 | `handlers/orp_trust.go` `UpdateState: "revoked"` |
+| DL08 | `handlers/orp_trust.go` `Work already verified stays verified` |
+| DL09 | `handlers/orp_trust.go` `Only the obligor may revoke this obligation` |
+| DL11 | `handlers/orp_trust.go` `DisputeWithdrawFrom` |
+| PT01 | `handlers/placements.go` `disclosure` |
+| PT02 | `database/placements.go` `placementTermsSQL` |
+| PT03 | `handlers/step_modes.go` `choosePublish` |
+| PT04 | `handlers/orp_proof.go` `recheckSchedule` |
+| PT05 | `handlers/orp_deal.go` `tracking` |
+| PT06 | `database/orp_store.go` `ORPRepeatWindow` |
+| PT07 | `handlers/orp_many.go` `func (h *ORPHost) Go` |
+| PT08 | `orp/reputation.go` `platform_check` |
+| PT09 | `orp/reputation.go` `repHalfLifeDays` |
+| PF01 | `database/placements.go` `service_fee_percent_of_commission` |
+| PF02 | `orp/payouts.go` `PlannedPayout` |
+| PF03 | `database/orp_payouts.go` `AdvanceORPHolds` |
+| PF04 | `handlers/orp_payouts.go` `not_received` |
+| PF05 | `database/attribution.go` `refundWindowDays` |
+| PF06 | `database/attribution.go` `RecordPartialRefund` |
+| PF07 | `handlers/webhooks.go` `unattributed: ref does not match a click` |
+| PF08 | `database/attribution.go` `ClearConversionFlag` |
+| PF09 | `orp/payouts.go` `PlanPayouts` |
+| PF11 | `handlers/orp_deal.go` `newTestDeal` |
+| PV04 | `services/draft_pii.go` `StripDraftPII` |
+| PV05 | `handlers/stats.go` `PublicDeals` |
+| PV06 | `handlers/go_privacy.go` `PurgeClickSignals` |
