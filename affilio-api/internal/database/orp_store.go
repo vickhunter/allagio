@@ -1621,7 +1621,7 @@ SELECT id, offer_id, offerer_owner::text, acceptor_owner::text, offerer_party, a
 FROM orp_deals
 WHERE
     (parties IS NULL AND (offerer_party=$1 OR acceptor_party=$1))
-    OR (parties IS NOT NULL AND parties->'seats' @> jsonb_build_array(jsonb_build_object('party', $1::text)))
+    OR (parties IS NOT NULL AND parties->'seats' @> jsonb_build_array(jsonb_build_object('id', $1::text)))
 ORDER BY created_at ASC
 LIMIT $2`, party, limit)
 	if err != nil {

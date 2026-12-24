@@ -73,11 +73,18 @@ rail, basis, hold_until, sent_at, answered_at, answer, created_at,
 ref, chain_tx, chain_status, chain_reason, chain_checked_at, chain_pay_to`
 
 // AdvanceORPHolds moves held payouts whose hold has passed to payable and
-// returns them so the caller can apply the payer's settle step and notify.
+// returns them so the caller can apply the payer's settle step and notify. A
+// payout that rests on a page still waiting for its last check stays held, for
+// at most a week more when that page cannot be read.
 func (d *DB) AdvanceORPHolds(ctx context.Context, now time.Time) ([]ORPPayout, error) {
 	rows, err := d.Pool.Query(ctx, `
-UPDATE orp_payouts SET state='payable'
-WHERE state='held' AND hold_until <= $1
+UPDATE orp_payouts p SET state='payable'
+WHERE p.state='held' AND p.hold_until <= $1
+  AND (p.hold_until <= $1 - INTERVAL '7 days' OR NOT EXISTS (
+    SELECT 1 FROM orp_deals d, jsonb_array_elements(d.obligations) o
+    WHERE d.id=p.deal_id AND d.state='active'
+      AND o->>'state'='verified' AND o->>'next_check' IS NOT NULL
+      AND COALESCE(p.basis_obligation,'') IN ('', o->>'id')))
 RETURNING `+orpPayoutCols, now)
 	if err != nil {
 		return nil, err

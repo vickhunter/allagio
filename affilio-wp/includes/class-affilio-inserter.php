@@ -21,16 +21,35 @@ class Affilio_Inserter {
         if ($block) {
             $html = $this->as_paragraph_block($html);
         }
-        $content = $post->post_content;
-        $content = $this->inject_by_position($content, $html, $suggested_position);
-        if (!get_post_meta($post_id, '_affilio_disclosure_inserted', true) && !Affilio_Distribution::disclosure_suppressed($content) && !Affilio_Audit::discloses_affiliation(Affilio_Audit::plain_text($content))) {
-            $content .= "\n\n" . $this->disclosure_block($post, $block);
-            update_post_meta($post_id, '_affilio_disclosure_inserted', 1);
+        return $this->save_disclosed($post, $this->inject_by_position($post->post_content, $html, $suggested_position), $block);
+    }
+
+    public function ensure_disclosure($post_id) {
+        $post = get_post($post_id);
+        if (!$post) {
+            return new WP_Error('affilio_not_found', 'Post not found');
         }
-        wp_update_post(array(
-            'ID'           => $post_id,
+        return $this->save_disclosed($post, $post->post_content, strpos((string) $post->post_content, '<!-- wp:') !== false);
+    }
+
+    private function save_disclosed($post, $content, $block) {
+        $needs_disclosure = !Affilio_Distribution::disclosure_suppressed($content) && !Affilio_Audit::discloses_affiliation(Affilio_Audit::plain_text($content));
+        if ($needs_disclosure) {
+            $content .= "\n\n" . $this->disclosure_block($post, $block);
+        }
+        if ($content === $post->post_content) {
+            return true;
+        }
+        $updated = wp_update_post(array(
+            'ID'           => $post->ID,
             'post_content' => wp_slash($content),
-        ));
+        ), true);
+        if (is_wp_error($updated)) {
+            return $updated;
+        }
+        if ($needs_disclosure) {
+            update_post_meta($post->ID, '_affilio_disclosure_inserted', 1);
+        }
         return true;
     }
 

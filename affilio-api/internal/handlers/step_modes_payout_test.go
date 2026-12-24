@@ -226,3 +226,26 @@ func TestStepModeMigrationIsIdempotent(t *testing.T) {
 		t.Fatal("reapplying the migration changed stored rows or tables")
 	}
 }
+
+func TestQueuePayoutBatchKeepsOneAskPerMaker(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	ctx := context.Background()
+	siteID := createTestSite(t, db, "queue-site-key", "queue.example", "Queue")
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	first, _ := createTestMaker(t, db)
+	second := "00000000-0000-0000-0000-000000000002"
+	for _, maker := range []string{first, second, second} {
+		if err := database.QueuePayoutBatch(ctx, tx, siteID, "USD", maker, "live", 40); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM agent_step_approvals WHERE step='payout' AND site_id=$1`, siteID).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("asks %d (%v), want one per maker", n, err)
+	}
+}

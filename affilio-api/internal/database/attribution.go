@@ -838,10 +838,6 @@ VALUES ($1,$2,'commission',$3,$4,'pending',$5)`, out.SiteID, out.ConversionID, o
 	return &out, tx.Commit(ctx)
 }
 
-func (d *DB) RecordRefund(ctx context.Context, provider, eventID, objectID string, occurredAt time.Time, trustLevel, currency string) (*RefundOutcome, error) {
-	return d.RecordPartialRefund(ctx, provider, eventID, objectID, 0, occurredAt, trustLevel, "", "", currency, true)
-}
-
 func (d *DB) RecordPartialRefund(ctx context.Context, provider, eventID, objectID string, cumulativeMinor int64, occurredAt time.Time, trustLevel, makerID, scopeOfferID, requestCurrency string, fullRefund bool) (*RefundOutcome, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {

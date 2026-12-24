@@ -3,6 +3,7 @@ package providers
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -20,6 +21,17 @@ type ConversionEvent struct {
 	RefundedMinor int64
 	LiveMode      bool
 	ProductID     string
+}
+
+// setPartialRefund records how much of an order is refunded so far. The total
+// joins the event id, because each further refund of one order is a new event.
+// RefundedMinor stays zero when the whole order is refunded.
+func (e *ConversionEvent) setPartialRefund(refunded, total int64) {
+	if refunded <= 0 || refunded >= total {
+		return
+	}
+	e.RefundedMinor = refunded
+	e.EventID += ":" + strconv.FormatInt(refunded, 10)
 }
 
 type Adapter interface {

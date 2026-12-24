@@ -173,3 +173,37 @@ func TestPolarSignatureAndParse(t *testing.T) {
 		t.Fatalf("unexpected polar event: %+v", event)
 	}
 }
+
+func TestPartialRefundsAreSeparateEvents(t *testing.T) {
+	lemon := func(refunded int) string {
+		return fmt.Sprintf(`{"meta":{"event_name":"order_refunded"},"data":{"id":"42","attributes":{"identifier":"o1","total":10000,"refunded_amount":%d}}}`, refunded)
+	}
+	polar := func(refunded int) string {
+		return fmt.Sprintf(`{"type":"order.refunded","data":{"id":"o1","net_amount":10000,"total_amount":12200,"refunded_amount":%d}}`, refunded)
+	}
+	cases := []struct {
+		adapter Adapter
+		body    string
+		eventID string
+		minor   int64
+	}{
+		{&LemonSqueezy{}, lemon(2500), "order_refunded:o1:2500", 2500},
+		{&LemonSqueezy{}, lemon(5000), "order_refunded:o1:5000", 5000},
+		{&LemonSqueezy{}, lemon(10000), "order_refunded:o1", 0},
+		{&Polar{}, polar(2500), "order.refunded:o1:2500", 2500},
+		{&Polar{}, polar(10000), "order.refunded:o1", 0},
+	}
+	for _, tc := range cases {
+		event, err := tc.adapter.ParseEvent([]byte(tc.body))
+		if err != nil || event.Kind != "refund" || event.EventID != tc.eventID || event.RefundedMinor != tc.minor {
+			t.Errorf("%s %s: %+v err=%v", tc.adapter.Name(), tc.eventID, event, err)
+		}
+	}
+}
+
+func TestPolarSaleUsesNetAmount(t *testing.T) {
+	event, err := (&Polar{}).ParseEvent([]byte(`{"type":"order.created","data":{"id":"o1","net_amount":2900,"total_amount":3538,"currency":"usd"}}`))
+	if err != nil || event.Amount != 29 {
+		t.Fatalf("polar sale: %+v err=%v", event, err)
+	}
+}

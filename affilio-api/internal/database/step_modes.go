@@ -340,7 +340,7 @@ LIMIT 1`, siteID).Scan(&mode)
 }
 
 // QueuePayoutBatch records one ask for a batch payout and does not pay it.
-// A pending row for the same site, currency, and payment mode is left as it is.
+// A pending row for the same site, maker, currency, and payment mode is left as it is.
 func QueuePayoutBatch(ctx context.Context, tx pgx.Tx, siteID, currency, makerID, paymentMode string, amount float64) error {
 	var exists bool
 	err := tx.QueryRow(ctx, `
@@ -348,7 +348,8 @@ SELECT EXISTS(
   SELECT 1 FROM agent_step_approvals
   WHERE step='payout' AND site_id=$1 AND status='pending'
     AND payload->>'action'='batch' AND payload->>'currency'=$2 AND payload->>'payment_mode'=$3
-)`, siteID, currency, paymentMode).Scan(&exists)
+    AND payload->>'maker_id'=$4
+)`, siteID, currency, paymentMode, makerID).Scan(&exists)
 	if err != nil || exists {
 		return err
 	}

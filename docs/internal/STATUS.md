@@ -43,6 +43,16 @@ Add a dated note at the top for each behavior change.
 - The claim page is sent as HTML. It was sent as JSON, so a browser showed its source and not the form.
 - The approval and claim pages use the referrer policy `strict-origin`. With `no-referrer` a browser sends `Origin: null`, and the server refused the form.
 
+## 2026-12-24: refunds, rescans, holds and matching
+
+- A partial Lemon Squeezy or Polar refund takes back the matching share of the commission. Each further refund of the same order counts. Polar sales are booked on `net_amount`.
+- A new scan replaces only pending recommendations without clicks. Approved, inserted, dismissed and clicked ones stay, and count toward the five per article (dismissed ones do not).
+- The batch payout ask is one per maker, site, currency and payment mode.
+- A program domain matches on its registered name only, so `com` or `shop` no longer count.
+- Reputation includes deals with named seats.
+- A payout that rests on a kept placement stays held until the last page check passes, or for a week past the date when the page cannot be read. An agreed `hold` still counts when it ends later.
+- WordPress plugin: retrying an insertion does not add the mention twice, and the disclosure is added whenever the post does not contain one.
+
 ## 2026-12-24: accounts, outbound calls and x402
 
 - Signing in no longer links a maker account by email. A person links an existing maker or publisher account with its owner key, on `POST /owner/accounts`. When a maker account already uses the person's email and they have no key for it, they can start a separate one.

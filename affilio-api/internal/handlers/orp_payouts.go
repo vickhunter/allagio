@@ -96,12 +96,12 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 					}
 				}
 			}
-			if keepHold.After(now) {
-				payout.HoldUntil = &keepHold
-				payout.State = "held"
-			} else if plan.Hold > 0 {
-				until := now.Add(plan.Hold)
-				payout.HoldUntil = &until
+			holdUntil := keepHold
+			if until := now.Add(plan.Hold); plan.Hold > 0 && until.After(holdUntil) {
+				holdUntil = until
+			}
+			if !holdUntil.IsZero() {
+				payout.HoldUntil = &holdUntil
 				payout.State = "held"
 			}
 			created, err := h.Entry.DB.MintORPPayout(ctx, payout)
