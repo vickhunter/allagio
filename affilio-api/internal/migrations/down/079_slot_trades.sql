@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS trade_placements;
+DROP TABLE IF EXISTS trade_sides;
+DROP TABLE IF EXISTS trades;
+DROP TABLE IF EXISTS slots;

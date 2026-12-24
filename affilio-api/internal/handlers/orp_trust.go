@@ -283,6 +283,9 @@ func (h *ORPHost) repEvents(ctx context.Context, subject string) ([]orp.RepEvent
 			if fixture, _ := row["test_fixture"].(bool); fixture {
 				continue
 			}
+			if row["slot"] == true && row["state"] == "verified" {
+				continue
+			}
 			for _, cp := range cps {
 				switch row["state"] {
 				case "verified":

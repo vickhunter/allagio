@@ -105,7 +105,7 @@ func runOutcomes(cfg config.Config) {
 	if err != nil {
 		log.Fatalf("outcome sweep: %v", err)
 	}
-	log.Printf("outcome sweep done: deals=%d sent=%d finals=%d", stats.Deals, stats.Sent, stats.Finals)
+	log.Printf("outcome sweep done: deals=%d sent=%d finals=%d trades=%d", stats.Deals, stats.Sent, stats.Finals, stats.Trades)
 	paid, err := handlers.SweepORPChainPayouts(ctx, db, cfg.PublicBaseURL, chainVerifier(cfg), time.Now())
 	if err != nil {
 		log.Fatalf("chain payout sweep: %v", err)
@@ -409,6 +409,7 @@ func main() {
 	deals := &handlers.ORPHost{
 		Entry:           agentEntry,
 		SuggestLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
+		SlotLimiter:     handlers.NewIPRateLimiter(120, time.Minute),
 		MessageLimiter:  handlers.NewIPRateLimiter(30, time.Minute),
 		ValidateLimiter: handlers.NewIPRateLimiter(30, time.Minute),
 		Signer:          hostSigner,

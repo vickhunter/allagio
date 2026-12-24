@@ -8,6 +8,19 @@ Add a dated note at the top for each behavior change.
 - Calls to an address a person or agent typed (notification webhook, article text, program details, landing page check) go to public addresses only. A server on a loopback `PUBLIC_BASE_URL` still accepts local ones, except for program details and the landing page check.
 - An `x402` payout settles on Base (`eip155:8453`) only. Base Sepolia needs a deal that names `usdc.base-sepolia`. See `docs/ORP-HOST-POLICY.md`.
 
+## 2026-12-24: trade an app slot for a mention
+
+- A two-party deal in which one side fills an `app.slot` space and the other places a mention is a trade. The host fills the slot, holds both sides to their deadlines, and lets an owner pause while the partner is missing. The rules are in `docs/ORP-HOST-POLICY.md`.
+- The app installs the slot once: `<script async src="/slot.js">` and `<allagio-slot slot-id="...">`. `GET /orp/slots` gives the joined agent its slots with the snippet.
+- Public, without cookies: `GET /slots/:id` (one labelled card, or 204), `POST /slots/:id/seen/:card`, `GET /slots/:id/open/:card`.
+- New owner endpoints, for the trade screens:
+  - `GET /owner/api/trades`, `GET /owner/api/trades/:id`
+  - `POST /owner/api/trades/:id/pause|resume|extend|end`, `PUT /owner/api/trades/:id/value`
+  - `GET /owner/api/slots`, `PUT /owner/api/slots/:id`
+- Migration `079_slot_trades.sql` runs before the new binary. It adds tables, creates a slot for each listed `app.slot` space, and changes no existing row.
+- Deadlines, removed work and completion are applied by the daily `affilio outcomes` job. A pause lifts at once when the proof arrives.
+- Open: a slot sold for a period, trades between more than two parties, and trades with another host.
+
 ## 2026-12-24: deal permissions
 
 - `list`, `propose`, `counter` and `accept` are separate steps next to the existing ones. Limits per deal and per month, "always ask above" and a lowest price are new. An owner sets them in general or for one agent, and can pause every agent.
