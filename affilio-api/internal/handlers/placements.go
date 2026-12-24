@@ -845,7 +845,7 @@ func (h *PlacementsHandler) ArticleText(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": problem})
 		return
 	}
-	text, err := fetchArticleText(c.Request.Context(), req.SurfaceURL)
+	text, err := fetchArticleText(c.Request.Context(), h.BaseURL, req.SurfaceURL)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "The article text could not be fetched. Paste a longer excerpt instead."})
 		return
@@ -863,23 +863,22 @@ func stripArticleHTML(raw string) string {
 	return strings.TrimSpace(strings.Join(strings.Fields(raw), " "))
 }
 
-func fetchArticleText(ctx context.Context, raw string) (string, error) {
+func fetchArticleText(ctx context.Context, baseURL, raw string) (string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return "", err
 	}
 	host := parsed.Hostname()
-	client := &http.Client{
-		Timeout: 8 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 3 {
-				return errors.New("too many redirects")
-			}
-			if req.URL.Hostname() != host || req.URL.User != nil {
-				return errors.New("redirect left the article host")
-			}
-			return nil
-		},
+	client := outboundClient(baseURL, 8*time.Second)
+	defer client.CloseIdleConnections()
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 3 {
+			return errors.New("too many redirects")
+		}
+		if req.URL.Hostname() != host || req.URL.User != nil {
+			return errors.New("redirect left the article host")
+		}
+		return nil
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {

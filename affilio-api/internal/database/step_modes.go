@@ -290,36 +290,49 @@ RETURNING id::text`, step, ownerID, siteID, payload).Scan(&id)
 	return id, err
 }
 
-const pendingStep = `
-SELECT s.id::text, s.step, COALESCE(s.owner_id::text,''), COALESCE(s.site_id::text,''), s.status, s.payload, s.result, s.created_at
-FROM agent_step_approvals s
-WHERE s.status='pending' AND `
-
 // ListPendingStepApprovals lists the questions the operator answers: those
 // without a person who could answer them.
 func (d *DB) ListPendingStepApprovals(ctx context.Context, limit int) ([]StepApproval, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	return d.stepApprovals(ctx, pendingStep+`NOT EXISTS (
+	rows, err := d.Pool.Query(ctx, `
+SELECT s.id::text, s.step, COALESCE(s.owner_id::text,''), COALESCE(s.site_id::text,''), s.status, s.payload, s.result, s.created_at
+FROM agent_step_approvals s
+WHERE s.status='pending' AND NOT EXISTS (
   SELECT 1 FROM owners o WHERE (o.id=s.owner_id OR (s.owner_id IS NULL AND o.site_id=s.site_id)) AND `+claimedOwner+`)
 ORDER BY s.created_at
 LIMIT $1`, limit)
-}
-
-// ListOwnerStepApprovals lists the questions that wait for one owner.
-func (d *DB) ListOwnerStepApprovals(ctx context.Context, ownerID string) ([]StepApproval, error) {
-	return d.stepApprovals(ctx, pendingStep+`EXISTS (
-  SELECT 1 FROM owners o WHERE o.id=$1::uuid AND (o.id=s.owner_id OR (s.owner_id IS NULL AND o.site_id=s.site_id)))
-ORDER BY s.created_at DESC`, ownerID)
-}
-
-func (d *DB) stepApprovals(ctx context.Context, query string, args ...any) ([]StepApproval, error) {
-	rows, err := d.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[StepApproval])
+}
+
+// OwnerStep is a question with the facts its owner needs to answer it.
+type OwnerStep struct {
+	StepApproval
+	Product  string
+	Amount   *float64
+	Currency string
+}
+
+// ListOwnerStepApprovals lists the questions that wait for one owner.
+func (d *DB) ListOwnerStepApprovals(ctx context.Context, ownerID string) ([]OwnerStep, error) {
+	rows, err := d.Pool.Query(ctx, `
+SELECT s.id::text, s.step, COALESCE(s.owner_id::text,''), COALESCE(s.site_id::text,''), s.status, s.payload, s.result, s.created_at,
+  COALESCE(p.name,''), po.amount::float8, COALESCE(po.currency,'')
+FROM agent_step_approvals s
+LEFT JOIN offers f ON f.id=(s.payload->>'offer_id')::uuid
+LEFT JOIN products p ON p.id=f.product_id
+LEFT JOIN payouts po ON po.id=(s.payload->>'payout_id')::uuid
+WHERE s.status='pending' AND EXISTS (
+  SELECT 1 FROM owners o WHERE o.id=$1::uuid AND (o.id=s.owner_id OR (s.owner_id IS NULL AND o.site_id=s.site_id)))
+ORDER BY s.created_at DESC`, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[OwnerStep])
 }
 
 // StepWaitsForOwner reports whether a person holds the account a question

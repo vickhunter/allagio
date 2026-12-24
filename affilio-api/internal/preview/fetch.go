@@ -398,7 +398,7 @@ func (f Fetcher) clientFor(pins *pinSet, origin *url.URL) *http.Client {
 			return nil, ErrInvalidURL
 		}
 		ip, ok := pins.get(host)
-		if !ok || (blockedIP(ip) && !f.fixtureDial(host, port, ip)) {
+		if !ok || (BlockedIP(ip) && !f.fixtureDial(host, port, ip)) {
 			return nil, ErrBlocked
 		}
 		target := net.JoinHostPort(ip.String(), port)
@@ -552,7 +552,7 @@ func (f Fetcher) resolve(ctx context.Context, host string) (net.IP, error) {
 	host = strings.Trim(host, "[]")
 	host = strings.TrimSuffix(host, ".")
 	if ip := net.ParseIP(host); ip != nil {
-		if blockedIP(ip) {
+		if BlockedIP(ip) {
 			return nil, ErrBlocked
 		}
 		return ip, nil
@@ -569,7 +569,7 @@ func (f Fetcher) resolve(ctx context.Context, host string) (net.IP, error) {
 	}
 	var chosen net.IP
 	for _, ip := range ips {
-		if ip == nil || blockedIP(ip) {
+		if ip == nil || BlockedIP(ip) {
 			return nil, ErrBlocked
 		}
 		if chosen == nil {
@@ -671,9 +671,11 @@ var (
 	}
 	// Reserved IPv6 ranges the predicates miss.
 	blockedV6Nets = []*net.IPNet{
-		mustCIDR("64:ff9b::/96"),  // NAT64 — v4 space in disguise
-		mustCIDR("2001:db8::/32"), // documentation range
-		mustCIDR("100::/64"),      // discard-only
+		mustCIDR("64:ff9b::/96"),   // NAT64 — v4 space in disguise
+		mustCIDR("64:ff9b:1::/48"), // local-use NAT64
+		mustCIDR("2002::/16"),      // 6to4, also wraps v4 space
+		mustCIDR("2001:db8::/32"),  // documentation range
+		mustCIDR("100::/64"),       // discard-only
 	}
 )
 
@@ -685,9 +687,9 @@ func mustCIDR(cidr string) *net.IPNet {
 	return network
 }
 
-// blockedIP reports addresses a preview must not dial.
+// BlockedIP reports addresses an outbound request must not dial.
 // IPv4-mapped IPv6 is unwrapped and judged as IPv4.
-func blockedIP(ip net.IP) bool {
+func BlockedIP(ip net.IP) bool {
 	if ip == nil {
 		return true
 	}

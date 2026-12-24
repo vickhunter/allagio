@@ -6,13 +6,12 @@ import { fileURLToPath } from 'node:url'
 import { pagePath } from '../agents/facts.mjs'
 import { joinLead, joinPrompt } from '../components/join-prompt.mjs'
 import { comingLine, heroH1, heroSupport, manualSetup, noSignIn, pathCaption, promptLine, setupHref, setupLabel, setupSteps, tryLabel } from './hero-copy.mjs'
+import { homeShell } from './static-shell.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('setup copy stays the public join line and the navigation target is the agents page', () => {
   assert.equal(joinPrompt, 'Join with POST /v1/agent-tokens and send the bearer.')
-  assert.equal(heroH1, 'Agents close marketing deals for you.')
-  assert.equal(heroSupport, 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.')
   assert.equal(manualSetup, 'Setup is manual. You send the bearer yourself.')
   assert.equal(comingLine, 'Offer suggestions while you write: Works today.')
   assert.equal(noSignIn, 'No sign-in link.')
@@ -34,33 +33,12 @@ test('setup copy stays the public join line and the navigation target is the age
   assert.match(prompt, /setCopied\(false\)/)
 })
 
-test('the homepage keeps Copy and adds a separate setup link', () => {
-  const app = readFileSync(resolve(root, 'src/home/App.tsx'), 'utf8')
-  const hero = readFileSync(resolve(root, 'src/components/hero-2.tsx'), 'utf8')
-  const sequence = readFileSync(resolve(root, 'src/home/SetupSequence.tsx'), 'utf8')
-  const header = readFileSync(resolve(root, 'src/site/Header.tsx'), 'utf8')
-  const i18nEn = readFileSync(resolve(root, 'src/i18n/en.ts'), 'utf8')
-  assert.match(hero, /t\.hero\.h1/)
-  assert.match(hero, /<JoinPrompt\s+line=\{false\}/)
-  assert.match(hero, /setupHref/)
-  assert.match(hero, /t\.chrome\.setupCta/)
-  assert.match(hero, /<SetupSequence \/>/)
-  assert.match(app, /<Hero source=\{source\} \/>/)
-  assert.match(header, /chrome\.menu/)
-  assert.match(header, /aria-controls="site-menu"/)
-  assert.equal(header.includes('mask-image'), false)
-  assert.equal(sequence.includes('Coming'), false)
-  assert.match(i18nEn, /comingLine/)
-  assert.equal(app.includes('Someone has the product'), false)
-})
-
-test('the no-JS home shell keeps both setup destinations and the public prompt', () => {
-  const stamp = readFileSync(resolve(root, 'scripts/stamp-hosted.mjs'), 'utf8')
+test('the no-JS home shell and its Markdown twin keep sign-in, setup and the public prompt', () => {
   const md = readFileSync(resolve(root, '../../affilio-wp/admin/build/landing-v9/home.md'), 'utf8')
-  assert.match(stamp, /return_to=%2Fowner%3Fsetup%3Dmaker/)
-  assert.match(stamp, /href="\/owner\/settings"/)
-  assert.match(stamp, /setupHref/)
-  for (const line of [heroH1, heroSupport, manualSetup, tryLabel, joinLead, joinPrompt, comingLine, pathCaption, ...setupSteps, noSignIn]) {
+  for (const href of ['/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker', '/owner/settings', setupHref, '/makers/', '/publishers/', '/you/#approvals']) {
+    assert.equal(homeShell.includes(`href="${href}"`), true, `the shell dropped ${href}`)
+  }
+  for (const line of [heroH1, heroSupport, tryLabel, joinLead, joinPrompt, ...setupSteps, noSignIn]) {
     assert.equal(md.includes(line), true, `home.md dropped ${line}`)
   }
 })

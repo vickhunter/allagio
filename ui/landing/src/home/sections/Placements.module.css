@@ -1,0 +1,175 @@
+.band {
+  padding-bottom: 64px;
+  background: var(--color-noon);
+}
+
+.pieces {
+  display: grid;
+  grid-template-columns: 1.32fr 0.78fr 1fr;
+  gap: 26px;
+  align-items: start;
+  margin-top: 56px;
+}
+
+.article,
+.newsletter {
+  padding: 30px 34px 34px;
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+.article h3 {
+  margin: 20px 0;
+  font: 700 38px/1.06 var(--font-display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.article img {
+  width: 100%;
+  height: 250px;
+  margin-bottom: 20px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--color-ink-soft);
+  font-size: 16px;
+}
+
+.masthead b {
+  color: var(--color-ink);
+}
+
+.newsletter {
+  margin-top: 36px;
+}
+
+.newsletter .masthead {
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.newsletter h3 {
+  margin: 20px 0 12px;
+  font: 700 32px/1.08 var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.mention {
+  margin: 20px -14px -14px;
+  padding: 16px 20px 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  font-weight: 500;
+}
+
+.newsletter .mention {
+  margin-bottom: 18px;
+}
+
+.mention small {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.post {
+  margin-top: 120px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  font-size: 17px;
+}
+
+.postHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+
+.postHeader svg {
+  flex: none;
+}
+
+.postHeader b {
+  display: block;
+}
+
+.postHeader mark {
+  display: inline-block;
+  margin-left: -6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--color-gold);
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.post img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.post > p {
+  padding: 16px 18px 22px;
+}
+
+@media (max-width: 1100px) {
+  .pieces {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    max-width: 640px;
+    margin-top: 32px;
+  }
+
+  .post,
+  .newsletter {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 820px) {
+  .band {
+    padding-bottom: 44px;
+  }
+
+  .article,
+  .newsletter {
+    padding: 22px 20px 26px;
+    font-size: 18px;
+  }
+
+  .article h3 {
+    margin: 12px 0 16px;
+    font-size: 30px;
+  }
+
+  .article img {
+    height: 180px;
+  }
+
+  .article .masthead span {
+    display: none;
+  }
+
+  .newsletter h3 {
+    font-size: 28px;
+  }
+
+  .mention {
+    margin-right: -8px;
+    margin-left: -8px;
+  }
+}

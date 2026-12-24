@@ -12,7 +12,7 @@ import (
 )
 
 func TestLoginAcceptsPublicPageReturn(t *testing.T) {
-	for _, raw := range []string{"/you", "/you/", "/publishers/setup", "/publishers/setup/", "/publishers/setup?source=cursor", "/you/?source=panel"} {
+	for _, raw := range []string{"/you", "/you/", "/publishers/setup", "/publishers/setup/", "/publishers/setup?source=cursor", "/you/?source=panel", "/owner/deals", "/owner/deals/deal_a-B_9", "/owner/permissions"} {
 		if _, ok := loginReturnPathAllowed(raw); !ok {
 			t.Fatalf("refused same-origin return %s", raw)
 		}
@@ -27,6 +27,8 @@ func TestLoginAcceptsPublicPageReturn(t *testing.T) {
 	refused := []string{
 		"/publishers/setupx",
 		"/you/evil",
+		"/owner/deals/deal_a/../../evil",
+		"/owner/deals/other",
 		"/you#x",
 		"//evil.com/you",
 		"https://evil.com/you",

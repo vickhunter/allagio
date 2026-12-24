@@ -151,7 +151,7 @@ func (h *AssessmentsHandler) notifyOwner(c *gin.Context, product *database.Produ
 			"readiness_status": result.Status,
 			"fix_hints":        fixHints(result.Checks),
 		}); err == nil {
-			go postSignedWebhook(url, secret, payload)
+			go postSignedWebhook(h.BaseURL, url, secret, payload)
 		}
 	}
 	go telegramDM(h.DB, h.Telegram, ownerID, fmt.Sprintf("Readiness check finished for %s: score %d (%s) — %s/owner", product.Name, result.Score, result.Status, strings.TrimRight(h.BaseURL, "/")))

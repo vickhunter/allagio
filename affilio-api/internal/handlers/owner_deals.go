@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/url"
+	"slices"
 	"sort"
 	"time"
 
@@ -11,8 +13,8 @@ import (
 	"affilio-api/internal/orp"
 )
 
-// ownerDeal is the workspace view of one ORP deal. It carries no terms body:
-// the approval page shows terms before an owner decides.
+// ownerDeal is the workspace view of one ORP deal. Only the detail read
+// carries the terms, their hash and the state of each obligation.
 type ownerDeal struct {
 	ID           string           `json:"id"`
 	State        string           `json:"state"`
@@ -22,7 +24,11 @@ type ownerDeal struct {
 	Disclosure   string           `json:"disclosure,omitempty"`
 	Counterparty string           `json:"counterparty,omitempty"`
 	Parties      []ownerDealParty `json:"parties,omitempty"`
+	Side         string           `json:"side,omitempty"`
+	Pay          map[string]any   `json:"pay,omitempty"`
 	Terms        map[string]any   `json:"terms,omitempty"`
+	TermsHash    string           `json:"terms_hash,omitempty"`
+	Obligations  []map[string]any `json:"obligations,omitempty"`
 	WaitingOnYou bool             `json:"waiting_on_you"`
 	WaitingStep  string           `json:"waiting_step,omitempty"`
 	ApproveURL   string           `json:"approve_url,omitempty"`
@@ -95,8 +101,10 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 			"ts":   doc["ts"],
 		}
 		if body, ok := doc["body"].(map[string]any); ok {
-			if state, _ := body["state"].(string); state != "" {
-				event["state"] = state
+			for _, key := range []string{"state", "result"} {
+				if value, _ := body[key].(string); value != "" {
+					event[key] = value
+				}
 			}
 		}
 		events = append(events, event)
@@ -104,7 +112,9 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 	view := ownerDealView(deal, o.ID, dns)
 	if terms, err := decodeObject(deal.Terms); err == nil {
 		view.Terms = terms
+		view.TermsHash = deal.TermsHash
 	}
+	view.Obligations = ownerDealObligations(deal.Obligations)
 	c.JSON(200, gin.H{"deal": view, "events": events})
 }
 
@@ -164,6 +174,9 @@ func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
 			view.Counterparty = deal.OffererParty
 		}
 	}
+	if terms, err := decodeObject(deal.Terms); err == nil {
+		view.Side, view.Pay = ownerDealPay(terms, ownerSeats(view))
+	}
 	if waiting, err := decodeObject(deal.Waiting); err == nil && waiting != nil {
 		step, _ := waiting["step"].(string)
 		party, _ := waiting["party"].(string)
@@ -176,4 +189,60 @@ func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
 		}
 	}
 	return view
+}
+
+// ownerSeats lists the names that terms use for this owner: the role on 0.3,
+// the party id on 0.4.
+func ownerSeats(view ownerDeal) []any {
+	seats := []any{}
+	for _, party := range view.Parties {
+		if party.You {
+			seats = append(seats, party.ID)
+		}
+	}
+	if len(seats) == 0 {
+		seats = append(seats, view.Role)
+	}
+	return seats
+}
+
+// ownerDealPay returns the first payment in the terms and which side of it the
+// owner is on: the one who pays gets customers, the one who is paid is earning.
+// A deal without a payment has no side.
+func ownerDealPay(terms map[string]any, seats []any) (string, map[string]any) {
+	obligations, _ := terms["obligations"].([]any)
+	for _, raw := range obligations {
+		obligation, _ := raw.(map[string]any)
+		if obligation["action"] != "pay" {
+			continue
+		}
+		pay := pickKeys(obligation, "per", "amount", "rate_bps", "cap")
+		if slices.Contains(seats, obligation["by"]) {
+			return "customers", pay
+		}
+		return "earning", pay
+	}
+	return "", nil
+}
+
+func ownerDealObligations(raw json.RawMessage) []map[string]any {
+	var rows []map[string]any
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, pickKeys(row, "id", "state", "url", "verified_at", "test_fixture"))
+	}
+	return out
+}
+
+func pickKeys(from map[string]any, keys ...string) map[string]any {
+	out := map[string]any{}
+	for _, key := range keys {
+		if value, ok := from[key]; ok {
+			out[key] = value
+		}
+	}
+	return out
 }

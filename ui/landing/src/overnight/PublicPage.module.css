@@ -1,0 +1,16 @@
+.noon {
+  background: var(--color-noon);
+}
+
+.dusk {
+  background: var(--color-dusk);
+}
+
+.day {
+  background: var(--color-day);
+}
+
+.water {
+  background: var(--color-water);
+  color: var(--color-on-night);
+}

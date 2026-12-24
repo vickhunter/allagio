@@ -117,8 +117,16 @@ func (h *HostedHandler) approvalItems(c *gin.Context) ([]approvalItem, error) {
 		if err != nil {
 			return nil, err
 		}
+		offers := make([]string, len(waiting))
+		for i, placement := range waiting {
+			offers[i] = placement.OfferID
+		}
+		products, err := h.DB.PlacementOfferNames(ctx, offers)
+		if err != nil {
+			return nil, err
+		}
 		for _, placement := range waiting {
-			item, err := placementItem(placement)
+			item, err := placementItem(placement, products[placement.OfferID])
 			if err != nil {
 				return nil, err
 			}
@@ -131,19 +139,25 @@ func (h *HostedHandler) approvalItems(c *gin.Context) ([]approvalItem, error) {
 
 // stepItem shows a question from outside a deal. Its hash names exactly what
 // the owner saw.
-func stepItem(row database.StepApproval) (approvalItem, error) {
+func stepItem(row database.OwnerStep) (approvalItem, error) {
 	asked, err := decodeObject(row.Payload)
 	if err != nil {
 		return approvalItem{}, err
 	}
 	delete(asked, "launch_ref")
 	delete(asked, "launch_caller")
+	if row.Product != "" {
+		asked["product"] = row.Product
+	}
+	if row.Amount != nil {
+		asked["amount"], asked["currency"] = *row.Amount, row.Currency
+	}
 	raw, err := json.Marshal(asked)
 	if err != nil {
 		return approvalItem{}, err
 	}
 	title := strings.TrimSuffix(stepAskMessage(row.Step), " is waiting for approval.")
-	for _, key := range []string{"domain", "name"} {
+	for _, key := range []string{"domain", "name", "product", "surface_url"} {
 		if name := str(asked[key]); name != "" {
 			title += ": " + name
 			break
@@ -155,13 +169,13 @@ func stepItem(row database.StepApproval) (approvalItem, error) {
 	}, nil
 }
 
-func placementItem(p database.Placement) (approvalItem, error) {
+func placementItem(p database.Placement, product string) (approvalItem, error) {
 	terms, err := decodeObject(p.Terms)
 	if err != nil {
 		return approvalItem{}, err
 	}
 	asked := map[string]any{
-		"offer_id": p.OfferID, "surface_url": p.SurfaceURL, "copy": p.Copy, "disclosure": p.Disclosure,
+		"offer_id": p.OfferID, "product": product, "surface_url": p.SurfaceURL, "copy": p.Copy, "disclosure": p.Disclosure,
 		"terms": terms, "expires_at": orp.Stamp(p.ExpiresAt),
 	}
 	raw, err := json.Marshal(asked)
@@ -169,7 +183,7 @@ func placementItem(p database.Placement) (approvalItem, error) {
 		return approvalItem{}, err
 	}
 	return approvalItem{
-		ID: p.ID, Kind: "placement", Step: database.StepPlacementPublish, Title: "Placement: " + p.SurfaceURL,
+		ID: p.ID, Kind: "placement", Step: database.StepPlacementPublish, Title: "Placement: " + product,
 		Terms: raw, TermsHash: orp.ContentHash(asked), Reasons: []any{"step_ask"},
 	}, nil
 }

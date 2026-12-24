@@ -1,0 +1,67 @@
+.band {
+  background: var(--color-morning);
+}
+
+.intro {
+  grid-template-columns: 1.9fr 1fr;
+  gap: 4vw;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1.9fr 1fr;
+  gap: 4vw;
+  margin-top: 44px;
+}
+
+.phone {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px 28px;
+  border-radius: var(--radius-lg);
+  background: var(--color-night);
+  color: var(--color-on-night);
+}
+
+.clock {
+  font: 800 92px/1 var(--font-display);
+  letter-spacing: -0.05em;
+}
+
+.message {
+  min-height: 148px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+
+.message b {
+  display: block;
+  margin-bottom: 5px;
+  font: 700 23px/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.limits {
+  max-width: 640px;
+  margin-top: 26px;
+}
+
+@media (max-width: 820px) {
+  .columns {
+    display: block;
+    margin-top: 26px;
+  }
+
+  .phone {
+    margin-top: 14px;
+    padding: 24px 18px 18px;
+  }
+
+  .clock {
+    font-size: 64px;
+  }
+}

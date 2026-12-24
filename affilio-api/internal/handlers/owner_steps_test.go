@@ -78,7 +78,7 @@ func TestOwnerAnswersAsksFromOutsideDeals(t *testing.T) {
 
 	refused := ask()
 	item := waitingFor(t, h, r, cookie, owner.CSRF, refused)
-	if item == nil || item["step"] != "link_change" || item["terms"].(map[string]any)["offer_id"] != offerID {
+	if item == nil || item["step"] != "link_change" || item["title"] != "Link change: CodeLens" {
 		t.Fatalf("listed question: %v", item)
 	}
 	if waitingFor(t, h, r, otherCookie, other.CSRF, refused) != nil {
@@ -110,7 +110,7 @@ func TestOwnerAnswersAsksFromOutsideDeals(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	setPayload("not-an-offer")
+	setPayload("00000000-0000-0000-0000-000000000000")
 	broken := waitingFor(t, h, r, cookie, owner.CSRF, failing)["terms_hash"]
 	if code, out := answer(t, h, r, cookie, owner.CSRF, failing, "approve", broken); code != http.StatusConflict {
 		t.Fatalf("failed action: %d %s", code, out)
@@ -161,7 +161,7 @@ func TestOwnerAnswersPlacementsFromTheList(t *testing.T) {
 		}
 		id := placementBody(t, body)["id"].(string)
 		item := waitingFor(t, h, r, cookie, owner.CSRF, id)
-		if item == nil || item["kind"] != "placement" || item["terms"].(map[string]any)["copy"] != stepCopy {
+		if item == nil || item["kind"] != "placement" || item["title"] != "Placement: CodeLens" || item["terms"].(map[string]any)["copy"] != stepCopy {
 			t.Fatalf("listed placement: %v", item)
 		}
 		if code, out := answer(t, h, r, cookie, owner.CSRF, id, test.verb, item["terms_hash"]); code != http.StatusOK {

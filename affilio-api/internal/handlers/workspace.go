@@ -39,8 +39,11 @@ func (h *HostedHandler) LoadWorkspace() error {
 }
 
 func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
-	for _, path := range []string{"/products", "/placements", "/earnings", "/deals", "/deal-performance", "/settings", "/review"} {
+	for _, path := range []string{"/products", "/placements", "/earnings", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
+	}
+	for _, path := range []string{"/deals", "/deals/:id", "/permissions"} {
+		owner.GET(path, h.OwnerApp)
 	}
 	owner.POST("/step-modes", h.SaveStepModesForm)
 	owner.POST("/notify", h.SaveNotifyForm)
@@ -181,6 +184,12 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/agents/", h.Agents)
 		public.GET("/try", h.Try)
 		public.GET("/try/", h.Try)
+		public.GET("/live", h.LiveDeals)
+		public.GET("/live/", h.LiveDeals)
+		public.GET("/trade", h.Trade)
+		public.GET("/trade/", h.Trade)
+		public.GET("/start", h.Start)
+		public.GET("/start/", h.Start)
 		public.Use(h.renderLandingShells)
 		public.Static("/landing-v9", filepath.Join(h.AssetsPath, "landing-v9"))
 		for _, name := range []string{"workspace.css", "workspace.js", "setup-controls.js", "landing.css", "landing.js", "landing-scene.bundle.js", "landing-scene.bundle.js.LEGAL.txt", "THIRD_PARTY_NOTICES.md"} {
@@ -259,6 +268,9 @@ var sitemapPaths = []string{
 	"/marketplace/",
 	"/agents/",
 	"/try/",
+	"/live/",
+	"/trade/",
+	"/start/",
 	"/privacy/",
 	"/terms/",
 	"/llms.txt",
@@ -394,10 +406,13 @@ func (h *HostedHandler) You(c *gin.Context) {
 	rememberLaunchRef(c)
 	h.landing(c, "you.html")
 }
-func (h *HostedHandler) UseCases(c *gin.Context) { h.landing(c, "use-cases.html") }
-func (h *HostedHandler) Privacy(c *gin.Context)  { h.builtPage(c, "privacy") }
-func (h *HostedHandler) Terms(c *gin.Context)    { h.builtPage(c, "terms") }
-func (h *HostedHandler) Agents(c *gin.Context)   { h.builtPage(c, "agents") }
+func (h *HostedHandler) UseCases(c *gin.Context)  { h.landing(c, "use-cases.html") }
+func (h *HostedHandler) Privacy(c *gin.Context)   { h.builtPage(c, "privacy") }
+func (h *HostedHandler) Terms(c *gin.Context)     { h.builtPage(c, "terms") }
+func (h *HostedHandler) Agents(c *gin.Context)    { h.builtPage(c, "agents") }
+func (h *HostedHandler) LiveDeals(c *gin.Context) { h.builtPage(c, "live") }
+func (h *HostedHandler) Trade(c *gin.Context)     { h.builtPage(c, "trade") }
+func (h *HostedHandler) Start(c *gin.Context)     { h.builtPage(c, "start") }
 func (h *HostedHandler) Try(c *gin.Context) {
 	rememberLaunchRef(c)
 	h.builtPage(c, "try")
@@ -462,6 +477,26 @@ func executeLandingTemplate(name string, src []byte, data gin.H) ([]byte, error)
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// OwnerApp serves the built page for the owner's deals and permissions. The
+// page reads /owner/api and sends the token in it with every change.
+func (h *HostedHandler) OwnerApp(c *gin.Context) {
+	src, err := os.ReadFile(filepath.Join(h.AssetsPath, "landing-v9", "owner", "index.html"))
+	if os.IsNotExist(err) {
+		http.NotFound(c.Writer, c.Request)
+		return
+	}
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	body, err := executeLandingTemplate("owner", src, gin.H{"CSRF": ownerFrom(c).CSRF})
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
 }
 
 func (h *HostedHandler) landing(c *gin.Context, name string) {

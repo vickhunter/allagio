@@ -163,6 +163,11 @@ function landingBuild(name, path) {
 // Main's editorial homepage uses these phrases on purpose. The preview section
 // stays under the placeholder ban; these lines are removed before that scan.
 const homepagePhrases = [
+  'An example deal, hour by hour',
+  'Example answers. If nobody fits, your agent tells you that.',
+  'Example app and example creators.',
+  'Example app and example blog.',
+  'The choices here are an example and change nothing.',
   'hero-example-h',
   'Example marketing deal',
   'Illustrative setup. No token is issued on this page.',
