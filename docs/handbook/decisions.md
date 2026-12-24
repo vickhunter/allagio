@@ -12,6 +12,7 @@ Only the owner's decisions go here. Newer rows win over older ones. A rule marke
 | 2026-12-24 | Victor | none | General go-ahead for the business logic, documentation and implementation. It covers the rules tagged `Recommended`, which were not confirmed one by one | Written, project conversation |
 | 2026-12-24 | Victor | EX12 | Build the app slot for an article mention first among the exchanges | Decision card, project conversation |
 | 2026-12-24 | Victor | EX01 | Deals are not only buying and selling. Any partnership or exchange is possible, in every combination | Written, project conversation |
+| 2026-12-24 | Victor | PF04 | A USDC payment counts as paid only when the payee, or their agent, confirms it | Decision card, project conversation |
 | 2026-12-24 | Victor | none | The handbook stays in the `allagio` repository | [Record](technical-decisions/0003-handbook-home.md) |
 | 2026-12-24 | Victor | PR01, PR02, PR03 | The protocol is separate from Allagio, generic, and respects owners' limits, privacy and security. Deal types are templates. Its name will change | Project call. **Please check the wording** |
 | 2026-12-24 | Victor | PT04, PV05 | Checking that a deal was respected is automatic. Deal activity can be shown without disclosing the deal | Project call. **Please check the wording** |

@@ -21,8 +21,8 @@ import (
 )
 
 // dev.allagio.settle-chain: the payer reports a transaction hash as the
-// payout ref, and the host reads the chain to move the payout from sent to
-// paid. The host never holds keys, signs, or pays gas.
+// payout ref, and the host reads the chain to check it. A checked transfer
+// waits for the payee's confirm before the payout is paid. The host never holds keys, signs, or pays gas.
 
 // chainNotBeforeSkew allows for clock skew between the host and the chain
 // when a transfer must not predate the payout.
@@ -31,7 +31,7 @@ const chainNotBeforeSkew = 10 * time.Minute
 // payToFor lists the payee wallets a payer can pay this payout to. It is
 // empty off chain rails and once the payout no longer waits on the payer.
 func payToFor(ctx context.Context, db *database.DB, p database.ORPPayout) ([]any, error) {
-	if !chainpay.IsChainRail(p.Rail) || (p.State != "payable" && p.State != "sent") || p.ChainStatus == "verified" {
+	if !chainpay.IsChainRail(p.Rail) || !p.AwaitsPayer() {
 		return []any{}, nil
 	}
 	wallets, err := db.ORPPayoutWallets(ctx, p.PayeeOwner)
@@ -81,6 +81,9 @@ func payoutDoc(ctx context.Context, db *database.DB, dns, ownerID string, p data
 		}
 		doc["chain"] = chain
 	}
+	if p.Answer != "" {
+		doc["answer"] = p.Answer
+	}
 	if ownerID == p.PayerOwner {
 		payTo, err := payToFor(ctx, db, p)
 		if err != nil {
@@ -99,11 +102,11 @@ func payoutView(p database.ORPPayout) orp.PayoutView {
 	}
 }
 
-// checkChainPayout reads the chain for one sent payout and records the
-// result. A verified transfer marks it paid and drops a record into both
-// inboxes. A nil verifier leaves the payout untouched.
+// checkChainPayout reads the chain for one sent or confirmed payout and records the
+// result. A verified transfer drops a record into both inboxes, so the payee
+// can confirm it. A nil verifier leaves the payout untouched.
 func checkChainPayout(ctx context.Context, db *database.DB, verifier *chainpay.Verifier, dns string, p database.ORPPayout, now time.Time) database.ORPPayout {
-	if verifier == nil || p.State != "sent" || p.ChainTx == "" || p.ChainStatus == "verified" || p.ChainStatus == "mismatch" {
+	if verifier == nil || (p.State != "sent" && p.State != "paid") || p.ChainTx == "" || p.ChainStatus == "verified" || p.ChainStatus == "mismatch" {
 		return p
 	}
 	cut := strings.LastIndex(p.ChainTx, ":")
@@ -145,7 +148,7 @@ func checkChainPayout(ctx context.Context, db *database.DB, verifier *chainpay.V
 		}
 		return p
 	}
-	if updated.State == "paid" {
+	if updated.State == "sent" && updated.ChainStatus == "verified" {
 		insertPayoutRecords(ctx, db, dns, updated, now)
 	}
 	return updated
@@ -162,13 +165,13 @@ func SweepORPChainPayouts(ctx context.Context, db *database.DB, publicBaseURL st
 	if err != nil {
 		return 0, err
 	}
-	paid := 0
+	verified := 0
 	for _, p := range open {
-		if checkChainPayout(ctx, db, verifier, dns, p, now).State == "paid" {
-			paid++
+		if checkChainPayout(ctx, db, verifier, dns, p, now).ChainStatus == "verified" {
+			verified++
 		}
 	}
-	return paid, nil
+	return verified, nil
 }
 
 // sweepChainForOwner checks a few of the owner's open chain payouts on an
@@ -208,6 +211,9 @@ func refProblem(ctx context.Context, db *database.DB, p database.ORPPayout, ref 
 			return "", "", "ref on x402 is <caip2 network>:<0x transaction hash>, for example eip155:8453:0x…", nil
 		}
 		return "", "", "ref on " + p.Rail + " is the 0x transaction hash.", nil
+	}
+	if p.Answer == "not_received" && p.ChainTx == network+":"+tx {
+		return "", "", "The payee did not receive this transfer. Send another ref.", nil
 	}
 	if _, ok := chainpay.Units(network, p.AmountMinor, p.Currency); !ok {
 		return "", "", "A chain rail settles USD payouts in USDC only.", nil
@@ -252,8 +258,9 @@ func (h *ORPHost) Payout(c *gin.Context) {
 
 // PayoutSent is POST /orp/payouts/:id/sent: the payer reports the transfer
 // with the rail's ref. A payable payout becomes sent; on a chain rail the
-// host reads the transaction at once and marks the payout paid when it
-// matches. A sent payout that is not yet paid takes a corrected ref.
+// host reads the transaction at once, and the payee confirms it. A sent payout
+// whose transfer is not verified, or that the payee did not receive, takes a
+// corrected ref.
 func (h *ORPHost) PayoutSent(c *gin.Context) {
 	_, dns := h.origin(c)
 	grant, ok := h.bearer(c, dns)
@@ -359,7 +366,7 @@ func (h *HostedHandler) walletsSection(c *gin.Context, o *database.Owner) (templ
 		return "", err
 	}
 	var b strings.Builder
-	b.WriteString(`<section id="payout-wallets"><h2>Payout wallets</h2><p>Where a deal paid on a chain rail (<code>usdc.base</code>, <code>usdc.base-sepolia</code>, <code>x402</code>) sends your USDC. Allagio only reads the chain to confirm the transfer: it holds no keys and moves no money. The address is shown to the payer of a payable payout and never appears in an ORP message.</p><form method="post" action="/owner/payout-wallets">`)
+	b.WriteString(`<section id="payout-wallets"><h2>Payout wallets</h2><p>Where a deal paid on a chain rail (<code>usdc.base</code>, <code>usdc.base-sepolia</code>, <code>x402</code>) sends your USDC. Allagio only reads the chain to check the transfer, and the payout is paid when you confirm it. Allagio holds no keys and moves no money. The address is shown to the payer of a payable payout and never appears in an ORP message.</p><form method="post" action="/owner/payout-wallets">`)
 	b.WriteString(`<input type="hidden" name="csrf" value="`)
 	b.WriteString(template.HTMLEscapeString(o.CSRF))
 	b.WriteString(`">`)

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/services"
@@ -20,6 +21,8 @@ import (
 const (
 	maxScanTitleBytes   = 512
 	maxScanContentBytes = 1 << 20
+
+	maxRecommendationsPerArticle = 5
 )
 
 type ScanHandler struct {
@@ -233,11 +236,24 @@ func (h *ScanHandler) upsertAndAnalyze(c *gin.Context, siteID string, article sc
 		}
 		matches = services.ApplyRecommendationTuning(matches, tuning)
 	}
-	_, _ = h.DB.Pool.Exec(c.Request.Context(), `DELETE FROM recommendations WHERE article_id=$1`, articleID)
-	limit := 5
+	kept, err := h.DB.ClearUndecidedRecommendations(c.Request.Context(), articleID)
+	if err != nil {
+		return "", 0, err
+	}
+	limit := maxRecommendationsPerArticle
+	for _, rec := range kept {
+		if rec.Status != "dismissed" {
+			limit--
+		}
+	}
 	for _, m := range matches {
-		if limit == 0 {
+		if limit <= 0 {
 			break
+		}
+		if slices.ContainsFunc(kept, func(rec database.KeptRecommendation) bool {
+			return services.SameProgram(m, services.ProgramMatch{ProgramID: rec.ProgramID, Name: rec.Name, Domain: rec.Domain})
+		}) {
+			continue
 		}
 		if m.IsUserProgram {
 			userProgramID := m.ProgramID
