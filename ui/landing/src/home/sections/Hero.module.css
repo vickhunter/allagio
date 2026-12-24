@@ -1,0 +1,271 @@
+.hero {
+  position: relative;
+  height: 1040px;
+  overflow: hidden;
+  transition: color 0.8s;
+}
+
+.night {
+  --boat-mast: var(--color-on-night-soft);
+  color: var(--color-on-night);
+}
+
+.text {
+  position: relative;
+  z-index: 2;
+  padding: 18px var(--gutter) 0;
+}
+
+.text h1 {
+  font: 800 86px/0.96 var(--font-display);
+  letter-spacing: -0.045em;
+}
+
+.text h1 span {
+  display: block;
+}
+
+.text p {
+  max-width: 620px;
+  margin: 24px 0;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+}
+
+.yours,
+.theirs {
+  --travel: 0px;
+  position: absolute;
+  bottom: 166px;
+  z-index: 3;
+  transition: transform 1.4s cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+.yours {
+  left: calc(50% - 650px);
+  transform: translateX(var(--travel));
+}
+
+.theirs {
+  right: calc(50% - 650px);
+  transform: translateX(calc(-1 * var(--travel)));
+}
+
+.near {
+  --travel: 200px;
+}
+
+.together {
+  --travel: 266px;
+}
+
+.parting {
+  --travel: 120px;
+}
+
+.timeline {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 40px;
+  align-items: center;
+  height: 136px;
+  padding: 0 var(--gutter);
+  color: var(--color-on-night);
+}
+
+.caption {
+  font-size: 16px;
+}
+
+.caption b {
+  display: block;
+  margin-bottom: 4px;
+  font: 700 24px/1.15 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.moments {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.moments label {
+  position: relative;
+  padding: 15px 16px 14px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.moments label:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.moments label:has(:checked) {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.moments label:has(:focus-visible) {
+  outline: 3px solid var(--color-white);
+}
+
+.moments input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.moments b {
+  display: block;
+  font: 700 26px/1.1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.moments span {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+@media (min-width: 821px) and (max-width: 1320px) {
+  .yours {
+    left: 20px;
+  }
+
+  .theirs {
+    right: 20px;
+  }
+
+  .near,
+  .together,
+  .parting {
+    --travel: calc((100vw - 820px) / 2);
+  }
+
+  .text h1 {
+    font-size: min(86px, 7vw);
+  }
+
+  .timeline {
+    grid-template-columns: 220px 1fr;
+    gap: 16px;
+  }
+
+  .moments {
+    gap: 4px;
+  }
+
+  .moments label {
+    padding: 12px 10px;
+  }
+
+  .moments b {
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 820px) {
+  .hero {
+    --water-height: 350px;
+    height: 1330px;
+  }
+
+  .text {
+    padding-top: 14px;
+  }
+
+  .text h1 {
+    font-size: 50px;
+  }
+
+  .text h1 span {
+    display: inline;
+  }
+
+  .text p {
+    margin: 18px 0 20px;
+    font-size: 18px;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  .yours {
+    bottom: 396px;
+    left: 14px;
+  }
+
+  .theirs {
+    right: 14px;
+    bottom: 226px;
+  }
+
+  .near {
+    --travel: min(30px, calc(100vw - 304px));
+  }
+
+  .together {
+    --travel: min(50px, calc(100vw - 304px));
+  }
+
+  .parting {
+    --travel: 0px;
+  }
+
+  .timeline {
+    bottom: 18px;
+    display: block;
+    height: auto;
+    padding: 0 14px;
+  }
+
+  .caption {
+    margin-bottom: 12px;
+    padding: 0 6px;
+  }
+
+  .moments {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+
+  .moments label {
+    grid-column: span 2;
+    padding: 11px 10px;
+  }
+
+  .moments label:nth-of-type(n + 4) {
+    grid-column: span 3;
+  }
+
+  .moments b {
+    font-size: 20px;
+  }
+
+  .moments span {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .yours,
+  .theirs {
+    transition: none;
+  }
+}

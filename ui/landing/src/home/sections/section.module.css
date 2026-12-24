@@ -1,0 +1,45 @@
+.section {
+  padding: 104px var(--gutter);
+}
+
+.title {
+  font: 800 76px/1 var(--font-display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 5vw;
+  align-items: end;
+}
+
+.lead {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.note {
+  margin-top: 28px;
+  font-size: 17px;
+}
+
+@media (max-width: 820px) {
+  .section {
+    padding: 60px 20px;
+  }
+
+  .title {
+    font-size: 48px;
+  }
+
+  .intro {
+    display: block;
+  }
+
+  .lead {
+    margin-top: 14px;
+    font-size: 18px;
+  }
+}

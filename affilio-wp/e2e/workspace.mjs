@@ -11,8 +11,7 @@ const contexts = [];
 const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const mobile = { width: 390, height: 844 };
-// Current approved home heading. The retired "Someone has the product" line is not on this page.
-const approvedH1 = 'Agents close marketing deals for you.';
+const approvedH1 = 'Get customers. Earn from your content. Your agents make the deal.';
 
 async function owner(cookie, viewport = desktop) {
     const context = await browser.newContext({ viewport });
@@ -57,50 +56,33 @@ async function assertHydratedHome(page) {
     await assertApprovedHeading(page);
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav).toBeVisible();
-    for (const name of ['Makers', 'Publishers', 'Use cases', 'ORP deep dive']) {
+    for (const name of ['Marketplace', 'Live deals', 'Protocol', 'Dashboard']) {
         await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Set up your agent', exact: true })).toHaveAttribute('href', '/landing-v9/agents/');
-    await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
-    await expect(page.locator('#hero')).toBeVisible();
-    await expect(page.locator('#vision')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'What agents can do today' })).toBeVisible();
-    const approvals = page.getByRole('region', { name: 'You choose what needs approval' });
-    await expect(approvals.getByRole('link', { name: 'Read the approval rules' })).toHaveAttribute('href', '/you/#approvals');
-    await expect(page.getByRole('region', { name: 'Skip repeated signups and cold outreach' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'From offer to receipt in four steps', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Fees, privacy, and reversals', exact: true })).toBeVisible();
-    await expect(page.locator('summary').filter({ hasText: 'Setup details' })).toBeVisible();
-    await expect(page.locator('details a[href="/llms.txt"]')).toHaveCount(1);
     const hero = page.locator('#hero');
-    await expect(hero).toBeVisible();
-    await expect(hero.getByRole('button', { name: /Connect your agent/ })).toBeVisible();
-    await expect(hero.locator('[data-primary-action] img')).toHaveCount(3);
-    await expect(hero.getByRole('link', { name: 'Try it on your own post', exact: true })).toHaveAttribute('href', '/try');
-    await expect(hero).toContainText('Nothing publishes without your approval · Test mode · No money moves');
-    await expect(hero).toContainText('Works with Claude Code, Cursor CLI, and MCP-compatible agents.');
+    await expect(hero.locator('[data-primary-action]')).toHaveText('Connect your agent');
+    await expect(hero.locator('[data-primary-action]')).toHaveAttribute('href', '/agents');
+    await expect(page.getByRole('link', { name: 'Get customers', exact: true })).toHaveAttribute('href', '/makers/');
+    await expect(page.getByRole('link', { name: 'Earn from your content', exact: true })).toHaveAttribute('href', '/publishers/');
+    for (const id of ['how', 'approval-rules', 'live-deals', 'join']) {
+        await expect(page.locator(`#${id}`)).toBeVisible();
+    }
 }
-const joinLine = 'Join with POST /v1/agent-tokens and send the bearer.';
-async function copyJoinLine(page) {
-    const prompt = page.locator('[data-join-prompt]');
-    await prompt.getByRole('button', { name: 'Copy setup prompt', exact: true }).click();
-    await expect(prompt.getByRole('status')).toHaveText('Copied.');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(joinLine);
+const agentLine = 'Read https://allagio.dev/llms.txt and use Allagio to get customers for my app.';
+async function copyAgentLine(page) {
+    const join = page.locator('#join');
+    await join.getByRole('button', { name: /Copy$/ }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(agentLine);
 }
-async function revealSignIn(page) {
-    const link = page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true });
-    await expect(link).toBeVisible();
+async function revealDashboard(page) {
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
 }
 async function assertStaticHome(page) {
     await assertApprovedHeading(page);
-    await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
-    await expect(page.locator('#hero')).toBeVisible();
-    await expect(page.locator('#how')).toBeVisible();
-    await expect(page.locator('#publishers')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Give your agent the setup prompt', exact: true })).toBeVisible();
-    await expect(page.getByText('Setup is manual. You send the bearer yourself. This page does not issue a token.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'From offer to receipt in four steps', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'You choose what needs approval', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+    for (const id of ['hero', 'how', 'publishers', 'approval-rules', 'join']) {
+        await expect(page.locator(`#${id}`)).toBeVisible();
+    }
 }
 async function assertWorkspaceChrome(page) {
     const nav = page.getByRole('navigation', { name: 'Workspace' });
@@ -177,7 +159,7 @@ async function journey() {
     await builder.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await builder.goto(fixture.base + '/');
     await assertHydratedHome(builder);
-    await copyJoinLine(builder);
+    await copyAgentLine(builder);
     // The hero has no manual motion toggle; reduced motion is driven by prefers-reduced-motion below.
     if (fixture.screenshots) {
         await mkdir(fixture.screenshots, { recursive: true });
@@ -187,16 +169,12 @@ async function journey() {
     await noHorizontalOverflow(builder);
     await builder.emulateMedia({ reducedMotion: 'reduce' });
     // Reduced motion keeps the headline and the primary connect action readable.
-    await expect(builder.locator('#hero-h')).toBeVisible();
+    await expect(builder.locator('#hero h1')).toBeVisible();
     await expect(builder.locator('#hero [data-primary-action]')).toBeVisible();
-    await revealSignIn(builder);
+    await revealDashboard(builder);
     await builder.setViewportSize(mobile);
     await noHorizontalOverflow(builder);
     await screenshot(builder, 'home-mobile-390x844');
-    await builder.goto(fixture.base + '/?dealsFixture=1');
-    await expect(builder.getByText('TEST data', { exact: true })).toBeVisible();
-    await noHorizontalOverflow(builder);
-    await screenshot(builder, 'home-mobile-deals-fixture-390x844');
     await builder.setViewportSize(desktop);
     await builder.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(builder.locator('#hero [data-primary-action]')).toHaveCount(1);
@@ -228,7 +206,7 @@ async function journey() {
     noGPUPage.on('pageerror', error => errors.push(error.message));
     await noGPUPage.goto(fixture.base + '/');
     await assertHydratedHome(noGPUPage);
-    await revealSignIn(noGPUPage);
+    await revealDashboard(noGPUPage);
     await builder.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await builder.goto(fixture.base + '/owner/settings');
     await assertWorkspaceChrome(builder);
