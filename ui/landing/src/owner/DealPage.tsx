@@ -21,7 +21,7 @@ async function loadDeal(id: string): Promise<LoadedDeal | null> {
     orNull(ownerApi<{ deal: DealDetail; events: DealEvent[] }>(`/deals/${encodeURIComponent(id)}`)),
     orNull(ownerApi<{ approvals: Approval[] }>('/approvals')),
   ])
-  return found && { ...found, approval: approvals?.approvals.find((approval) => approval.deal_id === id) }
+  return found && { ...found, approval: approvals?.approvals.find((approval) => approval.kind === 'deal' && approval.deal_id === id) }
 }
 
 export function DealPage({ id }: { id: string }) {
@@ -49,7 +49,7 @@ function WaitingDeal({ deal, events, approval, onAnswered }: LoadedDeal & { onAn
     <OwnerPage title={deal.title} ground="morning">
       <DealScene time="morning" headline={`${greeting(hour)} ${askHeadline(step, deal.side, deal.pay)}`} terms={terms} role={deal.role} close>{deal.title}</DealScene>
       <TermsColumns terms={terms} role={deal.role} progress={deal.obligations} />
-      <Decision step={step} reason={whyItAsks(approval?.reasons)} termsHash={approval?.terms_hash ?? deal.terms_hash ?? ''} approvalId={approval?.id} approveUrl={deal.approve_url} onAnswered={onAnswered} />
+      <Decision step={step} reason={whyItAsks(approval?.reasons)} termsHash={approval?.terms_hash ?? deal.terms_hash ?? ''} approval={approval} approveUrl={deal.approve_url} onAnswered={onAnswered} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
     </OwnerPage>
   )

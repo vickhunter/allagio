@@ -9,9 +9,9 @@ export function openAsks(deals: Deal[], approvals: Approval[] | null): Ask[] {
   if (!approvals) {
     return deals.filter((deal) => deal.waiting_on_you).map((deal) => ({ href: `/owner/deals/${deal.id}`, step: deal.waiting_step ?? '', title: deal.title, side: deal.side, pay: deal.pay }))
   }
-  return approvals.map(({ id, deal_id, step, title, reasons }) => {
+  return approvals.map(({ id, kind, deal_id, step, title, reasons }) => {
     const deal = deals.find((candidate) => candidate.id === deal_id)
-    return { href: deal_id ? `/owner/deals/${deal_id}` : `/owner/deals?ask=${encodeURIComponent(id)}`, step, title, reasons, side: deal?.side, pay: deal?.pay }
+    return { href: kind === 'deal' ? `/owner/deals/${deal_id}` : `/owner/deals?ask=${encodeURIComponent(id)}`, step, title, reasons, side: deal?.side, pay: deal?.pay }
   })
 }
 

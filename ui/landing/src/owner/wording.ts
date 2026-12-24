@@ -15,6 +15,8 @@ const placeNames: Record<string, string> = {
   'community.post': 'a community post',
 }
 
+export const placeName = (kind = '') => placeNames[kind] ?? 'a place'
+
 const durationUnits: Record<string, string> = { Y: 'year', M: 'month', W: 'week', D: 'day' }
 
 export function money({ amount_minor, currency }: Money) {
@@ -86,7 +88,7 @@ export function askHeadline(step: string, side?: Deal['side'], pay?: Pay) {
   }
   if (step === 'propose' || step === 'negotiate') return 'Your agent wants to send this offer.'
   if (step === 'counter' || step === 'amend') return 'Your agent wants to ask for this change.'
-  if (step === 'list') return 'Your agent wants to list this offer.'
+  if (step === 'list') return 'Your agent wants to list this.'
   if (step === 'publish' || step === 'execute' || step === 'link_change') return 'Read this before it goes out.'
   if (step === 'pay' || step === 'settle') return 'A payment waits for your yes.'
   if (step === 'share') return 'Your agent wants to share this.'

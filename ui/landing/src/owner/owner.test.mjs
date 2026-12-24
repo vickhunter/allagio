@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
 import { dayHeadline, openAsks, splitDay } from './day.ts'
-import { approval, dealAnswer, deals, heldOffer, permissions, waitingDeal } from './fixtures.mjs'
+import { approval, dealAnswer, deals, heldOffer, heldSpace, permissions, waitingDeal } from './fixtures.mjs'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { askHeadline, eventLine, money, price, promise, speaker } from './wording.ts'
 
@@ -92,7 +92,7 @@ test('the owner reads the terms and says yes to exactly those', { timeout: 60_00
 })
 
 test('with approvals the owner can also ask for a change or say no', { timeout: 60_000 }, async (t) => {
-  const open = await signIn(t, { approvals: { approvals: [approval, heldOffer] } })
+  const open = await signIn(t, { approvals: { approvals: [approval, heldOffer, heldSpace] } })
   const { page, sent, text } = await open('/owner/deals/deal_waiting')
   assert.match(await text(), /above the amount where you want a say/)
   await page.getByRole('button', { name: 'Ask for a change' }).click()
@@ -106,6 +106,13 @@ test('with approvals the owner can also ask for a change or say no', { timeout: 
   await held.page.getByRole('button', { name: 'No, thanks' }).click()
   await held.page.getByRole('heading', { name: /You said no/ }).waitFor()
   assert.equal(held.sent[0][1], 'approvals/ask_2/decline')
+
+  const space = await open('/owner/deals?ask=ask_3')
+  assert.match(await space.text(), /wants to list this\. Indie Stack Weekly, a newsletter issue/)
+  assert.equal(await space.page.getByRole('button', { name: 'Ask for a change' }).count(), 0)
+  await space.page.getByRole('button', { name: 'Yes, go ahead' }).click()
+  await space.page.getByRole('heading', { name: /^Done/ }).waitFor()
+  assert.deepEqual(space.sent[0].slice(1), ['approvals/ask_3/approve', '{"terms_hash":"sha256:def"}'])
 })
 
 test('each state of a deal has its own page', { timeout: 90_000 }, async (t) => {

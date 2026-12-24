@@ -40,12 +40,15 @@ export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligation
 
 export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string }
 
+export type Space = { title?: string; kind?: string; locator?: string }
+
 export type Approval = {
   id: string
+  kind: 'deal' | 'proposal' | 'counter' | 'offer' | 'space'
   step: string
   deal_id?: string
   title: string
-  terms?: Terms
+  terms?: Terms & Space
   terms_hash: string
   reasons?: string[]
   since: string

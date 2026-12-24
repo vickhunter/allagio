@@ -53,4 +53,5 @@ export const permissions = {
 }
 
 export const approval = { id: 'ask_1', kind: 'deal', step: 'accept', deal_id: 'deal_waiting', title: terms.title, terms, terms_hash: 'sha256:abc', reasons: ['over_threshold'], since: lately, counterparty: 'orp:allagio.example/them' }
-export const heldOffer = { ...approval, id: 'ask_2', kind: 'offer', step: 'propose', deal_id: '', title: 'An offer to a podcast', reasons: ['step_ask'] }
+export const heldOffer = { ...approval, id: 'ask_2', kind: 'proposal', step: 'propose', deal_id: 'deal_not_sent', title: 'An offer to a podcast', reasons: ['step_ask'] }
+export const heldSpace = { id: 'ask_3', kind: 'space', step: 'list', title: 'Indie Stack Weekly', terms: { title: 'Indie Stack Weekly', kind: 'newsletter.issue', locator: 'https://indiestack.example/issues' }, terms_hash: 'sha256:def', reasons: ['step_ask'] }
