@@ -1,1 +1,0 @@
-import{r as e}from"./protocol-BSoF0zV-.js";import{c as t}from"./Page-0L_0CXnr.js";import{r as n,t as r}from"./Document-_N0syE4m.js";var i=e();function a(){return(0,i.jsx)(r,{title:n.title,lede:n.lede,sections:n.sections,otherHref:`/privacy`,otherLabel:`Read the privacy draft`})}t(`terms`,(0,i.jsx)(a,{}));
