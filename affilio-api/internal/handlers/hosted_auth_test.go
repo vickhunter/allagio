@@ -402,6 +402,24 @@ func TestHostedPublisherApprovalAndRealHTTPMCPClient(t *testing.T) {
 	if reviewURL != proposal["owner_approval_url"] {
 		t.Fatal("review link mismatch")
 	}
+	for _, tc := range []struct {
+		query           string
+		approve, revoke bool
+	}{
+		{"?intent=decline", false, true},
+		{"?intent=approve", true, false},
+		{"", true, true},
+	} {
+		req := httptest.NewRequest("GET", "/owner/placements/"+id+tc.query, nil)
+		req.AddCookie(cookie)
+		page := httptest.NewRecorder()
+		r.ServeHTTP(page, req)
+		body := page.Body.String()
+		if page.Code != 200 || !strings.Contains(body, `name="csrf" value="`+o.CSRF+`"`) ||
+			strings.Contains(body, id+"/approve") != tc.approve || strings.Contains(body, id+"/revoke") != tc.revoke {
+			t.Fatalf("unexpected owner confirmation forms for %q, status %d", tc.query, page.Code)
+		}
+	}
 	call("commit_placement", map[string]any{"placement_id": id, "confirm": true}, true)
 	// The card opens owner review. Both decisions require the owner's session,
 	// even when the bearer belongs to that owner's authorized publisher agent.

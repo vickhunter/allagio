@@ -103,4 +103,18 @@ check(is_wp_error($saved), 'an http partner link was saved');
 $saved = Affilio_Relationships::save(array(array('name' => 'Tool', 'type' => 'own', 'url' => 'https://www.tool.example/x')));
 check($saved[0]['domain'] === 'tool.example' && $saved[0]['id'] !== '', 'the partner was saved without a domain or id');
 
+require_once __DIR__ . '/fixtures/sponsored.php';
+$placement = affilio_sponsored_fixture();
+$href = home_url('/go/' . $placement['id']);
+$card = Affilio_A2UI::render($placement, $placement['id'], $href);
+$name = strtok($placement['copy'], ' ');
+check($card !== '' && strpos($card, $name) !== false, 'the sponsored card fixture did not render');
+$GLOBALS['options']['affilio_relationships'] = array(studio_partner(array('name' => $name)));
+$carded = "<!-- wp:html -->\n" . $card . "\n<!-- /wp:html -->\n<p class=\"affilio-disclosure-" . $placement['id'] . '">' . $placement['disclosure'] . '</p>';
+check(studio_types(studio_post($carded)) === array(), 'a change was offered inside a sponsored card');
+$finding = studio_finding(studio_post($carded . '<p>I like ' . $name . '.</p>'), 'link_mention');
+check($finding['edits'][0]['start'] > strlen($carded), 'the mention outside the card was not used');
+$released = Affilio_Portability::to_service($card, 'https://api.example/v1');
+check(strpos($released, $href) === false && Affilio_Portability::to_site($released, 'https://api.example/v1') === $card, 'the card link does not survive deactivation');
+
 echo "ok\n";

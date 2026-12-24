@@ -1,0 +1,11 @@
+[
+  {"id":"root","component":"Card","child":"body"},
+  {"id":"body","component":"Column","children":["labels","headline","summary","rule","cta"]},
+  {"id":"labels","component":"Row","children":["disclosure","verified"]},
+  {"id":"disclosure","component":"Badge","text":{"@path":"/disclosure_label"}},
+  {"id":"verified","component":"Badge","count":{"@path":"/verified_badge"}},
+  {"id":"headline","component":"Text","text":{"@path":"/headline"}},
+  {"id":"summary","component":"Text","text":{"@path":"/summary"}},
+  {"id":"rule","component":"Divider"},
+  {"id":"cta","component":"Button","label":{"@path":"/cta_label"},"href":{"@path":"/tracked_url"}}
+]

@@ -58,6 +58,7 @@ var openapiExclusions = map[string]string{
 	"GET /marketplace": "landing page (HTML)", "GET /marketplace/": "landing page (HTML)",
 	"GET /marketplace/{id}": "offer page (HTML)", "GET /marketplace/{id}/": "offer page (HTML)",
 	"GET /docs":         "Scalar API reference (HTML)",
+	"GET /support":      "support page (HTML)",
 	"GET /claim/{code}": "claim page (HTML)", "POST /claim/{code}": "claim form post (HTML)",
 	"GET /orp/approve/{id}": "human approval page (HTML)", "POST /orp/approve/{id}": "human approval form post (HTML)",
 	"GET /orp/proof/{id}":                   "proof page (HTML)",

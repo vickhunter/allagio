@@ -14,7 +14,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G06** | DL06 | A finished deal is completed | The state is read but never set | `database/orp_outcomes.go` `'completed'` | Set it when the last obligation and payment are done |
 | **G07** | DL05 | Unanswered proposals expire | The state is read but never set | `database/orp_outcomes.go` `'expired'` | Expire on a daily pass |
 | **G08** | LM06 | Offers with a price on request can match | Only percentage and fixed prices are eligible | `database/payment_connections.go` `('percentage','flat')` | Let them match, and mark the price as open |
-| **G09** | LM05 | *Verified* means a proved domain | Every offer created by a maker is marked verified | `handlers/offers.go` `ListingTrust:` | Mark an offer verified only after the domain check |
 | **G10** | AP11 | Ask above an amount | Not built. The protocol has a field for it | `orp/terms.go` `MarketingExposure` | Build it with the budget |
 | **G11** | AP12, AP06 | One set of words and one starting point | *manual, auto, yolo* exist beside *auto, ask, off*. Some ways of connecting start on *yolo* | `entry/mode.go` `DefaultMode` | Keep one set. Convert the other |
 | **G12** | AP14 | Stopping is allowed unless chosen otherwise | With nothing chosen, stopping is *ask*. The protocol says *auto* | `database/step_modes.go` `m.Revoke = ModeAsk` | Follow the protocol |
@@ -32,6 +31,14 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner is not shown the choices as one list | `database/step_modes.go` `seedNewSitePublishAsk` | Use the table in the permissions page |
 | **G25** | AP17 | No deal is active before a person takes over the account | Two agents nobody has claimed can make a test deal active | `handlers/orp_deal.go` `activateNeedsOwner` | Wait for the claim. Update the walkthrough for agents, which relies on this today |
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | The plugin does not write posts yet. Version 0.2.0, not merged, stops an agent from publishing the drafts it writes, and allows five waiting drafts. An agent with its own publishing rights in WordPress can still publish other posts directly | Plugin 0.2.0, in review | Merge 0.2.0. Advise owners not to give an agent publishing rights in WordPress |
+
+## Closed gaps
+
+Codes are never reused.
+
+| Code | Rules | How it was closed |
+|---|---|---|
+| **G09** | LM05 | An offer is marked verified only after its maker proves the domain |
 
 ## Documents that disagree with each other
 

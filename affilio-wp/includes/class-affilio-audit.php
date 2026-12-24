@@ -316,7 +316,7 @@ class Affilio_Audit {
 
     private static function first_mention($content, $name) {
         $pattern = self::name_pattern(esc_html($name));
-        foreach (self::text_runs($content) as $run) {
+        foreach (self::text_runs(self::without_placements($content)) as $run) {
             preg_match_all($pattern, $run['text'], $matches, PREG_OFFSET_CAPTURE);
             foreach ($matches[0] as $match) {
                 $before = substr($run['text'], 0, $match[1]);
@@ -326,6 +326,12 @@ class Affilio_Audit {
             }
         }
         return null;
+    }
+
+    private static function without_placements($content) {
+        return (string) preg_replace_callback('#<(aside|p)\b[^>]*\baffilio-(?:placement|disclosure)-[^>]*>.*?</\1>#is', function ($match) {
+            return str_repeat(' ', strlen($match[0]));
+        }, $content);
     }
 
     private static function tags($content) {
