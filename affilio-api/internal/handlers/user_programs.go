@@ -85,7 +85,7 @@ func (h *UserProgramsHandler) Create(c *gin.Context) {
 	if err := json.Unmarshal(body, &req); err != nil || req == nil {
 		var typeErr *json.UnmarshalTypeError
 		if errors.As(err, &typeErr) && typeErr.Field != "" {
-			reject(typeErr.Field, "expected a string")
+			reject(strings.ToLower(typeErr.Field), "expected a string")
 			return
 		}
 		reject("body", "expected a single JSON object")
