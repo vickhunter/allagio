@@ -188,34 +188,155 @@ func TestORPChainPayoutVerifiedOnChain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Deep enough: the next read marks it paid and both inboxes get it.
+	// Deep enough: the transfer is verified, and the payout waits for the payee.
 	rpc.setHead(0x64 + 5)
 	rec, doc = postJSON(t, r, http.MethodGet, "/orp/payouts/"+payoutID, nil, bearerHeader(pubToken))
-	paid := doc["record"].(map[string]any)["body"].(map[string]any)
-	if rec.Code != http.StatusOK || paid["state"] != "paid" || doc["chain"].(map[string]any)["status"] != "verified" {
-		t.Fatalf("paid doc %d %s", rec.Code, rec.Body.String())
-	}
-	for _, token := range []string{pubToken, makerToken} {
-		last := lastPayoutRecord(t, inboxMessages(t, r, token))
-		if last["state"] != "paid" || last["ref"] != chainTestTx {
-			t.Fatalf("inbox paid record %v", last)
-		}
+	verified := doc["record"].(map[string]any)["body"].(map[string]any)
+	if rec.Code != http.StatusOK || verified["state"] != "sent" || doc["chain"].(map[string]any)["status"] != "verified" {
+		t.Fatalf("verified doc %d %s", rec.Code, rec.Body.String())
 	}
 	rec, _ = postJSON(t, r, http.MethodPost, "/orp/payouts/"+payoutID+"/sent", map[string]any{"ref": chainTestTx}, bearerHeader(makerToken))
 	if rec.Code != http.StatusConflict {
-		t.Fatalf("send after paid %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("send after verified %d %s", rec.Code, rec.Body.String())
 	}
 
-	// The same transaction cannot settle a second payout.
+	// A second payout can name the same transaction until the payee confirms one.
 	chainDeal(t, r, makerToken, maker, pubToken, publisher, "2")
 	second := lastPayoutRecord(t, inboxMessages(t, r, pubToken))
 	secondID, _ := second["payout"].(string)
 	if secondID == payoutID || second["state"] != "payable" {
 		t.Fatalf("second payout %v", second)
 	}
+	if err := db.SetORPPayoutWallet(ctx, ownerOfParty(publisher), "eip155:84532", chainTestWallet); err != nil {
+		t.Fatal(err)
+	}
+	rec, doc = postJSON(t, r, http.MethodPost, "/orp/payouts/"+secondID+"/sent", map[string]any{"ref": chainTestTx}, bearerHeader(makerToken))
+	if rec.Code != http.StatusOK || doc["chain"].(map[string]any)["status"] != "verified" {
+		t.Fatalf("second ref %d %s", rec.Code, rec.Body.String())
+	}
+
+	if state := answerPayout(t, db, r, payoutID, publisher, pubToken, "confirm"); state != "paid" {
+		t.Fatalf("confirmed payout %s", state)
+	}
+	for _, token := range []string{pubToken, makerToken} {
+		messages := inboxMessages(t, r, token)
+		if lost := lastPayoutRecord(t, messages); lost["payout"] != secondID || lost["state"] != "sent" {
+			t.Fatalf("inbox record of the payout that lost the transaction %v", lost)
+		}
+		paid := lastPayoutRecord(t, messages[:len(messages)-1])
+		if paid["payout"] != payoutID || paid["state"] != "paid" || paid["ref"] != chainTestTx {
+			t.Fatalf("inbox paid record %v", paid)
+		}
+	}
+	rec, doc = postJSON(t, r, http.MethodGet, "/orp/payouts/"+secondID, nil, bearerHeader(makerToken))
+	chain = doc["chain"].(map[string]any)
+	if rec.Code != http.StatusOK || chain["status"] != "mismatch" || chain["reason"] != "tx_used" {
+		t.Fatalf("second payout after the first is paid %d %s", rec.Code, rec.Body.String())
+	}
 	rec, _ = postJSON(t, r, http.MethodPost, "/orp/payouts/"+secondID+"/sent", map[string]any{"ref": chainTestTx}, bearerHeader(makerToken))
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "already settles") {
 		t.Fatalf("reused tx %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func answerPayout(t *testing.T, db *database.DB, r http.Handler, payoutID, party, token, answer string) string {
+	t.Helper()
+	p, found, err := db.GetORPPayout(context.Background(), payoutID)
+	if err != nil || !found {
+		t.Fatalf("payout %s %v %v", payoutID, found, err)
+	}
+	msg := orpEnvelope("payout", "m_"+answer+"_"+payoutID, party, map[string]any{"payout": payoutID, "answer": answer})
+	msg["deal"] = p.DealID
+	rec, body := postJSON(t, r, http.MethodPost, "/orp", msg, bearerHeader(token))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%s %d %s", answer, rec.Code, rec.Body.String())
+	}
+	state, _ := body["body"].(map[string]any)["state"].(string)
+	return state
+}
+
+func TestPayeeAnswersChainPayoutOnSettingsPage(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	h, r := newStepModeRouter(db, entry.LiveClaimChecker{})
+	r.POST("/owner/orp-payouts/:id/answer", h.RequireOwnerSession, h.AnswerORPPayout)
+	payer, payerCookie := testOwnerSession(t, h, "chain-payer", "chain-payer@example.com")
+	payee, payeeCookie := testOwnerSession(t, h, "chain-payee", "chain-payee@example.com")
+	ctx := context.Background()
+	chainTx := "eip155:84532:" + chainTestTx
+	for _, id := range []string{"po_taken", "po_real"} {
+		if _, err := db.Pool.Exec(ctx, `INSERT INTO orp_payouts(id, deal_id, obligation, payer_owner, payer_party, payee_owner, payee_party,
+	state, amount_minor, currency, rail, basis, ref, chain_tx, chain_status, chain_checked_at)
+	VALUES($1, $1, 'pay', $2, 'payer', $3, 'payee', 'sent', 1500, 'USD', 'usdc.base-sepolia', 'receipt', $4, $5, 'verified', now())`,
+			id, payer.ID, payee.ID, chainTestTx, chainTx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ref := chainTestTx
+	answer := func(cookie *http.Cookie, csrf, id, value string) int {
+		return ownerForm(t, h, r, cookie, "/owner/orp-payouts/"+id+"/answer", url.Values{"csrf": {csrf}, "answer": {value}, "ref": {ref}}).Code
+	}
+	for _, view := range []struct {
+		cookie *http.Cookie
+		asks   bool
+	}{{payeeCookie, true}, {payerCookie, false}} {
+		req := httptest.NewRequest(http.MethodGet, "/owner/settings", nil)
+		req.AddCookie(view.cookie)
+		page := httptest.NewRecorder()
+		r.ServeHTTP(page, req)
+		if page.Code != http.StatusOK || strings.Contains(page.Body.String(), "/owner/orp-payouts/po_real/answer") != view.asks {
+			t.Fatalf("settings page %d, asks %v", page.Code, view.asks)
+		}
+	}
+	if code := answer(payerCookie, payer.CSRF, "po_real", "confirm"); code != http.StatusNotFound {
+		t.Fatalf("payer answer %d", code)
+	}
+	if code := answer(payeeCookie, payee.CSRF, "po_real", "maybe"); code != http.StatusBadRequest {
+		t.Fatalf("unknown answer %d", code)
+	}
+	ref = "0x" + strings.Repeat("9", 64)
+	if code := answer(payeeCookie, payee.CSRF, "po_real", "confirm"); code != http.StatusConflict {
+		t.Fatalf("answer about a replaced ref %d", code)
+	}
+	ref = chainTestTx
+	if code := answer(payeeCookie, payee.CSRF, "po_taken", "not_received"); code != http.StatusSeeOther {
+		t.Fatalf("not received %d", code)
+	}
+	taken, _, err := db.GetORPPayout(ctx, "po_taken")
+	if err != nil || taken.State != "sent" || taken.ChainStatus != "mismatch" || taken.ChainReason != "not_received" {
+		t.Fatalf("refused payout %+v %v", taken, err)
+	}
+	if code := answer(payeeCookie, payee.CSRF, "po_real", "confirm"); code != http.StatusSeeOther {
+		t.Fatalf("confirm %d", code)
+	}
+	paid, _, err := db.GetORPPayout(ctx, "po_real")
+	if err != nil || paid.State != "paid" {
+		t.Fatalf("confirmed payout %+v %v", paid, err)
+	}
+	if code := answer(payeeCookie, payee.CSRF, "po_real", "not_received"); code != http.StatusConflict {
+		t.Fatalf("answer after paid %d", code)
+	}
+	if err := db.SetORPPayoutWallet(ctx, payee.ID, "eip155:84532", chainTestWallet); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, message, err := refProblem(ctx, db, taken, chainTestTx); err != nil || !strings.Contains(message, "did not receive") {
+		t.Fatalf("refused ref sent again: %q %v", message, err)
+	}
+	other := "0x" + strings.Repeat("4", 64)
+	if _, ok, err := db.RecordORPPayoutRef(ctx, "po_taken", other, "eip155:84532:"+other, chainTestWallet, time.Now()); err != nil || !ok {
+		t.Fatalf("new ref %v %v", ok, err)
+	}
+	ref = other
+	if code := answer(payeeCookie, payee.CSRF, "po_taken", "confirm"); code != http.StatusSeeOther {
+		t.Fatalf("confirm before the chain read %d", code)
+	}
+	open, err := db.ListORPChainOpen(ctx, payee.ID, 10)
+	if err != nil || len(open) != 1 || open[0].ID != "po_taken" {
+		t.Fatalf("confirmed payout still waits for the chain read: %+v %v", open, err)
+	}
+	read, ok, err := db.SetORPPayoutChain(ctx, "po_taken", "eip155:84532:"+other, "verified", "", time.Now())
+	if err != nil || !ok || read.State != "paid" || read.ChainStatus != "verified" {
+		t.Fatalf("read after confirm %+v %v %v", read, ok, err)
 	}
 }
 

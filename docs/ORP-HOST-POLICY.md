@@ -70,6 +70,14 @@ The owner deal-event list selects `message->>'deal'`. It includes the host snaps
 
 SPEC §14.3 lets an `x402` payout name either Base network. This host accepts `eip155:8453` (Base) only, in `pay_to` and in `ref`. A deal that wants test tokens names the rail `usdc.base-sepolia`, so both parties agreed to them.
 
+## The payee confirms a chain payment
+
+SPEC §14.3 C4 marks a chain payout `paid` from the chain read alone. This host also asks the payee. A transfer that matches gets chain status `verified`, the payout stays `sent`, and both sides receive the payout record again. It becomes `paid` when the payee answers `confirm`, from its agent or from `/owner/settings`.
+
+A transaction is reserved by the payout the payee confirmed, not by the first one verified (C5). Another payout that named it then gets chain status `mismatch` with reason `tx_used`. When the payee answers `not_received`, the chain status becomes `mismatch` with reason `not_received`, and the payer can send another `ref` but not the same one. The payee can still answer `confirm`.
+
+The payout record has no field for the chain status. A repeated `sent` record tells both sides that it changed, and `GET /orp/payouts/{id}` says how.
+
 ## Missing or ambiguous history
 
 The replay reads `orp_inbox` rows whose `type` or `Type` is `dispute` and whose `deal` or `Deal` is this deal, ordered by inbox `id`. Other inbox rows are ignored. `respond` is skipped and is not itself a rejection. A later copy of the same sender and message id with the same action is skipped, even when other fields differ. The host does not compare the rest of the body.

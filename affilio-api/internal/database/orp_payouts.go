@@ -201,21 +201,77 @@ RETURNING `+orpPayoutCols, id, now))
 	return p, err == nil, err
 }
 
-// AnswerORPPayout records the payee's answer. confirm moves sent to paid;
-// not_received leaves it sent so the payee can still dispute by due.
-func (d *DB) AnswerORPPayout(ctx context.Context, id, answer string, now time.Time) (ORPPayout, bool, error) {
-	next := "paid"
-	if answer == "not_received" {
-		next = "sent"
+// AnswerORPPayout records the payee's answer to a sent payout whose ref is the
+// one the payee saw. confirm moves it to paid and reserves its transaction:
+// other payouts that named it become a mismatch with reason tx_used.
+// not_received keeps it sent, so the payee can still dispute by due and the
+// payer can send another ref. It returns the answered payout, then the ones
+// that lost the transaction, and nothing when the payout is not waiting for
+// this answer.
+func (d *DB) AnswerORPPayout(ctx context.Context, id, ref, answer string, now time.Time) ([]ORPPayout, error) {
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
 	}
-	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
-UPDATE orp_payouts SET state=$2, answered_at=$3, answer=$4
-WHERE id=$1 AND state='sent'
-RETURNING `+orpPayoutCols, id, next, now, answer))
+	defer tx.Rollback(ctx)
+	var chainTx string
+	err = tx.QueryRow(ctx, `SELECT COALESCE(chain_tx,'') FROM orp_payouts
+WHERE id=$1 AND state='sent' AND COALESCE(ref,'')=$2`, id, ref).Scan(&chainTx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ORPPayout{}, false, nil
+		return nil, nil
 	}
-	return p, err == nil, err
+	if err != nil {
+		return nil, err
+	}
+	if chainTx != "" {
+		if err := lockORPChainTx(ctx, tx, chainTx); err != nil {
+			return nil, err
+		}
+		if answer == "confirm" {
+			used, err := orpChainTxUsed(ctx, tx, chainTx, id)
+			if err != nil {
+				return nil, err
+			}
+			if used {
+				return nil, ErrORPRefUsed
+			}
+		}
+	}
+	answered, err := scanORPPayout(tx.QueryRow(ctx, `
+UPDATE orp_payouts SET answered_at=$3, answer=$4,
+  state=CASE WHEN $4='confirm' THEN 'paid' ELSE state END,
+  chain_status=CASE
+    WHEN chain_tx IS NOT NULL AND $4='not_received' THEN 'mismatch'
+    WHEN chain_reason='not_received' THEN 'pending'
+    ELSE chain_status END,
+  chain_reason=CASE
+    WHEN chain_tx IS NOT NULL AND $4='not_received' THEN 'not_received'
+    WHEN chain_reason='not_received' THEN NULL
+    ELSE chain_reason END
+WHERE id=$1 AND state='sent' AND COALESCE(ref,'')=$2
+RETURNING `+orpPayoutCols, id, ref, now, answer))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := []ORPPayout{answered}
+	if chainTx != "" && answer == "confirm" {
+		rows, err := tx.Query(ctx, `
+UPDATE orp_payouts SET chain_status='mismatch', chain_reason='tx_used'
+WHERE chain_tx=$1 AND id<>$2 AND state='sent'
+RETURNING `+orpPayoutCols, chainTx, id)
+		if err != nil {
+			return nil, err
+		}
+		lost, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ORPPayout, error) { return scanORPPayout(row) })
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, lost...)
+	}
+	return out, tx.Commit(ctx)
 }
 
 // ORPPayoutsForOwner lists payouts where the owner pays or receives.

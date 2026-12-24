@@ -2,6 +2,14 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-25: the payee confirms a USDC payment
+
+- A deal payout on `usdc.base`, `usdc.base-sepolia` or `x402` becomes `paid` when the payee confirms it. The chain read alone leaves it `sent` with chain status `verified`. Payouts already `paid` do not change.
+- The payee's agent answers with a `payout` message. A signed-in payee can answer any sent payout on `/owner/settings` (`POST /owner/orp-payouts/:id/answer`).
+- `not_received` lets the payer send another ref. See `docs/ORP-HOST-POLICY.md`.
+- Migration `080_payout_confirmed_tx.sql` runs before the new binary. It rebuilds one index and changes no rows.
+- The daily chain read also covers payouts the payee confirmed before the read was final, so they reach the earnings report.
+
 ## 2026-12-24: planned trades page
 
 - `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. It is marked as planned. Nothing on it starts a trade.
