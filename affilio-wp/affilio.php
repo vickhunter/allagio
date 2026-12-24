@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Allagio
- * Description: AI Affiliate Copilot for WordPress.
- * Version: 0.1.33
+ * Description: Write honest posts, fix old ones, and earn from the products you recommend. You approve every change.
+ * Version: 0.2.0
  * Author: Allagio
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -19,7 +19,7 @@ if (defined('AFFILIO_LOADED')) {
 }
 define('AFFILIO_LOADED', true);
 
-define('AFFILIO_VERSION', '0.1.33');
+define('AFFILIO_VERSION', '0.2.0');
 
 if (!defined('AFFILIO_PLUGIN_ACK_HEADER')) {
     define('AFFILIO_PLUGIN_ACK_HEADER', 'X-Plugin-Key');
@@ -78,6 +78,15 @@ require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-onboarding.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-distribution.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-plugin-ack.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-go.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-text.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-relationships.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-audit.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-changes.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-improve.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-writer.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-abilities.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-patterns.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-portability.php';
 
 if (!function_exists('affilio_load_textdomain')) {
 function affilio_load_textdomain() {
@@ -124,10 +133,29 @@ function affilio_init() {
     add_action('admin_init', array($distribution, 'retry_pending_acks'));
     add_action('init', array($distribution, 'maybe_upgrade'), 20);
     add_action('wp_enqueue_scripts', 'affilio_enqueue_placement_styles');
+    affilio_studio_init();
     if (defined('WP_CLI') && WP_CLI) {
         require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-cli.php';
         WP_CLI::add_command('affilio revert', new Affilio_Revert_Command($distribution));
     }
+}
+}
+
+if (!function_exists('affilio_studio_init')) {
+function affilio_studio_init() {
+    $improve = new Affilio_Improve();
+    $writer = new Affilio_Writer();
+    $abilities = new Affilio_Abilities();
+    foreach (array($improve, $writer) as $screen) {
+        add_action('admin_menu', array($screen, 'register_menu'));
+        add_action('admin_enqueue_scripts', array($screen, 'enqueue_assets'));
+        add_action('rest_api_init', array($screen, 'register_routes'));
+    }
+    add_action('enqueue_block_editor_assets', array($improve, 'enqueue_editor_assets'));
+    add_action('wp_abilities_api_categories_init', array($abilities, 'register_category'));
+    add_action('wp_abilities_api_init', array($abilities, 'register'));
+    add_action('init', array('Affilio_Patterns', 'register'));
+    add_filter('wp_insert_post_data', array('Affilio_Writer', 'keep_agent_drafts_unpublished'), 10, 2);
 }
 }
 
@@ -182,6 +210,7 @@ function affilio_maybe_setup_redirect() {
 
 if (!function_exists('affilio_activate')) {
 function affilio_activate() {
+    Affilio_Portability::restore_links();
     if (get_option('affilio_api_key', '') === '') {
         update_option('affilio_setup_redirect', true, false);
     }
@@ -228,6 +257,7 @@ add_action('init', 'affilio_schedule_box_sync');
 
 if (!function_exists('affilio_deactivate')) {
 function affilio_deactivate() {
+    Affilio_Portability::release_links();
     if (function_exists('wp_clear_scheduled_hook')) {
         wp_clear_scheduled_hook('affilio_sync_plugin_boxes');
     }

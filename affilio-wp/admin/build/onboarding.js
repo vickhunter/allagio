@@ -5,7 +5,7 @@
     const t = (en, italian) => it ? italian : en;
     const copy = AffilioSetup.copy || {};
     const catalog = (key, fallback) => (copy[key] ? String(copy[key]) : fallback);
-    root.innerHTML = '<h2></h2><p data-description></p><p data-progress role="status" aria-live="polite"></p><ul data-skipped hidden></ul><p data-error role="alert"></p><button type="button" class="button button-primary" data-connect></button><p><a data-dashboard hidden></a></p>';
+    root.innerHTML = '<h2></h2><p data-description></p><p data-posts hidden></p><p data-progress role="status" aria-live="polite"></p><ul data-skipped hidden></ul><p data-error role="alert"></p><button type="button" class="button button-primary" data-connect></button><p><a data-dashboard hidden></a></p>';
     root.querySelector('h2').textContent = t('Find earning opportunities in your posts', 'Trova opportunità di guadagno nei tuoi articoli');
     root.querySelector('[data-description]').textContent = t('Connect to create your site account and analyze published posts with Allagio. Your domain, site name and published article content are sent to ', 'Collega per creare il tuo account e analizzare gli articoli pubblicati con Allagio. Dominio, nome del sito e contenuto degli articoli pubblicati vengono inviati a ') + AffilioSetup.serviceUrl + '. ' + t('You review suggestions before anything is inserted.', 'Puoi rivedere i suggerimenti prima di ogni inserimento.');
     const button = root.querySelector('[data-connect]');
@@ -36,6 +36,9 @@
         } else if (connected) {
             button.textContent = catalog('startAnalysis', 'Start analysis');
         }
+        const posts = root.querySelector('[data-posts]');
+        posts.hidden = connected || typeof data.posts_to_send !== 'number';
+        posts.textContent = t('Published posts that will be sent: ', 'Articoli pubblicati che verranno inviati: ') + data.posts_to_send + '. ' + t('Drafts and private posts stay here.', 'Bozze e articoli privati restano qui.');
         const skipped = root.querySelector('[data-skipped]');
         skipped.textContent = '';
         (Array.isArray(data.skipped) ? data.skipped : []).forEach((row) => {

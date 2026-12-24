@@ -50,6 +50,7 @@ class Affilio_Onboarding {
             $state['summary'] = affilio_scan_summary(isset($state['scanned']) ? (int) $state['scanned'] : 0, count($state['skipped']));
         }
         $state['connection'] = $this->api->get_connection_status();
+        $state['posts_to_send'] = function_exists('wp_count_posts') ? (int) wp_count_posts('post')->publish : null;
         $state['dashboard_url'] = admin_url('admin.php?page=affilio');
         return rest_ensure_response($state);
     }

@@ -55,6 +55,9 @@ if (!class_exists('Affilio_Walk_Wpdb')) {
                 return "'" . str_replace("'", "''", (string) $value) . "'";
             }, $query);
         }
+        public function get_col($sql) {
+            return array();
+        }
         public function get_results($sql) {
             if (!isset($GLOBALS['affilio_box_scan_sql']) || !is_array($GLOBALS['affilio_box_scan_sql'])) {
                 $GLOBALS['affilio_box_scan_sql'] = array();

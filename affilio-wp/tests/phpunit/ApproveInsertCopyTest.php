@@ -247,6 +247,7 @@ class ApproveInsertCopyTest extends TestCase {
     private function require_inserter() {
         require_once dirname(__DIR__, 2) . '/includes/class-affilio-distribution.php';
         require_once dirname(__DIR__, 2) . '/includes/class-affilio-inserter.php';
+        require_once dirname(__DIR__, 2) . '/includes/class-affilio-audit.php';
         require_once dirname(__DIR__, 2) . '/includes/class-affilio-editor-proxy.php';
     }
 

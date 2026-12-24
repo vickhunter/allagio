@@ -1,12 +1,87 @@
-=== Offer Rails ===
+=== Allagio ===
 Contributors: affilio
-Stable tag: 0.1.33
+Tags: affiliate links, disclosure, sponsored, writing assistant, monetization
+Requires at least: 6.2
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI affiliate copilot for WordPress. Connect from Settings, then review recommendations before anything is inserted.
+Write honest posts, fix old ones, and earn from the products you recommend. You approve every change.
+
+== Description ==
+
+= Improve the posts you already have =
+
+Allagio reads your posts inside WordPress and shows what to fix:
+
+* paid links that are not marked as sponsored
+* posts that do not tell readers about a paid relationship
+* prices nobody has checked for 90 days
+* partners you mention without your own link
+
+You see the text before and after each change. Every change can be undone in one step, and the post returns to its earlier text. This part works without an account and sends nothing out of your site.
+
+= Write with your own experience =
+
+Tell Allagio the topic, what you know first-hand, and the pages to use as sources. It asks a few questions, proposes an outline you can edit, then writes a draft.
+
+* A review or comparison needs your own experience, or it says plainly that you have not tested the product.
+* Each price and claim is compared with your notes and sources. What cannot be confirmed is listed for you to check.
+* The result is always a draft. Only a person can publish it.
+
+Writing uses the AI provider you connect to WordPress in Settings, Connectors. It needs WordPress 7.0 or later.
+
+= Work with your own AI agent =
+
+Agents that support the WordPress Abilities API can check posts and propose changes. For each kind of change you choose: ask me, agent decides, or never. "Ask me" always waits for a person.
+
+= Templates =
+
+Five block patterns: hands-on review, honest comparison, tutorial with one sponsor, what I use, and work with me.
+
+= Find deals =
+
+If you connect Allagio, it can also look for offers that fit your posts. This is optional.
+
+== External services ==
+
+This plugin can use three kinds of outside service. None is contacted until you use the feature.
+
+1. Allagio (https://allagio.dev). Used only after an administrator presses Connect in Allagio, Settings. It then receives your site address, and the title, address and text of your published posts, to find offers that fit. A draft is sent only if you analyze it from the editor. When a reader follows an Allagio link, it receives the link id and a daily code made from a shortened IP address, to count the visit. Terms: https://allagio.dev/terms Privacy: https://allagio.dev/privacy
+2. The AI provider you chose in Settings, Connectors. Used only when you press a button on the Write screen. It receives the topic, your notes and answers, the text of your sources and, if you ask for it, parts of your last two published posts. Its own terms apply.
+3. The web pages you enter as sources on the Write screen. Your site downloads them, so they see your server's address.
+
+== Frequently Asked Questions ==
+
+= Does it publish posts for me? =
+
+No. It prepares drafts and suggests changes. A person publishes.
+
+= Can I create posts in bulk? =
+
+No. Search engines treat many pages made without added value as spam. Allagio stops at five drafts waiting for review.
+
+= What happens if I remove the plugin? =
+
+Your posts stay as they are. When you deactivate the plugin, Allagio links in your posts are pointed at the service so that they keep working. They return to your own address if you activate it again.
+
+= Does it replace my affiliate links? =
+
+No. It never replaces a link of yours with another one.
 
 == Changelog ==
+
+= 0.2.0 =
+* New: Improve posts. It finds unmarked paid links, missing disclosures, old prices, and partners you mention without your link. Each change is shown first and can be undone.
+* New: Write. Questions, an outline, then a draft with its claims compared with your sources.
+* New: your own AI agent can check posts and propose changes, within permissions you set.
+* New: five block patterns.
+* Links placed by Allagio keep working after the plugin is deactivated.
+* Fixed: the setup, marketplace, earnings, analytics and distribution screens load again. They stayed empty since the menu was renamed in 0.1.32.
+* The setup screen says how many published posts will be sent before you connect.
+* The plugin is named Allagio on every screen. Menu addresses, the affilio/v1 REST namespace, and saved option names stay the same.
 
 = 0.1.33 =
 * The plugin header and this readme name the license: GPLv2 or later, with the GNU license page.

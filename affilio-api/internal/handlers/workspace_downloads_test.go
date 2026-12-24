@@ -157,8 +157,8 @@ func servedPlugin(t *testing.T, h *HostedHandler, payload []byte) []byte {
 			t.Fatal(err)
 		}
 	}
-	if !bytes.Contains(main, []byte("Version: 0.1.33")) {
-		t.Fatal("served zip is missing affilio-wp/affilio.php 0.1.33")
+	if !bytes.Contains(main, []byte("Version: 0.2.0")) {
+		t.Fatal("served zip is missing affilio-wp/affilio.php 0.2.0")
 	}
 	if !strings.Contains(strings.ToLower(h.BaseURL), "railway.app") {
 		requireValidPluginZip(t, rec.Body.Bytes())
