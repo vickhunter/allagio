@@ -22,7 +22,7 @@ export function ConnectAgent() {
           <small>What a good answer looks like</small>
           <p>I read it. Before I look for anyone: what is your app’s address, and what is the most you want to pay for one deal? I won’t agree to anything without your yes.</p>
         </div>
-        <a className={styles.setup} href={routes.connect}>Set it up by hand instead</a>
+        <a className={styles.setup} href={routes.setup}>Set it up by hand instead</a>
       </div>
     </section>
   )

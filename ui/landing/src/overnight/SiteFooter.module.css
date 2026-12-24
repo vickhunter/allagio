@@ -1,4 +1,5 @@
 .footer {
+  color: var(--color-ink);
   position: relative;
   height: 1010px;
   overflow: hidden;

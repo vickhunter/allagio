@@ -172,6 +172,10 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/agents/", h.Agents)
 		public.GET("/try", h.Try)
 		public.GET("/try/", h.Try)
+		public.GET("/live", h.LiveDeals)
+		public.GET("/live/", h.LiveDeals)
+		public.GET("/start", h.Start)
+		public.GET("/start/", h.Start)
 		public.Use(h.renderLandingShells)
 		public.Static("/landing-v9", filepath.Join(h.AssetsPath, "landing-v9"))
 		for _, name := range []string{"workspace.css", "workspace.js", "setup-controls.js", "landing.css", "landing.js", "landing-scene.bundle.js", "landing-scene.bundle.js.LEGAL.txt", "THIRD_PARTY_NOTICES.md"} {
@@ -250,6 +254,8 @@ var sitemapPaths = []string{
 	"/marketplace/",
 	"/agents/",
 	"/try/",
+	"/live/",
+	"/start/",
 	"/privacy/",
 	"/terms/",
 	"/llms.txt",
@@ -385,10 +391,12 @@ func (h *HostedHandler) You(c *gin.Context) {
 	rememberLaunchRef(c)
 	h.landing(c, "you.html")
 }
-func (h *HostedHandler) UseCases(c *gin.Context) { h.landing(c, "use-cases.html") }
-func (h *HostedHandler) Privacy(c *gin.Context)  { h.builtPage(c, "privacy") }
-func (h *HostedHandler) Terms(c *gin.Context)    { h.builtPage(c, "terms") }
-func (h *HostedHandler) Agents(c *gin.Context)   { h.builtPage(c, "agents") }
+func (h *HostedHandler) UseCases(c *gin.Context)  { h.landing(c, "use-cases.html") }
+func (h *HostedHandler) Privacy(c *gin.Context)   { h.builtPage(c, "privacy") }
+func (h *HostedHandler) Terms(c *gin.Context)     { h.builtPage(c, "terms") }
+func (h *HostedHandler) Agents(c *gin.Context)    { h.builtPage(c, "agents") }
+func (h *HostedHandler) LiveDeals(c *gin.Context) { h.builtPage(c, "live") }
+func (h *HostedHandler) Start(c *gin.Context)     { h.builtPage(c, "start") }
 func (h *HostedHandler) Try(c *gin.Context) {
 	rememberLaunchRef(c)
 	h.builtPage(c, "try")

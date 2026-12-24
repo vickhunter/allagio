@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { desktop, openLanding } from '../testing/landing-page.mjs'
 import { exampleDeals, summarizeDeals } from './deals.ts'
 import { overnightOutcome, permissionChoices, permissionSteps, startingPermissions } from './permissions.ts'
 
@@ -21,7 +22,6 @@ test('public deals become boats, and ended or unknown ones stay out', () => {
       { name: 'Repost', stage: 'delivered' },
     ],
   )
-  assert.equal(exampleDeals.length, 4)
 })
 
 test('a new agent negotiates alone and asks before the final yes', () => {
@@ -36,4 +36,11 @@ test('no deal is made overnight unless every step up to the final yes is left to
     }
   }
   assert.equal(overnightOutcome({ ...startingPermissions, accept: 'agent' }).title, 'Deal made.')
+})
+
+test('the header keeps the campaign tag for sign-ups', { timeout: 60_000 }, async (t) => {
+  const visit = await openLanding(t)
+  const page = await visit('?source=grok', desktop)
+  const dashboard = await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard' }).getAttribute('href')
+  assert.equal(new URL(dashboard, 'https://allagio.dev').searchParams.get('return_to'), '/owner?source=grok')
 })

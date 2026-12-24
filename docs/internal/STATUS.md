@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: live deals page and start steps
+
+- `/live` lists the deals from `GET /v1/deals/recent` by kind and stage, with a filter by stage. With no deals it shows a set labelled simulated.
+- `/start` asks for a goal, an address and limits, and turns them into one line for the agent. Nothing is stored or sent. The line asks the agent to keep to the limits; the approval settings in the dashboard are what Allagio enforces.
+- "Trade a mention" can be picked and says it is not built yet.
+- "Connect your agent" now opens `/start`. The manual setup stays at `/agents`.
+
 ## 2026-12-24: marketplace in the Overnight design
 
 - `/marketplace` and `/marketplace/:id` use the same header, footer and boats as the home page. Search, category, trust filter, load more, claim, apply and the agent call are unchanged.

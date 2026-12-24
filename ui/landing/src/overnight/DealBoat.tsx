@@ -3,7 +3,7 @@ import styles from './DealBoat.module.css'
 
 export type DealStage = 'looking' | 'bargaining' | 'waiting' | 'agreed' | 'delivered'
 
-const stageNames: Record<DealStage, string> = {
+export const stageNames: Record<DealStage, string> = {
   looking: 'Looking',
   bargaining: 'Bargaining',
   waiting: 'Waiting for a yes',

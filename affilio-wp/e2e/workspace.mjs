@@ -61,7 +61,7 @@ async function assertHydratedHome(page) {
     }
     const hero = page.locator('#hero');
     await expect(hero.locator('[data-primary-action]')).toHaveText('Connect your agent');
-    await expect(hero.locator('[data-primary-action]')).toHaveAttribute('href', '/agents');
+    await expect(hero.locator('[data-primary-action]')).toHaveAttribute('href', '/start/');
     await expect(page.getByRole('link', { name: 'Get customers', exact: true })).toHaveAttribute('href', '/makers/');
     await expect(page.getByRole('link', { name: 'Earn from your content', exact: true })).toHaveAttribute('href', '/publishers/');
     for (const id of ['how', 'approval-rules', 'live-deals', 'join']) {

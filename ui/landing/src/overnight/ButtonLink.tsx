@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useSource, withSource } from '@/lib/source'
+import { routes } from './routes'
 import styles from './ButtonLink.module.css'
 
 type ButtonLinkProps = {
@@ -15,7 +16,7 @@ export function ButtonLink({ href, track, tone = 'sun', small = false, primary =
   const source = useSource()
   const className = [styles.button, styles[tone], small && styles.small].filter(Boolean).join(' ')
   return (
-    <a className={className} href={withSource(href, source)} data-track="cta_click" data-track-to={track} data-primary-action={primary || undefined}>
+    <a className={className} href={withSource(href, source)} data-track="cta_click" data-track-to={track} data-track-kind={href === routes.connect ? 'signin_click' : undefined} data-primary-action={primary || undefined}>
       {children}
     </a>
   )

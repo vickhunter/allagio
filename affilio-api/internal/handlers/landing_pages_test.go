@@ -44,6 +44,8 @@ func TestBuiltLandingPagesAndLLMsTxt(t *testing.T) {
 		"terms":   "<!doctype html><title>Terms fixture</title>{{.BaseURL}}",
 		"agents":  "<!doctype html><title>Agents fixture</title>{{.BaseURL}}",
 		"try":     "<!doctype html><title>Try fixture</title>{{.BaseURL}}",
+		"live":    "<!doctype html><title>Live fixture</title>{{.BaseURL}}",
+		"start":   "<!doctype html><title>Start fixture</title>{{.BaseURL}}",
 	}
 	for name, body := range pages {
 		writeBuiltPage(t, dir, name, body)
@@ -71,6 +73,10 @@ func TestBuiltLandingPagesAndLLMsTxt(t *testing.T) {
 		{"/agents/", "text/html; charset=utf-8", pages["agents"], false},
 		{"/try", "text/html; charset=utf-8", pages["try"], false},
 		{"/try/", "text/html; charset=utf-8", pages["try"], false},
+		{"/live", "text/html; charset=utf-8", pages["live"], false},
+		{"/live/", "text/html; charset=utf-8", pages["live"], false},
+		{"/start", "text/html; charset=utf-8", pages["start"], false},
+		{"/start/", "text/html; charset=utf-8", pages["start"], false},
 	}
 	for _, check := range checks {
 		rec := httptest.NewRecorder()

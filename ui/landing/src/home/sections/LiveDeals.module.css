@@ -17,6 +17,14 @@
   margin-bottom: 44px;
 }
 
+.all {
+  display: inline-block;
+  padding: 14px 0;
+  font-size: 17px;
+  font-weight: 700;
+  text-underline-offset: 5px;
+}
+
 @media (max-width: 1240px) {
   .canal {
     display: grid;

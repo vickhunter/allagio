@@ -26,6 +26,14 @@ export const exampleDeals: DealSummary[] = [
   { name: 'Blog article', stage: 'agreed' },
   { name: 'Instagram post', stage: 'delivered' },
   { name: 'Newsletter mention', stage: 'looking' },
+  { name: 'Blog article', stage: 'delivered' },
+  { name: 'Podcast read', stage: 'looking' },
+  { name: 'Newsletter mention', stage: 'bargaining' },
+  { name: 'Referral program', stage: 'agreed' },
+  { name: 'Banner on a blog', stage: 'agreed' },
+  { name: 'Video mention', stage: 'bargaining' },
+  { name: 'Newsletter mention', stage: 'delivered' },
+  { name: 'Instagram post', stage: 'looking' },
 ]
 
 export function summarizeDeals(deals: PublicDeal[]): DealSummary[] {

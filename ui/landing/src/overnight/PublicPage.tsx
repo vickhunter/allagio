@@ -5,7 +5,7 @@ import { SkipLink } from './SkipLink'
 import styles from './PublicPage.module.css'
 
 type PublicPageProps = {
-  ground?: 'noon' | 'dusk' | 'day'
+  ground?: 'noon' | 'dusk' | 'day' | 'water'
   children: ReactNode
 }
 

@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
 import { compatibilityLine, mcpSnippet, noSignIn, staticSetupSteps, tokenNote, tokenSnippet } from '../src/home/hero-copy.mjs'
 import { homeShell, shellText } from '../src/home/static-shell.mjs'
+import { agentLine, startingPlan } from '../src/start/plan.mjs'
 import { publishStepParagraph } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
@@ -145,6 +146,30 @@ const setupShell = `<div id="static-landing">
     </main>
   </div>`
 
+const liveShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      <h1>On the canal right now</h1>
+      <p>You see the kind of each deal and how far it got. Prices and messages stay with the two sides.</p>
+      <p>This page needs JavaScript. The same list is at <a href="/v1/deals/recent">/v1/deals/recent</a>.</p>
+      <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
+    </main>
+  </div>`
+
+const startShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      <h1>Good evening. What do you need?</h1>
+      <p>Give your agent one of these lines.</p>
+      <h2>Get customers</h2>
+      <p>${agentLine(startingPlan)}</p>
+      <h2>Earn from my content</h2>
+      <p>${agentLine({ ...startingPlan, goal: 'earn' })}</p>
+      <p>Change the amounts to your own limits.</p>
+      <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Set it up by hand instead</a></p>
+    </main>
+  </div>`
+
 const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important;background:Canvas;color:CanvasText;padding:8px;z-index:10}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>'
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
@@ -206,6 +231,8 @@ writeFileSync(resolve(build, 'you.html'), stamp(resolve(dist, 'you/index.html'),
 writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/index.html'), useCasesShell))
 writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
 writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
+writeFileSync(resolve(assets, 'live/index.html'), stamp(resolve(dist, 'live/index.html'), liveShell))
+writeFileSync(resolve(assets, 'start/index.html'), stamp(resolve(dist, 'start/index.html'), startShell))
 const agentsFile = resolve(assets, 'agents/index.html')
 writeFileSync(agentsFile, stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))
 const missingShell = `<div id="static-landing">

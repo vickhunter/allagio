@@ -2,10 +2,11 @@ import { protocolSite } from '@/lib/protocol'
 
 export const routes = {
   marketplace: '/marketplace/',
-  liveDeals: '/#live-deals',
+  liveDeals: '/live/',
   protocol: `${protocolSite}/`,
   dashboard: '/owner',
-  connect: '/agents',
+  connect: '/start/',
+  setup: '/agents',
   getCustomers: '/makers/',
   earn: '/publishers/',
   privacy: '/privacy',

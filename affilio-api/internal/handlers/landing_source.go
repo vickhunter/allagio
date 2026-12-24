@@ -39,10 +39,10 @@ func landingSourceFrom(c *gin.Context) string {
 
 func landingLinkTracksSource(path string) bool {
 	switch path {
-	case "/", "/makers", "/publishers", "/protocol", "/you", "/owner", "/auth/login", "/use-cases", "/reference", "/marketplace", "/try":
+	case "/", "/makers", "/publishers", "/protocol", "/you", "/owner", "/auth/login", "/use-cases", "/reference", "/marketplace", "/try", "/start":
 		return true
 	}
-	return strings.HasPrefix(path, "/makers/") || strings.HasPrefix(path, "/publishers/") || strings.HasPrefix(path, "/protocol/") || strings.HasPrefix(path, "/you/") || strings.HasPrefix(path, "/owner/") || strings.HasPrefix(path, "/use-cases/") || strings.HasPrefix(path, "/reference/") || strings.HasPrefix(path, "/marketplace/") || strings.HasPrefix(path, "/try/")
+	return strings.HasPrefix(path, "/makers/") || strings.HasPrefix(path, "/publishers/") || strings.HasPrefix(path, "/protocol/") || strings.HasPrefix(path, "/you/") || strings.HasPrefix(path, "/owner/") || strings.HasPrefix(path, "/use-cases/") || strings.HasPrefix(path, "/reference/") || strings.HasPrefix(path, "/marketplace/") || strings.HasPrefix(path, "/try/") || strings.HasPrefix(path, "/start/")
 }
 
 func withLandingSource(href, source string) string {
