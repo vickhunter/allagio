@@ -32,6 +32,8 @@ allagio/
 │   ├── public/js/                  # Frontend tracking beacon
 │   └── e2e/                        # Playwright E2E tests
 │
+├── packages/shopify/               # Shopify app (React Router, TypeScript)
+│
 ├── scripts/                        # Utility scripts
 ├── .github/workflows/              # CI (GitHub Actions)
 ├── docs/internal/STATUS.md         # Implementation status & changelog

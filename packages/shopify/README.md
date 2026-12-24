@@ -1,0 +1,46 @@
+# Allagio for Shopify
+
+A Shopify app for shops that want creators to recommend their products. The merchant lists a product with a commission. When an order comes through a creator's link, the app reports the sale to Allagio, and later any refund. The merchant pays the creator directly.
+
+Status: first version, not in the Shopify App Store.
+
+## What it does
+
+- **Connect**: the merchant signs in to Allagio. The app gets access to list products and report sales, and nothing else.
+- **List a product**: the merchant picks each product and sets a commission and a refund window of up to 45 days. Allagio checks the product page. If something is missing, the app says what to fix.
+- **Count sales**: a paid order counts when Shopify saw the buyer arrive through a creator's link in the 30 days before. The last such link earns. The commission is on the goods after discounts, before tax and shipping. Test orders never count.
+- **Uninstall**: the listings are paused, and then the sign-in is deleted. If Allagio cannot be reached, the app keeps trying.
+
+## Data
+
+Allagio receives the products the merchant lists, and for each counted order its number, amount, currency, date and refunds. The app does not ask Shopify for names, emails or addresses. An order number is stored only until the order is sent or found not to count, and for at most 90 days if sending it fails. Allagio tokens are encrypted.
+
+The app adds nothing to the storefront, the checkout or the pages after a purchase.
+
+## Run it
+
+You need Node 22.12 or later, PostgreSQL, and a Shopify developer account with a development store.
+
+1. Create an app in the Shopify Dev Dashboard. Put its client ID in `shopify.app.toml`.
+2. Copy `.env.example` to `.env` and fill it in. Create `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`.
+3. Run `npm install`, `npm run setup`, then `npm run dev`.
+
+For a server: `npm run build`, then `npm start`, which creates the tables first. Several copies can run at once.
+
+## Test it
+
+The tests need PostgreSQL but no Shopify account:
+
+```bash
+createdb shopify_test
+TEST_DATABASE_URL=postgresql://user:password@localhost:5432/shopify_test npm test
+npm run typecheck
+```
+
+## Before it can go to the App Store
+
+- Shopify has to confirm that an app that connects merchants with creators is allowed. Its rules exclude some marketplaces.
+- Shopify has to approve access to order data.
+- An Allagio sign-in lasts seven days. After that, orders wait until the merchant signs in again, so the sign-in has to last longer. The app also cannot pause the listings of a shop that is signed out when it is uninstalled.
+- Shopify lets an app read an order for 60 days only, unless it approves more. That is why the refund window ends at 45 days.
+- The amounts were tested with made-up orders. Check a shipping refund with tax on a development store, because Shopify's documentation does not say whether the refunded shipping amount includes tax.

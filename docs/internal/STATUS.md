@@ -2,6 +2,12 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: first Shopify app (draft)
+
+- `packages/shopify`: a merchant connects Allagio, lists products with a commission, and sees sales. Paid orders and refunds are reported through `POST /v1/maker/sales` and `POST /v1/maker/refunds`. How it works, and what is missing before the App Store, is in `packages/shopify/README.md`.
+- No service change. The app uses the existing sign-in with maker access.
+- Tested with a stand-in for Shopify, not with a real shop.
+
 ## 2026-12-24: trade screens in the account pages
 
 - A deal that is a trade has its own pages under `/owner/deals/:id`: read and approve, running, one side missing or paused, and ended. They use `/owner/api/trades` and offer only the `actions` the service returns.
