@@ -165,6 +165,14 @@ func (d *DB) BindOwnerAccount(ctx context.Context, ownerID, role, accountID stri
 	return res.RowsAffected() == 1, nil
 }
 
+// CreateSeparateMakerAccount gives the owner a maker of its own when the email
+// already belongs to a maker they hold no key for.
+func (d *DB) CreateSeparateMakerAccount(ctx context.Context, o *Owner) error {
+	separate := *o
+	separate.Email = "owner-" + strings.ReplaceAll(o.ID, "-", "") + "@agents.invalid"
+	return d.CreateOwnerAccount(ctx, &separate, "maker", "", "", "")
+}
+
 func (d *DB) CreateOwnerAccount(ctx context.Context, o *Owner, role, domain, keyHash, keyPrefix string) error {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {

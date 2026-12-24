@@ -13,7 +13,10 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
+
+	"affilio-api/internal/preview"
 )
 
 // ReadinessEngine answers "is this product actually distributable?" before any
@@ -221,23 +224,36 @@ func (e *ReadinessEngine) dialPublic(ctx context.Context, network, address strin
 	if err != nil {
 		return nil, err
 	}
+	if e == nil || e.DialContext == nil {
+		dialer := &net.Dialer{Timeout: 10 * time.Second, Control: refusePrivateAddress}
+		return dialer.DialContext(ctx, network, address)
+	}
 	var dialErr error
 	for _, resolved := range addresses {
 		target := net.JoinHostPort(resolved.IP.String(), port)
-		var conn net.Conn
-		if e != nil && e.DialContext != nil {
-			conn, dialErr = e.DialContext(ctx, network, target)
-		} else {
-			conn, dialErr = (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, target)
-		}
-		if dialErr == nil {
+		conn, err := e.DialContext(ctx, network, target)
+		if err == nil {
 			return conn, nil
 		}
+		dialErr = err
 	}
 	if dialErr == nil {
 		dialErr = errors.New("host did not resolve")
 	}
 	return nil, dialErr
+}
+
+// refusePrivateAddress runs once an address is resolved and before it is
+// contacted, so a name that changes its answer after the check is refused too.
+func refusePrivateAddress(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	if blockedProbeIP(net.ParseIP(host)) {
+		return errPrivateAddress
+	}
+	return nil
 }
 
 func publicProbeAddresses(ctx context.Context, host string) ([]net.IPAddr, error) {
@@ -248,7 +264,7 @@ func (e *ReadinessEngine) resolvePublic(ctx context.Context, host string) ([]net
 	host = strings.Trim(host, "[]")
 	if ip := net.ParseIP(host); ip != nil {
 		if blockedProbeIP(ip) {
-			return nil, errors.New("host resolves to a private address")
+			return nil, errPrivateAddress
 		}
 		return []net.IPAddr{{IP: ip}}, nil
 	}
@@ -262,38 +278,16 @@ func (e *ReadinessEngine) resolvePublic(ctx context.Context, host string) ([]net
 	}
 	for _, address := range addresses {
 		if blockedProbeIP(address.IP) {
-			return nil, errors.New("host resolves to a private address")
+			return nil, errPrivateAddress
 		}
 	}
 	return addresses, nil
 }
 
-var probeCGNAT = mustProbeCIDR("100.64.0.0/10")
+var errPrivateAddress = errors.New("host resolves to a private address")
 
-func mustProbeCIDR(cidr string) *net.IPNet {
-	_, network, err := net.ParseCIDR(cidr)
-	if err != nil {
-		panic(err)
-	}
-	return network
-}
-
-// blockedProbeIP matches the preview fetcher. IPv4-mapped IPv6 is judged as IPv4.
-// The carrier-grade NAT range is not covered by net.IP.IsPrivate.
 func blockedProbeIP(ip net.IP) bool {
-	if ip == nil {
-		return true
-	}
-	if v4 := ip.To4(); v4 != nil {
-		ip = v4
-	}
-	if !ip.IsGlobalUnicast() || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
-		return true
-	}
-	if v4 := ip.To4(); v4 != nil && probeCGNAT.Contains(v4) {
-		return true
-	}
-	return false
+	return preview.BlockedIP(ip) || !ip.IsGlobalUnicast()
 }
 
 // FetchPublicPage GETs a public page with the readiness timeout and the

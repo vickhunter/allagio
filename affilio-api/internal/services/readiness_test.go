@@ -69,6 +69,12 @@ func TestPublicProbeAddressesBlocksSharedRanges(t *testing.T) {
 		"::ffff:100.64.1.1",
 		"::ffff:224.0.0.1",
 		"::ffff:0.0.0.0",
+		"64:ff9b::a9fe:a9fe",
+		"64:ff9b:1::a00:1",
+		"2002:7f00:1::",
+		"198.18.0.1",
+		"192.0.0.1",
+		"240.0.0.1",
 	}
 	for _, ip := range blocked {
 		if _, err := publicProbeAddresses(context.Background(), ip); err == nil {

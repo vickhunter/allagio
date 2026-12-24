@@ -53,12 +53,12 @@ func TestBlockedIPProperty(t *testing.T) {
 			net.ParseIP("::1"),
 		}
 		for _, ip := range samples {
-			if !blockedIP(ip) {
+			if !BlockedIP(ip) {
 				t.Fatalf("%s was public", ip)
 			}
 		}
 		publicIP := net.IPv4(8, 8, byte(rng.Intn(256)), byte(1+rng.Intn(254)))
-		if blockedIP(publicIP) {
+		if BlockedIP(publicIP) {
 			t.Fatalf("%s was blocked", publicIP)
 		}
 	}

@@ -260,6 +260,14 @@ func TestHostedMakerSetupCreatesOnlyNewOwnedAccount(t *testing.T) {
 	if err = db.Pool.QueryRow(context.Background(), `SELECT count(*) FROM makers WHERE lower(email)=lower($1)`, "existing-setup@example.com").Scan(&count); err != nil || count != 1 {
 		t.Fatal("email link duplicated the maker")
 	}
+	separate, separateCookie := testOwnerSession(t, h, "no-key", "existing-setup@example.com")
+	if rec := ownerForm(t, h, r, separateCookie, "/owner/accounts", url.Values{"role": {"maker"}, "separate": {"1"}, "csrf": {separate.CSRF}}); rec.Code != 303 {
+		t.Fatalf("separate maker: %d %s", rec.Code, rec.Body.String())
+	}
+	session, err = h.DB.OwnerSession(context.Background(), services.HashAPIKey(separateCookie.Value))
+	if err != nil || session.MakerID == "" || session.MakerID == foreign {
+		t.Fatalf("separate maker %q: %v", session.MakerID, err)
+	}
 }
 
 func TestOIDCSignInDoesNotLinkMakerByEmail(t *testing.T) {
