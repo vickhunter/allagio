@@ -22,7 +22,7 @@ export function ConnectStep({ plan }: { plan: Plan }) {
         <div className={styles.reply}>
           <p>
             <b>Your agent will ask you to claim it.</b>
-            It gives you a link. Open it and sign in, then choose what your agent may do alone.{plan.finalYes === 'agent' && ' Until you allow it there, Allagio still asks you before a deal starts.'}
+            It gives you a link. Open it and sign in, then choose what your agent may do alone.{plan.goal !== 'trade' && plan.finalYes === 'agent' && ' Until you allow it there, Allagio still asks you before a deal starts.'}{plan.goal === 'trade' && ' Your first trade always asks you.'}
           </p>
           <ButtonLink href={signInHref(routes.dashboard, source)} track="start_dashboard" primary>Open my dashboard</ButtonLink>
         </div>

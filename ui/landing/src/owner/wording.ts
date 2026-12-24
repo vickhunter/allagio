@@ -13,6 +13,7 @@ const placeNames: Record<string, string> = {
   'audio.segment': 'a podcast',
   'audio.notes': 'podcast notes',
   'community.post': 'a community post',
+  'app.slot': 'a spot in an app',
 }
 
 export const placeName = (kind = '') => placeNames[kind] ?? 'a place'
@@ -62,7 +63,8 @@ const host = (address: string) => {
 
 function placement({ space, content, destination, count = 1, clicks, due, keep }: Obligation) {
   const place = space?.kinds?.map((kind) => placeNames[kind]).find(Boolean)
-  const what = count > 1 ? `Publish ${count} mentions` : 'Publish a mention'
+  const inApp = space?.kinds?.includes('app.slot')
+  const what = inApp ? 'Show a card' : count > 1 ? `Publish ${count} mentions` : 'Publish a mention'
   const link = destination ? ` with a link to ${host(destination)}` : content?.link || content?.direct ? ' with a link' : ''
   const kept = keep && duration(keep) ? `, and keep it there for ${duration(keep)}` : ''
   const reached = clicks ? `, until ${clicks.toLocaleString('en')} people have clicked` : ''

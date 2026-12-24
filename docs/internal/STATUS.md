@@ -2,9 +2,19 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: trade screens in the account pages
+
+- A deal that is a trade has its own pages under `/owner/deals/:id`: read and approve, running, one side missing or paused, and ended. They use `/owner/api/trades` and offer only the `actions` the service returns.
+- An owner can write down the private value of what they give (EX09).
+- "Your deals" asks for the owner when a side of a trade goes missing.
+- Permissions lists the owner's app slots from `/owner/api/slots`, and empties or fills one.
+- `/start` has a trade path: a spot in an app, or a mention in an article, and up to three pieces for one mention. `/start/?goal=trade` opens it. `/trade` and the home page no longer say "Planned".
+- Approvals of a kind the pages don't know show their title and the yes and no buttons, without terms.
+- Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
+
 ## 2026-12-24: planned trades page
 
-- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. It is marked as planned. Nothing on it starts a trade.
+- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. 
 - The home page and `/start` link to it.
 
 ## 2026-12-24: your deals, one deal and permissions in the Overnight design

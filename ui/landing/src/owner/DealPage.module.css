@@ -63,11 +63,13 @@
   letter-spacing: -0.03em;
 }
 
-.missing {
+.missing,
+.trade {
   padding: 26px var(--gutter) 60px;
 }
 
-.missing h1 {
+.missing h1,
+.trade h1 {
   max-width: 900px;
   font: 800 84px/0.98 var(--font-display);
   letter-spacing: -0.045em;
@@ -77,6 +79,12 @@
 .missing h1 + p {
   max-width: 620px;
   margin: 16px 0 40px;
+  font-size: 20px;
+}
+
+.trade p {
+  max-width: 620px;
+  margin-top: 16px;
   font-size: 20px;
 }
 
@@ -104,11 +112,13 @@
     font-size: 54px;
   }
 
-  .missing {
+  .missing,
+  .trade {
     padding: 16px 20px 40px;
   }
 
-  .missing h1 {
+  .missing h1,
+  .trade h1 {
     font-size: 52px;
   }
 }

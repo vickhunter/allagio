@@ -43,13 +43,13 @@ export type Space = { title?: string; kind?: string; locator?: string }
 
 export type Approval = {
   id: string
-  kind: 'deal' | 'proposal' | 'counter' | 'offer' | 'space'
+  kind: 'deal' | 'proposal' | 'counter' | 'offer' | 'space' | 'step' | 'placement'
   step: string
   deal_id?: string
   title: string
   terms?: Terms & Space
   terms_hash: string
   reasons?: string[]
-  since: string
+  since?: string
   counterparty?: string
 }

@@ -56,3 +56,33 @@ export const permissions = {
 export const approval = { id: 'ask_1', kind: 'deal', step: 'accept', deal_id: 'deal_waiting', title: terms.title, terms, terms_hash: 'sha256:abc', reasons: ['over_threshold'], since: lately, counterparty: 'orp:allagio.example/them' }
 export const heldOffer = { ...approval, id: 'ask_2', kind: 'proposal', step: 'propose', deal_id: 'deal_not_sent', title: 'An offer to a podcast', reasons: ['step_ask'] }
 export const heldSpace = { id: 'ask_3', kind: 'space', step: 'list', title: 'Indie Stack Weekly', terms: { title: 'Indie Stack Weekly', kind: 'newsletter.issue', locator: 'https://indiestack.example/issues' }, terms_hash: 'sha256:def', reasons: ['step_ask'] }
+
+const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+const card = (id, title, state, changes = {}) => ({
+  obligation: id, title, text: 'An article on Freelance Contracts.', url: 'https://contracts.example/clauses', state, due_at: soon, started_at: null, ends_at: null, seen_at: null, opens: 0, ...changes,
+})
+const mention = (state, changes = {}) => ({ ...card('mention', 'Tidy Ledger', state, changes), text: 'Say how it reminds late clients.', url: 'https://www.tidyledger.example/start' })
+const side = (gives, placements, changes = {}) => ({ party: `orp:allagio.example/${gives}`, name: gives === 'slot' ? 'Tidy Ledger' : 'Freelance Contracts', gives, paused_at: null, value: null, placements, ...changes })
+const liveCards = [card('card_1', 'Five clauses I put in every contract', 'live', { started_at: lastWeek, ends_at: soon, opens: 63 }), card('card_2', 'What to do when a client goes quiet', 'planned')]
+const trade = (id, state, you, partner, actions, changes = {}) => ({ id, title: 'Two articles for one mention', state, terms_hash: 'sha256:abc', label: 'Advertising', started_at: lastWeek, ended_at: null, you, partner, actions, ...changes })
+
+export const trades = {
+  trade_waiting: trade('trade_waiting', 'waiting', side('slot', [card('card_1', 'Five clauses I put in every contract', 'planned'), card('card_2', 'What to do when a client goes quiet', 'planned')]), side('mention', [mention('planned')]), [], { started_at: null }),
+  trade_running: trade('trade_running', 'running', side('slot', liveCards), side('mention', [mention('live', { started_at: lastWeek, proof_url: 'https://contracts.example/paid', opens: 41 })]), ['end']),
+  trade_missing: trade('trade_missing', 'missing', side('slot', liveCards), side('mention', [mention('late', { due_at: lastWeek })], { missing: 'late' }), ['pause', 'extend', 'end']),
+  trade_ended: trade('trade_ended', 'ended', side('slot', liveCards.map((item) => ({ ...item, state: 'done', started_at: lastWeek, ends_at: lately }))), side('mention', [mention('done', { started_at: lastWeek, opens: 41 })]), [], { ended_at: lately }),
+}
+
+const tradeTerms = {
+  title: 'Two articles for one mention',
+  disclosure: { label: 'Advertising' },
+  obligations: [
+    { id: 'card_1', by: 'offerer', action: 'place', space: { kinds: ['app.slot'] }, destination: 'https://contracts.example/clauses', due: 'P7D', keep: 'P14D', content: { direct: true, copy: 'Five clauses I put in every contract\nAn article on Freelance Contracts.' } },
+    { id: 'mention', by: 'acceptor', action: 'place', space: { kinds: ['web.article'] }, destination: 'https://www.tidyledger.example/start', due: 'P14D', keep: 'P90D' },
+  ],
+}
+
+export const tradeDeals = Object.keys(trades).map((id) => ({ ...deal(id, id === 'trade_waiting' ? 'awaiting' : id === 'trade_ended' ? 'completed' : 'active', { title: tradeTerms.title, side: undefined, pay: undefined }), terms: tradeTerms }))
+export const tradeApproval = { ...approval, id: 'ask_4', deal_id: 'trade_waiting', title: tradeTerms.title, terms: tradeTerms, reasons: ['new_counterparty'] }
+export const heldStep = { id: 'ask_5', kind: 'step', step: 'link_change', title: 'Change a link on your site', terms_hash: 'sha256:ghi', reasons: ['step_ask'] }
+export const slots = [{ id: 'slot_1', space_id: 'space_1', name: 'Tidy Ledger', listed: true, empty: false, loaded_at: lately, showing: { deal_id: 'trade_running', title: 'Five clauses I put in every contract' }, snippet: '' }]

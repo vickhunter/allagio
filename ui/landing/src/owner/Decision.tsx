@@ -6,12 +6,13 @@ import styles from './Decision.module.css'
 
 type DecisionProps = {
   approval: Approval
+  trade?: boolean
   onAnswered: (answer: string) => void
 }
 
 const canChange = ({ kind, step }: Approval) => kind === 'proposal' || kind === 'counter' || (kind === 'deal' && step === 'accept')
 
-export function Decision({ approval, onAnswered }: DecisionProps) {
+export function Decision({ approval, trade = false, onAnswered }: DecisionProps) {
   const { step } = approval
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -49,8 +50,8 @@ export function Decision({ approval, onAnswered }: DecisionProps) {
         <p>Nothing happens until you answer.</p>
       </div>
       <div className={styles.answers}>
-        <button type="button" className={styles.yes} disabled={busy} onClick={approve}>{step === 'accept' ? 'Yes, make the deal' : 'Yes, go ahead'}</button>
-        {canChange(approval) && <button type="button" className={styles.change} disabled={busy} aria-expanded={changing} onClick={() => setChanging(!changing)}>Ask for a change</button>}
+        <button type="button" className={styles.yes} disabled={busy} onClick={approve}>{trade ? 'Yes, trade' : step === 'accept' ? 'Yes, make the deal' : 'Yes, go ahead'}</button>
+        {canChange(approval) && <button type="button" className={styles.change} disabled={busy} aria-expanded={changing} onClick={() => setChanging(!changing)}>{trade ? 'Change the trade' : 'Ask for a change'}</button>}
         <button type="button" className={styles.no} disabled={busy} onClick={() => answer(tell('decline', {}), approval.kind === 'deal' ? 'You said no. They only hear that the answer is no.' : 'You said no. It was not sent.')}>No, thanks</button>
       </div>
       {changing && (

@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
-import { dayHeadline, openAsks, splitDay } from './day.ts'
-import { approval, dealAnswer, deals, heldOffer, heldSpace, permissions, waitingDeal } from './fixtures.mjs'
+import { askedDeals, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
+import { approval, dealAnswer, deals, events, heldOffer, heldSpace, heldStep, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
+import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
 import { askHeadline, eventLine, money, price, promise, speaker } from './wording.ts'
 
 const agents = { grants: [{ client_name: 'Claude' }] }
 
 async function signIn(t, answers = {}) {
   const visit = await openLanding(t)
-  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, ...answers }
+  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, trades: { trades: [] }, slots: { slots }, ...answers }
   return async (path, viewport = desktop) => {
     const sent = []
     const page = await visit('live/', viewport)
@@ -20,7 +21,7 @@ async function signIn(t, answers = {}) {
       const name = new URL(request.url()).pathname.replace(/^\/owner\/api\//, '')
       if (request.method() !== 'GET') {
         sent.push([request.method(), name, request.postData()])
-        return route.fulfill({ json: {} })
+        return route.fulfill({ json: known[name.split('/').slice(0, 2).join('/')] ?? {} })
       }
       const answer = known[name] ?? dealAnswer(name.replace('deals/', ''))
       return answer ? route.fulfill({ json: answer }) : route.fulfill({ status: 404, json: { reason: 'not_found' } })
@@ -73,11 +74,28 @@ test('history says who did what', () => {
 })
 
 test('the day puts each deal in one place', () => {
-  const { recent, underWay } = splitDay(deals, [approval], Date.now())
+  const { recent, underWay } = splitDay(deals, askedDeals([approval], []), Date.now())
   assert.deepEqual(recent.map(({ id }) => id), ['deal_talking'])
   assert.deepEqual(underWay.map(({ id }) => id), ['deal_agreed', 'deal_missing', 'deal_disputed'])
   assert.deepEqual(openAsks(deals, [approval, heldOffer]).map(({ href }) => href), ['/owner/deals/deal_waiting', '/owner/deals?ask=ask_2'])
   assert.equal(dayHeadline('Friday', 2), 'Friday. 2 things need you.')
+})
+
+test('a trade whose other side is missing needs its owner, and only then', () => {
+  const all = Object.values(trades)
+  assert.deepEqual(tradeAsks(all).map(({ href, headline }) => [href, headline]), [['/owner/deals/trade_missing', 'You kept your side. They haven’t yet.']])
+  assert.deepEqual(askedDeals([approval], all), ['deal_waiting', 'trade_missing'])
+})
+
+test('a trade says who gives what, and where each side stands', () => {
+  assert.equal(ratioHeadline(trades.trade_waiting, false), 'Two for one, and no money.')
+  assert.equal(ratioHeadline(trades.trade_waiting, true), 'Two for one.')
+  assert.equal(tradeNews(trades.trade_ended).headline, 'You both did it.')
+  assert.equal(tradeNews({ ...trades.trade_running, state: 'ended' }).headline, 'This trade is over.')
+  assert.equal(tradeNews({ ...trades.trade_running, state: 'missing', you: { ...trades.trade_running.you, missing: 'emptied' } }).headline, 'Your spot is empty.')
+  assert.equal(tradeNews({ ...trades.trade_missing, you: { ...trades.trade_missing.you, missing: 'late' } }).headline, 'Something is missing on both sides.')
+  assert.equal(placementNews({ state: 'late', due_at: '2027-01-15T00:00:00Z' }), 'Was due by 15 January')
+  assert.equal(actionWords('pause', { you: { gives: 'mention' } }).name, 'Pause my side')
 })
 
 test('a permission row shows the strictest of its steps and changes them all', () => {
@@ -136,6 +154,60 @@ test('each state of a deal has its own page', { timeout: 90_000 }, async (t) => 
   for (const [id, words] of Object.entries(expected)) assert.match(await (await open(`/owner/deals/${id}`)).text(), words)
 })
 
+const tradeAnswers = {
+  approvals: { approvals: [tradeApproval, heldStep] },
+  trades: { trades: Object.values(trades) },
+  ...Object.fromEntries(tradeDeals.map((deal) => [`deals/${deal.id}`, { deal, events }])),
+  ...Object.fromEntries(Object.entries(trades).map(([id, trade]) => [`trades/${id}`, trade])),
+}
+
+test('an owner reads a trade and says yes to it', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, tradeAnswers)
+  const { page, sent, text } = await open('/owner/deals/trade_waiting')
+  assert.match(await text(), /Two for one, and no money\.[\s\S]*Freelance Contracts[\s\S]*Show a card in a spot in an app[\s\S]*No money moves/)
+  await page.getByRole('button', { name: 'Yes, trade' }).click()
+  await page.getByRole('heading', { name: /You said yes/ }).waitFor()
+  assert.equal(sent[0][1], 'approvals/ask_4/approve')
+})
+
+test('an owner decides what happens when the other side is missing', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, tradeAnswers)
+  const day = await open('/owner/deals')
+  assert.match(await day.text(), /3 things need you/)
+  const { page, sent, text } = await open('/owner/deals/trade_missing')
+  assert.match(await text(), /They haven’t yet[\s\S]*Was due by/)
+  await page.getByRole('radio', { name: /Give them a week/ }).check()
+  await page.getByRole('button', { name: 'Do it' }).click()
+  await page.getByRole('button', { name: 'Do it' }).and(page.locator(':enabled')).waitFor()
+  assert.deepEqual(sent.map(([method, name]) => [method, name]), [['POST', 'trades/trade_missing/extend']])
+})
+
+test('a finished trade shows both sides, and keeps a private value', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, tradeAnswers)
+  const { page, sent, text } = await open('/owner/deals/trade_ended')
+  assert.match(await text(), /You both did it\.[\s\S]*63[\s\S]*opened from your app[\s\S]*41[\s\S]*Trade again/)
+  await page.getByLabel('Value in EUR').fill('80')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save' }).and(page.locator(':enabled')).waitFor()
+  assert.deepEqual(sent, [['PUT', 'trades/trade_ended/value', '{"amount_minor":8000,"currency":"EUR"}']])
+})
+
+test('the spot in an app can be emptied at once', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t)
+  const { page, sent, text } = await open('/owner/permissions')
+  assert.match(await text(), /Shows “Five clauses I put in every contract”/)
+  await page.getByRole('button', { name: 'Empty it now' }).click()
+  await page.waitForTimeout(100)
+  assert.deepEqual(sent, [['PUT', 'slots/slot_1', '{"empty":true}']])
+})
+
+test('a step without deal terms is asked plainly', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, tradeAnswers)
+  const { page, text } = await open('/owner/deals?ask=ask_5')
+  assert.match(await text(), /Read this before it goes out[\s\S]*Change a link on your site/)
+  assert.equal(await page.getByRole('button', { name: 'Ask for a change' }).count(), 0)
+})
+
 test('permissions are saved step by step, amount by amount, and agents can be stopped', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t, { permissions })
   const { page, sent } = await open('/owner/permissions')
@@ -169,8 +241,8 @@ test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t
 })
 
 test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
-  const open = await signIn(t, { permissions })
-  for (const path of ['/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/permissions']) {
+  const open = await signIn(t, { ...tradeAnswers, approvals: { approvals: [approval, tradeApproval] } })
+  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/permissions']) {
     for (const viewport of everyScreen) {
       const { page } = await open(path, viewport)
       assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)

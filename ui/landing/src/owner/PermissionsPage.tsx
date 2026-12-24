@@ -4,6 +4,7 @@ import type { Permissions } from '@/overnight/permissions'
 import { ownerApi, useOwnerData } from './api'
 import { Notice, OwnerPage } from './OwnerPage'
 import { changedSteps, toMoney, toPermissions, typedAmount, type OwnerPermissions, type Rules } from './permissions'
+import { Slots } from './Slots'
 import styles from './PermissionsPage.module.css'
 
 type AmountKey = 'max_per_deal' | 'max_per_month' | 'ask_above' | 'min_price'
@@ -70,10 +71,6 @@ export function PermissionsPage() {
         </section>
         <fieldset className={styles.rules} disabled={data.paused || saving}>
           <PermissionSteps value={toPermissions(rules)} onChange={changeSteps} />
-          <div className={styles.trade}>
-            <b>Trade a mention</b>
-            <small>Planned. A swap with no money, marked as advertising</small>
-          </div>
           <div className={styles.amounts} key={`${chosen}-${JSON.stringify(rules)}`}>
             {amounts.map(({ key, name }) => (
               <label key={key}>
@@ -92,6 +89,7 @@ export function PermissionsPage() {
             ))}
           </div>
         </fieldset>
+        <Slots />
         <section className={styles.bottom}>
           <p><b>“Ask me” always means you.</b> Your agent can’t answer for you, and silence is never a yes. The other side never sees your limits. Stopping your agents does not stop the plugin on your site.</p>
           <button type="button" className={data.paused ? styles.start : styles.stop} disabled={saving} onClick={() => save('/permissions/paused', { paused: !data.paused })}>
