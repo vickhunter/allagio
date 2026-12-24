@@ -184,6 +184,59 @@ class ApproveInsertCopyTest extends TestCase {
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      */
+    public function test_approve_insert_retry_keeps_one_mention() {
+        $this->boot_stubs();
+        if (!function_exists('home_url')) {
+            function home_url($path = '') {
+                return 'https://blog.example' . $path;
+            }
+        }
+        if (!function_exists('esc_url')) {
+            function esc_url($value) {
+                return (string) $value;
+            }
+        }
+        require_once dirname(__DIR__, 2) . '/includes/class-affilio-go.php';
+        $this->require_inserter();
+        $id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+        $api = new Affilio_Approve_Insert_Fake_API();
+        $api->generate['data']['tracked_link'] = '/v1/go/' . $id;
+        $proxy = new Affilio_Editor_Proxy($api, new Affilio_Inserter($api));
+        $this->set_post('<p>A published article.</p>', 'en_US');
+
+        $this->dispatch_approve($proxy, array('post_id' => 7, 'recommendation_id' => $id));
+        $GLOBALS['affilio_post']->post_content = preg_replace('/<p class="affilio-disclosure">.*?<\/p>/s', '', $GLOBALS['affilio_post']->post_content);
+        $this->dispatch_approve($proxy, array('post_id' => 7, 'recommendation_id' => $id));
+
+        $this->assertSame(1, substr_count($GLOBALS['affilio_post']->post_content, '/go/' . $id));
+        $this->assertSame(1, substr_count($GLOBALS['affilio_post']->post_content, 'affilio-disclosure'));
+        $confirms = array_filter($api->calls, function ($call) {
+            return $call['path'] === '/insert/confirm';
+        });
+        $this->assertCount(2, $confirms, 'the retry did not confirm again');
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function test_disclosure_returns_when_the_post_no_longer_has_it() {
+        $this->boot_stubs();
+        $this->require_inserter();
+        $inserter = new Affilio_Inserter(null);
+        $this->set_post('<p>First version.</p>', 'en_US');
+        $inserter->insert_inline_mention(7, '<p>A mention.</p>', 'end_of_article');
+        $GLOBALS['affilio_post']->post_content = '<p>Rewritten article.</p>';
+
+        $inserter->insert_inline_mention(7, '<p>Another mention.</p>', 'end_of_article');
+
+        $this->assertStringContainsString('affilio-disclosure', $GLOBALS['affilio_post']->post_content);
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
     public function test_approve_insert_writes_nothing_when_generate_fails() {
         $this->boot_stubs();
         $this->require_inserter();

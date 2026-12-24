@@ -583,7 +583,10 @@ class Affilio_Distribution {
         $class = 'affilio-placement-' . $id;
         $href = self::local_go_href($id);
         $copy = isset($placement['copy']) ? (string) $placement['copy'] : '';
-        $disclosure = isset($placement['disclosure']) ? (string) $placement['disclosure'] : '';
+        $disclosure = isset($placement['disclosure']) ? trim((string) $placement['disclosure']) : '';
+        if ($disclosure === '') {
+            $disclosure = Affilio_Inserter::disclosure_sentence($language);
+        }
         $card = Affilio_A2UI::render($placement, $id, $href, $language);
         if ($card !== '') {
             // Card headlines and labels are not evidence of a pre-existing disclosure.
@@ -595,7 +598,7 @@ class Affilio_Distribution {
             $content .= "\n" . $this->paragraph_block('<p class="' . $class . '">' . $inner . '</p>', $class);
             $disclosure_source = $content;
         }
-        if (!self::disclosure_suppressed($disclosure_source) && ($disclosure === '' || strpos($disclosure_source, esc_html($disclosure)) === false)) {
+        if (!self::disclosure_suppressed($disclosure_source) && strpos($disclosure_source, esc_html($disclosure)) === false) {
             $disclosure_class = 'affilio-disclosure-' . $id;
             $content .= "\n" . $this->paragraph_block('<p class="' . $disclosure_class . '">' . esc_html($disclosure) . '</p>', $disclosure_class);
         }

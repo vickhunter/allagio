@@ -5,13 +5,15 @@ import { ConnectStep } from './ConnectStep'
 import { LimitsStep } from './LimitsStep'
 import { NeedStep } from './NeedStep'
 import { StepBar } from './StepBar'
+import { TradeStep } from './TradeStep'
 import { useStep } from './useStep'
 import styles from './App.module.css'
 
+const planInAddress = (): Plan => (new URLSearchParams(location.search).get('goal') === 'trade' ? { ...startingPlan, goal: 'trade' } : startingPlan)
+
 export function App() {
-  const [plan, setPlan] = useState<Plan>(startingPlan)
-  const chosenStep = useStep()
-  const step = plan.goal === 'trade' ? 'need' : chosenStep
+  const [plan, setPlan] = useState<Plan>(planInAddress)
+  const step = useStep()
   const change = (changes: Partial<Plan>) => setPlan((current) => ({ ...current, ...changes }))
 
   return (
@@ -20,7 +22,8 @@ export function App() {
       <StepBar current={step} goal={plan.goal} />
       <main id="main">
         {step === 'need' && <NeedStep plan={plan} onChange={change} />}
-        {step === 'limits' && <LimitsStep plan={plan} onChange={change} />}
+        {step === 'limits' && plan.goal === 'trade' && <TradeStep plan={plan} onChange={change} />}
+        {step === 'limits' && plan.goal !== 'trade' && <LimitsStep plan={plan} onChange={change} />}
         {step === 'connect' && <ConnectStep plan={plan} />}
       </main>
     </div>

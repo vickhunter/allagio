@@ -85,7 +85,12 @@ class Affilio_Editor_Proxy {
         }
         $html = wp_kses_post($generated['data']['html']);
         $html = $this->use_tracked_href($html, $generated['data'], $id);
-        $result = $this->inserter->insert_inline_mention($post_id, $html, $generated['data']['suggested_position'] ?? 'end_of_article');
+        $current = get_post($post_id);
+        if ($current && Affilio_Distribution::go_link_present($current->post_content, $id)) {
+            $result = $this->inserter->ensure_disclosure($post_id);
+        } else {
+            $result = $this->inserter->insert_inline_mention($post_id, $html, $generated['data']['suggested_position'] ?? 'end_of_article');
+        }
         if (is_wp_error($result)) {
             return $result;
         }

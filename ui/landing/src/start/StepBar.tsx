@@ -6,7 +6,7 @@ import styles from './StepBar.module.css'
 export function StepBar({ current, goal }: { current: Step; goal: Plan['goal'] }) {
   const names: Record<Step, string> = {
     need: 'What you need',
-    limits: goal === 'earn' ? 'Your terms' : 'Your limits',
+    limits: { customers: 'Your limits', earn: 'Your terms', trade: 'Your trade' }[goal],
     connect: 'Connect',
   }
   const reached = steps.indexOf(current)
@@ -17,9 +17,7 @@ export function StepBar({ current, goal }: { current: Step; goal: Plan['goal'] }
         <ol>
           {steps.map((step, index) => (
             <li key={step} className={index <= reached ? styles.reached : undefined}>
-              {goal === 'trade' && step !== current
-                ? <span>{names[step]}</span>
-                : <a href={`#${step}`} aria-current={step === current ? 'step' : undefined}>{names[step]}</a>}
+              <a href={`#${step}`} aria-current={step === current ? 'step' : undefined}>{names[step]}</a>
             </li>
           ))}
         </ol>

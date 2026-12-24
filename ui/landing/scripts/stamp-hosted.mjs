@@ -160,7 +160,7 @@ const tradeShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
       <h1>Two for one, and no money.</h1>
-      <p>Planned. Spots inside apps don’t exist in Allagio yet. This is how a trade will go.</p>
+      <p>A spot in an app for a mention in an article. Both are marked as advertising.</p>
       <p>Your app shows two of a writer’s articles, and the writer mentions your app in one of theirs. Both are marked as advertising, and a person on each side says the final yes.</p>
       <p><a href="/start/" style="display:inline-flex;min-height:44px;align-items:center">See what your agent can do today</a></p>
     </main>

@@ -703,9 +703,6 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 				body["next_check"] = row["next_check"]
 			} else {
 				delete(row, "next_check")
-				if err := db.ReleaseORPKeepPayouts(ctx, deal.ID, obligationID, now); err != nil {
-					log.Printf("orp recheck release deal %s: %v", deal.ID, err)
-				}
 			}
 		} else {
 			row["state"] = "failed"

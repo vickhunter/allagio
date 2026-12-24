@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"cmp"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -52,6 +53,8 @@ type polarEvent struct {
 	Data struct {
 		ID        string            `json:"id"`
 		Amount    int64             `json:"amount"`
+		NetAmount int64             `json:"net_amount"`
+		Refunded  int64             `json:"refunded_amount"`
 		Currency  string            `json:"currency"`
 		CreatedAt string            `json:"created_at"`
 		Metadata  map[string]string `json:"metadata"`
@@ -70,6 +73,7 @@ func (p *Polar) ParseEvent(body []byte) (*ConversionEvent, error) {
 	if ts, err := time.Parse(time.RFC3339, event.Data.CreatedAt); err == nil {
 		occurred = ts.UTC()
 	}
+	amount := cmp.Or(event.Data.NetAmount, event.Data.Amount)
 	out := &ConversionEvent{
 		EventID:    event.Type + ":" + event.Data.ID,
 		ObjectID:   event.Data.ID,
@@ -79,10 +83,11 @@ func (p *Polar) ParseEvent(body []byte) (*ConversionEvent, error) {
 	switch event.Type {
 	case "order.created":
 		out.Kind = "sale"
-		out.Amount = float64(event.Data.Amount) / 100
+		out.Amount = float64(amount) / 100
 		out.Ref = event.Data.Metadata["dtr"]
 	case "order.refunded":
 		out.Kind = "refund"
+		out.setPartialRefund(event.Data.Refunded, amount)
 	default:
 		out.Kind = "ignore"
 	}

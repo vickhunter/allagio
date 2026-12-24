@@ -576,6 +576,36 @@ VALUES ($1,$2,$3,$4,$5,$6,$7)`, articleID, programID, userProgramID, relevance, 
 	return err
 }
 
+// KeptRecommendation is a recommendation that a new scan leaves in place.
+type KeptRecommendation struct {
+	ProgramID string
+	Name      string
+	Domain    string
+	Status    string
+}
+
+// ClearUndecidedRecommendations drops the pending recommendations nobody
+// clicked, so a new scan can replace them. It returns the ones that stay:
+// approved, inserted, dismissed, or already clicked.
+func (d *DB) ClearUndecidedRecommendations(ctx context.Context, articleID string) ([]KeptRecommendation, error) {
+	if _, err := d.Pool.Exec(ctx, `
+DELETE FROM recommendations r
+WHERE r.article_id=$1 AND r.status='pending'
+  AND NOT EXISTS (SELECT 1 FROM clicks c WHERE c.recommendation_id=r.id)`, articleID); err != nil {
+		return nil, err
+	}
+	rows, err := d.Pool.Query(ctx, `
+SELECT COALESCE(r.user_program_id::text, r.program_id::text, ''), COALESCE(up.name, ap.name, ''), COALESCE(up.domain, ap.slug, ''), r.status
+FROM recommendations r
+LEFT JOIN user_programs up ON up.id=r.user_program_id
+LEFT JOIN affiliate_programs ap ON ap.id=r.program_id
+WHERE r.article_id=$1`, articleID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[KeptRecommendation])
+}
+
 func (d *DB) ListUserPrograms(ctx context.Context, siteID string) ([]UserProgram, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT up.id, up.site_id, up.name, COALESCE(up.domain,''), COALESCE(upl.affiliate_link,'')

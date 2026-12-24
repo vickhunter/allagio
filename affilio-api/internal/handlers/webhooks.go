@@ -178,7 +178,7 @@ func (h *WebhooksHandler) processEvent(c *gin.Context, providerName string, even
 		}
 		return webhookResult{Status: "recorded", ConversionID: conversion.ConversionID, TrustLevel: conversion.TrustLevel}
 	case "refund":
-		out, err := h.DB.RecordRefund(ctx, providerName, event.EventID, event.ObjectID, event.OccurredAt, database.TrustSellerSignedWebhook, event.Currency)
+		out, err := h.DB.RecordPartialRefund(ctx, providerName, event.EventID, event.ObjectID, event.RefundedMinor, event.OccurredAt, database.TrustSellerSignedWebhook, "", "", event.Currency, event.RefundedMinor == 0)
 		if err != nil {
 			if errors.Is(err, database.ErrRefundCurrencyMismatch) {
 				markProcessed("rejected")

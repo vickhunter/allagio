@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { ownerApi, useOwnerData } from './api'
-import { askedDeals, dayHeadline, nightTitle, openAsks, splitDay } from './day'
+import { askedDeals, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
 import { DealRow } from './DealRow'
 import { Notice, OwnerPage } from './OwnerPage'
 import type { OwnerPermissions } from './permissions'
+import type { Trade } from './trades'
 import type { Approval, Deal } from './types'
-import { askHeadline, money, whyItAsks } from './wording'
+import { money } from './wording'
 import styles from './DayPage.module.css'
 
 type Side = NonNullable<Deal['side']>
@@ -17,13 +18,14 @@ const sides: { id: Side; name: string }[] = [
 ]
 
 async function loadDay() {
-  const [{ deals }, { approvals }, { general }, agents] = await Promise.all([
+  const [{ deals }, { approvals }, { general }, agents, { trades }] = await Promise.all([
     ownerApi<{ deals: Deal[] }>('/deals'),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
     ownerApi<OwnerPermissions>('/permissions'),
     ownerApi<{ grants?: unknown[] }>('/agents'),
+    ownerApi<{ trades: Trade[] }>('/trades'),
   ])
-  return { loadedAt: new Date(), deals, approvals, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
+  return { loadedAt: new Date(), deals, approvals, trades, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
 }
 
 export function DayPage() {
@@ -34,11 +36,11 @@ export function DayPage() {
   if (!data) return <OwnerPage title="Your deals" ground="day"><Notice>One moment.</Notice></OwnerPage>
 
   const now = data.loadedAt
-  const asks = openAsks(data.deals, data.approvals)
+  const asks = [...openAsks(data.deals, data.approvals), ...tradeAsks(data.trades)]
   const [first, ...rest] = asks
   const deals = data.deals.filter((deal) => !side || !deal.side || deal.side === side)
-  const { recent, underWay } = splitDay(deals, data.approvals, now.getTime())
-  const asked = askedDeals(data.approvals)
+  const asked = askedDeals(data.approvals, data.trades)
+  const { recent, underWay } = splitDay(deals, asked, now.getTime())
   const bothSides = sides.every(({ id }) => data.deals.some((deal) => deal.side === id))
 
   return (
@@ -64,8 +66,8 @@ export function DayPage() {
           <h2>Needs you now</h2>
           {first ? (
             <>
-              <p className={styles.ask}>{askHeadline(first.step, first.side, first.pay)}</p>
-              <p>{first.title}. {whyItAsks(first.reasons)}</p>
+              <p className={styles.ask}>{first.headline}</p>
+              <p>{first.title}. {first.why}</p>
               <ButtonLink href={first.href} track="owner_decide" tone="ink" primary>Read it and decide</ButtonLink>
               {rest.map((ask) => <a key={ask.href} className={styles.more} href={ask.href}>{ask.title}</a>)}
             </>

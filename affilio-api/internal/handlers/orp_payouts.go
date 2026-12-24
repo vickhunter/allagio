@@ -96,12 +96,12 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 					}
 				}
 			}
-			if keepHold.After(now) {
-				payout.HoldUntil = &keepHold
-				payout.State = "held"
-			} else if plan.Hold > 0 {
-				until := now.Add(plan.Hold)
-				payout.HoldUntil = &until
+			holdUntil := keepHold
+			if until := now.Add(plan.Hold); plan.Hold > 0 && until.After(holdUntil) {
+				holdUntil = until
+			}
+			if !holdUntil.IsZero() {
+				payout.HoldUntil = &holdUntil
 				payout.State = "held"
 			}
 			created, err := h.Entry.DB.MintORPPayout(ctx, payout)
@@ -153,6 +153,7 @@ func (h *ORPHost) inboxPayout(c *gin.Context, dns string, p database.ORPPayout, 
 }
 
 func insertPayoutRecords(ctx context.Context, db *database.DB, dns string, p database.ORPPayout, now time.Time) {
+	ctx = context.WithoutCancel(ctx)
 	view := payoutView(p)
 	for _, target := range []struct {
 		party string
@@ -193,24 +194,28 @@ func (h *ORPHost) payout(c *gin.Context, dns string, msg orp.Message, hash, owne
 		return
 	}
 	now := h.now()
-	updated, ok, err := h.Entry.DB.AnswerORPPayout(c.Request.Context(), p.ID, answer, now)
+	updated, err := h.Entry.DB.AnswerORPPayout(c.Request.Context(), p.ID, p.Ref, answer, now)
+	if errors.Is(err, database.ErrORPRefUsed) {
+		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This transaction already settles another payout."}), database.ORPEffect{})
+		return
+	}
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if !ok {
+	if len(updated) == 0 {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The payout is in the wrong state."}), database.ORPEffect{})
 		return
 	}
-	if updated.State == "paid" {
-		h.inboxPayout(c, dns, updated, now)
+	for _, changed := range updated {
+		h.inboxPayout(c, dns, changed, now)
 	}
-	view := payoutView(updated)
+	view := payoutView(updated[0])
 	h.finish(c, msg, hash, http.StatusOK, orp.PayoutRecord(dns, msg.From, msg.Deal, view, now), database.ORPEffect{})
 }
 
 // payoutsSection lists deal payouts on the owner settings page. A payable
-// payout waits for the owner's send; the rest show their state.
+// payout waits for the payer's send and a sent one for the payee's answer.
 func (h *HostedHandler) payoutsSection(c *gin.Context, o *database.Owner) (template.HTML, error) {
 	wallets, err := h.walletsSection(c, o)
 	if err != nil {
@@ -250,8 +255,10 @@ func (h *HostedHandler) payoutsSection(c *gin.Context, o *database.Owner) (templ
 			}
 		}
 		chain := chainpay.IsChainRail(p.Rail)
-		awaitsRef := p.State == "payable" || (chain && p.State == "sent" && p.ChainStatus != "verified")
-		if awaitsRef && p.PayerOwner == o.ID {
+		if p.State == "sent" && p.Answer == "not_received" {
+			b.WriteString(` · the payee did not receive it`)
+		}
+		if p.AwaitsPayer() && p.PayerOwner == o.ID {
 			if chain {
 				payTo, err := payToFor(c.Request.Context(), h.DB, p)
 				if err != nil {
@@ -284,6 +291,15 @@ func (h *HostedHandler) payoutsSection(c *gin.Context, o *database.Owner) (templ
 				b.WriteString(` placeholder="optional"`)
 			}
 			b.WriteString(`></label><button>Mark sent</button></form><p>`)
+		}
+		if p.State == "sent" && p.PayeeOwner == o.ID {
+			b.WriteString(`</p><p class="caption">Confirm only if this payer sent you this money for this deal.</p><form method="post" action="/owner/orp-payouts/`)
+			b.WriteString(template.HTMLEscapeString(p.ID))
+			b.WriteString(`/answer"><input type="hidden" name="csrf" value="`)
+			b.WriteString(template.HTMLEscapeString(o.CSRF))
+			b.WriteString(`"><input type="hidden" name="ref" value="`)
+			b.WriteString(template.HTMLEscapeString(p.Ref))
+			b.WriteString(`"><button name="answer" value="confirm">I received it</button><button name="answer" value="not_received">I did not receive it</button></form><p>`)
 		}
 		b.WriteString(`</p></div>`)
 	}
@@ -332,8 +348,7 @@ func (h *HostedHandler) SendORPPayout(c *gin.Context) {
 		return
 	}
 	chain := chainpay.IsChainRail(p.Rail)
-	resend := chain && p.State == "sent" && p.ChainStatus != "verified"
-	if !found || p.PayerOwner != o.ID || (p.State != "payable" && !resend) {
+	if !found || p.PayerOwner != o.ID || !p.AwaitsPayer() {
 		c.Status(http.StatusNotFound)
 		return
 	}
@@ -371,6 +386,47 @@ func (h *HostedHandler) SendORPPayout(c *gin.Context) {
 	if err == nil {
 		insertPayoutRecords(ctx, h.DB, base.Host, sent, now)
 		checkChainPayout(ctx, h.DB, h.Chain, base.Host, sent, now)
+	}
+	c.Redirect(http.StatusSeeOther, "/owner/settings")
+}
+
+// AnswerORPPayout is the payee's answer to a sent payout from the settings
+// page.
+func (h *HostedHandler) AnswerORPPayout(c *gin.Context) {
+	o := ownerFrom(c)
+	ctx := c.Request.Context()
+	answer := c.PostForm("answer")
+	if answer != "confirm" && answer != "not_received" {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	p, found, err := h.DB.GetORPPayout(ctx, c.Param("id"))
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	if !found || p.PayeeOwner != o.ID {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	now := time.Now().UTC()
+	updated, err := h.DB.AnswerORPPayout(ctx, p.ID, c.PostForm("ref"), answer, now)
+	if errors.Is(err, database.ErrORPRefUsed) {
+		c.String(http.StatusConflict, "This transaction already settles another payout.")
+		return
+	}
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	if len(updated) == 0 {
+		c.String(http.StatusConflict, "The payout changed. Go back and reload the page.")
+		return
+	}
+	if base, err := url.Parse(strings.TrimRight(h.BaseURL, "/")); err == nil {
+		for _, changed := range updated {
+			insertPayoutRecords(ctx, h.DB, base.Host, changed, now)
+		}
 	}
 	c.Redirect(http.StatusSeeOther, "/owner/settings")
 }

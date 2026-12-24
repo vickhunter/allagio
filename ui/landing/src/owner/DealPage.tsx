@@ -9,24 +9,28 @@ import { History } from './History'
 import { Notice, OwnerPage } from './OwnerPage'
 import { sidesOf } from './sides'
 import { TermsColumns } from './TermsColumns'
+import { TradePage } from './TradePage'
+import { ratioHeadline, type Trade } from './trades'
+import { TradeSides } from './TradeSides'
 import type { Approval, DealDetail, DealEvent, Pay } from './types'
 import { askHeadline, price } from './wording'
 import styles from './DealPage.module.css'
 
-type LoadedDeal = { deal: DealDetail; events: DealEvent[]; approval?: Approval }
+type LoadedDeal = { deal: DealDetail; events: DealEvent[]; approval?: Approval; trade: Trade | null }
 
 const backToDeals = <ButtonLink href="/owner/deals" track="owner_back" tone="ink">Back to your deals</ButtonLink>
 
 async function loadDeal(id: string): Promise<LoadedDeal | null> {
-  const [found, { approvals }] = await Promise.all([
+  const [found, { approvals }, trade] = await Promise.all([
     orNull(ownerApi<{ deal: DealDetail; events: DealEvent[] }>(`/deals/${encodeURIComponent(id)}`)),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
+    orNull(ownerApi<Trade>(`/trades/${encodeURIComponent(id)}`)),
   ])
-  return found && { ...found, approval: approvals.find((approval) => approval.kind === 'deal' && approval.deal_id === id) }
+  return found && { ...found, trade, approval: approvals.find((approval) => approval.kind === 'deal' && approval.deal_id === id) }
 }
 
 export function DealPage({ id }: { id: string }) {
-  const { data, error } = useOwnerData(useCallback(() => loadDeal(id), [id]))
+  const { data, error, reload } = useOwnerData(useCallback(() => loadDeal(id), [id]))
   const [answer, setAnswer] = useState('')
 
   if (answer) return <OwnerPage title="Answered" ground="morning"><Notice action={backToDeals}>{answer}</Notice></OwnerPage>
@@ -34,8 +38,10 @@ export function DealPage({ id }: { id: string }) {
   if (data === undefined) return <OwnerPage title="Deal" ground="day"><Notice>One moment.</Notice></OwnerPage>
   if (data === null) return <OwnerPage title="Deal" ground="day"><Notice action={backToDeals}>There is no such deal on your account.</Notice></OwnerPage>
 
-  const { deal, approval } = data
+  const { deal, events, approval, trade } = data
+  if (approval?.step === 'accept' && trade) return <WaitingTrade {...data} approval={approval} trade={trade} onAnswered={setAnswer} />
   if (approval) return <WaitingDeal {...data} approval={approval} onAnswered={setAnswer} />
+  if (trade && trade.state !== 'waiting') return <TradePage trade={trade} deal={deal} events={events} onChanged={reload} />
   if (deal.obligations?.some(({ state }) => state === 'failed')) return <MissingDeal {...data} />
   if (deal.state === 'disputed') return <DisputedDeal {...data} />
   if (deal.state === 'active' || deal.state === 'completed') return <AgreedDeal {...data} />
@@ -51,6 +57,22 @@ function WaitingDeal({ deal, events, approval, onAnswered }: LoadedDeal & { appr
       <DealScene time="morning" headline={`${greeting(hour)} ${askHeadline(step, deal.side, deal.pay)}`} terms={terms} sides={sidesOf(deal)} close>{deal.title}</DealScene>
       <TermsColumns terms={terms} sides={sidesOf(deal)} progress={deal.obligations} />
       <Decision approval={approval} onAnswered={onAnswered} />
+      <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
+    </OwnerPage>
+  )
+}
+
+function WaitingTrade({ deal, events, approval, trade, onAnswered }: LoadedDeal & { approval: Approval; trade: Trade; onAnswered: (answer: string) => void }) {
+  const paid = approval.terms?.obligations?.some(({ action }) => action === 'pay') ?? false
+  return (
+    <OwnerPage title={deal.title} ground="morning">
+      <section className={styles.trade}>
+        <h1>{ratioHeadline(trade, paid)}</h1>
+        <p>{deal.title}. Your agent agreed this with theirs. It starts only if you say yes.</p>
+      </section>
+      <TradeSides trade={trade} />
+      <TermsColumns terms={approval.terms} sides={sidesOf(deal)} progress={deal.obligations} />
+      <Decision approval={approval} trade onAnswered={onAnswered} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
     </OwnerPage>
   )

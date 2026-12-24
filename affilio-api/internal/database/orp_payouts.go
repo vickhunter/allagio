@@ -73,11 +73,18 @@ rail, basis, hold_until, sent_at, answered_at, answer, created_at,
 ref, chain_tx, chain_status, chain_reason, chain_checked_at, chain_pay_to`
 
 // AdvanceORPHolds moves held payouts whose hold has passed to payable and
-// returns them so the caller can apply the payer's settle step and notify.
+// returns them so the caller can apply the payer's settle step and notify. A
+// payout that rests on a page still waiting for its last check stays held, for
+// at most a week more when that page cannot be read.
 func (d *DB) AdvanceORPHolds(ctx context.Context, now time.Time) ([]ORPPayout, error) {
 	rows, err := d.Pool.Query(ctx, `
-UPDATE orp_payouts SET state='payable'
-WHERE state='held' AND hold_until <= $1
+UPDATE orp_payouts p SET state='payable'
+WHERE p.state='held' AND p.hold_until <= $1
+  AND (p.hold_until <= $1 - INTERVAL '7 days' OR NOT EXISTS (
+    SELECT 1 FROM orp_deals d, jsonb_array_elements(d.obligations) o
+    WHERE d.id=p.deal_id AND d.state='active'
+      AND o->>'state'='verified' AND o->>'next_check' IS NOT NULL
+      AND COALESCE(p.basis_obligation,'') IN ('', o->>'id')))
 RETURNING `+orpPayoutCols, now)
 	if err != nil {
 		return nil, err
@@ -194,21 +201,70 @@ RETURNING `+orpPayoutCols, id, now))
 	return p, err == nil, err
 }
 
-// AnswerORPPayout records the payee's answer. confirm moves sent to paid;
-// not_received leaves it sent so the payee can still dispute by due.
-func (d *DB) AnswerORPPayout(ctx context.Context, id, answer string, now time.Time) (ORPPayout, bool, error) {
-	next := "paid"
-	if answer == "not_received" {
-		next = "sent"
+// AnswerORPPayout records the payee's answer to a sent payout whose ref is the
+// one the payee saw. confirm moves it to paid and reserves its transaction:
+// other payouts to this payee that named it become a mismatch with reason
+// tx_used.
+// not_received keeps it sent, so the payee can still dispute by due and the
+// payer can send another ref. It returns the answered payout, then the ones
+// that lost the transaction, and nothing when the payout is not waiting for
+// this answer.
+func (d *DB) AnswerORPPayout(ctx context.Context, id, ref, answer string, now time.Time) ([]ORPPayout, error) {
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
 	}
-	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
-UPDATE orp_payouts SET state=$2, answered_at=$3, answer=$4
-WHERE id=$1 AND state='sent'
-RETURNING `+orpPayoutCols, id, next, now, answer))
+	defer tx.Rollback(ctx)
+	var chainTx string
+	err = tx.QueryRow(ctx, `SELECT COALESCE(chain_tx,'') FROM orp_payouts
+WHERE id=$1 AND state='sent' AND COALESCE(ref,'')=$2`, id, ref).Scan(&chainTx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ORPPayout{}, false, nil
+		return nil, nil
 	}
-	return p, err == nil, err
+	if err != nil {
+		return nil, err
+	}
+	if chainTx != "" {
+		if err := lockORPChainTx(ctx, tx, chainTx); err != nil {
+			return nil, err
+		}
+		if answer == "confirm" {
+			used, err := orpChainTxUsed(ctx, tx, chainTx, id)
+			if err != nil {
+				return nil, err
+			}
+			if used {
+				return nil, ErrORPRefUsed
+			}
+		}
+	}
+	answered, err := scanORPPayout(tx.QueryRow(ctx, `
+UPDATE orp_payouts SET answered_at=$3, answer=$4,
+  state=CASE WHEN $4='confirm' THEN 'paid' ELSE state END
+WHERE id=$1 AND state='sent' AND COALESCE(ref,'')=$2
+RETURNING `+orpPayoutCols, id, ref, now, answer))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := []ORPPayout{answered}
+	if chainTx != "" && answer == "confirm" {
+		rows, err := tx.Query(ctx, `
+UPDATE orp_payouts SET chain_status='mismatch', chain_reason='tx_used'
+WHERE chain_tx=$1 AND id<>$2 AND state='sent' AND payee_owner=$3::uuid
+RETURNING `+orpPayoutCols, chainTx, id, answered.PayeeOwner)
+		if err != nil {
+			return nil, err
+		}
+		lost, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ORPPayout, error) { return scanORPPayout(row) })
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, lost...)
+	}
+	return out, tx.Commit(ctx)
 }
 
 // ORPPayoutsForOwner lists payouts where the owner pays or receives.
@@ -238,4 +294,13 @@ LIMIT 100`, ownerID)
 func (d *DB) InsertORPInbox(ctx context.Context, ownerID string, message []byte) error {
 	_, err := d.Pool.Exec(ctx, `INSERT INTO orp_inbox(owner_id, message) VALUES($1::uuid,$2)`, ownerID, message)
 	return err
+}
+
+// AwaitsPayer reports whether the payer still has to send the transfer or name
+// a better one.
+func (p ORPPayout) AwaitsPayer() bool {
+	if p.State == "payable" {
+		return true
+	}
+	return p.State == "sent" && p.ChainTx != "" && (p.ChainStatus != "verified" || p.Answer == "not_received")
 }

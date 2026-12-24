@@ -1,21 +1,36 @@
+import { needsYou, tradeNews, type Trade } from './trades.ts'
 import type { Approval, Deal } from './types'
+import { askHeadline, whyItAsks } from './wording.ts'
 
 const openStates = ['proposed', 'pending', 'awaiting', 'active', 'disputed']
 const dayInMs = 24 * 60 * 60 * 1000
 
-export type Ask = { href: string; step: string; title: string; reasons?: string[]; side?: Deal['side']; pay?: Deal['pay'] }
+export type Ask = { href: string; headline: string; title: string; why: string }
 
 export function openAsks(deals: Deal[], approvals: Approval[]): Ask[] {
   return approvals.map(({ id, kind, deal_id, step, title, reasons }) => {
     const deal = deals.find((candidate) => candidate.id === deal_id)
-    return { href: kind === 'deal' ? `/owner/deals/${deal_id}` : `/owner/deals?ask=${encodeURIComponent(id)}`, step, title, reasons, side: deal?.side, pay: deal?.pay }
+    return {
+      href: kind === 'deal' ? `/owner/deals/${deal_id}` : `/owner/deals?ask=${encodeURIComponent(id)}`,
+      headline: askHeadline(step, deal?.side, deal?.pay),
+      title,
+      why: whyItAsks(reasons),
+    }
   })
 }
 
-export const askedDeals = (approvals: Approval[]) => approvals.filter(({ kind }) => kind === 'deal').map(({ deal_id: id }) => id)
+export function tradeAsks(trades: Trade[]): Ask[] {
+  return trades.filter(needsYou).map((trade) => {
+    const { headline, detail } = tradeNews(trade)
+    return { href: `/owner/deals/${trade.id}`, headline, title: trade.title, why: detail }
+  })
+}
 
-export function splitDay(deals: Deal[], approvals: Approval[], now: number) {
-  const asked = askedDeals(approvals)
+export function askedDeals(approvals: Approval[], trades: Trade[]) {
+  return [...approvals.filter(({ kind }) => kind === 'deal').map(({ deal_id: id }) => id), ...trades.filter(needsYou).map(({ id }) => id)]
+}
+
+export function splitDay(deals: Deal[], asked: (string | undefined)[], now: number) {
   const others = deals.filter(({ id }) => !asked.includes(id))
   const isRecent = (deal: Deal) => now - Date.parse(deal.updated_at) < dayInMs
   return {

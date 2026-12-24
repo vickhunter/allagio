@@ -14,7 +14,7 @@ export function App() {
   return (
     <PublicPage ground="day">
       <section className={styles.top}>
-        <p className={styles.planned}><b>Planned.</b> Spots inside apps don’t exist in Allagio yet. Tidy Ledger and Freelance Contracts are made up.</p>
+        <p className={styles.invented}>Tidy Ledger and Freelance Contracts are made up.</p>
         <h1>Two for one, and no money.</h1>
         <p className={styles.lead}>You have an app. They have a blog. Your agents agree who shows what, and nothing starts until both of you say yes.</p>
         <TradePair />
@@ -53,9 +53,9 @@ export function App() {
         </ul>
       </section>
       <section className={styles.today}>
-        <h2>What works today</h2>
-        <p>Your agent can already look for a paid mention or a referral deal.</p>
-        <ButtonLink href={routes.connect} track="connect_trade" primary>Connect your agent</ButtonLink>
+        <h2>Have an app or a blog?</h2>
+        <p>Tell your agent what you give and what you want. Your first trade always waits for your yes.</p>
+        <ButtonLink href={routes.startTrade} track="connect_trade" primary>Start a trade</ButtonLink>
       </section>
     </PublicPage>
   )
