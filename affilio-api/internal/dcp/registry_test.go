@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -30,6 +31,12 @@ func TestServerJSONMatchesRegistry(t *testing.T) {
 	}
 	if len(got.Description) == 0 || len(got.Description) > 100 {
 		t.Fatalf("description length %d, want 1..100", len(got.Description))
+	}
+	if strings.Contains(strings.ToLower(got.Description), "test mode") {
+		t.Error("registry description still mentions test mode")
+	}
+	if regexp.MustCompile(`(?i)\bads\b|fully\s+automatic`).Match(raw) {
+		t.Error("server.json contains forbidden public copy")
 	}
 	validateJSON(t, "mcp-server.schema.json", raw)
 

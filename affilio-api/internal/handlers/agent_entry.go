@@ -139,6 +139,8 @@ func (h *AgentEntry) Mount(r gin.IRouter) {
 	r.HEAD("/openapi.json", ServeOpenAPI(h.BaseURL))
 	r.GET("/docs", ServeScalarDocs())
 	r.HEAD("/docs", ServeScalarDocs())
+	r.GET("/support", serveSupport)
+	r.HEAD("/support", serveSupport)
 	r.GET("/docs/:name", h.Doc)
 	r.HEAD("/docs/:name", h.Doc)
 }
