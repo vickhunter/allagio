@@ -1,0 +1,11 @@
+{
+  "name": "allagio",
+  "description": "Allagio skills for product onboarding, attribution, offer launches, and publisher revenue.",
+  "owner": { "name": "Allagio" },
+  "plugins": [
+    {
+      "name": "allagio",
+      "source": "./allagio-plugin"
+    }
+  ]
+}

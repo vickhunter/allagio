@@ -1,0 +1,5 @@
+source: https://www.freeagent.com/referrals/
+fetched: 2026-12-11
+
+quote:
+If you're enjoying using FreeAgent, why not share the love? With your unique referral code, you and your friends can save 10% off your FreeAgent subscriptions.

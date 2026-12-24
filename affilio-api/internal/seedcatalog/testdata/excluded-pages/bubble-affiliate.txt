@@ -1,0 +1,8 @@
+source: https://bubble.io/support/en/articles/8520706-what-are-the-terms-of-the-referral-program
+fetched: 2026-12-11
+
+quote:
+Bubble. Rewards will be issued after your referred friend subscribes. Rewards are subject to expiration and must be redeemed within 1 year of issuance. Rewards are not redeemable for cash and may only be used as a credit towards your Bubble subscription. 5. Limitations: There is no limit to the number of referrals you can make, but each referred friend can only use your referral link or code once.
+
+quote_2:
+1. Eligibility: To participate in the User Referral Program, you must be a current paying user of Bubble, not affiliated with any agency as an admin or developer or Bubble’s Affiliate Program. 2. Referral Method: Referrals must be made solely through the unique referral link provided to you by Bubble. Referrals

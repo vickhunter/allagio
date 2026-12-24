@@ -1,0 +1,17 @@
+{
+  "name": "orp-conformance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only ORP L0-L3 probe for a host URL. Loopback hosts also receive the HTTP checks.",
+  "license": "Apache-2.0",
+  "bin": {
+    "orp-conformance": "./cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vickhunter/allagio",
+  "title": "Allagio",
+  "description": "Your agent finds a sponsor for your post; you approve it. MCP server, test mode.",
+  "repository": {
+    "url": "https://github.com/vickhunter/allagio",
+    "source": "github"
+  },
+  "version": "0.3.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://allagio.dev/mcp"
+    }
+  ]
+}

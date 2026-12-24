@@ -1,0 +1,592 @@
+[
+  {
+    "slug": "home-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "how": 1,
+    "publishers": 1,
+    "preview": 1,
+    "primary": 1,
+    "shader": 0,
+    "hero": "fallback",
+    "serious": [],
+    "signHref": "/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker%26source%3Dcursor&source=cursor",
+    "zip": "/downloads/affilio.zip"
+  },
+  {
+    "slug": "makers-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "how": 1,
+    "publishers": 0,
+    "preview": 0,
+    "primary": 1,
+    "shader": 0,
+    "hero": "",
+    "serious": [],
+    "signHref": "/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker%26source%3Dcursor&source=cursor",
+    "zip": "/downloads/affilio.zip"
+  },
+  {
+    "slug": "publishers-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "how": 1,
+    "publishers": 0,
+    "preview": 0,
+    "primary": 1,
+    "shader": 0,
+    "hero": "",
+    "serious": [],
+    "signHref": "/auth/login?return_to=%2Fpublishers%2Fsetup%3Fsource%3Dcursor&source=cursor",
+    "zip": "/downloads/affilio.zip"
+  },
+  {
+    "slug": "protocol-390",
+    "scroll": true,
+    "title": "An open way for agents to share offers.",
+    "nav": "/protocol/?source=cursor",
+    "serious": []
+  },
+  {
+    "slug": "privacy-390",
+    "scroll": true,
+    "small": [],
+    "banner": true,
+    "current": "",
+    "privacy": "/privacy?source=cursor",
+    "terms": "/terms?source=cursor",
+    "primary": 0,
+    "serious": []
+  },
+  {
+    "slug": "terms-390",
+    "scroll": true,
+    "small": [],
+    "banner": true,
+    "current": "",
+    "privacy": "/privacy?source=cursor",
+    "terms": "/terms?source=cursor",
+    "primary": 0,
+    "serious": []
+  },
+  {
+    "slug": "setup-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "preview": 1,
+    "steps": 3,
+    "actions": [
+      1,
+      1,
+      1
+    ],
+    "todo": 3,
+    "nav": "Publishers",
+    "primary": 1,
+    "pills": [
+      {
+        "size": 13,
+        "sameLine": true,
+        "aboveTitle": true
+      },
+      {
+        "size": 13,
+        "sameLine": true,
+        "aboveTitle": true
+      },
+      {
+        "size": 13,
+        "sameLine": true,
+        "aboveTitle": true
+      }
+    ],
+    "serious": [],
+    "connectHref": "/auth/login?return_to=%2Fowner%2Fconnect-site%3Fsource%3Dcursor&source=cursor",
+    "manual": true
+  },
+  {
+    "slug": "agents-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "forbidden": false,
+    "steps": 0,
+    "ordered": 11,
+    "height": 7011,
+    "headings": [],
+    "soon": [
+      "preview_page",
+      "get_digest"
+    ],
+    "livePreview": true,
+    "modes": true,
+    "stub": true,
+    "url": "https://offer-rails.onrender.com/mcp",
+    "alternate": "/llms.txt",
+    "alternateType": "text/plain",
+    "primary": 1,
+    "tram": "none",
+    "rates": true,
+    "errors": true,
+    "alone": 4,
+    "human": true,
+    "signup": true,
+    "deviceLinks": [
+      "/device"
+    ],
+    "serious": [],
+    "copiedUrl": "https://offer-rails.onrender.com/mcp",
+    "copiedConfig": "{\"mcpServers\":{\"offer-rails\":{\"type\":\"http\",\"url\":\"https://offer-rails.onrender.com/mcp\"}}}",
+    "tabLabels": [
+      "Cursor · untested",
+      "Claude Code · untested",
+      "VS Code · untested",
+      "Windsurf · untested",
+      "Generic"
+    ]
+  },
+  {
+    "slug": "preview-home-success-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-nomatch-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-400-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-403-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-422-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-429-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-success-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-nomatch-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-400-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-403-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-422-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-429-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-after_intro-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-mid_article-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-before_conclusion-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-end_of_article-390",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "home-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "how": 1,
+    "publishers": 1,
+    "preview": 1,
+    "primary": 1,
+    "shader": 0,
+    "hero": "fallback",
+    "serious": [],
+    "signHref": "/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker%26source%3Dcursor&source=cursor",
+    "zip": "/downloads/affilio.zip"
+  },
+  {
+    "slug": "makers-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "how": 1,
+    "publishers": 0,
+    "preview": 0,
+    "primary": 1,
+    "shader": 0,
+    "hero": "",
+    "serious": [],
+    "signHref": "/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker%26source%3Dcursor&source=cursor",
+    "zip": "/downloads/affilio.zip"
+  },
+  {
+    "slug": "publishers-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "how": 1,
+    "publishers": 0,
+    "preview": 0,
+    "primary": 1,
+    "shader": 0,
+    "hero": "",
+    "serious": [],
+    "signHref": "/auth/login?return_to=%2Fpublishers%2Fsetup%3Fsource%3Dcursor&source=cursor",
+    "zip": "/downloads/affilio.zip"
+  },
+  {
+    "slug": "protocol-1440",
+    "scroll": true,
+    "title": "An open way for agents to share offers.",
+    "nav": "/protocol/?source=cursor",
+    "serious": []
+  },
+  {
+    "slug": "privacy-1440",
+    "scroll": true,
+    "small": [],
+    "banner": true,
+    "current": "",
+    "privacy": "/privacy?source=cursor",
+    "terms": "/terms?source=cursor",
+    "primary": 0,
+    "serious": []
+  },
+  {
+    "slug": "terms-1440",
+    "scroll": true,
+    "small": [],
+    "banner": true,
+    "current": "",
+    "privacy": "/privacy?source=cursor",
+    "terms": "/terms?source=cursor",
+    "primary": 0,
+    "serious": []
+  },
+  {
+    "slug": "setup-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "preview": 1,
+    "steps": 3,
+    "actions": [
+      1,
+      1,
+      1
+    ],
+    "todo": 3,
+    "nav": "Publishers",
+    "primary": 1,
+    "pills": [
+      {
+        "size": 13,
+        "sameLine": true,
+        "aboveTitle": true
+      },
+      {
+        "size": 13,
+        "sameLine": true,
+        "aboveTitle": true
+      },
+      {
+        "size": 13,
+        "sameLine": true,
+        "aboveTitle": true
+      }
+    ],
+    "serious": [],
+    "connectHref": "/auth/login?return_to=%2Fowner%2Fconnect-site%3Fsource%3Dcursor&source=cursor",
+    "manual": true
+  },
+  {
+    "slug": "agents-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "forbidden": false,
+    "steps": 0,
+    "ordered": 11,
+    "height": 4732,
+    "headings": [],
+    "soon": [
+      "preview_page",
+      "get_digest"
+    ],
+    "livePreview": true,
+    "modes": true,
+    "stub": true,
+    "url": "https://offer-rails.onrender.com/mcp",
+    "alternate": "/llms.txt",
+    "alternateType": "text/plain",
+    "primary": 1,
+    "tram": "none",
+    "rates": true,
+    "errors": true,
+    "alone": 4,
+    "human": true,
+    "signup": true,
+    "deviceLinks": [
+      "/device"
+    ],
+    "serious": [],
+    "copiedUrl": "https://offer-rails.onrender.com/mcp",
+    "copiedConfig": "{\"mcpServers\":{\"offer-rails\":{\"type\":\"http\",\"url\":\"https://offer-rails.onrender.com/mcp\"}}}",
+    "tabLabels": [
+      "Cursor · untested",
+      "Claude Code · untested",
+      "VS Code · untested",
+      "Windsurf · untested",
+      "Generic"
+    ]
+  },
+  {
+    "slug": "preview-home-success-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-nomatch-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-400-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-403-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-422-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-429-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-success-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-nomatch-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-400-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-403-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-422-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-setup-429-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-after_intro-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-mid_article-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-before_conclusion-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  },
+  {
+    "slug": "preview-home-end_of_article-1440",
+    "scroll": true,
+    "small": [],
+    "brand": true,
+    "primary": 1,
+    "live": "polite",
+    "posts": 0
+  }
+]

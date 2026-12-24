@@ -1,0 +1,24 @@
+{
+  "__typename": "Tweet",
+  "id_str": "21",
+  "text": "A photo post.",
+  "user": {
+    "name": "Victor Motricala",
+    "screen_name": "VictorMotricala",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/example_normal.jpg"
+  },
+  "photos": [
+    {
+      "url": "https://pbs.twimg.com/media/photo-example.jpg",
+      "width": 1200,
+      "height": 675
+    }
+  ],
+  "mediaDetails": [
+    {
+      "type": "photo",
+      "media_url_https": "https://pbs.twimg.com/media/photo-example.jpg",
+      "original_info": { "width": 1200, "height": 675 }
+    }
+  ]
+}

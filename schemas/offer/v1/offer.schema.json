@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://allagio.dev/schemas/offer/v1/offer.schema.json",
+  "title": "Allagio public offer v1",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "offer_id", "product_name", "product_tagline", "website_url", "primary_category",
+    "keywords", "tags", "commission_type", "commission_value", "commission_currency",
+    "cookie_duration_days", "refund_window_days", "terms", "maker_name", "product",
+    "listing_trust", "last_checked", "source_url", "commission_text", "commission_source",
+    "apply_url", "category"
+  ],
+  "properties": {
+    "offer_id": { "type": "string", "format": "uuid" },
+    "product_name": { "type": "string" },
+    "product_tagline": { "type": "string" },
+    "website_url": { "type": "string" },
+    "primary_category": { "type": "string" },
+    "keywords": { "type": "array", "items": { "type": "string" } },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "commission_type": { "type": "string" },
+    "commission_value": { "type": "number" },
+    "commission_currency": { "type": "string" },
+    "cookie_duration_days": { "type": "integer" },
+    "refund_window_days": { "type": "integer" },
+    "terms": { "type": "string" },
+    "maker_name": { "type": "string" },
+    "listing_trust": { "type": "string", "enum": ["verified", "joined", "unverified"] },
+    "last_checked": { "type": "string", "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+    "source_url": { "type": "string" },
+    "commission_text": { "type": "string" },
+    "commission_source": { "type": "string" },
+    "apply_url": { "type": "string" },
+    "category": { "type": ["string", "null"] },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "audience_tags", "product_url", "buyer_terms_url", "pricing"],
+      "properties": {
+        "summary": { "type": "string" },
+        "audience_tags": { "type": "array", "items": { "type": "string" } },
+        "product_url": { "type": "string" },
+        "buyer_terms_url": { "type": ["string", "null"] },
+        "pricing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "amount_minor", "currency", "billing_period", "source_url", "checked_at"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["free", "fixed", "from", "quote", "unknown"] },
+            "amount_minor": { "type": ["integer", "null"], "minimum": 0 },
+            "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+            "billing_period": { "type": ["string", "null"] },
+            "source_url": { "type": ["string", "null"] },
+            "checked_at": { "type": ["string", "null"], "format": "date-time" }
+          }
+        }
+      }
+    },
+    "placement_history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified_placements_90d", "last_verified_at", "window_days"],
+      "properties": {
+        "verified_placements_90d": { "type": "integer", "minimum": 1 },
+        "last_verified_at": { "type": "string", "format": "date-time" },
+        "window_days": { "type": "integer", "const": 90 }
+      }
+    }
+  }
+}
