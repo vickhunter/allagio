@@ -1,0 +1,157 @@
+import type { Deal, DealEvent, Money, Obligation, Pay } from './types'
+
+const placeNames: Record<string, string> = {
+  'web.article': 'an article',
+  'web.page': 'a web page',
+  'newsletter.issue': 'a newsletter issue',
+  'newsletter.dedicated': 'a newsletter of its own',
+  'social.post': 'a social post',
+  'social.reply': 'a social reply',
+  'social.profile': 'a social profile',
+  'video.description': 'a video description',
+  'video.segment': 'a video',
+  'audio.segment': 'a podcast',
+  'audio.notes': 'podcast notes',
+  'community.post': 'a community post',
+}
+
+export const placeName = (kind = '') => placeNames[kind] ?? 'a place'
+
+const durationUnits: Record<string, string> = { Y: 'year', M: 'month', W: 'week', D: 'day' }
+
+export function money({ amount_minor, currency }: Money) {
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+  const value = amount_minor / 10 ** digits
+  return new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: Number.isInteger(value) ? 0 : digits }).format(value)
+}
+
+export function price({ per, amount, rate_bps }: Pay) {
+  const value = [amount && money(amount), rate_bps && `${rate_bps / 100}%`].filter(Boolean).join(' and ')
+  if (!value) return ''
+  if (per === 'conversion') return `${value} ${rate_bps ? 'of each sale' : 'for each sale'}`
+  if (per === 'click') return `${value} for each click`
+  if (per === 'placement') return `${value} for each mention`
+  return value
+}
+
+function duration(value: string) {
+  const match = /^P(\d+)([YMWD])$/.exec(value)
+  if (!match) return ''
+  const unit = durationUnits[match[2]]
+  return `${match[1]} ${unit}${match[1] === '1' ? '' : 's'}`
+}
+
+function day(value: string) {
+  return new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+function deadline(due?: string) {
+  if (!due) return ''
+  const wait = duration(due)
+  if (wait) return ` within ${wait}`
+  return Number.isNaN(Date.parse(due)) ? '' : ` by ${day(due)}`
+}
+
+const host = (address: string) => {
+  try {
+    return new URL(address).host.replace(/^www\./, '')
+  } catch {
+    return address
+  }
+}
+
+function placement({ space, content, destination, count = 1, clicks, due, keep }: Obligation) {
+  const place = space?.kinds?.map((kind) => placeNames[kind]).find(Boolean)
+  const what = count > 1 ? `Publish ${count} mentions` : 'Publish a mention'
+  const link = destination ? ` with a link to ${host(destination)}` : content?.link || content?.direct ? ' with a link' : ''
+  const kept = keep && duration(keep) ? `, and keep it there for ${duration(keep)}` : ''
+  const reached = clicks ? `, until ${clicks.toLocaleString('en')} people have clicked` : ''
+  return `${what}${place ? ` in ${place}` : ''}${link}${deadline(due)}${kept}${reached}`
+}
+
+export function promise(obligation: Obligation) {
+  const { action, target, credits, due, cap } = obligation
+  if (action === 'place') return placement(obligation)
+  if (action === 'pay') return `Pay ${price(obligation) || 'what was agreed'}${cap ? `, ${money(cap)} at most` : ''}${deadline(due)}, straight to the other side`
+  if (action === 'repost') return `Repost ${target ? host(target) : 'their post'}${deadline(due)}`
+  if (action === 'comment') return `Comment on ${target ? host(target) : 'their post'}${deadline(due)}`
+  if (action === 'credit') return `Give ${credits?.toLocaleString('en') ?? ''} credits`
+  if (action === 'share') return `Share totals, never personal data${deadline(due)}`
+  return `Do “${action}”${deadline(due)}`
+}
+
+export function askHeadline(step: string, side?: Deal['side'], pay?: Pay) {
+  if (step === 'accept') {
+    const sum = pay?.amount && !pay.rate_bps && pay.per === 'deal' ? money(pay.amount) : ''
+    if (sum && side === 'customers') return `They’ll do it for ${sum}.`
+    if (sum && side === 'earning') return `They’ll pay you ${sum}.`
+    return 'A deal is ready for your yes.'
+  }
+  if (step === 'propose' || step === 'negotiate') return 'Your agent wants to send this offer.'
+  if (step === 'counter' || step === 'amend') return 'Your agent wants to ask for this change.'
+  if (step === 'list') return 'Your agent wants to list this.'
+  if (step === 'publish' || step === 'execute' || step === 'link_change') return 'Read this before it goes out.'
+  if (step === 'pay' || step === 'settle') return 'A payment waits for your yes.'
+  if (step === 'share') return 'Your agent wants to share this.'
+  if (step === 'stop' || step === 'revoke') return 'Your agent wants to end this deal.'
+  return 'Your agent needs an answer.'
+}
+
+const reasons: Record<string, string> = {
+  step_ask: 'You asked to decide this yourself.',
+  over_budget: 'It is above the most you allow.',
+  over_threshold: 'It is above the amount where you want a say.',
+  new_counterparty: 'You have never dealt with them before.',
+  low_reputation: 'They have little history on Allagio.',
+  category_outside: 'The subject is outside the ones you allow.',
+  space_outside: 'The place is outside the ones you allow.',
+  kind_outside: 'You have not allowed this kind of deal.',
+  duration_over: 'It lasts longer than you allow.',
+  mandate_expired: 'The permission you gave has run out.',
+  claims_unchecked: 'What they say about the product has not been checked.',
+}
+
+export const whyItAsks = (codes: string[] = []) => codes.flatMap((code) => reasons[code] ?? []).join(' ') || 'Your agent needs your answer.'
+
+const stateNews: Record<string, string> = {
+  proposed: 'The offer is on the table',
+  pending: 'Waiting for the others to join',
+  awaiting: 'Waiting for a yes',
+  active: 'Agreed. The work can start',
+  completed: 'Done, and checked',
+  disputed: 'One side says something is wrong',
+  declined: 'Ended with a no',
+  expired: 'Ran out of time',
+  revoked: 'Called off',
+}
+
+export function dealNews({ state, waiting_on_you: agentsTurn }: Pick<Deal, 'state' | 'waiting_on_you'>, asked = false) {
+  if (asked) return 'Waiting for you'
+  return agentsTurn ? 'Your agent’s turn' : stateNews[state] ?? state
+}
+
+const eventNews: Record<string, string> = {
+  request: 'Asked for an offer.',
+  offer: 'Made an offer.',
+  counter: 'Asked for a change.',
+  accept: 'Said yes.',
+  decline: 'Said no.',
+  execute: 'Reported the work as done.',
+  revoke: 'Called it off.',
+  payout: 'Updated the payment.',
+  outcome: 'Reported a sale.',
+  dispute: 'Said something is wrong.',
+}
+
+export function eventLine({ type, state = '', result }: DealEvent) {
+  if (type === 'deal') return `${stateNews[state] ?? 'The deal changed'}.`
+  if (type === 'receipt') return result === 'verified' ? 'Checked the work and found it.' : 'Checked the work and did not find it.'
+  return eventNews[type] ?? 'Sent a message.'
+}
+
+export function speaker(event: DealEvent, deal: Pick<Deal, 'counterparty' | 'parties'>) {
+  if (event.from?.endsWith('/host')) return 'Allagio'
+  const seat = deal.parties?.find(({ id }) => id === event.from)
+  const theirs = seat ? !seat.you : event.from === deal.counterparty
+  return theirs ? 'They' : 'You'
+}

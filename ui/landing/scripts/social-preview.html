@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Allagio</title>
+    <style>
+      @font-face {
+        font-family: 'Bricolage Grotesque';
+        src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2');
+        font-weight: 200 800;
+      }
+      body { margin: 0; }
+      #card {
+        box-sizing: border-box;
+        width: 1280px;
+        height: 640px;
+        padding: 56px 64px;
+        background: #1a1f55 url('../src/overnight/assets/canal-night.webp') center bottom / 1280px auto no-repeat;
+        color: #fff1d6;
+        font-family: 'Bricolage Grotesque', sans-serif;
+      }
+      .mark { display: flex; align-items: center; gap: 14px; margin: 0; font-weight: 700; font-size: 30px; }
+      h1 { margin: 28px 0 0; font-size: 76px; line-height: 1; letter-spacing: -0.03em; font-weight: 700; }
+      h1 span { display: block; }
+    </style>
+  </head>
+  <body>
+    <article id="card">
+      <p class="mark">
+        <svg width="54" height="26" viewBox="0 0 54 26" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 4h7c9 0 11 9 17 9M3 22h7c9 0 11-9 17-9M34 13h16" />
+          <circle cx="28" cy="13" r="5" fill="#ff6b2c" stroke="none" />
+        </svg>
+        Allagio
+      </p>
+      <h1><span>Get customers.</span><span>Earn from your content.</span><span>Your agents make the deal.</span></h1>
+    </article>
+  </body>
+</html>

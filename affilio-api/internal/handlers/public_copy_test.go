@@ -115,7 +115,7 @@ var publicCopyScannedExt = map[string]bool{
 var publicCopyIgnoredExt = map[string]bool{
 	".json": true, ".jsonl": true, ".sql": true, ".yml": true, ".md": true,
 	".mod": true, ".sum": true, ".po": true, ".mo": true,
-	".png": true, ".svg": true, ".jpg": true, ".webp": true, ".ico": true,
+	".png": true, ".svg": true, ".jpg": true, ".webp": true, ".ico": true, ".woff2": true,
 	".pdf": true, ".webmanifest": true,
 	".dist": true, ".example": true,
 	".dockerignore": true,

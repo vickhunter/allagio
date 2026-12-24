@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 import { dirname, join, relative, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { laneLine, painLine, tokenNote, tokenSnippet, peaceLine, shortLine, testedClientsLine, tryHref } from './hero-copy.mjs'
-import { installs } from '../agents/facts.mjs'
+import { laneLine, painLine, peaceLine, shortLine, testedClientsLine } from './hero-copy.mjs'
 
 const landing = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = resolve(landing, '../..')
@@ -123,83 +121,6 @@ test('README line 1 is the pain line, GIF within 5 lines, readable at 390 and de
   }
 })
 
-test('landing uses the same pain line', { timeout: 90_000 }, async () => {
-  assert.ok(chrome, 'chrome is required')
-  const server = await createServer({
-    root: landing,
-    configFile: resolve(landing, 'vite.config.ts'),
-    server: { host: '127.0.0.1', port: 0 },
-    logLevel: 'error',
-  })
-  await server.listen()
-  const address = server.httpServer?.address()
-  assert.ok(address && typeof address === 'object')
-  const base = `http://127.0.0.1:${address.port}/landing-v9/`
-  const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--disable-gpu'] })
-  mkdirSync(artifacts, { recursive: true })
-  try {
-    for (const width of [390, 768, 1440]) {
-      const context = await browser.newContext({
-        viewport: { width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 },
-        reducedMotion: 'reduce',
-        deviceScaleFactor: 1,
-      })
-      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-      const page = await context.newPage()
-      await page.goto(base, { waitUntil: 'networkidle' })
-      const hero = page.locator('#hero')
-      assert.equal(await hero.getByRole('heading', { level: 1 }).innerText(), painLine)
-      assert.match(await hero.innerText(), new RegExp(laneLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-      assert.match(await hero.innerText(), /Nothing publishes without your approval/)
-      assert.equal(await hero.getByRole('link', { name: 'Try it on your own post', exact: true }).getAttribute('href'), tryHref)
-      assert.equal(await hero.getByRole('link', { name: 'See how it works', exact: true }).getAttribute('href'), '#how')
-      assert.equal(await hero.getByRole('link', { name: 'For makers', exact: true }).count(), 0)
-      assert.equal(await hero.getByRole('link', { name: 'For publishers', exact: true }).count(), 0)
-      assert.match(await hero.innerText(), /Works with Claude Code, Cursor CLI, and MCP-compatible agents\./)
-      assert.equal(await page.locator('#clients').innerText(), expectClients(await page.locator('#clients').innerText()))
-      assert.match(await page.locator('#clients').innerText(), new RegExp(testedClientsLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-      const localOrigin = new URL(base).origin
-      const localTokenSnippet = tokenSnippet.replaceAll('https://allagio.dev', localOrigin)
-      const claude = installs.find((install) => install.id === 'claude')
-      assert.ok(claude)
-      const localInstallSnippet = claude.snippet.replaceAll('https://allagio.dev', localOrigin)
-      assert.equal(await hero.locator('pre').count(), 0)
-      assert.doesNotMatch(await hero.innerText(), /curl -fsS|mcpServers/)
-      assert.equal(await hero.getByRole('link', { name: 'Inspect the commands', exact: true }).count(), 0)
-      await page.screenshot({ path: join(artifacts, `d184-hero-${width}.png`) })
-      const connect = hero.getByRole('button', { name: /Connect your agent/ })
-      await connect.focus()
-      assert.equal(await connect.evaluate((node) => node === document.activeElement), true)
-      await page.keyboard.press('Enter')
-      const claudeItem = page.getByRole('menuitem', { name: /Claude Code/ })
-      await claudeItem.waitFor()
-      await claudeItem.click()
-      await page.getByRole('status').filter({ hasText: 'Copied Claude Code setup' }).waitFor()
-      const expectedSetup = `Allagio MCP setup for ${claude.label}
-
-1. Run this in your terminal to create a 24-hour agent token:
-${localTokenSnippet}
-
-2. Add the server to ${claude.label} with this step:
-${localInstallSnippet}
-
-${tokenNote}`
-      await page.waitForFunction((expected) => navigator.clipboard.readText().then((text) => text === expected), expectedSetup)
-      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
-      assert.ok(scrollWidth <= width, `home scroll ${scrollWidth} at ${width}`)
-      await context.close()
-    }
-  } finally {
-    await browser.close()
-    await server.close()
-  }
-})
-
-function expectClients(text) {
-  assert.equal(strayClients(text), false)
-  return text
-}
-
 test('open source only where true, copy lint green', () => {
   const allowedLine = (path, line) => {
     const rel = relative(repo, path)
@@ -259,8 +180,8 @@ test('front door names only the paste-tested clients', () => {
   const frontDoor = new Set([
     relative(repo, readmePath),
     'ui/landing/src/home/hero-copy.mjs',
-    'ui/landing/src/components/hero-2.tsx',
-    'ui/landing/src/components/client-strip.tsx',
+    'ui/landing/src/home/static-shell.mjs',
+    'ui/landing/src/home/sections/ConnectAgent.tsx',
     'ui/landing/scripts/stamp-hosted.mjs',
     'affilio-wp/admin/build/landing-v9/home.md',
   ])

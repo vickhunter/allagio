@@ -1,0 +1,29 @@
+@import '@fontsource-variable/bricolage-grotesque/opsz.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+
+:root {
+  --color-ink: #161a3f;
+  --color-ink-soft: #4a4f78;
+  --color-line: #c3dbe6;
+  --color-white: #ffffff;
+  --color-day: #e4f3f8;
+  --color-dusk: #fde5bf;
+  --color-night: #1a1f55;
+  --color-night-deep: #101a45;
+  --color-night-up: #2a3179;
+  --color-on-night: #fff1d6;
+  --color-on-night-soft: #bfc6f2;
+  --color-morning: #ffb8a3;
+  --color-noon: #86d3ef;
+  --color-water: #1c5a43;
+  --color-water-deep: #123f30;
+  --color-sun: #ff6b2c;
+  --color-gold: #ffcb45;
+  --color-delivered: #5fc98f;
+  --color-stop: #b3261e;
+  --radius-md: 10px;
+  --radius-lg: 18px;
+  --font-display: 'Bricolage Grotesque Variable', sans-serif;
+  --font-body: 'Hanken Grotesk Variable', sans-serif;
+  --gutter: max(5vw, 20px);
+}

@@ -513,7 +513,6 @@ test('the hosted bundle and preview source have no referral or ref= link', () =>
     join(root, 'ui/landing/src/home/preview-section.mjs'),
     join(root, 'ui/landing/src/components/PostPreview.tsx'),
     join(root, 'ui/landing/src/components/platform-frames.tsx'),
-    join(root, 'ui/landing/src/components/PlatformShowcase.tsx'),
   ]
   const banned = /referral_link|(?:\?|&)ref=/i
   for (const path of paths) {

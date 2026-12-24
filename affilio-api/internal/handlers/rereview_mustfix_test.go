@@ -133,6 +133,9 @@ func TestCapExcludesThePlacementItself(t *testing.T) {
 }
 
 func TestOfferHeadProbeTreats403And405AsUp(t *testing.T) {
+	prev := landingClient
+	landingClient = &http.Client{CheckRedirect: prev.CheckRedirect}
+	t.Cleanup(func() { landingClient = prev })
 	cases := []struct {
 		status int
 		up     bool

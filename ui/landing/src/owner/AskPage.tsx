@@ -1,0 +1,55 @@
+import { useCallback, useState } from 'react'
+import { ButtonLink } from '@/overnight/ButtonLink'
+import { orNull, ownerApi, useOwnerData } from './api'
+import { greeting } from './day'
+import { DealScene } from './DealScene'
+import { Decision } from './Decision'
+import { Notice, OwnerPage } from './OwnerPage'
+import { sidesOf, sidesOfUnsent, type Sides } from './sides'
+import { TermsColumns } from './TermsColumns'
+import type { Approval, DealDetail } from './types'
+import { askHeadline, placeName } from './wording'
+
+type LoadedAsk = { approval: Approval; sides: Sides }
+
+async function loadAsk(id: string): Promise<LoadedAsk | null> {
+  const waiting = await ownerApi<{ approvals: Approval[] }>('/approvals')
+  const approval = waiting.approvals.find((candidate) => candidate.id === id)
+  if (!approval) return null
+  const found = approval.kind === 'counter' && approval.deal_id ? await orNull(ownerApi<{ deal: DealDetail }>(`/deals/${encodeURIComponent(approval.deal_id)}`)) : null
+  return { approval, sides: found ? sidesOf(found.deal) : sidesOfUnsent(approval) }
+}
+
+function SpaceScene({ terms, headline }: { terms: Approval['terms']; headline: string }) {
+  return (
+    <Notice action={terms?.locator && <a href={terms.locator} rel="noreferrer">{terms.locator}</a>}>
+      {headline} {terms?.title}, {placeName(terms?.kind)}.
+    </Notice>
+  )
+}
+
+export function AskPage({ id }: { id: string }) {
+  const { data, error } = useOwnerData(useCallback(() => loadAsk(id), [id]))
+  const [answer, setAnswer] = useState('')
+  const [hour] = useState(() => new Date().getHours())
+  const back = <ButtonLink href="/owner/deals" track="owner_back" tone="ink">Back to your deals</ButtonLink>
+
+  if (answer) return <OwnerPage title="Answered" ground="morning"><Notice action={back}>{answer}</Notice></OwnerPage>
+  if (error) return <OwnerPage title="Your answer" ground="morning"><Notice action={back}>This could not be loaded. {error}</Notice></OwnerPage>
+  if (data === undefined) return <OwnerPage title="Your answer" ground="morning"><Notice>One moment.</Notice></OwnerPage>
+  if (data === null) return <OwnerPage title="Your answer" ground="morning"><Notice action={back}>This no longer waits for you.</Notice></OwnerPage>
+
+  const { approval, sides } = data
+  const headline = `${greeting(hour)} ${askHeadline(approval.step)}`
+  return (
+    <OwnerPage title="Your answer" ground="morning">
+      {approval.kind === 'space' ? <SpaceScene terms={approval.terms} headline={headline} /> : (
+        <>
+          <DealScene time="morning" headline={headline} terms={approval.terms} sides={sides}>{approval.title}</DealScene>
+          <TermsColumns terms={approval.terms} sides={sides} />
+        </>
+      )}
+      <Decision approval={approval} onAnswered={setAnswer} />
+    </OwnerPage>
+  )
+}

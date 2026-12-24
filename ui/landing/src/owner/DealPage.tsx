@@ -1,0 +1,149 @@
+import { useCallback, useState } from 'react'
+import { ButtonLink } from '@/overnight/ButtonLink'
+import { CopyLine } from '@/overnight/CopyLine'
+import { orNull, ownerApi, useOwnerData } from './api'
+import { greeting } from './day'
+import { DealScene } from './DealScene'
+import { Decision } from './Decision'
+import { History } from './History'
+import { Notice, OwnerPage } from './OwnerPage'
+import { sidesOf } from './sides'
+import { TermsColumns } from './TermsColumns'
+import type { Approval, DealDetail, DealEvent, Pay } from './types'
+import { askHeadline, price } from './wording'
+import styles from './DealPage.module.css'
+
+type LoadedDeal = { deal: DealDetail; events: DealEvent[]; approval?: Approval }
+
+const backToDeals = <ButtonLink href="/owner/deals" track="owner_back" tone="ink">Back to your deals</ButtonLink>
+
+async function loadDeal(id: string): Promise<LoadedDeal | null> {
+  const [found, { approvals }] = await Promise.all([
+    orNull(ownerApi<{ deal: DealDetail; events: DealEvent[] }>(`/deals/${encodeURIComponent(id)}`)),
+    ownerApi<{ approvals: Approval[] }>('/approvals'),
+  ])
+  return found && { ...found, approval: approvals.find((approval) => approval.kind === 'deal' && approval.deal_id === id) }
+}
+
+export function DealPage({ id }: { id: string }) {
+  const { data, error } = useOwnerData(useCallback(() => loadDeal(id), [id]))
+  const [answer, setAnswer] = useState('')
+
+  if (answer) return <OwnerPage title="Answered" ground="morning"><Notice action={backToDeals}>{answer}</Notice></OwnerPage>
+  if (error) return <OwnerPage title="Deal" ground="day"><Notice action={backToDeals}>This deal could not be loaded. {error}</Notice></OwnerPage>
+  if (data === undefined) return <OwnerPage title="Deal" ground="day"><Notice>One moment.</Notice></OwnerPage>
+  if (data === null) return <OwnerPage title="Deal" ground="day"><Notice action={backToDeals}>There is no such deal on your account.</Notice></OwnerPage>
+
+  const { deal, approval } = data
+  if (approval) return <WaitingDeal {...data} approval={approval} onAnswered={setAnswer} />
+  if (deal.obligations?.some(({ state }) => state === 'failed')) return <MissingDeal {...data} />
+  if (deal.state === 'disputed') return <DisputedDeal {...data} />
+  if (deal.state === 'active' || deal.state === 'completed') return <AgreedDeal {...data} />
+  if (['proposed', 'pending', 'awaiting'].includes(deal.state)) return <OpenDeal {...data} />
+  return <EndedDeal {...data} />
+}
+
+function WaitingDeal({ deal, events, approval, onAnswered }: LoadedDeal & { approval: Approval; onAnswered: (answer: string) => void }) {
+  const [hour] = useState(() => new Date().getHours())
+  const { step, terms } = approval
+  return (
+    <OwnerPage title={deal.title} ground="morning">
+      <DealScene time="morning" headline={`${greeting(hour)} ${askHeadline(step, deal.side, deal.pay)}`} terms={terms} sides={sidesOf(deal)} close>{deal.title}</DealScene>
+      <TermsColumns terms={terms} sides={sidesOf(deal)} progress={deal.obligations} />
+      <Decision approval={approval} onAnswered={onAnswered} />
+      <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
+    </OwnerPage>
+  )
+}
+
+function OpenDeal({ deal, events }: LoadedDeal) {
+  const headline = deal.waiting_on_you ? 'It’s your agent’s turn.' : deal.state === 'proposed' ? 'Still talking.' : 'Waiting for them.'
+  return (
+    <OwnerPage title={deal.title} ground="night">
+      <DealScene time="night" headline={headline} terms={deal.terms} sides={sidesOf(deal)}>{deal.title}. Nobody is bound to anything yet.</DealScene>
+      <section className={`${styles.records} ${styles.dark}`}>
+        <History title="What was said" deal={deal} events={events} />
+        <div className={styles.step}>
+          <h2>Step in, or sleep on</h2>
+          <p>You don’t have to do anything. To step in, paste one of these into your agent.</p>
+          <CopyLine text={`On Allagio, answer deal ${deal.id} with a change: `} />
+          <CopyLine text={`On Allagio, say no to deal ${deal.id}.`} />
+        </div>
+      </section>
+      <TermsColumns terms={deal.terms} sides={sidesOf(deal)} />
+    </OwnerPage>
+  )
+}
+
+const payHeadline = (pay: Pay) => `Pay ${price(pay) || 'what was agreed'}`
+
+function AgreedDeal({ deal, events }: LoadedDeal) {
+  const placements = deal.terms?.obligations?.filter(({ action }) => action !== 'pay').map(({ id }) => id) ?? []
+  const checked = deal.obligations?.filter(({ id, state }) => placements.includes(id) && state === 'verified') ?? []
+  const delivered = placements.length > 0 && checked.length === placements.length
+  const proof = checked.find(({ url }) => url)?.url
+  const isTest = deal.obligations?.some(({ test_fixture: test }) => test)
+  return (
+    <OwnerPage title={deal.title} ground="noon">
+      <DealScene time="noon" headline={deal.state === 'completed' ? 'Done, on both sides.' : delivered ? 'It’s out, and it’s what you agreed.' : 'It’s a deal.'} terms={deal.terms} sides={sidesOf(deal)} close>
+        {deal.title}{isTest && '. A test deal: no money moves.'}
+      </DealScene>
+      <section className={styles.facts}>
+        <p><b>{checked.length} of {placements.length}</b> {placements.length === 1 ? 'promise' : 'promises'} checked by Allagio</p>
+        {deal.pay && deal.state === 'active' && (
+          <div className={styles.pay}>
+            <h2>{deal.side === 'customers' ? payHeadline(deal.pay) : `They ${payHeadline(deal.pay).toLowerCase()}`}</h2>
+            <p>Straight from one side to the other. Allagio never holds the money.</p>
+          </div>
+        )}
+        {proof && <ButtonLink href={proof} track="owner_proof" tone="white">See it published</ButtonLink>}
+      </section>
+      <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
+      <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
+    </OwnerPage>
+  )
+}
+
+function MissingDeal({ deal, events }: LoadedDeal) {
+  return (
+    <OwnerPage title={deal.title} ground="missing">
+      <section className={styles.missing}>
+        <h1>Something you agreed is missing.</h1>
+        <p>{deal.title}. Allagio checked and did not find it. The line marked “Checked and not found” below says what.</p>
+        <h2>What should your agent say?</h2>
+        <CopyLine text={`On Allagio, deal ${deal.id} is missing something. Ask them to put it back.`} />
+        <CopyLine text={`On Allagio, call off deal ${deal.id}.`} />
+      </section>
+      <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
+      <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
+    </OwnerPage>
+  )
+}
+
+function DisputedDeal({ deal, events }: LoadedDeal) {
+  return (
+    <OwnerPage title={deal.title} ground="missing">
+      <section className={styles.missing}>
+        <h1>One side says something is wrong.</h1>
+        <p>{deal.title}. Below you see what you both promised, and what Allagio checked.</p>
+        <h2>What should your agent say?</h2>
+        <CopyLine text={`On Allagio, tell me what is wrong with deal ${deal.id} before you answer.`} />
+        <CopyLine text={`On Allagio, call off deal ${deal.id}.`} />
+      </section>
+      <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
+      <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
+    </OwnerPage>
+  )
+}
+
+const endings: Record<string, string> = { declined: 'This one ended with a no.', expired: 'This one ran out of time.', revoked: 'This deal was called off.' }
+
+function EndedDeal({ deal, events }: LoadedDeal) {
+  return (
+    <OwnerPage title={deal.title} ground="day">
+      <Notice action={<p className={styles.ended}>{deal.title}</p>}>{endings[deal.state] ?? 'This deal is over.'}</Notice>
+      <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
+      <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
+    </OwnerPage>
+  )
+}

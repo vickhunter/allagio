@@ -1,0 +1,86 @@
+.scene {
+  --sky: var(--color-dusk);
+  --water: var(--color-water);
+  --sun: #f0602c;
+  --sun-x: 0px;
+  --sun-y: 0px;
+  --night: 0;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--sky);
+  transition: background-color 1.2s;
+}
+
+.night {
+  --sky: var(--color-night);
+  --water: var(--color-night-deep);
+  --sun-y: 170px;
+  --night: 1;
+}
+
+.morning {
+  --sky: var(--color-morning);
+  --sun: #ff8a3c;
+  --sun-x: 560px;
+}
+
+.noon {
+  --sky: var(--color-noon);
+  --sun: var(--color-gold);
+  --sun-x: 1024px;
+  --sun-y: -317px;
+}
+
+.canal {
+  position: absolute;
+  left: 0;
+  bottom: var(--water-height, 150px);
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+.stars,
+.moon,
+.nightCity {
+  opacity: var(--night);
+  transition: opacity 1.2s;
+}
+
+.stars {
+  fill: var(--color-on-night);
+}
+
+.moon {
+  fill: #ffeec2;
+}
+
+.sun {
+  fill: var(--sun);
+  transform: translate(var(--sun-x), var(--sun-y));
+  transition: transform 1.4s cubic-bezier(0.45, 0, 0.25, 1), fill 1.2s;
+}
+
+.water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--water-height, 150px) + 46px);
+  background: linear-gradient(transparent, var(--water) 46px);
+}
+
+@media (max-width: 820px) {
+  .canal {
+    left: -8%;
+    width: 300%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .scene * {
+    transition: none;
+  }
+}
