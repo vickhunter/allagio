@@ -66,6 +66,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.POST("/approvals/:id/approve", h.approveApproval)
 	api.POST("/approvals/:id/decline", h.declineApproval)
 	api.POST("/approvals/:id/change", h.changeApproval)
+	h.mountTrades(api)
 	api.GET("/standing-authority", h.listStandingPolicies)
 	api.POST("/standing-authority", h.createStandingPolicy)
 	api.POST("/standing-authority/:id/revoke", h.revokeStandingPolicy)

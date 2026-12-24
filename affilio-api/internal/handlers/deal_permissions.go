@@ -133,11 +133,16 @@ func beyondThreshold(limits database.PermissionLimits, pays, earns orp.PartyMone
 	return false
 }
 
-// dealSides evaluates both parties of a 0.3 deal, the acceptor first.
+// dealSides evaluates both parties of a 0.3 deal, the acceptor first. An
+// owner's first slot trade always waits for the owner.
 func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms map[string]any, agents map[string]string, approved map[string]bool) ([]dealSide, error) {
 	sides := []dealSide{
 		{Party: deal.AcceptorParty, OwnerID: deal.AcceptorOwner, Role: "acceptor"},
 		{Party: deal.OffererParty, OwnerID: deal.OffererOwner, Role: "offerer"},
+	}
+	_, slot, _, err := h.tradePlaces(ctx, deal, terms)
+	if err != nil {
+		return nil, err
 	}
 	for i := range sides {
 		side := &sides[i]
@@ -146,6 +151,15 @@ func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms ma
 		v, err := h.commitmentFor(ctx, *side, terms)
 		if err != nil {
 			return nil, err
+		}
+		if slot != nil && !v.needsPerson() {
+			traded, err := h.Entry.DB.HasTraded(ctx, side.OwnerID)
+			if err != nil {
+				return nil, err
+			}
+			if !traded {
+				v.Reasons = append(v.Reasons, "step_ask")
+			}
 		}
 		if side.Approved {
 			v.Reasons = nil

@@ -80,6 +80,7 @@ func placementProofs(deal ORPDeal, public map[string]bool, cutoff, now time.Time
 		State       string `json:"state"`
 		Method      string `json:"method"`
 		TestFixture bool   `json:"test_fixture"`
+		Slot        bool   `json:"slot"`
 		VerifiedAt  string `json:"verified_at"`
 		VerifiedBy  string `json:"verified_by"`
 	}
@@ -100,7 +101,7 @@ func placementProofs(deal ORPDeal, public map[string]bool, cutoff, now time.Time
 		}
 	}
 	for _, row := range obligations {
-		if row.ID == "" || row.State != "verified" || row.Method == "attestation" || row.TestFixture {
+		if row.ID == "" || row.State != "verified" || row.Method == "attestation" || row.TestFixture || row.Slot {
 			continue
 		}
 		obligation := orp.ObligationMap(terms, row.ID)

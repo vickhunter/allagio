@@ -1,4 +1,4 @@
-# Allagio host policy for ORP permissions, revoke and dispute
+# Allagio host policy for ORP permissions, trades, revoke and dispute
 
 This note is Allagio host policy. It is not part of frozen ORP 0.3. It does not amend `docs/protocol/SPEC.md`, `docs/protocol/GAPS.md`, `docs/protocol/schema/0.3`, `docs/protocol/schema/examples`, or the bundled copies of those files. Those stay byte-identical to commit `8a6c6fa`, which `TestORP03MatchesFrozenCommit` pins.
 
@@ -17,6 +17,26 @@ The frozen text lets the waiting party's agent answer an ask. This host is stric
 - A message for another host leaves only when the agent may send it alone. A payment, or terms this host cannot read, never do, because the other host cannot ask this owner.
 
 `waiting.reasons` names why: `step_ask`, `over_budget`, or `over_threshold`.
+
+## Trades that fill a slot
+
+A two-party deal is a trade when both sides owe a `place` and one of the places is an `app.slot` space. The terms are plain ORP 0.3. This host adds rules, because it fills the slot and holds both sides to their dates.
+
+- At accept and at activation, every placement needs `due` after the start, `keep`, an https `destination`, and a space with an https locator. The slot has to be listed. `terms.ends` is refused, because each placement has its own `keep`.
+- One side gives one slot. Its placements are its cards, shown one after the other in the order of the terms. A card needs `proof: ["platform_check"]`, `content.direct: true`, and `content.copy`: a title of up to 80 characters, then a new line and up to 160 characters of text.
+- Every other placement needs `proof: ["proof_url"]`, and the page has to be on the site its space named when the trade started. A click never verifies a placement in a trade.
+- A slot holds one trade at a time. A second one answers `state_conflict`.
+- The first trade of an owner always asks, whatever `accept` says.
+- The slot always says that it is advertising. The label of the deal is added to that, never put in its place.
+- A card is verified when the app reports that at least half of it was on screen, and its `keep` starts then. That receipt does not count toward reputation, because the app's owner controls the app.
+- After `due`, a placement that was not shown fails with `too_late`. Late work is still accepted.
+- While a partner is late, removed its work, emptied the slot, or has not shown its card for seven days, the other owner may pause. The slot is then empty, and the dates of the paused side stand still. The pause lifts when the partner delivers.
+- The owner may also give the partner 1 to 30 more days, or end the trade. Ending sets the deal to `revoked`. Work already verified stays verified.
+- The owner of a slot can empty it at once. After 24 hours that counts as removed work, and the host opens a `removed_early` dispute. More time from the partner closes that dispute.
+- A page that answers 404 or 410 on two checks in a row counts as removed. This holds for every deal.
+- When all placements ran their full time, the deal is `completed`.
+
+A slot sets no cookies and stores nothing about a visitor. The host keeps the hour the slot was last loaded, when a card was last on screen, and how often it was opened. A request from a page outside the slot's own site proves nothing.
 
 ## Obligation revoke
 
