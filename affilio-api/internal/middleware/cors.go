@@ -28,7 +28,7 @@ func CORS(allowedOrigins string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		hostedMCP := c.Request.URL.Path == "/mcp"
 		origin := c.GetHeader("Origin")
-		// ORP discovery, suggest, and join are credential-free and must be
+		// ORP discovery, suggest, join and slots are credential-free and must be
 		// readable from any page, including when the request has no Origin
 		// and when ALLOWED_ORIGINS is a restricted list. The envelope at
 		// POST /orp is not in this set.
@@ -65,6 +65,9 @@ func CORS(allowedOrigins string) gin.HandlerFunc {
 }
 
 func orpOpen(path string) bool {
+	if strings.HasPrefix(path, "/slots/") {
+		return true
+	}
 	switch path {
 	case "/.well-known/orp.json", "/orp/suggest", "/orp/join":
 		return true

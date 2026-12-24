@@ -44,6 +44,16 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | PT07 | `handlers/orp_many.go` `func (h *ORPHost) Go` |
 | PT08 | `orp/reputation.go` `platform_check` |
 | PT09 | `orp/reputation.go` `repHalfLifeDays` |
+| EX01 | `orp/trade.go` `func TradePlaces` |
+| EX02 | `orp/trade.go` `func SlotLabel` |
+| EX04 | `handlers/trades.go` `func (w *tradeWork) pause` |
+| EX05 | `handlers/slots.go` `func (h *ORPHost) SlotOpen` |
+| EX06 | `database/trades.go` `func (d *DB) SetSlotEmpty` |
+| EX07 | `database/trades.go` `func (d *DB) HasTraded` |
+| EX09 | `database/trades.go` `func (d *DB) SetTradeValue` |
+| EX10 | `database/trades.go` `trades_one_partner` |
+| EX11 | `handlers/trades.go` `func (w *tradeWork) shown` |
+| EX12 | `handlers/trades.go` `func (h *ORPHost) planTrade` |
 | PF01 | `database/placements.go` `service_fee_percent_of_commission` |
 | PF02 | `orp/payouts.go` `PlannedPayout` |
 | PF03 | `database/orp_payouts.go` `AdvanceORPHolds` |

@@ -25,6 +25,7 @@ func mountORPDeals(h *ORPHost, r gin.IRouter) {
 	r.GET("/orp/deals/:id", h.Deal)
 	r.POST("/orp/deals/:id/activate", h.Activate)
 	mountORPOfferBoard(h, r)
+	mountSlots(h, r)
 	r.GET("/orp/proof/:id", h.Proof)
 	r.GET("/orp/proof/:id/test/:obligation", h.TestProof)
 	r.GET("/orp/approve/:id", h.Approve)
@@ -236,6 +237,8 @@ func stripPrivateObligationFields(value any) {
 		row, ok := item.(map[string]any)
 		if ok {
 			delete(row, "test_fixture")
+			delete(row, "slot")
+			delete(row, "gone_since")
 			delete(row, "verified_at")
 			delete(row, "verified_by")
 		}
@@ -335,6 +338,15 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		}
 	}
 	now := h.now()
+	trade, problem, err := h.planTrade(c.Request.Context(), deal, terms, now)
+	if err != nil {
+		h.writeProblem(c, dns, party, "", internalProblem(), false)
+		return
+	}
+	if problem != nil {
+		h.writeProblem(c, dns, party, "", *problem, false)
+		return
+	}
 	state, obligations, err := pendingOutcome(deal)
 	if err != nil {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
@@ -359,7 +371,7 @@ func (h *ORPHost) Activate(c *gin.Context) {
 	deal.UpdatedAt = now.UTC()
 	activation := database.DealActivation{
 		ID: deal.ID, State: state, Bound: bound, Obligations: obligations, Tracking: tracking, UpdatedAt: deal.UpdatedAt,
-		Spend: dealSpend(sides), TermsHash: deal.TermsHash, ExpectWaiting: &expectedWaiting,
+		Spend: dealSpend(sides), TermsHash: deal.TermsHash, ExpectWaiting: &expectedWaiting, Trade: trade,
 	}
 	doc, err := h.dealMessage(dns, party, "", deal, now)
 	if err != nil {
@@ -385,6 +397,10 @@ func (h *ORPHost) Activate(c *gin.Context) {
 			spendingApproval(c, origin, waiting)
 			return
 		}
+		if errors.Is(err, database.ErrSlotTaken) {
+			h.writeProblem(c, dns, party, "", *slotTaken, false)
+			return
+		}
 		if err != nil {
 			h.writeProblem(c, dns, party, "", internalProblem(), false)
 			return
@@ -393,6 +409,10 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		return
 	}
 	changed, err := h.Entry.DB.ActivateORPDeal(c.Request.Context(), activation)
+	if errors.Is(err, database.ErrSlotTaken) {
+		h.writeProblem(c, dns, party, "", *slotTaken, false)
+		return
+	}
 	if errors.Is(err, database.ErrORPState) {
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The monthly limit was used up by another deal. Try again to ask the owner."}, false)
 		return
@@ -673,7 +693,18 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 	step, _ := waiting["step"].(string)
 	record := &database.DealApproval{OwnerID: ownerOf(party, dns), Party: party, Step: step, By: "owner", TermsHash: deal.TermsHash}
 	var spend []database.DealSpend
+	var trade *database.Trade
 	if step == "accept" {
+		planned, problem, err := h.planTrade(c.Request.Context(), deal, terms, now)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+		if problem != nil {
+			writeTradeProblem(c, problem)
+			return
+		}
+		trade = planned
 		agents, err := h.Entry.DB.DealAgents(c.Request.Context(), deal.ID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
@@ -720,7 +751,7 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 	deal.UpdatedAt = now.UTC()
 	h.writeActive03(c, dns, party, deal, database.DealActivation{
 		ID: deal.ID, State: state, Bound: bound, Obligations: obligations, UpdatedAt: deal.UpdatedAt,
-		Approval: record, Spend: spend, TermsHash: deal.TermsHash, ExpectWaiting: &expectedWaiting,
+		Approval: record, Spend: spend, TermsHash: deal.TermsHash, ExpectWaiting: &expectedWaiting, Trade: trade,
 	})
 }
 
@@ -797,6 +828,10 @@ func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal databas
 	}
 	activation.Inbox = h.dealInbox(dns, "", deal, deal.UpdatedAt)
 	changed, err := h.Entry.DB.ActivateORPDeal(c.Request.Context(), activation)
+	if errors.Is(err, database.ErrSlotTaken) {
+		writeTradeProblem(c, slotTaken)
+		return
+	}
 	if err != nil {
 		if errors.Is(err, database.ErrORPState) {
 			changed = false
@@ -1000,7 +1035,7 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if h.refuseOff(c, dns, msg, hash, sides) {
+	if h.refuseOff(c, dns, msg, hash, sides) || h.refuseTrade(c, dns, msg, hash, deal, terms) {
 		return
 	}
 	if existing, ok, err := h.Entry.DB.OpenORPDealForOffer(c.Request.Context(), offerID, ownerID); err != nil {
@@ -1043,6 +1078,20 @@ func (h *ORPHost) refuseOff(c *gin.Context, dns string, msg orp.Message, hash st
 	return false
 }
 
+// refuseTrade answers an accept of a slot trade that this host could not run.
+func (h *ORPHost) refuseTrade(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, terms map[string]any) bool {
+	_, problem, err := h.planTrade(c.Request.Context(), deal, terms, h.now())
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return true
+	}
+	if problem != nil {
+		h.finish(c, msg, hash, problem.Status, h.errorDoc(dns, msg, *problem), database.ORPEffect{})
+		return true
+	}
+	return false
+}
+
 func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
 	deal, found, err := h.Entry.DB.GetORPDeal(c.Request.Context(), msg.Deal)
 	if err != nil {
@@ -1073,7 +1122,7 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if h.refuseOff(c, dns, msg, hash, sides) {
+	if h.refuseOff(c, dns, msg, hash, sides) || h.refuseTrade(c, dns, msg, hash, deal, terms) {
 		return
 	}
 	now := h.now()
@@ -1334,6 +1383,17 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 			return
 		}
 	}
+	trade, err := h.Entry.DB.GetTrade(c.Request.Context(), deal.ID)
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return
+	}
+	if trade != nil {
+		if problem := wrongProofPage(trade, obligationID, str(msg.Body["proof_url"])); problem != nil {
+			h.finish(c, msg, hash, problem.Status, h.errorDoc(dns, msg, *problem), database.ORPEffect{})
+			return
+		}
+	}
 	now := h.now()
 	obligations, err := markClaimed(deal.Obligations, obligationID)
 	if err != nil {
@@ -1373,6 +1433,11 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		UpdatedAt:         now.UTC(),
 		Inbox:             append(h.dealInbox(dns, msg.ID, deal, now), receipts...),
 	})
+	if trade != nil {
+		if err := h.settleTrade(c.Request.Context(), deal.ID); err != nil {
+			log.Printf("orp trade %s: %v", deal.ID, err)
+		}
+	}
 }
 
 func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash string, deal database.ORPDeal, now time.Time, effect database.ORPEffect) {
