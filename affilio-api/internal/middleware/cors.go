@@ -7,6 +7,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// IsMCPClientOrigin keeps preflight and the hosted transport's Origin check in sync.
+func IsMCPClientOrigin(origin string) bool {
+	return origin == "https://claude.ai" || origin == "https://chatgpt.com"
+}
+
 func CORS(allowedOrigins string) gin.HandlerFunc {
 	trimmed := strings.TrimSpace(allowedOrigins)
 	allowAll := trimmed == "" || trimmed == "*"
@@ -21,6 +26,8 @@ func CORS(allowedOrigins string) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
+		hostedMCP := c.Request.URL.Path == "/mcp"
+		origin := c.GetHeader("Origin")
 		// ORP discovery, suggest, and join are credential-free and must be
 		// readable from any page, including when the request has no Origin
 		// and when ALLOWED_ORIGINS is a restricted list. The envelope at
@@ -28,17 +35,25 @@ func CORS(allowedOrigins string) gin.HandlerFunc {
 		if orpOpen(c.Request.URL.Path) {
 			c.Header("Access-Control-Allow-Origin", "*")
 			c.Header("Cache-Control", "no-store")
-		} else if origin := c.GetHeader("Origin"); origin != "" {
+		} else if hostedMCP && origin == "" {
+			c.Header("Access-Control-Allow-Origin", "*")
+			c.Header("Vary", "Origin")
+		} else if origin != "" {
 			if allowAll {
 				c.Header("Access-Control-Allow-Origin", "*")
-			} else if _, ok := allowed[origin]; ok {
+			} else if _, ok := allowed[origin]; ok || (hostedMCP && IsMCPClientOrigin(origin)) {
 				c.Header("Access-Control-Allow-Origin", origin)
 				c.Header("Vary", "Origin")
 			}
 		}
 
+		headers := "Content-Type,X-API-Key,X-Admin-Key,Authorization,X-Requested-With,X-Allagio-Team-Test"
+		if hostedMCP {
+			headers += ",Mcp-Session-Id,MCP-Protocol-Version"
+			c.Header("Access-Control-Expose-Headers", "Mcp-Session-Id")
+		}
 		c.Header("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type,X-API-Key,X-Admin-Key,Authorization,X-Requested-With,X-Allagio-Team-Test")
+		c.Header("Access-Control-Allow-Headers", headers)
 		c.Header("Access-Control-Max-Age", "86400")
 
 		if c.Request.Method == http.MethodOptions {

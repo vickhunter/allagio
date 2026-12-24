@@ -25,6 +25,21 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner is not shown the choices as one list | `database/step_modes.go` `seedNewSitePublishAsk` | Use the table in the permissions page |
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | The plugin does not write posts yet. Version 0.2.0, not merged, stops an agent from publishing the drafts it writes, and allows five waiting drafts. An agent with its own publishing rights in WordPress can still publish other posts directly | Plugin 0.2.0, in review | Merge 0.2.0. Advise owners not to give an agent publishing rights in WordPress |
 
+## Closed gaps
+
+Codes are never reused.
+
+| Code | Rules | How it was closed |
+|---|---|---|
+| **G01** | AP03 | An *ask* waits for the signed-in owner. An agent cannot answer it |
+| **G02** | AP01 | Choices can be set for one agent, on top of the general ones |
+| **G03** | AP01, AP02 | The choices of both owners are checked, the payer included |
+| **G09** | LM05 | An offer is marked verified only after its maker proves the domain |
+| **G10** | AP11 | An owner sets an amount above which the agent always asks |
+| **G12** | AP14 | With nothing chosen, stopping is *auto* |
+| **G13** | AP13 | Listing, proposing, countering and accepting are separate choices |
+| **G25** | AP17 | A deal starts only when both accounts have been claimed |
+
 ## Documents that disagree with each other
 
 | Document | Problem |

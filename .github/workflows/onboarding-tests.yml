@@ -3,9 +3,9 @@ name: Onboarding Tests
 on:
   workflow_dispatch:
   push:
-    paths: ["packages/distributoor-setup/**", "allagio-plugin/**", ".claude-plugin/**", "affilio-wp/**", "affilio-api/**", "scripts/**", "Dockerfile.mvp", "docs/**", ".github/workflows/onboarding-tests.yml"]
+    paths: ["packages/distributoor-setup/**", "packages/a2ui-preview/**", "allagio-plugin/**", ".claude-plugin/**", "affilio-wp/**", "affilio-api/**", "scripts/**", "Dockerfile.mvp", "docs/**", ".github/workflows/onboarding-tests.yml"]
   pull_request:
-    paths: ["packages/distributoor-setup/**", "allagio-plugin/**", ".claude-plugin/**", "affilio-wp/**", "affilio-api/**", "scripts/**", "Dockerfile.mvp", "docs/**", ".github/workflows/onboarding-tests.yml"]
+    paths: ["packages/distributoor-setup/**", "packages/a2ui-preview/**", "allagio-plugin/**", ".claude-plugin/**", "affilio-wp/**", "affilio-api/**", "scripts/**", "Dockerfile.mvp", "docs/**", ".github/workflows/onboarding-tests.yml"]
 
 jobs:
   onboarding:
@@ -29,6 +29,14 @@ jobs:
         run: |
           curl -fsSL -o /tmp/phpunit.phar https://phar.phpunit.de/phpunit-10.5.45.phar
           php /tmp/phpunit.phar --do-not-cache-result -c affilio-wp/phpunit.xml.dist
+      - name: Test A2UI preview and check generated WordPress article
+        working-directory: packages/a2ui-preview
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+          npm run fixture
+          git diff --exit-code -- wordpress.html
       - name: Build landing illustration
         working-directory: affilio-wp/admin/build
         run: npm ci --ignore-scripts && npm run build && git diff --exit-code -- landing-scene.bundle.js landing-scene.bundle.js.LEGAL.txt
