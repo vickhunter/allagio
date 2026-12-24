@@ -1,0 +1,9 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  font: 800 27px/1 var(--font-display);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
