@@ -523,7 +523,7 @@ test('the rail reaches ready and offer with no provider connected', async ({ bro
   await expect(stripe).toHaveClass(/is-optional/);
   await expect(stripe).not.toHaveAttribute('aria-current', 'step');
   await expect(stripe).not.toHaveClass(/is-done/);
-  expect(await stripe.evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgb(105, 112, 99)');
+  expect(await stripe.evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgb(74, 79, 120)');
   await expect(page.locator('[data-station="offer"]')).toHaveAttribute('aria-current', 'step');
   await onePrimary(page, 'Create offer');
   await createOffer(page);
@@ -716,7 +716,7 @@ test('setup and agents, landing, and overview', async ({ browser }) => {
     const page = await context.newPage();
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(base + '/landing');
-    await expect(page.getByRole('heading', { name: 'Agents close marketing deals for you.', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Get customers. Earn from your content. Your agents make the deal.', exact: true })).toBeVisible();
     await expect(page.locator('[data-primary-action]')).toHaveCount(1);
     await fits(page);
     await frame(page, `after-landing-${viewport.width}`);
@@ -1253,7 +1253,7 @@ test('landing still renders at both widths', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
     const page = await context.newPage();
     await page.goto(base + '/landing');
-    await expect(page.getByRole('heading', { name: 'Agents close marketing deals for you.', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Get customers. Earn from your content. Your agents make the deal.', exact: true })).toBeVisible();
     await fits(page);
     await shot(page, `audit-landing-${viewport.tag}`);
     await context.close();

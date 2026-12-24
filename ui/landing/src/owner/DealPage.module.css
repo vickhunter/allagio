@@ -1,0 +1,114 @@
+.records {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 6vw;
+  padding: 56px var(--gutter) 80px;
+}
+
+.dark {
+  --history-line: var(--color-night-up);
+  --history-you: var(--color-sun);
+  --history-they: var(--color-gold);
+  background: var(--color-night-deep);
+}
+
+.step h2,
+.missing h2 {
+  margin-bottom: 14px;
+  font: 700 32px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.step p {
+  margin-bottom: 18px;
+}
+
+.step button + button,
+.missing button + button {
+  margin-top: 10px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 32px var(--gutter) 60px;
+  background: var(--color-water);
+  color: var(--color-on-night);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.facts > p > b {
+  display: block;
+  font: 800 84px/1 var(--font-display);
+  letter-spacing: -0.055em;
+  word-spacing: 0.1em;
+}
+
+.pay {
+  max-width: 440px;
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--color-gold);
+  color: var(--color-ink);
+  font-size: 18px;
+}
+
+.pay h2 {
+  margin-bottom: 8px;
+  font: 700 32px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.missing {
+  padding: 26px var(--gutter) 60px;
+}
+
+.missing h1 {
+  max-width: 900px;
+  font: 800 84px/0.98 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.missing h1 + p {
+  max-width: 620px;
+  margin: 16px 0 40px;
+  font-size: 20px;
+}
+
+.missing button {
+  max-width: 760px;
+}
+
+.ended {
+  font-size: 20px;
+}
+
+@media (max-width: 820px) {
+  .records {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding: 40px 20px 52px;
+  }
+
+  .facts {
+    display: grid;
+    padding: 24px 20px 44px;
+  }
+
+  .facts > p > b {
+    font-size: 54px;
+  }
+
+  .missing {
+    padding: 16px 20px 40px;
+  }
+
+  .missing h1 {
+    font-size: 52px;
+  }
+}

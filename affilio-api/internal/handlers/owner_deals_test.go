@@ -111,3 +111,39 @@ func TestOwnerDealViewPartiesSeats(t *testing.T) {
 		t.Fatalf("role = %q", view.Role)
 	}
 }
+
+func TestOwnerDealViewSaysWhichSidePays(t *testing.T) {
+	deal := dealFixture(t, func(d *database.ORPDeal) {
+		d.Terms = json.RawMessage(`{"title":"Sponsored mention","obligations":[{"id":"place","by":"acceptor","action":"place"},{"id":"pay","by":"offerer","action":"pay","per":"deal","amount":{"amount_minor":26000,"currency":"EUR"},"rail":"stripe"}]}`)
+	})
+	payer := ownerDealView(deal, deal.OffererOwner, dealTestDNS)
+	if payer.Side != "customers" || payer.Pay["per"] != "deal" || payer.Pay["amount"] == nil {
+		t.Fatalf("payer side = %q pay = %v", payer.Side, payer.Pay)
+	}
+	if _, leaked := payer.Pay["rail"]; leaked {
+		t.Fatal("the summary carries more than the price")
+	}
+	if paid := ownerDealView(deal, deal.AcceptorOwner, dealTestDNS); paid.Side != "earning" {
+		t.Fatalf("paid side = %q", paid.Side)
+	}
+	if swap := ownerDealView(dealFixture(t, nil), deal.OffererOwner, dealTestDNS); swap.Side != "" || swap.Pay != nil {
+		t.Fatalf("no payment side = %q pay = %v", swap.Side, swap.Pay)
+	}
+}
+
+func TestOwnerDealPayReadsPartyIDs(t *testing.T) {
+	terms := map[string]any{"obligations": []any{map[string]any{"id": "pay", "by": "orp:x/me", "action": "pay", "per": "deal"}}}
+	if side, _ := ownerDealPay(terms, ownerSeats(ownerDeal{Role: "acceptor", Parties: []ownerDealParty{{ID: "orp:x/me", Role: "acceptor", You: true}, {ID: "orp:x/them", Role: "offerer"}}})); side != "customers" {
+		t.Fatalf("payer side = %q", side)
+	}
+}
+
+func TestOwnerDealObligationsKeepOnlyWhatTheOwnerReads(t *testing.T) {
+	rows := ownerDealObligations(json.RawMessage(`[{"id":"place","state":"verified","url":"https://blog.example/post","verified_at":"2026-12-24T09:00:00Z","verified_by":"orp:x/1","receipt":"m_1"},{"id":"pay","state":"pending"}]`))
+	if len(rows) != 2 || rows[0]["url"] != "https://blog.example/post" || rows[1]["state"] != "pending" {
+		t.Fatalf("rows = %v", rows)
+	}
+	if _, leaked := rows[0]["verified_by"]; leaked {
+		t.Fatal("a party id is in the obligation view")
+	}
+}

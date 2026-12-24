@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import { ButtonLink } from '@/overnight/ButtonLink'
+import { ownerApi, useOwnerData } from './api'
+import { askedDeals, dayHeadline, nightTitle, openAsks, splitDay } from './day'
+import { DealRow } from './DealRow'
+import { Notice, OwnerPage } from './OwnerPage'
+import type { OwnerPermissions } from './permissions'
+import type { Approval, Deal } from './types'
+import { askHeadline, money, whyItAsks } from './wording'
+import styles from './DayPage.module.css'
+
+type Side = NonNullable<Deal['side']>
+
+const sides: { id: Side; name: string }[] = [
+  { id: 'customers', name: 'Getting customers' },
+  { id: 'earning', name: 'Earning' },
+]
+
+async function loadDay() {
+  const [{ deals }, { approvals }, { general }, agents] = await Promise.all([
+    ownerApi<{ deals: Deal[] }>('/deals'),
+    ownerApi<{ approvals: Approval[] }>('/approvals'),
+    ownerApi<OwnerPermissions>('/permissions'),
+    ownerApi<{ grants?: unknown[] }>('/agents'),
+  ])
+  return { loadedAt: new Date(), deals, approvals, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
+}
+
+export function DayPage() {
+  const { data, error } = useOwnerData(loadDay)
+  const [side, setSide] = useState<Side>()
+
+  if (error) return <OwnerPage title="Your deals" ground="day"><Notice>Your deals could not be loaded. {error}</Notice></OwnerPage>
+  if (!data) return <OwnerPage title="Your deals" ground="day"><Notice>One moment.</Notice></OwnerPage>
+
+  const now = data.loadedAt
+  const asks = openAsks(data.deals, data.approvals)
+  const [first, ...rest] = asks
+  const deals = data.deals.filter((deal) => !side || !deal.side || deal.side === side)
+  const { recent, underWay } = splitDay(deals, data.approvals, now.getTime())
+  const asked = askedDeals(data.approvals)
+  const bothSides = sides.every(({ id }) => data.deals.some((deal) => deal.side === id))
+
+  return (
+    <OwnerPage title="Your deals" ground="day">
+      <section className={styles.top}>
+        <h1>{dayHeadline(now.toLocaleDateString('en', { weekday: 'long' }), asks.length)}</h1>
+        {bothSides && (
+          <div className={styles.sides} role="radiogroup" aria-label="Show">
+            <label><input type="radio" name="side" checked={!side} onChange={() => setSide(undefined)} />Both</label>
+            {sides.map(({ id, name }) => (
+              <label key={id}><input type="radio" name="side" checked={side === id} onChange={() => setSide(id)} />{name}</label>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className={styles.day}>
+        <div className={styles.night}>
+          <h2>{nightTitle(now.getHours())}</h2>
+          {recent.length === 0 && <p>No deal has moved.</p>}
+          {recent.map((deal) => <DealRow key={deal.id} deal={deal} />)}
+        </div>
+        <div className={styles.morning}>
+          <h2>Needs you now</h2>
+          {first ? (
+            <>
+              <p className={styles.ask}>{askHeadline(first.step, first.side, first.pay)}</p>
+              <p>{first.title}. {whyItAsks(first.reasons)}</p>
+              <ButtonLink href={first.href} track="owner_decide" tone="ink" primary>Read it and decide</ButtonLink>
+              {rest.map((ask) => <a key={ask.href} className={styles.more} href={ask.href}>{ask.title}</a>)}
+            </>
+          ) : data.connected ? (
+            <>
+              <p className={styles.ask}>Nothing. Your agent will ask when it needs you.</p>
+              <p>“Ask me” always waits for you. Silence is never a yes.</p>
+            </>
+          ) : (
+            <>
+              <p className={styles.ask}>Connect your agent, and it can start looking.</p>
+              <p>You paste one line into the agent you already use.</p>
+              <ButtonLink href="/start/" track="owner_connect" tone="ink" primary>Connect your agent</ButtonLink>
+            </>
+          )}
+        </div>
+        <div className={styles.noon}>
+          <h2>Under way</h2>
+          <p>Nothing here needs you unless you want it to.</p>
+          {underWay.map((deal) => <DealRow key={deal.id} deal={deal} />)}
+        </div>
+      </section>
+      <section className={styles.below}>
+        <div>
+          <h2>Your limits</h2>
+          {data.rules.max_per_month ? <p className={styles.month}><b>{money(data.rules.max_per_month)}</b> at most in a month</p> : <p>No monthly limit set here.</p>}
+          {data.rules.max_per_deal && <p>{money(data.rules.max_per_deal)} at most for one deal.</p>}
+          <p><a href="/owner/permissions">Change what your agent may do</a></p>
+        </div>
+        <div>
+          <h2>All your deals</h2>
+          {deals.length === 0 && <p>None yet. <a href="/marketplace/">See what is on offer</a></p>}
+          {deals.map((deal) => <DealRow key={deal.id} deal={deal} asked={asked.includes(deal.id)} dated />)}
+          <p><a href="/owner/deal-performance">See what your deals brought in</a></p>
+        </div>
+      </section>
+    </OwnerPage>
+  )
+}

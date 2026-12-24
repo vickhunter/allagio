@@ -27,18 +27,20 @@ function feeModule() {
   }
 }
 
-function marketplaceOfferPages() {
+const pagesByAddress: [RegExp, string][] = [
+  [/^\/landing-v9\/marketplace\/[^/]+\/?$/, 'marketplace'],
+  [/^\/owner\/(deals(\/[^/]+)?|permissions)$/, 'owner'],
+]
+
+function pagesWithManyAddresses() {
   const send = (req: { url?: string }, _res: unknown, next: () => void) => {
-    const raw = req.url ?? ''
-    const path = raw.split('?')[0]
-    if (/^\/landing-v9\/marketplace\/[^/]+\/?$/.test(path)) {
-      const q = raw.includes('?') ? raw.slice(raw.indexOf('?')) : ''
-      req.url = '/landing-v9/marketplace/index.html' + q
-    }
+    const [path, query] = (req.url ?? '').split('?')
+    const page = pagesByAddress.find(([address]) => address.test(path))?.[1]
+    if (page) req.url = `/landing-v9/${page}/index.html${query ? `?${query}` : ''}`
     next()
   }
   return {
-    name: 'marketplace-offer-pages',
+    name: 'pages-with-many-addresses',
     configureServer(server: { middlewares: { use: (fn: typeof send) => void } }) {
       server.middlewares.use(send)
     },
@@ -49,14 +51,14 @@ function marketplaceOfferPages() {
 // Assets are rooted at /landing-v9/ so they do not collide with /assets/*.
 export default defineConfig({
   base: '/landing-v9/',
-  plugins: [react(), tailwindcss(), feeModule(), marketplaceOfferPages()],
+  plugins: [react(), tailwindcss(), feeModule(), pagesWithManyAddresses()],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: {
     target: 'es2022',
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
-      input: { index: resolve(__dirname, 'index.html'), makers: resolve(__dirname, 'makers/index.html'), publishers: resolve(__dirname, 'publishers/index.html'), publishersSetup: resolve(__dirname, 'publishers/setup/index.html'), useCases: resolve(__dirname, 'use-cases/index.html'), reference: resolve(__dirname, 'reference/index.html'), protocol: resolve(__dirname, 'protocol/index.html'), you: resolve(__dirname, 'you/index.html'), privacy: resolve(__dirname, 'privacy/index.html'), terms: resolve(__dirname, 'terms/index.html'), agents: resolve(__dirname, 'agents/index.html'), marketplace: resolve(__dirname, 'marketplace/index.html'), notFound: resolve(__dirname, 'not-found/index.html'), profile: resolve(__dirname, 'profile/index.html'), try: resolve(__dirname, 'try/index.html') },
+      input: { index: resolve(__dirname, 'index.html'), makers: resolve(__dirname, 'makers/index.html'), publishers: resolve(__dirname, 'publishers/index.html'), publishersSetup: resolve(__dirname, 'publishers/setup/index.html'), useCases: resolve(__dirname, 'use-cases/index.html'), reference: resolve(__dirname, 'reference/index.html'), protocol: resolve(__dirname, 'protocol/index.html'), you: resolve(__dirname, 'you/index.html'), privacy: resolve(__dirname, 'privacy/index.html'), terms: resolve(__dirname, 'terms/index.html'), agents: resolve(__dirname, 'agents/index.html'), marketplace: resolve(__dirname, 'marketplace/index.html'), notFound: resolve(__dirname, 'not-found/index.html'), profile: resolve(__dirname, 'profile/index.html'), try: resolve(__dirname, 'try/index.html'), live: resolve(__dirname, 'live/index.html'), trade: resolve(__dirname, 'trade/index.html'), start: resolve(__dirname, 'start/index.html'), owner: resolve(__dirname, 'owner/index.html') },
     },
   },
 })

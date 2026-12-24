@@ -1,4 +1,4 @@
-import { boot } from '@/components/boot'
+import { mount } from '@/overnight/mount'
 import { setCatalogSource } from '@/marketplace/catalog.mjs'
 import { App } from './App'
 
@@ -7,4 +7,4 @@ if (import.meta.env.DEV) {
   setCatalogSource(catalogFixtureRows)
 }
 
-boot('marketplace', <App />)
+mount('marketplace', <App />)

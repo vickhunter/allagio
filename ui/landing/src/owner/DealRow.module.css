@@ -1,0 +1,28 @@
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  padding: 14px 0;
+  border-top: 2px solid currentColor;
+  font-size: 18px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.row:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.row b {
+  overflow-wrap: anywhere;
+}
+
+.row span {
+  font-weight: 700;
+}
+
+.row small {
+  grid-column: 1 / -1;
+  font-size: 16px;
+}
