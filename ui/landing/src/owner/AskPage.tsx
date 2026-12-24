@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { orNull, ownerApi, useOwnerData } from './api'
+import { AskDetails } from './AskDetails'
 import { greeting } from './day'
 import { DealScene } from './DealScene'
 import { Decision } from './Decision'
@@ -9,6 +10,8 @@ import { sidesOf, sidesOfUnsent, type Sides } from './sides'
 import { TermsColumns } from './TermsColumns'
 import type { Approval, DealDetail } from './types'
 import { askHeadline, placeName } from './wording'
+
+const withTerms: Approval['kind'][] = ['deal', 'proposal', 'counter', 'offer']
 
 type LoadedAsk = { approval: Approval; sides: Sides }
 
@@ -43,7 +46,14 @@ export function AskPage({ id }: { id: string }) {
   const headline = `${greeting(hour)} ${askHeadline(approval.step)}`
   return (
     <OwnerPage title="Your answer" ground="morning">
-      {approval.kind === 'space' ? <SpaceScene terms={approval.terms} headline={headline} /> : (
+      {approval.kind === 'space' && <SpaceScene terms={approval.terms} headline={headline} />}
+      {!withTerms.includes(approval.kind) && approval.kind !== 'space' && (
+        <>
+          <Notice action={<p>{approval.title}</p>}>{headline}</Notice>
+          <AskDetails facts={approval.terms ?? {}} />
+        </>
+      )}
+      {withTerms.includes(approval.kind) && (
         <>
           <DealScene time="morning" headline={headline} terms={approval.terms} sides={sides}>{approval.title}</DealScene>
           <TermsColumns terms={approval.terms} sides={sides} />

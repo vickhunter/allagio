@@ -7,6 +7,7 @@ export const routes = {
   protocol: `${protocolSite}/`,
   dashboard: '/owner/deals',
   connect: '/start/',
+  startTrade: '/start/?goal=trade',
   setup: '/agents',
   getCustomers: '/makers/',
   earn: '/publishers/',

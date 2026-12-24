@@ -2,6 +2,18 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: trade screens in the account pages
+
+- A deal that is a trade has its own pages under `/owner/deals/:id`: read and approve, running, one side missing or paused, and ended. They use `/owner/api/trades` and offer only the `actions` the service returns.
+- An owner can write down the private value of what they give (EX09).
+- "Your deals" asks for the owner when a side of a trade goes missing.
+- Permissions lists the owner's app slots from `/owner/api/slots`, and empties or fills one.
+- `/start` has a trade path: a spot in an app, or a mention in an article, and up to three pieces for one mention. `/start/?goal=trade` opens it. `/trade` and the home page no longer say "Planned".
+- Approvals of the kinds `step` and `placement` show what the owner agrees to: product, page, text, disclosure, amount and what they earn.
+- Only an agent that joined with `POST /v1/agent-tokens` can trade. A connected (OAuth) agent cannot make deals yet, so the trade path offers no other way to connect.
+- Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
+
+
 ## 2026-12-25: the payee confirms a USDC payment
 
 - A deal payout on `usdc.base`, `usdc.base-sepolia` or `x402` becomes `paid` when the payee confirms it. The chain read alone leaves it `sent` with chain status `verified`. Payouts already `paid` do not change.
@@ -14,7 +26,7 @@ Add a dated note at the top for each behavior change.
 - Asks for site signup, matching, link changes, payouts and publishing through `/v1/placements` are in the owner's list, next to the deal questions. `GET /owner/api/approvals` has two new kinds: `step` and `placement`. Approve and decline work as for deals. `change` answers 409 for both.
 - The operator no longer sees or answers a `step` ask once a person holds the account: `POST /v1/offer-review/steps/:id/approve` answers 403 with `owner_approval`. The operator still answers for accounts that nobody has claimed.
 - A step can be declined, and `GET /v1/step-approvals/:id` then says `rejected`. A yes runs its action once. If the action fails, the question goes back to waiting.
-- Each new kind carries the facts the owner needs in `terms`, such as `product`, `amount` and `currency`. The account page still has to show them in plain words.
+- Each new kind carries the facts the owner needs in `terms`, such as `product`, `amount` and `currency`.
 - Two approvals at the same moment no longer answer 500.
 - Payout batches ask once for each payer. A second payer's batch was skipped while the first was waiting.
 - This also applies to asks that were already waiting. No migration.
@@ -22,7 +34,7 @@ Add a dated note at the top for each behavior change.
 
 ## 2026-12-24: planned trades page
 
-- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. It is marked as planned. Nothing on it starts a trade.
+- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. 
 - The home page and `/start` link to it.
 
 ## 2026-12-24: your deals, one deal and permissions in the Overnight design
