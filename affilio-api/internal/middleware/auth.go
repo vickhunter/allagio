@@ -17,8 +17,12 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 			if !ok {
 				return
 			}
-			if g.SiteID == "" || !agentRouteAllowed(c) {
-				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "publisher scope is not authorized for this action"})
+			if g.SiteID == "" {
+				abortPublisherScope(c, "This token has no publisher site yet. Pick an offer with suggest_monetization or browse_offers, then call prepare_placement with its offer_id. That adds the publisher role to this token.")
+				return
+			}
+			if !agentRouteAllowed(c) {
+				abortPublisherScope(c, "This route does not accept an agent token. Send the site key as X-API-Key instead.")
 				return
 			}
 			c.Set("site_id", g.SiteID)
@@ -100,6 +104,10 @@ func APIKeyAuth(db *database.DB, audit *services.AuditLogger, resources ...strin
 		c.Set("site_id", site.ID)
 		c.Next()
 	}
+}
+
+func abortPublisherScope(c *gin.Context, message string) {
+	c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "publisher scope is not authorized for this action", "message": message})
 }
 
 func AdminKeyAuth(adminKey string, audit *services.AuditLogger) gin.HandlerFunc {

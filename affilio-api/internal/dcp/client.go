@@ -117,20 +117,52 @@ func (c *Client) request(method, path string, payload interface{}, authHeader, a
 		if problemDetails(out) {
 			return out, fmt.Errorf("%s", strings.TrimSpace(string(raw)))
 		}
-		reason, _ := out["reason"].(string)
-		message, _ := out["message"].(string)
-		if message == "" {
-			message, _ = out["error"].(string)
-		}
+		reason, message := errorDetail(out)
 		if message == "" {
 			message = fmt.Sprintf("request failed with status %d", resp.StatusCode)
 		}
+		message += fixHintText(out)
 		if reason != "" {
 			return out, fmt.Errorf("%s: %s (%d)", reason, message, resp.StatusCode)
 		}
 		return out, fmt.Errorf("%s (%d)", message, resp.StatusCode)
 	}
 	return out, nil
+}
+
+func errorDetail(out map[string]interface{}) (reason, message string) {
+	if body, ok := out["body"].(map[string]interface{}); ok && out["type"] == "error" {
+		reason, _ = body["code"].(string)
+		message, _ = body["message"].(string)
+		return reason, message
+	}
+	reason, _ = out["reason"].(string)
+	message, _ = out["message"].(string)
+	if message == "" {
+		message, _ = out["error"].(string)
+	}
+	return reason, message
+}
+
+func fixHintText(out map[string]interface{}) string {
+	hints, _ := out["fix_hints"].([]interface{})
+	var text strings.Builder
+	for _, item := range hints {
+		hint, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		fmt.Fprintf(&text, "\n- %v (%v)", hint["check"], hint["status"])
+		for _, key := range []string{"evidence", "fix"} {
+			if value, _ := hint[key].(string); value != "" {
+				fmt.Fprintf(&text, " %s: %s", key, value)
+			}
+		}
+	}
+	if text.Len() == 0 {
+		return ""
+	}
+	return "\nfix_hints:" + text.String() + "\n"
 }
 
 func problemDetails(out map[string]interface{}) bool {

@@ -259,6 +259,7 @@ func main() {
 			APIURL:     cfg.ClaudeAPIURL,
 			APIVersion: cfg.ClaudeAPIVersion,
 		},
+		Fetch: preview.Fetcher{FixtureOrigin: fixtureOrigin, FixtureOnly: cfg.LoadMode},
 	}
 
 	marketplace := &handlers.MarketplaceHandler{DB: db}

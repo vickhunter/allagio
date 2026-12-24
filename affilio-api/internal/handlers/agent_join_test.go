@@ -186,6 +186,9 @@ func TestAgentJoinInfersSidesAndRevokes(t *testing.T) {
 	if early.Code != http.StatusForbidden || earlyBody["error"] != "publisher scope is not authorized for this action" {
 		t.Fatalf("find before a placement: %d %s", early.Code, early.Body.String())
 	}
+	if message, _ := earlyBody["message"].(string); !strings.Contains(message, "prepare_placement") {
+		t.Fatalf("refusal does not name the next call: %s", early.Body.String())
+	}
 	products := httptest.NewRecorder()
 	productReq := httptest.NewRequest(http.MethodGet, "/v1/maker/products", nil)
 	productReq.Header.Set("Authorization", "Bearer "+token)
@@ -221,6 +224,10 @@ func TestAgentJoinInfersSidesAndRevokes(t *testing.T) {
 	placed, placedBody := postJSON(t, r, http.MethodPost, "/v1/placements", map[string]any{}, auth)
 	if placed.Code != http.StatusBadRequest || placedBody["error"] != "offer_id, surface_url, context and copy required" {
 		t.Fatalf("placement: %d %s", placed.Code, placed.Body.String())
+	}
+	found, _ := postJSON(t, r, http.MethodPost, "/v1/revenue/opportunities", map[string]any{"context": "a short note"}, auth)
+	if found.Code == http.StatusForbidden {
+		t.Fatalf("find after a placement: %d %s", found.Code, found.Body.String())
 	}
 	var domain, publish string
 	if err := db.Pool.QueryRow(context.Background(), `SELECT s.domain, m.placement_publish FROM sites s JOIN owners o ON o.site_id=s.id JOIN agent_step_modes m ON m.site_id=s.id WHERE o.id=$1`, ownerID).Scan(&domain, &publish); err != nil {
