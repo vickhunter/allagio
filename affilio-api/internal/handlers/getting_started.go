@@ -44,7 +44,6 @@ func (h *ProductsHandler) GettingStarted(c *gin.Context) {
 	}
 
 	steps := []gin.H{
-		{"tool": "register_maker", "done": true, "note": "this key authenticates as a maker"},
 		{"tool": "register_product", "done": len(products) > 0},
 		{"tool": "run_assessment", "done": false},
 		{"tool": "create_offer", "done": productOffer != nil},
@@ -60,21 +59,21 @@ func (h *ProductsHandler) GettingStarted(c *gin.Context) {
 			"why":  "no product registered yet — the assessment probes the live landing page",
 		}
 	case product.ReadinessStatus != "ready":
-		steps[2]["note"] = "product readiness_status is " + product.ReadinessStatus
+		steps[1]["note"] = "product readiness_status is " + product.ReadinessStatus
 		next = gin.H{
 			"tool": "run_assessment",
 			"args": gin.H{"product_id": product.ID},
 			"why":  "product \"" + product.Name + "\" is not ready — run_assessment returns fix_hints with what to fix, then run it again",
 		}
 	case productOffer == nil:
-		steps[2]["done"] = true
+		steps[1]["done"] = true
 		next = gin.H{
 			"tool": "create_offer",
 			"args": gin.H{"product_id": product.ID, "commission_type": "percentage", "commission_value": 30},
 			"why":  "product is ready — create a draft offer with a commission on the first paid checkout",
 		}
 	default:
-		steps[2]["done"] = true
+		steps[1]["done"] = true
 		latest := productOffer
 		switch latest.Status {
 		case "draft":
@@ -84,15 +83,15 @@ func (h *ProductsHandler) GettingStarted(c *gin.Context) {
 				"why":  "the draft offer is ready to submit — it lists right away",
 			}
 		case "submitted":
-			steps[4]["done"] = true
-			steps[4]["note"] = "offer is in review"
+			steps[3]["done"] = true
+			steps[3]["note"] = "offer is in review"
 			next = gin.H{
 				"tool": "list_offers",
 				"args": gin.H{},
 				"why":  "the offer is in review — poll list_offers; a placement still needs the publisher's owner approval",
 			}
 		default:
-			steps[4]["done"] = true
+			steps[3]["done"] = true
 			next = gin.H{
 				"tool": "list_offers",
 				"args": gin.H{},
@@ -102,7 +101,7 @@ func (h *ProductsHandler) GettingStarted(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"recipe":    "register_maker → register_product → run_assessment → create_offer → submit_offer",
+		"recipe":    "register_product → run_assessment → create_offer → submit_offer",
 		"steps":     steps,
 		"next_step": next,
 		"tip":       "call get_started again after each step to stay on the guided path",
@@ -140,7 +139,7 @@ func (h *ProductsHandler) gettingStartedOfferScope(c *gin.Context, offerID strin
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"recipe":       "register_maker → register_product → run_assessment → create_offer → submit_offer",
+		"recipe":       "register_product → run_assessment → create_offer → submit_offer",
 		"offer_scoped": true,
 		"next_step":    next,
 		"tip":          "this key is scoped to one offer — a full maker key unlocks the whole recipe",

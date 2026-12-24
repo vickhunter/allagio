@@ -77,6 +77,13 @@ test('fixture mode sorts like the server and an empty verified filter stays empt
   assert.equal(catalogFromRows(catalogFixtureRows(), '?trust=joined').every((offer) => offer.listing_trust === 'joined'), true)
 })
 
+test('a maker listing without domain proof is not called public program info', () => {
+  const maker = adaptOffer({ ...sampleVerified, listing_trust: 'unverified', source_url: '' })
+  assert.equal(maker.maker_listing, true)
+  assert.equal(adaptOffer({ ...sampleVerified, listing_trust: 'unverified', source_url: 'https://programs.test/x' }).maker_listing, false)
+  assert.equal(adaptOffer(sampleVerified).maker_listing, false)
+})
+
 test('a missing or unknown listing_trust renders as unverified, and a quoted row keeps the quote', () => {
   const listed = adaptOffer({ offer_id: 'live_1', product_name: 'Example Live', product_tagline: 'Listed by its maker.', website_url: 'https://programs.example.com/live' })
   assert.equal(listed.listing_trust, 'unverified')
