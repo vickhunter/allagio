@@ -1,0 +1,25 @@
+{
+  "name": "@allagio/a2ui-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/preview.tsx --bundle --minify --outdir=dist --loader:.woff2=file",
+    "test": "tsx --test src/*.test.tsx",
+    "fixture": "php article.php > wordpress.html",
+    "proof": "node proof.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "axe-core": "^4.10.3",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.58.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3"
+  }
+}

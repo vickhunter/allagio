@@ -1,0 +1,18 @@
+[
+  {"id":"root","component":"Card","child":"body"},
+  {"id":"body","component":"Column","children":["labels","title","copy","terms","rule","actions","reassurance","fallback"]},
+  {"id":"labels","component":"Row","children":["disclosure","maker"]},
+  {"id":"disclosure","component":"Badge","text":{"@path":"/disclosure_label"}},
+  {"id":"maker","component":"Text","text":{"@path":"/maker_name"}},
+  {"id":"title","component":"Text","text":{"@path":"/offer_title"}},
+  {"id":"copy","component":"Text","text":{"@path":"/placement_copy"}},
+  {"id":"terms","component":"Row","children":["liability","verified"]},
+  {"id":"liability","component":"Text","money":{"@path":"/max_liability"}},
+  {"id":"verified","component":"Badge","count":{"@path":"/verified_placements_90d"}},
+  {"id":"rule","component":"Divider"},
+  {"id":"actions","component":"Row","children":["approve","decline"]},
+  {"id":"approve","component":"Button","action":"owner.approve"},
+  {"id":"decline","component":"Button","action":"owner.decline"},
+  {"id":"reassurance","component":"Text","text":"Nothing goes live without your approval · Test mode — no real money moves"},
+  {"id":"fallback","component":"Button","href":{"@path":"/owner_approval_url"}}
+]
