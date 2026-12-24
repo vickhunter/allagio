@@ -21,6 +21,10 @@ define('AFFILIO_LOADED', true);
 
 define('AFFILIO_VERSION', '0.2.0');
 
+if (!defined('AFFILIO_DEFAULT_API_URL')) {
+    define('AFFILIO_DEFAULT_API_URL', 'https://allagio.dev/v1');
+}
+
 if (!defined('AFFILIO_PLUGIN_ACK_HEADER')) {
     define('AFFILIO_PLUGIN_ACK_HEADER', 'X-Plugin-Key');
 }

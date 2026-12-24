@@ -91,6 +91,7 @@ $_SERVER['REQUEST_METHOD'] = 'GET';
 require dirname(__DIR__) . '/affilio.php';
 affilio_init();
 
+define('AFFILIO_API_URL', '');
 $http_before_connect = count($GLOBALS['http']);
 $connect = (new Affilio_Onboarding(new Affilio_API()))->connect();
 if (!is_wp_error($connect) || $connect->get_error_message() !== 'Set the API URL in Settings before connecting.') {

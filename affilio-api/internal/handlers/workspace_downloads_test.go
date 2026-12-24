@@ -178,6 +178,9 @@ func TestWorkspaceDownloadsUseActualOrigin(t *testing.T) {
 	if bytes.Contains(clean, []byte("railway.app")) {
 		t.Fatal("clean 0.1.29 package gained a railway host")
 	}
+	if !bytes.Contains(clean, []byte("define('AFFILIO_DEFAULT_API_URL', 'https://distribution.example/v1');")) || bytes.Contains(clean, []byte(publicPluginAPI)) {
+		t.Fatal("download does not connect to the service that served it")
+	}
 	baked := releasePluginZip(t, func(main []byte) []byte {
 		return append(main, []byte("\ndefine('AFFILIO_API_URL', 'https://affilio-production.up.railway.app/v1');\n")...)
 	})
@@ -203,7 +206,7 @@ func TestPluginZipCarriesNonRenderPublicBase(t *testing.T) {
 	check("https://offer-rails.onrender.com", "https://offer-rails.onrender.com/v1")
 	check("https://affilio-production.up.railway.app", "https://affilio-production.up.railway.app/v1")
 	local := servedPlugin(t, &HostedHandler{BaseURL: "http://127.0.0.1:8080", AssetsPath: assets, DownloadsPath: t.TempDir()}, baked)
-	if !bytes.Contains(local, []byte("define('AFFILIO_API_URL', '');")) || bytes.Contains(local, []byte("railway.app")) {
+	if !bytes.Contains(local, []byte("define('AFFILIO_API_URL', '');")) || !bytes.Contains(local, []byte("define('AFFILIO_DEFAULT_API_URL', '');")) || bytes.Contains(local, []byte("railway.app")) {
 		t.Fatalf("localhost baked an API URL:\n%s", local)
 	}
 }

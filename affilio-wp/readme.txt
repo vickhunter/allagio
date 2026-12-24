@@ -78,6 +78,7 @@ No. It never replaces a link of yours with another one.
 * New: Write. Questions, an outline, then a draft with its claims compared with your sources.
 * New: your own AI agent can check posts and propose changes, within permissions you set.
 * New: five block patterns.
+* Connecting no longer needs an address. Connect uses allagio.dev unless you set another service, and nothing is sent before you press it.
 * Links placed by Allagio keep working after the plugin is deactivated.
 * Fixed: the setup, marketplace, earnings, analytics and distribution screens load again. They stayed empty since the menu was renamed in 0.1.32.
 * The setup screen says how many published posts will be sent before you connect.

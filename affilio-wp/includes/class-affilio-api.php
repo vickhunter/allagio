@@ -19,7 +19,7 @@ class Affilio_API {
     public function request($method, $path, $body = null) {
         $this->base_url = self::resolve_base_url();
         if ($this->base_url === '') {
-            return new WP_Error('affilio_not_configured', 'Not connected — set the API URL in Settings');
+            return new WP_Error('affilio_not_configured', $this->t('Not connected. Open Allagio settings to connect.', 'Non connesso. Apri le impostazioni Allagio per collegarti.'));
         }
         $url = trailingslashit($this->base_url) . ltrim($path, '/');
         $args = array(
@@ -69,7 +69,7 @@ class Affilio_API {
     public function admin_request($method, $path, $body = null) {
         $this->base_url = self::resolve_base_url();
         if ($this->base_url === '') {
-            return new WP_Error('affilio_not_configured', 'Not connected — set the API URL in Settings');
+            return new WP_Error('affilio_not_configured', $this->t('Not connected. Open Allagio settings to connect.', 'Non connesso. Apri le impostazioni Allagio per collegarti.'));
         }
         $args = array(
             'method'  => $method,
@@ -123,6 +123,18 @@ class Affilio_API {
             $url = $override;
         }
         return self::normalize_base_url(apply_filters('affilio_api_base_url', $url));
+    }
+
+    public static function default_service_url() {
+        if (defined('AFFILIO_API_URL') || !defined('AFFILIO_DEFAULT_API_URL')) {
+            return '';
+        }
+        return self::normalize_base_url(AFFILIO_DEFAULT_API_URL);
+    }
+
+    public static function connect_url() {
+        $configured = self::resolve_base_url();
+        return $configured !== '' ? $configured : self::default_service_url();
     }
 
     private function connection_cache_key() {
@@ -214,6 +226,10 @@ class Affilio_API {
             'checked_at' => gmdate('c'),
             'http_code' => 0,
         );
+
+        if ($this->base_url === '' && self::default_service_url() !== '') {
+            return $this->store_status($cache_key, $status, 60);
+        }
 
         if ($this->base_url === '') {
             $status['state'] = 'missing_url';

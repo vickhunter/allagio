@@ -122,7 +122,7 @@ class Affilio_Admin {
                 'restBase' => rest_url('affilio/v1'),
                 'nonce' => wp_create_nonce('wp_rest'),
                 'locale' => function_exists('get_user_locale') ? get_user_locale() : get_locale(),
-                'serviceUrl' => Affilio_API::resolve_base_url(),
+                'serviceUrl' => Affilio_API::connect_url(),
                 'copy' => array(
                     'startAnalysis' => __('Start analysis', 'affilio-wp'),
                     'connectedStatus' => __('Your site is connected.', 'affilio-wp'),
@@ -307,7 +307,7 @@ class Affilio_Admin {
         }
 
         $status = $this->api->get_connection_status();
-        $default_api_url = Affilio_API::resolve_base_url();
+        $default_api_url = Affilio_API::connect_url();
         $override_api_url = esc_attr(get_option('affilio_api_url_override', ''));
         $saved_key = trim((string) get_option('affilio_api_key', ''));
         $key_hint = $saved_key === '' ? '' : sprintf(__('Key saved (%s)', 'affilio-wp'), Affilio_API::mask_key($saved_key));
@@ -348,7 +348,7 @@ class Affilio_Admin {
         if ($this->is_advanced_mode()) {
             echo '<h2>' . esc_html($this->t('Advanced', 'Avanzate')) . '</h2>';
             echo '<table class="form-table">';
-            echo '<tr><th>' . esc_html($this->t('Default API URL', 'URL API predefinito')) . '</th><td><code>' . esc_html($default_api_url) . '</code></td></tr>';
+            echo '<tr><th>' . esc_html($this->t('API URL in use', 'URL API in uso')) . '</th><td><code>' . esc_html($default_api_url) . '</code></td></tr>';
             echo '<tr><th>' . esc_html($this->t('API URL Override', 'Override URL API')) . '</th><td><input name="affilio_api_url_override" value="' . $override_api_url . '" class="regular-text" />';
             echo '<p class="description">' . esc_html($this->t('Optional. For development/self-hosted backends only.', 'Opzionale. Solo per sviluppo/backend self-hosted.')) . '</p></td></tr>';
             echo '<tr><th>' . esc_html($this->t('Admin API Key', 'Chiave API Admin')) . '</th><td>';
