@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: planned trades page
+
+- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. It is marked as planned. Nothing on it starts a trade.
+- The home page and `/start` link to it.
+
 ## 2026-12-24: your deals, one deal and permissions in the Overnight design
 
 - `/owner/deals`, `/owner/deals/{id}` and `/owner/permissions` are one built page (`ui/landing/src/owner`), served by `OwnerApp` with the owner's CSRF token. They replace the deals list in `workspace.js`.

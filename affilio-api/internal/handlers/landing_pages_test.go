@@ -45,6 +45,7 @@ func TestBuiltLandingPagesAndLLMsTxt(t *testing.T) {
 		"agents":  "<!doctype html><title>Agents fixture</title>{{.BaseURL}}",
 		"try":     "<!doctype html><title>Try fixture</title>{{.BaseURL}}",
 		"live":    "<!doctype html><title>Live fixture</title>{{.BaseURL}}",
+		"trade":   "<!doctype html><title>Trade fixture</title>{{.BaseURL}}",
 		"start":   "<!doctype html><title>Start fixture</title>{{.BaseURL}}",
 	}
 	for name, body := range pages {
@@ -75,6 +76,8 @@ func TestBuiltLandingPagesAndLLMsTxt(t *testing.T) {
 		{"/try/", "text/html; charset=utf-8", pages["try"], false},
 		{"/live", "text/html; charset=utf-8", pages["live"], false},
 		{"/live/", "text/html; charset=utf-8", pages["live"], false},
+		{"/trade", "text/html; charset=utf-8", pages["trade"], false},
+		{"/trade/", "text/html; charset=utf-8", pages["trade"], false},
 		{"/start", "text/html; charset=utf-8", pages["start"], false},
 		{"/start/", "text/html; charset=utf-8", pages["start"], false},
 	}

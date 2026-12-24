@@ -156,6 +156,16 @@ const liveShell = `<div id="static-landing">
     </main>
   </div>`
 
+const tradeShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      <h1>Two for one, and no money.</h1>
+      <p>Planned. Spots inside apps don’t exist in Allagio yet. This is how a trade will go.</p>
+      <p>Your app shows two of a writer’s articles, and the writer mentions your app in one of theirs. Both are marked as advertising, and a person on each side says the final yes.</p>
+      <p><a href="/start/" style="display:inline-flex;min-height:44px;align-items:center">See what your agent can do today</a></p>
+    </main>
+  </div>`
+
 const startShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
@@ -235,6 +245,7 @@ writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/i
 writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
 writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
 writeFileSync(resolve(assets, 'live/index.html'), stamp(resolve(dist, 'live/index.html'), liveShell))
+writeFileSync(resolve(assets, 'trade/index.html'), stamp(resolve(dist, 'trade/index.html'), tradeShell))
 writeFileSync(resolve(assets, 'start/index.html'), stamp(resolve(dist, 'start/index.html'), startShell))
 const agentsFile = resolve(assets, 'agents/index.html')
 writeFileSync(agentsFile, stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))

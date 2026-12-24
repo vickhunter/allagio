@@ -47,6 +47,7 @@ var openapiExclusions = map[string]string{
 
 	"GET /": "landing page (HTML)", "GET /agents": "landing page (HTML)", "GET /agents/": "landing page (HTML)",
 	"GET /live": "landing page (HTML)", "GET /live/": "landing page (HTML)",
+	"GET /trade": "landing page (HTML)", "GET /trade/": "landing page (HTML)",
 	"GET /start": "landing page (HTML)", "GET /start/": "landing page (HTML)",
 	"GET /try": "landing page (HTML)", "GET /try/": "landing page (HTML)",
 	"GET /makers": "landing page (HTML)", "GET /makers/": "landing page (HTML)", "GET /makers/{slug}": "directory profile (HTML)", "GET /makers/{slug}/": "directory profile (HTML)",

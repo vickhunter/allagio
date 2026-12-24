@@ -177,6 +177,8 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/try/", h.Try)
 		public.GET("/live", h.LiveDeals)
 		public.GET("/live/", h.LiveDeals)
+		public.GET("/trade", h.Trade)
+		public.GET("/trade/", h.Trade)
 		public.GET("/start", h.Start)
 		public.GET("/start/", h.Start)
 		public.Use(h.renderLandingShells)
@@ -258,6 +260,7 @@ var sitemapPaths = []string{
 	"/agents/",
 	"/try/",
 	"/live/",
+	"/trade/",
 	"/start/",
 	"/privacy/",
 	"/terms/",
@@ -399,6 +402,7 @@ func (h *HostedHandler) Privacy(c *gin.Context)   { h.builtPage(c, "privacy") }
 func (h *HostedHandler) Terms(c *gin.Context)     { h.builtPage(c, "terms") }
 func (h *HostedHandler) Agents(c *gin.Context)    { h.builtPage(c, "agents") }
 func (h *HostedHandler) LiveDeals(c *gin.Context) { h.builtPage(c, "live") }
+func (h *HostedHandler) Trade(c *gin.Context)     { h.builtPage(c, "trade") }
 func (h *HostedHandler) Start(c *gin.Context)     { h.builtPage(c, "start") }
 func (h *HostedHandler) Try(c *gin.Context) {
 	rememberLaunchRef(c)

@@ -1,5 +1,6 @@
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { Scene } from '@/overnight/Scene'
+import { routes } from '@/overnight/routes'
 import type { Plan } from '@/start/plan.mjs'
 import styles from './NeedStep.module.css'
 
@@ -28,7 +29,7 @@ export function NeedStep({ plan, onChange }: NeedStepProps) {
         </div>
         {plan.goal === 'trade' ? (
           <p className={styles.planned} role="status">
-            <b>You can’t trade a mention yet.</b> We are building it. Until then, start with one of the other two.
+            <b>You can’t trade a mention yet.</b> We are building it. Until then, start with one of the other two. <a href={routes.trade}>See how a trade will go</a>
           </p>
         ) : (
           <>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { desktop, openLanding } from '../testing/landing-page.mjs'
-import { exampleDeals, summarizeDeals } from './deals.ts'
+import { summarizeDeals } from './deals.ts'
 import { overnightOutcome, permissionChoices, permissionSteps, startingPermissions } from './permissions.ts'
 
 test('public deals become boats, and ended or unknown ones stay out', () => {
