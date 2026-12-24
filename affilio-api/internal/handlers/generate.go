@@ -219,6 +219,9 @@ func reusablePreview(raw, language, reason, programName, link string) (storedRea
 	if services.ContainsInternalCopy(services.DecodeReaderEntities(preview.Transition), reason) || services.ContainsInternalCopy(services.DecodeReaderEntities(preview.PlacementReason), reason) {
 		return storedReaderPreview{}, false
 	}
+	if services.ClaimsAuthorExperience(preview.Transition) || services.ClaimsAuthorExperience(preview.PlacementReason) {
+		return storedReaderPreview{}, false
+	}
 	if !services.ReaderCopySafe(programName) || services.ContainsInternalCopy(programName, reason) || !services.ReaderCopySafe(link) {
 		return storedReaderPreview{}, false
 	}

@@ -120,7 +120,7 @@ func (g *AIContentGenerator) generateWithClaude(ctx context.Context, input Conte
 		Model:       g.Model,
 		MaxTokens:   600,
 		Temperature: 0.4,
-		System:      "You are an expert content writer who seamlessly weaves affiliate recommendations into existing articles. You match the article's voice, tone, and language exactly. Output JSON only. No markdown, no commentary.",
+		System:      "You write short, factual product mentions for existing articles, in the article's language. You never speak as the author and never invent an opinion, a test, or an experience. Output JSON only. No markdown, no commentary.",
 		Messages: []claudeMessage{
 			{
 				Role:    "user",
@@ -197,7 +197,7 @@ func buildGenPrompt(input ContentRequest) string {
 	}
 	tone := strings.TrimSpace(input.PreferredTone)
 	if tone == "" {
-		tone = "match the article tone"
+		tone = "neutral and informative"
 	}
 	language := strings.TrimSpace(input.SiteLanguage)
 	if language == "" {
@@ -234,13 +234,15 @@ func buildGenPrompt(input ContentRequest) string {
 
 	category := strings.TrimSpace(input.ArticleCategory)
 
-	prompt := "Write a natural affiliate recommendation that reads as if the original article author wrote it. " +
+	prompt := "Write a neutral product mention for this article. " +
+		"Never write in the first person. Never say or imply that the author used, tested, likes, or recommends the product. " +
+		"State only what the product does, and leave out prices, figures, and claims that the article content does not support. " +
 		"Write 2-3 sentences that flow naturally within the article. No hype, no disclosure text, no markdown, no emojis. " +
 		"CRITICAL: Write in the SAME LANGUAGE as the article. If the article is in Italian, write in Italian. If in English, write in English. " +
 		"Also write a short transition sentence (1 sentence) that bridges from the surrounding article content to the recommendation.\n\n" +
 		"Choose suggested_position from: after_intro, mid_article, before_conclusion, end_of_article.\n" +
 		"Provide suggested_paragraph_index (0-based integer) for where to insert within the article.\n" +
-		"Provide confidence_score (0.0-1.0) indicating how confident you are this recommendation fits naturally.\n\n" +
+		"Provide confidence_score (0.0-1.0) indicating how useful this mention is to the reader of this article.\n\n" +
 		"Return JSON only: {\"blurb\":\"...\",\"transition_sentence\":\"...\",\"suggested_position\":\"...\",\"suggested_paragraph_index\":N,\"confidence_score\":N.N,\"placement_reason\":\"...\"}.\n\n" +
 		"Article title: " + title + "\n" +
 		"Article URL: " + url + "\n"
