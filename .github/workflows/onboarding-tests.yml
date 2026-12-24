@@ -3,9 +3,14 @@ name: Onboarding Tests
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["packages/distributoor-setup/**", "packages/a2ui-preview/**", "allagio-plugin/**", ".claude-plugin/**", "affilio-wp/**", "affilio-api/**", "scripts/**", "Dockerfile.mvp", "docs/**", ".github/workflows/onboarding-tests.yml"]
   pull_request:
     paths: ["packages/distributoor-setup/**", "packages/a2ui-preview/**", "allagio-plugin/**", ".claude-plugin/**", "affilio-wp/**", "affilio-api/**", "scripts/**", "Dockerfile.mvp", "docs/**", ".github/workflows/onboarding-tests.yml"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   onboarding:

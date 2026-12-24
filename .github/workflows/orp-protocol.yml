@@ -2,6 +2,7 @@ name: ORP protocol
 
 on:
   push:
+    branches: [main]
     paths:
       - "docs/protocol/**"
       - "tools/orp-conformance/**"
@@ -13,6 +14,10 @@ on:
       - "tools/orp-conformance/**"
       - "examples/orp-host-min/**"
       - ".github/workflows/orp-protocol.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   conformance:

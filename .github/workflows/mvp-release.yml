@@ -3,9 +3,14 @@ name: MVP Release Package
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["affilio-api/**", "affilio-wp/**", "packages/distributoor-setup/**", "allagio-plugin/skills/**", "Dockerfile.mvp", ".dockerignore", "scripts/mvp_release.py", "scripts/package-wp-zip", "scripts/test_mvp_release.py", ".github/workflows/mvp-release.yml"]
   pull_request:
     paths: ["affilio-api/**", "affilio-wp/**", "packages/distributoor-setup/**", "allagio-plugin/skills/**", "Dockerfile.mvp", ".dockerignore", "scripts/mvp_release.py", "scripts/package-wp-zip", "scripts/test_mvp_release.py", ".github/workflows/mvp-release.yml"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   release:
