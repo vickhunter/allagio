@@ -2,6 +2,17 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: owners answer every ask
+
+- Asks for site signup, matching, link changes, payouts and publishing through `/v1/placements` are in the owner's list, next to the deal questions. `GET /owner/api/approvals` has two new kinds: `step` and `placement`. Approve and decline work as for deals. `change` answers 409 for both.
+- The operator no longer sees or answers a `step` ask once a person holds the account: `POST /v1/offer-review/steps/:id/approve` answers 403 with `owner_approval`. The operator still answers for accounts that nobody has claimed.
+- A step can be declined, and `GET /v1/step-approvals/:id` then says `rejected`. A yes runs its action once. If the action fails, the question goes back to waiting.
+- Each new kind carries the facts the owner needs in `terms`, such as `product`, `amount` and `currency`. The account page still has to show them in plain words.
+- Two approvals at the same moment no longer answer 500.
+- Payout batches ask once for each payer. A second payer's batch was skipped while the first was waiting.
+- This also applies to asks that were already waiting. No migration.
+- Open: the operator can still record an owner's yes to a placement, with evidence, on `POST /v1/offer-review/placements/:id/approve`. A new site still starts `link_change` on `auto`.
+
 ## 2026-12-24: planned trades page
 
 - `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. It is marked as planned. Nothing on it starts a trade.
@@ -79,7 +90,7 @@ Add a dated note at the top for each behavior change.
 - An offer opens only the number of deals its `limit` names, and an expired offer opens none.
 - A message for another host leaves only when the agent may send it alone. Payments and accepts to another host are refused.
 - Migration `078_deal_permissions.sql` runs before the new binary. Existing rows copy `placement_publish` into `list` and start with `accept` on `ask`, so owners who let agents commit alone choose that again.
-- Open: asks for site signup, matching, publishing through `/v1/placements`, link changes and payouts still wait in the operator queue, not in the owner's approvals list. A new site still starts `link_change` on `auto`. A connected (OAuth) agent cannot call `/orp`, so only a joined agent with a live token negotiates.
+- Open: a new site still starts `link_change` on `auto`. A connected (OAuth) agent cannot call `/orp`, so only a joined agent with a live token negotiates.
 
 ## 2026-12-24: WordPress plugin 0.2.0
 

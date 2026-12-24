@@ -21,6 +21,7 @@ func newStepModeRouter(db *database.DB, claims entry.ClaimChecker) (*HostedHandl
 	r := gin.New()
 	h := &HostedHandler{DB: db, BaseURL: "http://127.0.0.1:8080"}
 	api := &AgentEntry{DB: db, BaseURL: h.BaseURL, Owner: h.RequireOwnerSession, Claims: claims}
+	h.Deals = &ORPHost{Entry: api}
 	api.Mount(r)
 	r.POST("/v1/sites/register", (&SitesHandler{DB: db}).Register)
 	placements := &PlacementsHandler{DB: db, Claims: claims}

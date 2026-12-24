@@ -101,8 +101,106 @@ func (h *HostedHandler) approvalItems(c *gin.Context) ([]approvalItem, error) {
 			})
 		}
 	}
+	steps, err := h.DB.ListOwnerStepApprovals(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, step := range steps {
+		item, err := stepItem(step)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	if siteID := ownerFrom(c).SiteID; siteID != "" {
+		waiting, err := h.DB.ListPlacementsWaiting(ctx, siteID)
+		if err != nil {
+			return nil, err
+		}
+		offers := make([]string, len(waiting))
+		for i, placement := range waiting {
+			offers[i] = placement.OfferID
+		}
+		products, err := h.DB.PlacementOfferNames(ctx, offers)
+		if err != nil {
+			return nil, err
+		}
+		for _, placement := range waiting {
+			item, err := placementItem(placement, products[placement.OfferID])
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, item)
+		}
+	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Since > items[j].Since })
 	return items, nil
+}
+
+// stepItem shows a question from outside a deal. Its hash names exactly what
+// the owner saw.
+func stepItem(row database.OwnerStep) (approvalItem, error) {
+	asked, err := decodeObject(row.Payload)
+	if err != nil {
+		return approvalItem{}, err
+	}
+	delete(asked, "launch_ref")
+	delete(asked, "launch_caller")
+	if row.Product != "" {
+		asked["product"] = row.Product
+	}
+	if row.Amount != nil {
+		asked["amount"], asked["currency"] = *row.Amount, row.Currency
+	}
+	raw, err := json.Marshal(asked)
+	if err != nil {
+		return approvalItem{}, err
+	}
+	title := strings.TrimSuffix(stepAskMessage(row.Step), " is waiting for approval.")
+	for _, key := range []string{"domain", "name", "product", "surface_url"} {
+		if name := str(asked[key]); name != "" {
+			title += ": " + name
+			break
+		}
+	}
+	return approvalItem{
+		ID: row.ID, Kind: "step", Step: row.Step, Title: title, Terms: raw, TermsHash: orp.ContentHash(asked),
+		Reasons: []any{"step_ask"}, Since: orp.Stamp(row.Since),
+	}, nil
+}
+
+func placementItem(p database.Placement, product string) (approvalItem, error) {
+	terms, err := decodeObject(p.Terms)
+	if err != nil {
+		return approvalItem{}, err
+	}
+	asked := map[string]any{
+		"offer_id": p.OfferID, "product": product, "surface_url": p.SurfaceURL, "copy": p.Copy, "disclosure": p.Disclosure,
+		"terms": terms, "expires_at": orp.Stamp(p.ExpiresAt),
+	}
+	raw, err := json.Marshal(asked)
+	if err != nil {
+		return approvalItem{}, err
+	}
+	return approvalItem{
+		ID: p.ID, Kind: "placement", Step: database.StepPlacementPublish, Title: "Placement: " + product,
+		Terms: raw, TermsHash: orp.ContentHash(asked), Reasons: []any{"step_ask"},
+	}, nil
+}
+
+func (h *HostedHandler) approveStep(c *gin.Context, id string) {
+	row, err := h.DB.GetStepApproval(c.Request.Context(), id)
+	if err != nil {
+		writeDecided(c, false, err)
+		return
+	}
+	review := &OfferReviewHandler{DB: h.DB, ClaimsCheck: h.ClaimsCheck, RequireVerifiedConnection: h.BaseURL != ""}
+	_, done, err := review.approveStep(c, row)
+	if err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": "this could not be done now. The question is still waiting, and you can try again or decline it"})
+		return
+	}
+	writeDecided(c, done, nil)
 }
 
 func (h *HostedHandler) listApprovals(c *gin.Context) {
@@ -163,6 +261,11 @@ func (h *HostedHandler) approveApproval(c *gin.Context) {
 	case "space":
 		listed, err := h.listSpace(ctx, ownerID, item.ID, body.TermsHash)
 		writeDecided(c, listed, err)
+	case "step":
+		h.approveStep(c, item.ID)
+	case "placement":
+		approved, err := h.DB.ApproveOwnerPlacement(ctx, ownerFrom(c), item.ID)
+		writeDecided(c, approved, err)
 	default:
 		h.Deals.approveAs(c, ownerID, item.ID, body.TermsHash)
 	}
@@ -182,6 +285,12 @@ func (h *HostedHandler) declineApproval(c *gin.Context) {
 	case "space":
 		msg := orp.Message{ORP: orp.Version, Type: "space", ID: orp.NewMessageID(), From: orp.MemberParty(dns, ownerID), Body: map[string]any{"action": "withdraw", "id": item.ID}}
 		h.Deals.withdrawSpace(c, dns, msg, orp.ContentHash(msg.Body), ownerID)
+	case "step":
+		done, err := h.DB.AnswerStep(ctx, item.ID, false)
+		writeDecided(c, done, err)
+	case "placement":
+		revoked, err := h.DB.RevokePlacement(ctx, ownerFrom(c).SiteID, item.ID)
+		writeDecided(c, revoked, err)
 	case "deal":
 		h.Deals.declineAs(c, dns, ownerID, item)
 	default:

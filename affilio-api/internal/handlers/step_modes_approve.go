@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -26,18 +27,43 @@ func (h *OfferReviewHandler) ApproveStep(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "approval is not waiting", "status": row.Status})
 		return
 	}
-	result, err := h.executeStepApproval(c, row)
+	waits, err := h.DB.StepWaitsForOwner(c.Request.Context(), row)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "approval unavailable"})
+		return
+	}
+	if waits {
+		c.JSON(http.StatusForbidden, gin.H{"error": "the owner of this account answers this", "reason": "owner_approval"})
+		return
+	}
+	result, done, err := h.approveStep(c, row)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "approval failed"})
 		return
 	}
-	raw, _ := json.Marshal(result)
-	ok, err := h.DB.FinishStepApproval(c.Request.Context(), row.ID, raw)
-	if err != nil || !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "approval failed"})
+	if !done {
+		c.JSON(http.StatusConflict, gin.H{"error": "approval is not waiting"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "approved", "approval_id": row.ID, "step": row.Step, "result": result})
+}
+
+// approveStep records the yes and runs the step. It is false when someone
+// answered first. A step that fails goes back to waiting.
+func (h *OfferReviewHandler) approveStep(c *gin.Context, row database.StepApproval) (map[string]any, bool, error) {
+	ctx := context.WithoutCancel(c.Request.Context())
+	if done, err := h.DB.AnswerStep(ctx, row.ID, true); err != nil || !done {
+		return nil, false, err
+	}
+	result, err := h.executeStepApproval(c, row)
+	if err != nil {
+		return nil, false, errors.Join(err, h.DB.ReopenStep(ctx, row.ID))
+	}
+	raw, err := json.Marshal(result)
+	if err != nil {
+		return nil, false, err
+	}
+	return result, true, h.DB.FinishStep(ctx, row.ID, raw)
 }
 
 func (h *OfferReviewHandler) executeStepApproval(c *gin.Context, row database.StepApproval) (map[string]any, error) {
