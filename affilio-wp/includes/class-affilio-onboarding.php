@@ -50,6 +50,7 @@ class Affilio_Onboarding {
             $state['summary'] = affilio_scan_summary(isset($state['scanned']) ? (int) $state['scanned'] : 0, count($state['skipped']));
         }
         $state['connection'] = $this->api->get_connection_status();
+        $state['posts_to_send'] = function_exists('wp_count_posts') ? (int) wp_count_posts('post')->publish : null;
         $state['dashboard_url'] = admin_url('admin.php?page=affilio');
         return rest_ensure_response($state);
     }
@@ -66,57 +67,69 @@ class Affilio_Onboarding {
         if (!$this->allowed()) {
             return new WP_Error('affilio_forbidden', $this->t('Administrator access required.', 'Serve un amministratore.'), array('status' => 403));
         }
-        if (Affilio_API::resolve_base_url() === '') {
+        if (Affilio_API::connect_url() === '') {
             return new WP_Error('affilio_missing_url', $this->t('Set the API URL in Settings before connecting.', 'Imposta l\'URL API in Impostazioni prima di collegarti.'), array('status' => 400));
         }
         if (!$this->lock()) {
             return new WP_Error('affilio_busy', $this->t('Setup is already running. Try again shortly.', 'La configurazione è già in corso. Riprova tra poco.'), array('status' => 409));
         }
+        $uses_default = Affilio_API::resolve_base_url() === '';
         try {
-            if (trim((string) get_option('affilio_api_key', '')) === '') {
-                $health = $this->api->request('GET', '/health');
-                if (is_wp_error($health)) {
-                    return $health;
-                }
-                if ($health['code'] !== 200 || empty($health['data']['site_installation_registration'])) {
-                    return new WP_Error('affilio_version', $this->t('This service is not ready for one-click setup. Update the backend before connecting.', 'Questo servizio non è pronto per il collegamento in un clic. Aggiorna il backend prima di collegarti.'), array('status' => 503));
-                }
-                $response = $this->api->request('POST', '/sites/register', array(
-                    'site_url' => home_url(),
-                    'plugin_version' => AFFILIO_VERSION,
-                ));
-                if (is_wp_error($response) || $response['code'] !== 200 || empty($response['data']['site_id']) || empty($response['data']['api_key'])) {
-                    return new WP_Error('affilio_connect', $this->t('Could not connect. Your setup can be retried safely.', 'Collegamento non riuscito. Puoi riprovare in sicurezza.'), array('status' => 502));
-                }
-                update_option('affilio_api_key', (string) $response['data']['api_key'], false);
-                update_option('affilio_site_id', $response['data']['site_id'], false);
-                $this->store_issued_plugin_key($response['data']);
-                if (isset($response['data']['verification_token']) && is_string($response['data']['verification_token']) && trim($response['data']['verification_token']) !== '') {
-                    update_option('affilio_verification_token', trim($response['data']['verification_token']), false);
-                }
+            if ($uses_default) {
+                update_option('affilio_api_url_override', Affilio_API::default_service_url());
             }
-            if (method_exists($this->api, 'refresh_verification_token')) {
-                $this->api->refresh_verification_token();
+            $result = $this->establish_connection();
+            if ($uses_default && is_wp_error($result)) {
+                delete_option('affilio_api_url_override');
             }
-            $this->api->invalidate_status_cache();
-            $connection = $this->api->get_connection_status(true);
-            if (!$connection['connected']) {
-                return new WP_Error('affilio_connection', $connection['message'], array('status' => 502));
-            }
-            $state = get_option('affilio_setup_state', array());
-            if (isset($state['phase']) && $state['phase'] === 'scan_error') {
-                $state['phase'] = 'scanning';
-                update_option('affilio_setup_state', $state, false);
-            } elseif (!isset($state['phase']) || !in_array($state['phase'], array('scanning', 'complete'), true)) {
-                update_option('affilio_setup_state', array('phase' => 'scanning', 'offset' => 0, 'scanned' => 0), false);
-            }
-            if (get_option('affilio_setup_state')['phase'] === 'scanning') {
-                $this->schedule_scan();
-            }
-            return $this->status();
+            return $result;
         } finally {
             delete_option('affilio_setup_lock');
         }
+    }
+
+    private function establish_connection() {
+        if (trim((string) get_option('affilio_api_key', '')) === '') {
+            $health = $this->api->request('GET', '/health');
+            if (is_wp_error($health)) {
+                return $health;
+            }
+            if ($health['code'] !== 200 || empty($health['data']['site_installation_registration'])) {
+                return new WP_Error('affilio_version', $this->t('This service is not ready for one-click setup. Update the backend before connecting.', 'Questo servizio non è pronto per il collegamento in un clic. Aggiorna il backend prima di collegarti.'), array('status' => 503));
+            }
+            $response = $this->api->request('POST', '/sites/register', array(
+                'site_url' => home_url(),
+                'plugin_version' => AFFILIO_VERSION,
+            ));
+            if (is_wp_error($response) || $response['code'] !== 200 || empty($response['data']['site_id']) || empty($response['data']['api_key'])) {
+                return new WP_Error('affilio_connect', $this->t('Could not connect. Your setup can be retried safely.', 'Collegamento non riuscito. Puoi riprovare in sicurezza.'), array('status' => 502));
+            }
+            update_option('affilio_api_key', (string) $response['data']['api_key'], false);
+            update_option('affilio_site_id', $response['data']['site_id'], false);
+            $this->store_issued_plugin_key($response['data']);
+            if (isset($response['data']['verification_token']) && is_string($response['data']['verification_token']) && trim($response['data']['verification_token']) !== '') {
+                update_option('affilio_verification_token', trim($response['data']['verification_token']), false);
+            }
+        }
+        if (method_exists($this->api, 'refresh_verification_token')) {
+            $this->api->refresh_verification_token();
+        }
+        $this->api->invalidate_status_cache();
+        $connection = $this->api->get_connection_status(true);
+        if (!$connection['connected']) {
+            return new WP_Error('affilio_connection', $connection['message'], array('status' => 502));
+        }
+        $state = get_option('affilio_setup_state', array());
+        if (isset($state['phase']) && $state['phase'] === 'scan_error') {
+            $state['phase'] = 'scanning';
+            update_option('affilio_setup_state', $state, false);
+        } elseif (!isset($state['phase']) || !in_array($state['phase'], array('scanning', 'complete'), true)) {
+            update_option('affilio_setup_state', array('phase' => 'scanning', 'offset' => 0, 'scanned' => 0), false);
+        }
+        if (get_option('affilio_setup_state')['phase'] === 'scanning') {
+            $this->schedule_scan();
+        }
+        return $this->status();
     }
 
     public function rescan() {

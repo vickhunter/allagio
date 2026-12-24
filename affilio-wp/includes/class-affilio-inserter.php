@@ -23,7 +23,7 @@ class Affilio_Inserter {
         }
         $content = $post->post_content;
         $content = $this->inject_by_position($content, $html, $suggested_position);
-        if (!get_post_meta($post_id, '_affilio_disclosure_inserted', true) && !Affilio_Distribution::disclosure_suppressed($content)) {
+        if (!get_post_meta($post_id, '_affilio_disclosure_inserted', true) && !Affilio_Distribution::disclosure_suppressed($content) && !Affilio_Audit::discloses_affiliation(Affilio_Audit::plain_text($content))) {
             $content .= "\n\n" . $this->disclosure_block($post, $block);
             update_post_meta($post_id, '_affilio_disclosure_inserted', 1);
         }

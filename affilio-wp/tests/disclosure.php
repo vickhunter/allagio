@@ -64,6 +64,9 @@ function added($before, $after, $needle) { return substr_count($after, $needle) 
 require_once __DIR__ . '/wp-filters.php';
 require __DIR__ . '/../includes/class-affilio-distribution.php';
 require __DIR__ . '/../includes/class-affilio-inserter.php';
+require __DIR__ . '/../includes/class-affilio-text.php';
+require __DIR__ . '/../includes/class-affilio-relationships.php';
+require __DIR__ . '/../includes/class-affilio-audit.php';
 
 $GLOBALS['allowed'] = true;
 $GLOBALS['options'] = array();

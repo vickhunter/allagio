@@ -55,6 +55,9 @@ if (!class_exists('Affilio_Walk_Wpdb')) {
                 return "'" . str_replace("'", "''", (string) $value) . "'";
             }, $query);
         }
+        public function get_col($sql) {
+            return array();
+        }
         public function get_results($sql) {
             if (!isset($GLOBALS['affilio_box_scan_sql']) || !is_array($GLOBALS['affilio_box_scan_sql'])) {
                 $GLOBALS['affilio_box_scan_sql'] = array();
@@ -224,6 +227,7 @@ if (!function_exists('is_wp_error')) {
 if (!class_exists('Affilio_API')) {
     class Affilio_API {
         public static function resolve_base_url() { return 'https://api.example.test/v1'; }
+        public static function connect_url() { return self::resolve_base_url(); }
         public function request($method, $path, $body = null) {
             if (isset($GLOBALS['affilio_api_request']) && is_callable($GLOBALS['affilio_api_request'])) {
                 return call_user_func($GLOBALS['affilio_api_request'], $method, $path, $body);

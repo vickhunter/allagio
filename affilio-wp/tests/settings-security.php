@@ -91,6 +91,7 @@ $_SERVER['REQUEST_METHOD'] = 'GET';
 require dirname(__DIR__) . '/affilio.php';
 affilio_init();
 
+define('AFFILIO_API_URL', '');
 $http_before_connect = count($GLOBALS['http']);
 $connect = (new Affilio_Onboarding(new Affilio_API()))->connect();
 if (!is_wp_error($connect) || $connect->get_error_message() !== 'Set the API URL in Settings before connecting.') {
@@ -105,7 +106,7 @@ if (count($GLOBALS['http']) !== $http_before_connect) {
 
 class Affilio_QuietAPI {
     public function get_connection_status($force = false) {
-        return array('connected' => true, 'message' => 'Offer Rails is connected and ready.', 'state' => 'connected', 'label' => 'Connected');
+        return array('connected' => true, 'message' => 'Allagio is connected and ready.', 'state' => 'connected', 'label' => 'Connected');
     }
     public function invalidate_status_cache() {}
 }
