@@ -15,8 +15,8 @@ Makers list offers. Publishers see only those that fit what they publish.
 
 ## Levels of trust
 
-| Level | Meaning today | Meaning from now on (LM05) |
-|---|---|---|
-| Verified | The offer was created by a maker account | The maker proved control of the domain |
-| Joined | Allagio takes part in that company's own partner program | Same |
-| Unverified | Public information that nobody has confirmed | Same |
+| Level | Meaning |
+|---|---|
+| Verified | The maker proved control of the domain (LM05) |
+| Joined | Allagio takes part in that company's own partner program |
+| Unverified | Public information that nobody has confirmed |
