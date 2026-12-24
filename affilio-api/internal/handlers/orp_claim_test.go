@@ -83,6 +83,9 @@ func TestORPPartyClaim(t *testing.T) {
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Sign in") {
 		t.Fatalf("anon page %d %s", page.Code, page.Body.String())
 	}
+	if kind := page.Header().Get("Content-Type"); !strings.HasPrefix(kind, "text/html") || page.Header().Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("a browser cannot show the claim page: %v", page.Header())
+	}
 	if got := claimPost(t, r, base, code, "", ""); got.Code != http.StatusForbidden {
 		t.Fatalf("anon claim %d", got.Code)
 	}
@@ -138,5 +141,69 @@ func TestORPPartyClaim(t *testing.T) {
 	_, oToken, oCSRF := personOwner(t, db, "person-two")
 	if got := claimPost(t, r, base, second, oToken, oCSRF); got.Code != http.StatusConflict {
 		t.Fatalf("taken claim %d %s", got.Code, got.Body.String())
+	}
+}
+
+func TestClaimNeverLocksAnOwnerOut(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(db *database.DB, personID, agentID string) error
+	}{
+		{"a deal", func(db *database.DB, personID, agentID string) error {
+			_, err := db.Pool.Exec(context.Background(), `
+INSERT INTO orp_deals(id, state, offerer_owner, acceptor_owner, offerer_party, acceptor_party, terms, terms_hash, obligations, created_at, updated_at)
+VALUES('deal_kept','completed',$1::uuid,$2::uuid,'a','b','{}','h','[]',NOW(),NOW())`, personID, agentID)
+			return err
+		}},
+		{"a seat in a many-party deal", func(db *database.DB, personID, agentID string) error {
+			_, err := db.Pool.Exec(context.Background(), `
+INSERT INTO orp_deals(id, state, acceptor_owner, offerer_party, acceptor_party, terms, terms_hash, obligations, parties, created_at, updated_at)
+VALUES('deal_seat','active',$2::uuid,'a','b','{}','h','[]',jsonb_build_object('owner', $1::text),NOW(),NOW())`, personID, agentID)
+			return err
+		}},
+		{"a site on both sides", func(db *database.DB, personID, agentID string) error {
+			_, err := db.Pool.Exec(context.Background(), `
+WITH s AS (INSERT INTO sites(api_key_hash, api_key_prefix, domain, name) SELECT 'claim-' || id, 'claim', id || '.example', 'Kept' FROM owners WHERE id IN ($1::uuid,$2::uuid) RETURNING id, domain)
+UPDATE owners o SET site_id=s.id FROM s WHERE s.domain = o.id || '.example'`, personID, agentID)
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entry, r := trustHost(t)
+			token, party := joinParty(t, r)
+			personID, cookie, csrf := personOwner(t, entry.DB, "person-kept")
+			if err := tc.setup(entry.DB, personID, ownerOfParty(party)); err != nil {
+				t.Fatal(err)
+			}
+			refuseClaim(t, entry, r, mintClaim(t, r, token), cookie, csrf, personID)
+		})
+	}
+
+	t.Run("a claimed agent", func(t *testing.T) {
+		entry, r := trustHost(t)
+		firstToken, first := joinParty(t, r)
+		secondToken, _ := joinParty(t, r)
+		_, cookie, csrf := personOwner(t, entry.DB, "person-first")
+		if got := claimPost(t, r, entry.BaseURL, mintClaim(t, r, firstToken), cookie, csrf); got.Code != http.StatusSeeOther {
+			t.Fatalf("first claim %d %s", got.Code, got.Body.String())
+		}
+		owner := ownerOfParty(first)
+		session, sessionCSRF := sessionForOwner(t, entry.DB, owner, entry.BaseURL)
+		refuseClaim(t, entry, r, mintClaim(t, r, secondToken), session.Value, sessionCSRF, owner)
+	})
+}
+
+func refuseClaim(t *testing.T, entry *AgentEntry, r http.Handler, code, cookie, csrf, ownerID string) {
+	t.Helper()
+	got := claimPost(t, r, entry.BaseURL, code, cookie, csrf)
+	if got.Code != http.StatusConflict || !strings.Contains(got.Body.String(), "nothing was changed") {
+		t.Fatalf("claim %d %s", got.Code, got.Body.String())
+	}
+	var issuer string
+	if err := entry.DB.Pool.QueryRow(context.Background(), `SELECT issuer FROM owners WHERE id=$1`, ownerID).Scan(&issuer); err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(issuer, "claimed:") {
+		t.Fatal("the owner lost the account")
 	}
 }
