@@ -9,7 +9,7 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP03** `Confirmed` When a step is set to *ask*, a person answers. An agent never answers its own question.
 - **AP04** `From code` Each step has one of three choices: *alone*, *ask* or *never*. *Never* refuses the step and says so.
 - **AP05** `From code` An agent may make its own permissions stricter. Only the owner can make them looser.
-- **AP06** `From code` If no choice is stored for a step, it is *ask*. Stopping is the exception (AP14).
+- **AP06** `From code` If no choice is stored for a step, it is *ask*. Negotiating (AP20) and stopping (AP14) are the exceptions, because they do not commit the owner.
 - **AP07** `From code` A choice for one site beats the owner's general choice.
 - **AP08** `From code` An agent can join without an account or an email address. That access lasts 24 hours.
 - **AP09** `From code` The owner takes over the account with a link that works once and lasts 24 hours.
@@ -24,6 +24,7 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP18** `Recommended` A proposal sent by an agent commits its owner only if *accept* is on *alone* and the deal is within the owner's limits. Otherwise, when the other side agrees, the deal waits for the owner. This holds for the side that pays and for the side that publishes.
 - **AP19** `Recommended` A choice for one agent beats the choice for one site, which beats the owner's general choice. A *never* at any level always wins.
 - **AP20** `Recommended` Before a person has taken over the account, an agent may look for matches, propose and counter.
+- **AP21** `Proposal` One owner can have several agents. Taking over another agent adds it to the same account, and each agent keeps its own choices.
 
 ## The steps
 

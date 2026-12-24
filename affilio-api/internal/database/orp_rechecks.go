@@ -80,14 +80,13 @@ WHERE id=$1 AND updated_at=$5`, dealID, obligations, state, updatedAt, expectUpd
 	if tag.RowsAffected() == 0 {
 		return false, nil
 	}
-	for _, item := range inbox {
-		if item.OwnerID == "" || len(item.Message) == 0 {
-			continue
-		}
-		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, item.OwnerID, item.Message); err != nil {
+	if state == "disputed" {
+		if _, err := tx.Exec(ctx, `UPDATE trades SET removed_at=$2 WHERE deal_id=$1`, dealID, updatedAt); err != nil {
 			return false, err
 		}
+	}
+	if err := insertORPInbox(ctx, tx, inbox); err != nil {
+		return false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return false, err
@@ -115,4 +114,3 @@ WHERE deal_id=$1 AND state IN ('held','payable')
   AND COALESCE(basis_obligation,'')=$2`, dealID, basis)
 	return err
 }
-

@@ -29,6 +29,8 @@ import (
 type ORPHost struct {
 	Entry          *AgentEntry
 	SuggestLimiter *IPRateLimiter
+	// SlotLimiter limits how often one address loads slots and counts opens.
+	SlotLimiter    *IPRateLimiter
 	MessageLimiter *IPRateLimiter
 	// ValidateLimiter caps POST /orp/validate per address. Nil skips the cap.
 	// Production uses the same 30-per-minute window as suggest.

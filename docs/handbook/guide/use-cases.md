@@ -98,7 +98,7 @@ Each use case names the rules it depends on. Steps describe the intended product
 
 **Differs today:** nobody can decide a dispute. See [G05](../architecture/gaps.md).
 
-## UC07 Swap an app slot for an article mention (first exchange to build)
+## UC07 Swap an app slot for an article mention (first exchange)
 
 | | |
 |---|---|
@@ -113,9 +113,7 @@ Each use case names the rules it depends on. Steps describe the intended product
 3. The slot shows the blogger's work, and the article mentions the app. Both are labelled ([EX02](../v1/exchanges.md)).
 4. Allagio checks both sides ([EX11](../v1/exchanges.md)).
 
-**If one side does not deliver:** after the deadline, the other may pause its own side.
-
-**Differs today:** [G18, G19, G20](../architecture/gaps.md).
+**If one side does not deliver:** after the deadline, the other may pause its own side, give more time, or end the trade. A pause lifts by itself when the partner delivers, and the paused days are given back.
 
 ## UC08 Sell a slot for a fixed period (proposed)
 
