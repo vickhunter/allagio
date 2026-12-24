@@ -10,7 +10,7 @@ import (
 )
 
 // ErrORPRefUsed is returned when a chain transaction already settled
-// another payout, one the payee confirmed.
+// another payout that the same payee confirmed.
 // A ref that settled nothing reserves nothing.
 var ErrORPRefUsed = errors.New("orp payout: transaction already used")
 
@@ -37,8 +37,9 @@ func (d *DB) RecordORPPayoutRef(ctx context.Context, id, ref, chainTx, payTo str
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET state='sent', sent_at=COALESCE(sent_at,$2), ref=$3,
   chain_tx=$4, chain_status=$5, chain_reason=NULL, chain_checked_at=NULL,
-  chain_pay_to=NULLIF($6,'')
-WHERE id=$1 AND (state='payable' OR (state='sent' AND COALESCE(chain_status,'')<>'verified'))
+  chain_pay_to=NULLIF($6,''), answered_at=NULL, answer=NULL
+WHERE id=$1 AND (state='payable' OR (state='sent'
+  AND (COALESCE(chain_status,'')<>'verified' OR answer='not_received')))
 RETURNING `+orpPayoutCols, id, now, ref, tx, status, payTo))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPPayout{}, false, nil
@@ -92,14 +93,16 @@ func lockORPChainTx(ctx context.Context, tx pgx.Tx, chainTx string) error {
 	return err
 }
 
-// orpChainTxUsed reports whether another payout already settled with this
-// transaction.
+// orpChainTxUsed reports whether another payout to the same payee already
+// settled with this transaction. Other accounts do not count, so nobody can
+// take a transaction away from the payee who received it.
 func orpChainTxUsed(ctx context.Context, q interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, chainTx, id string) (bool, error) {
 	var used bool
 	err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM orp_payouts
-WHERE chain_tx=$1 AND id<>$2 AND state='paid')`, chainTx, id).Scan(&used)
+WHERE chain_tx=$1 AND id<>$2 AND state='paid'
+  AND payee_owner=(SELECT payee_owner FROM orp_payouts WHERE id=$2))`, chainTx, id).Scan(&used)
 	return used, err
 }
 

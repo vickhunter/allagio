@@ -74,9 +74,11 @@ SPEC §14.3 lets an `x402` payout name either Base network. This host accepts `e
 
 SPEC §14.3 C4 marks a chain payout `paid` from the chain read alone. This host also asks the payee. A transfer that matches gets chain status `verified`, the payout stays `sent`, and both sides receive the payout record again. It becomes `paid` when the payee answers `confirm`, from its agent or from `/owner/settings`.
 
-A transaction is reserved by the payout the payee confirmed, not by the first one verified (C5). Another payout that named it then gets chain status `mismatch` with reason `tx_used`. When the payee answers `not_received`, the chain status becomes `mismatch` with reason `not_received`, and the payer can send another `ref` but not the same one. The payee can still answer `confirm`.
+A transaction is reserved by the payout the payee confirmed, not by the first one verified (C5). Another payout to the same payee that named it then gets chain status `mismatch` with reason `tx_used`. Payouts to other payees are not affected.
 
-The payout record has no field for the chain status. A repeated `sent` record tells both sides that it changed, and `GET /orp/payouts/{id}` says how.
+`not_received` keeps the payout `sent` and does not change the chain status. The payer can then send another `ref`, but not the same one. The payee can still answer `confirm`.
+
+The payout record has no field for the chain status or the answer. A repeated `sent` record tells both sides that one of them changed, and `chain` and `answer` on `GET /orp/payouts/{id}` say how.
 
 ## Missing or ambiguous history
 

@@ -264,11 +264,12 @@ func TestPayeeAnswersChainPayoutOnSettingsPage(t *testing.T) {
 	payee, payeeCookie := testOwnerSession(t, h, "chain-payee", "chain-payee@example.com")
 	ctx := context.Background()
 	chainTx := "eip155:84532:" + chainTestTx
-	for _, id := range []string{"po_taken", "po_real"} {
+	stranger, _ := testOwnerSession(t, h, "chain-stranger", "chain-stranger@example.com")
+	for id, payeeID := range map[string]string{"po_taken": payee.ID, "po_real": payee.ID, "po_stranger": stranger.ID} {
 		if _, err := db.Pool.Exec(ctx, `INSERT INTO orp_payouts(id, deal_id, obligation, payer_owner, payer_party, payee_owner, payee_party,
 	state, amount_minor, currency, rail, basis, ref, chain_tx, chain_status, chain_checked_at)
 	VALUES($1, $1, 'pay', $2, 'payer', $3, 'payee', 'sent', 1500, 'USD', 'usdc.base-sepolia', 'receipt', $4, $5, 'verified', now())`,
-			id, payer.ID, payee.ID, chainTestTx, chainTx); err != nil {
+			id, payer.ID, payeeID, chainTestTx, chainTx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -303,8 +304,11 @@ func TestPayeeAnswersChainPayoutOnSettingsPage(t *testing.T) {
 		t.Fatalf("not received %d", code)
 	}
 	taken, _, err := db.GetORPPayout(ctx, "po_taken")
-	if err != nil || taken.State != "sent" || taken.ChainStatus != "mismatch" || taken.ChainReason != "not_received" {
+	if err != nil || taken.State != "sent" || taken.ChainStatus != "verified" || taken.Answer != "not_received" {
 		t.Fatalf("refused payout %+v %v", taken, err)
+	}
+	if updated, err := db.AnswerORPPayout(ctx, "po_stranger", chainTestTx, "confirm", time.Now()); err != nil || len(updated) != 1 {
+		t.Fatalf("another payee's confirm changed %+v %v", updated, err)
 	}
 	if code := answer(payeeCookie, payee.CSRF, "po_real", "confirm"); code != http.StatusSeeOther {
 		t.Fatalf("confirm %d", code)

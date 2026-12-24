@@ -203,7 +203,8 @@ RETURNING `+orpPayoutCols, id, now))
 
 // AnswerORPPayout records the payee's answer to a sent payout whose ref is the
 // one the payee saw. confirm moves it to paid and reserves its transaction:
-// other payouts that named it become a mismatch with reason tx_used.
+// other payouts to this payee that named it become a mismatch with reason
+// tx_used.
 // not_received keeps it sent, so the payee can still dispute by due and the
 // payer can send another ref. It returns the answered payout, then the ones
 // that lost the transaction, and nothing when the payout is not waiting for
@@ -239,15 +240,7 @@ WHERE id=$1 AND state='sent' AND COALESCE(ref,'')=$2`, id, ref).Scan(&chainTx)
 	}
 	answered, err := scanORPPayout(tx.QueryRow(ctx, `
 UPDATE orp_payouts SET answered_at=$3, answer=$4,
-  state=CASE WHEN $4='confirm' THEN 'paid' ELSE state END,
-  chain_status=CASE
-    WHEN chain_tx IS NOT NULL AND $4='not_received' THEN 'mismatch'
-    WHEN chain_reason='not_received' THEN 'pending'
-    ELSE chain_status END,
-  chain_reason=CASE
-    WHEN chain_tx IS NOT NULL AND $4='not_received' THEN 'not_received'
-    WHEN chain_reason='not_received' THEN NULL
-    ELSE chain_reason END
+  state=CASE WHEN $4='confirm' THEN 'paid' ELSE state END
 WHERE id=$1 AND state='sent' AND COALESCE(ref,'')=$2
 RETURNING `+orpPayoutCols, id, ref, now, answer))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -260,8 +253,8 @@ RETURNING `+orpPayoutCols, id, ref, now, answer))
 	if chainTx != "" && answer == "confirm" {
 		rows, err := tx.Query(ctx, `
 UPDATE orp_payouts SET chain_status='mismatch', chain_reason='tx_used'
-WHERE chain_tx=$1 AND id<>$2 AND state='sent'
-RETURNING `+orpPayoutCols, chainTx, id)
+WHERE chain_tx=$1 AND id<>$2 AND state='sent' AND payee_owner=$3::uuid
+RETURNING `+orpPayoutCols, chainTx, id, answered.PayeeOwner)
 		if err != nil {
 			return nil, err
 		}
@@ -301,4 +294,13 @@ LIMIT 100`, ownerID)
 func (d *DB) InsertORPInbox(ctx context.Context, ownerID string, message []byte) error {
 	_, err := d.Pool.Exec(ctx, `INSERT INTO orp_inbox(owner_id, message) VALUES($1::uuid,$2)`, ownerID, message)
 	return err
+}
+
+// AwaitsPayer reports whether the payer still has to send the transfer or name
+// a better one.
+func (p ORPPayout) AwaitsPayer() bool {
+	if p.State == "payable" {
+		return true
+	}
+	return p.State == "sent" && p.ChainTx != "" && (p.ChainStatus != "verified" || p.Answer == "not_received")
 }

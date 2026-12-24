@@ -31,7 +31,7 @@ const chainNotBeforeSkew = 10 * time.Minute
 // payToFor lists the payee wallets a payer can pay this payout to. It is
 // empty off chain rails and once the payout no longer waits on the payer.
 func payToFor(ctx context.Context, db *database.DB, p database.ORPPayout) ([]any, error) {
-	if !chainpay.IsChainRail(p.Rail) || (p.State != "payable" && p.State != "sent") || p.ChainStatus == "verified" {
+	if !chainpay.IsChainRail(p.Rail) || !p.AwaitsPayer() {
 		return []any{}, nil
 	}
 	wallets, err := db.ORPPayoutWallets(ctx, p.PayeeOwner)
@@ -80,6 +80,9 @@ func payoutDoc(ctx context.Context, db *database.DB, dns, ownerID string, p data
 			chain["checked_at"] = orp.Stamp(*p.ChainCheckedAt)
 		}
 		doc["chain"] = chain
+	}
+	if p.Answer != "" {
+		doc["answer"] = p.Answer
 	}
 	if ownerID == p.PayerOwner {
 		payTo, err := payToFor(ctx, db, p)
@@ -209,7 +212,7 @@ func refProblem(ctx context.Context, db *database.DB, p database.ORPPayout, ref 
 		}
 		return "", "", "ref on " + p.Rail + " is the 0x transaction hash.", nil
 	}
-	if p.ChainReason == "not_received" && p.ChainTx == network+":"+tx {
+	if p.Answer == "not_received" && p.ChainTx == network+":"+tx {
 		return "", "", "The payee did not receive this transfer. Send another ref.", nil
 	}
 	if _, ok := chainpay.Units(network, p.AmountMinor, p.Currency); !ok {
@@ -256,7 +259,8 @@ func (h *ORPHost) Payout(c *gin.Context) {
 // PayoutSent is POST /orp/payouts/:id/sent: the payer reports the transfer
 // with the rail's ref. A payable payout becomes sent; on a chain rail the
 // host reads the transaction at once, and the payee confirms it. A sent payout
-// whose transfer is not verified takes a corrected ref.
+// whose transfer is not verified, or that the payee did not receive, takes a
+// corrected ref.
 func (h *ORPHost) PayoutSent(c *gin.Context) {
 	_, dns := h.origin(c)
 	grant, ok := h.bearer(c, dns)

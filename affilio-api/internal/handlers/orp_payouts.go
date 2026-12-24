@@ -153,6 +153,7 @@ func (h *ORPHost) inboxPayout(c *gin.Context, dns string, p database.ORPPayout, 
 }
 
 func insertPayoutRecords(ctx context.Context, db *database.DB, dns string, p database.ORPPayout, now time.Time) {
+	ctx = context.WithoutCancel(ctx)
 	view := payoutView(p)
 	for _, target := range []struct {
 		party string
@@ -254,8 +255,10 @@ func (h *HostedHandler) payoutsSection(c *gin.Context, o *database.Owner) (templ
 			}
 		}
 		chain := chainpay.IsChainRail(p.Rail)
-		awaitsRef := p.State == "payable" || (chain && p.State == "sent" && p.ChainStatus != "verified")
-		if awaitsRef && p.PayerOwner == o.ID {
+		if p.State == "sent" && p.Answer == "not_received" {
+			b.WriteString(` · the payee did not receive it`)
+		}
+		if p.AwaitsPayer() && p.PayerOwner == o.ID {
 			if chain {
 				payTo, err := payToFor(c.Request.Context(), h.DB, p)
 				if err != nil {
@@ -345,8 +348,7 @@ func (h *HostedHandler) SendORPPayout(c *gin.Context) {
 		return
 	}
 	chain := chainpay.IsChainRail(p.Rail)
-	resend := chain && p.State == "sent" && p.ChainStatus != "verified"
-	if !found || p.PayerOwner != o.ID || (p.State != "payable" && !resend) {
+	if !found || p.PayerOwner != o.ID || !p.AwaitsPayer() {
 		c.Status(http.StatusNotFound)
 		return
 	}
