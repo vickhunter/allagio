@@ -34,7 +34,7 @@ class Affilio_Revert_Command {
             if ($item['kind'] !== 'placement') {
                 continue;
             }
-            $prefix = $dry_run ? 'Dry run' : 'Rimosso';
+            $prefix = $dry_run ? 'Dry run' : Affilio_Text::t('Removed', 'Rimosso');
             $this->line($prefix . ' post ' . $post_id . ' «' . $title . '»: ' . $item['anchor'] . ' ' . $item['href']);
         }
         if ($dry_run) {
@@ -55,20 +55,20 @@ class Affilio_Revert_Command {
         $outcome = is_array($state) ? $state : array('state' => (string) $state);
         $name = isset($outcome['state']) ? $outcome['state'] : 'unreachable';
         if ($name === 'reported') {
-            return 'API: segnalato';
+            return Affilio_Text::t('API: reported', 'API: segnalato');
         }
         if ($name === 'already') {
-            return 'API: già rimosso';
+            return Affilio_Text::t('API: already removed', 'API: già rimosso');
         }
         if ($name === 'not_published') {
-            return "Rimosso dal post. L'inserimento non era pubblicato, quindi non c'è niente da segnalare.";
+            return Affilio_Text::t('Removed from the post. The placement was not published, so there is nothing to report.', 'Rimosso dal post. L\'inserimento non era pubblicato, quindi non c\'è niente da segnalare.');
         }
         if ($name === 'client_error') {
             $code = isset($outcome['code']) ? (int) $outcome['code'] : 0;
             $reason = isset($outcome['reason']) ? $outcome['reason'] : '';
             return Affilio_Distribution::client_error_line($code, $reason);
         }
-        return 'API: non raggiungibile, riprovo più tardi';
+        return Affilio_Text::t('API: not reachable, will retry later', 'API: non raggiungibile, riprovo più tardi');
     }
 
     private function line($text) {

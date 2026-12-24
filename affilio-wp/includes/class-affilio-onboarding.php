@@ -70,10 +70,13 @@ class Affilio_Onboarding {
         if (Affilio_API::connect_url() === '') {
             return new WP_Error('affilio_missing_url', $this->t('Set the API URL in Settings before connecting.', 'Imposta l\'URL API in Impostazioni prima di collegarti.'), array('status' => 400));
         }
+        $uses_default = Affilio_API::resolve_base_url() === '';
+        if ($uses_default && Affilio_API::site_is_local()) {
+            return new WP_Error('affilio_local_site', $this->t('This site is only on your computer or private network, so Allagio cannot connect to it. Connect from a public address.', 'Questo sito è solo sul tuo computer o sulla tua rete privata, quindi Allagio non può collegarsi. Collegalo da un indirizzo pubblico.'), array('status' => 400));
+        }
         if (!$this->lock()) {
             return new WP_Error('affilio_busy', $this->t('Setup is already running. Try again shortly.', 'La configurazione è già in corso. Riprova tra poco.'), array('status' => 409));
         }
-        $uses_default = Affilio_API::resolve_base_url() === '';
         try {
             if ($uses_default) {
                 update_option('affilio_api_url_override', Affilio_API::default_service_url());

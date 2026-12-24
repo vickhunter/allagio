@@ -72,7 +72,7 @@ class Affilio_Audit {
             $edits[] = array(
                 'start' => $link['start'],
                 'old' => $link['tag'],
-                'new' => self::with_rel($link['tag'], array_merge($link['rel'], array('sponsored'))),
+                'new' => self::with_rel($link['tag'], array_merge($link['rel'], array('sponsored', 'nofollow'))),
             );
         }
         if (!$edits) {
@@ -136,7 +136,7 @@ class Affilio_Audit {
         if (!$mention) {
             return null;
         }
-        $rel = Affilio_Relationships::is_paid($partner) ? ' rel="sponsored"' : '';
+        $rel = Affilio_Relationships::is_paid($partner) ? ' rel="sponsored nofollow"' : '';
         $anchor = '<a href="' . esc_url($partner['url']) . '"' . $rel . '>' . $mention['text'] . '</a>';
         $edits = array(array('start' => $mention['start'], 'old' => $mention['text'], 'new' => $anchor));
         $after = substr_replace($content, $anchor, $mention['start'], strlen($mention['text']));

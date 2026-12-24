@@ -20,6 +20,7 @@ function wp_update_post($values, $error = false) {
     $GLOBALS['post']->post_content = stripslashes($values['post_content']);
     return $values['ID'];
 }
+function get_locale() { return 'it_IT'; }
 function get_option($key, $default = false) { return $default; }
 class Affilio_API { public static function resolve_base_url() { return 'https://distribution.example/v1'; } }
 class Request {

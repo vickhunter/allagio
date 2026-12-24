@@ -25,10 +25,10 @@ class Affilio_Editor_Proxy {
     public function analyze($request) {
         $post = get_post((int) $request->get_param('wp_post_id'));
         if (!$post || !current_user_can('edit_post', $post->ID)) {
-            return new WP_Error('affilio_post', 'Post not found or not editable.', array('status' => 403));
+            return new WP_Error('affilio_post', Affilio_Text::t('Post not found or not editable.', 'Articolo non trovato o non modificabile.'), array('status' => 403));
         }
         if (!isset($post->post_status) || $post->post_status !== 'publish') {
-            return new WP_Error('affilio_unpublished', 'Only published posts can be scanned.', array('status' => 409));
+            return new WP_Error('affilio_unpublished', Affilio_Text::t('Only published posts can be scanned.', 'Si possono analizzare solo gli articoli pubblicati.'), array('status' => 409));
         }
         return $this->response($this->api->request('POST', '/scan/single', array('wp_post_id' => $post->ID, 'title' => $post->post_title, 'content' => $post->post_content, 'url' => get_permalink($post))));
     }
@@ -37,7 +37,7 @@ class Affilio_Editor_Proxy {
         $post_id = (int) $request->get_param('post_id');
         $id = (string) $request->get_param('recommendation_id');
         if (!$post_id || !current_user_can('edit_post', $post_id) || !preg_match('/^[a-f0-9-]{36}$/i', $id)) {
-            return new WP_Error('affilio_post', 'Invalid recommendation or post access.', array('status' => 403));
+            return new WP_Error('affilio_post', Affilio_Text::t('Invalid recommendation or post access.', 'Consiglio non valido o articolo non accessibile.'), array('status' => 403));
         }
         $articles = $this->api->request('GET', '/articles');
         if (is_wp_error($articles) || $articles['code'] !== 200) {
@@ -61,11 +61,11 @@ class Affilio_Editor_Proxy {
             }
         }
         if (!$found) {
-            return new WP_Error('affilio_recommendation', 'Recommendation does not belong to this post.', array('status' => 404));
+            return new WP_Error('affilio_recommendation', Affilio_Text::t('Recommendation does not belong to this post.', 'Il consiglio non riguarda questo articolo.'), array('status' => 404));
         }
         $source = get_post($post_id);
         if (!$source || !isset($source->post_status) || $source->post_status !== 'publish') {
-            return new WP_Error('affilio_unpublished', 'Only published posts can be scanned.', array('status' => 409));
+            return new WP_Error('affilio_unpublished', Affilio_Text::t('Only published posts can be scanned.', 'Si possono analizzare solo gli articoli pubblicati.'), array('status' => 409));
         }
         // Reader-facing HTML comes from /generate/content. A caller html field is ignored.
         $generated = $this->api->request('POST', '/generate/content', array(
@@ -117,7 +117,7 @@ class Affilio_Editor_Proxy {
 
     private function response($response) {
         if (is_wp_error($response)) {
-            return new WP_Error('affilio_api', 'Allagio is unavailable. Try again shortly.', array('status' => 502));
+            return new WP_Error('affilio_api', Affilio_Text::t('Allagio is unavailable. Try again shortly.', 'Il servizio non è raggiungibile. Riprova tra qualche istante.'), array('status' => 502));
         }
         return new WP_REST_Response($response['data'], $response['code']);
     }

@@ -137,6 +137,14 @@ class Affilio_API {
         return $configured !== '' ? $configured : self::default_service_url();
     }
 
+    public static function site_is_local() {
+        $host = trim(strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST)), '[]');
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        }
+        return strpos($host, '.') === false || (bool) preg_match('/\.(local|localhost|test|internal)$/', $host);
+    }
+
     private function connection_cache_key() {
         $this->base_url = self::resolve_base_url();
         return 'affilio_cs_' . md5($this->base_url . "\n" . $this->current_api_key());

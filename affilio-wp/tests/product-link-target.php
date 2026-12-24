@@ -6,7 +6,7 @@ $distribution = file_get_contents($root . '/includes/class-affilio-distribution.
 $main = file_get_contents($root . '/affilio.php');
 
 check_target(strpos($distribution, 'class="affilio-product-link"') !== false, 'product link has no affilio-product-link class');
-check_target(strpos($distribution, 'Vedi&nbsp;il&nbsp;prodotto') !== false, 'product link text changed');
+check_target(strpos($distribution, "str_replace(' ', '&nbsp;', Affilio_Text::reader('see_product'") !== false, 'the product link text can break across lines');
 check_target(strpos($css, 'display: inline-block;') !== false, 'tap target is not inline-block');
 check_target(strpos($css, 'min-height: 44px;') !== false, 'tap target is shorter than 44px');
 check_target(strpos($css, 'padding: 10px 12px;') !== false, 'tap target has no padding');
@@ -14,6 +14,7 @@ check_target(strpos($css, 'box-sizing: border-box;') !== false, 'tap target box 
 check_target(strpos($main, "public/css/placement.css") !== false, 'placement stylesheet is not enqueued');
 
 require $root . '/tests/bootstrap.php';
+$GLOBALS['user_locale'] = 'it_IT';
 require $root . '/affilio.php';
 affilio_init();
 if (!empty($GLOBALS['actions']['wp_enqueue_scripts'])) {

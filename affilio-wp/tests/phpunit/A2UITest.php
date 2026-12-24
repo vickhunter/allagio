@@ -52,10 +52,10 @@ class A2UITest extends TestCase {
         $placement = affilio_sponsored_fixture();
         $id = $placement['id'];
         $html = $this->publish($placement);
-        $this->assertStringContainsString('<aside role="region" aria-label="Sponsored placement"', $html);
+        $this->assertStringContainsString('<aside role="region" aria-label="Sponsored"', $html);
         $this->assertStringContainsString('>Sponsored</span>', $html);
         $this->assertStringContainsString('18 verified placements · 90 days', $html);
-        $this->assertStringContainsString('rel="sponsored noopener noreferrer"', $html);
+        $this->assertStringContainsString('rel="sponsored nofollow noopener noreferrer"', $html);
         $this->assertTrue(Affilio_Distribution::rel_sponsored_from_content($html, $id));
         $css = file_get_contents(dirname(__DIR__, 2) . '/public/css/placement.css');
         $this->assertStringContainsString('var(--wp--preset--color--contrast', $css);
@@ -65,6 +65,17 @@ class A2UITest extends TestCase {
         $this->assertSame('<p>Article.</p>', $GLOBALS['post']->post_content);
         $this->assertTrue($distribution->restore_box(7, $id));
         $this->assertSame($html, $GLOBALS['post']->post_content);
+    }
+
+    public function test_card_labels_follow_the_language_of_the_post() {
+        $GLOBALS['user_locale'] = 'it_IT';
+        try {
+            $html = $this->publish(affilio_sponsored_fixture());
+        } finally {
+            unset($GLOBALS['user_locale']);
+        }
+        $this->assertStringContainsString('>Sponsorizzato</span>', $html);
+        $this->assertStringContainsString('18 inserimenti verificati · 90 giorni', $html);
     }
 
     public function test_card_text_cannot_suppress_commission_disclosure() {
@@ -91,7 +102,7 @@ class A2UITest extends TestCase {
         $placement = affilio_sponsored_fixture();
         unset($placement['a2ui_surface']);
         $legacy = $this->publish($placement);
-        $this->assertStringContainsString('(link sponsorizzato)', $legacy);
+        $this->assertStringContainsString('(sponsored link)', $legacy);
         $this->assertStringContainsString('rel="sponsored nofollow"', $legacy);
         foreach (array(null, false, '{', '[]', array('version' => '1.0', 'createSurface' => 5)) as $bad) {
             $placement['a2ui_surface'] = $bad;

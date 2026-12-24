@@ -17,7 +17,7 @@ function SponsoredCard({ data }: { data: SponsoredData }) {
       <h2>{data.headline}</h2>
       <p>{data.summary}</p>
       <hr />
-      <a className="cta" href={data.tracked_url} rel="sponsored noopener noreferrer">
+      <a className="cta" href={data.tracked_url} rel="sponsored nofollow noopener noreferrer">
         {data.cta_label} <span aria-hidden="true">↗</span>
       </a>
     </aside>

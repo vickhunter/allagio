@@ -13,7 +13,7 @@ function act($action, $post, $values) {
 $post = studio_post($original);
 $view = act('show', $post, array());
 check(count($view['findings']) === 2, 'expected unmarked links and a missing disclosure');
-check(strpos($view['findings'][0]['preview'][0]['after'], 'rel="sponsored"') !== false, 'the preview does not show the new mark');
+check(strpos($view['findings'][0]['preview'][0]['after'], 'rel="sponsored nofollow"') !== false, 'the preview does not show the new mark');
 check(strpos($view['findings'][1]['preview'][0]['after'], '<') === false, 'the preview of a sentence shows markup');
 $marks = $view['findings'][0]['key'];
 $notice = $view['findings'][1]['key'];
@@ -22,7 +22,7 @@ $stale = act('apply', $post, array('key' => $marks, 'hash' => 'old'));
 check(is_wp_error($stale) && $stale->get_error_data()['status'] === 409 && $post->post_content === $original, 'a change was applied to a post that had changed');
 
 $view = act('apply', $post, array('key' => $marks));
-check(substr_count($post->post_content, 'rel="sponsored"') === 2, 'the links were not marked');
+check(substr_count($post->post_content, 'rel="sponsored nofollow"') === 2, 'the links were not marked');
 check(count($view['changes']) === 1 && $view['changes'][0]['via'] === 'person', 'the change was not recorded');
 act('undo', $post, array('change' => $view['changes'][0]['id']));
 check($post->post_content === $original, 'undo did not return the exact earlier text');
@@ -32,12 +32,12 @@ $first = act('apply', $post, array('key' => $marks))['changes'][0]['id'];
 $second = act('apply', $post, array('key' => $notice))['changes'][0]['id'];
 $post->post_content .= "\n<p>Added later.</p>";
 act('undo', $post, array('change' => $first));
-check(strpos($post->post_content, 'rel="sponsored"') === false, 'the older change was not undone after later edits');
+check(strpos($post->post_content, 'rel="sponsored nofollow"') === false, 'the older change was not undone after later edits');
 act('undo', $post, array('change' => $second));
 check($post->post_content === $original . "\n<p>Added later.</p>", 'undo touched text that was added later');
 
 $third = act('apply', $post, array('key' => $marks))['changes'][0]['id'];
-$post->post_content = str_replace('rel="sponsored"', 'rel="sponsored nofollow"', $post->post_content);
+$post->post_content = str_replace('rel="sponsored nofollow"', 'rel="sponsored nofollow ugc"', $post->post_content);
 $edited = $post->post_content;
 $conflict = act('undo', $post, array('change' => $third));
 check(is_wp_error($conflict) && $conflict->get_error_data()['status'] === 409 && $post->post_content === $edited, 'undo guessed where an edited change was');

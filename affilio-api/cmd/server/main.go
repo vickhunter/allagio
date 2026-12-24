@@ -219,6 +219,7 @@ func main() {
 		AdminAPIKey:     cfg.AdminAPIKey,
 		RegisterLimiter: handlers.NewIPRateLimiter(8, time.Minute),
 		Audit:           audit,
+		PublicBaseURL:   cfg.PublicBaseURL,
 	}
 	siteKeys := &handlers.SiteKeysHandler{DB: db, Audit: audit, GracePeriod: cfg.KeyRotationGracePeriod}
 	classifier := &services.AIClassifier{

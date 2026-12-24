@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/class-affilio-text.php';
+
 /** Closed, single-message Allagio catalog. The payload never supplies DOM attributes or markup. */
 final class Affilio_A2UI {
     const MEDIA_TYPE = 'application/a2ui+json';
@@ -83,7 +85,7 @@ final class Affilio_A2UI {
         return str_replace(array('[', ']'), array('&#91;', '&#93;'), esc_html($text));
     }
 
-    public static function render($placement, $id, $local_href) {
+    public static function render($placement, $id, $local_href, $language = 'en') {
         $message = self::validated_surface($placement, $id);
         if (!$message || !self::url_ok($local_href)) {
             return '';
@@ -96,16 +98,16 @@ final class Affilio_A2UI {
         $verified = '';
         if (isset($data['verified_badge'])) {
             $count = $data['verified_badge'];
-            $verified = '<span class="affilio-verified">' . esc_html($count)
-                . ($count === 1 ? ' verified placement' : ' verified placements') . ' · 90 days</span>';
+            $verified = '<span class="affilio-verified">' . esc_html(Affilio_Text::reader($count === 1 ? 'verified_one' : 'verified_many', $language, $count)) . '</span>';
         }
+        $label = esc_html(Affilio_Text::reader('sponsored', $language));
         // Native mapping of the validated Card, Column, Row and fixed leaf slots.
-        return '<aside role="region" aria-label="Sponsored placement" class="affilio-card affilio-placement-' . esc_attr($id) . '">'
+        return '<aside role="region" aria-label="' . $label . '" class="affilio-card affilio-placement-' . esc_attr($id) . '">'
             . '<div class="affilio-column"><div class="affilio-row">'
-            . '<span class="affilio-sponsored">Sponsored</span>' . $verified . '</div>'
+            . '<span class="affilio-sponsored">' . $label . '</span>' . $verified . '</div>'
             . '<h3>' . self::text($data['headline']) . '</h3>'
             . '<p>' . self::text($data['summary']) . '</p><hr>'
-            . '<a class="affilio-cta" href="' . $href . '" rel="sponsored noopener noreferrer">'
+            . '<a class="affilio-cta" href="' . $href . '" rel="sponsored nofollow noopener noreferrer">'
             . self::text($data['cta_label']) . '</a></div></aside>';
     }
 }

@@ -1,6 +1,8 @@
 <?php
 
 require_once __DIR__ . '/class-affilio-a2ui.php';
+require_once __DIR__ . '/class-affilio-text.php';
+require_once __DIR__ . '/class-affilio-inserter.php';
 
 if (class_exists('Affilio_Distribution')) {
     return;
@@ -70,7 +72,7 @@ class Affilio_Distribution {
             'placement_id' => (string) $placement_id,
             'post_id' => (int) $post_id,
             'reason' => (string) $reason,
-            'message' => 'The Allagio box is live without a receipt.',
+            'message' => Affilio_Text::t('The Allagio box is live without a receipt.', 'Il riquadro Allagio è online senza ricevuta.'),
         );
         update_option('affilio_unreceipted_boxes', $notices);
     }
@@ -109,10 +111,10 @@ class Affilio_Distribution {
 
     private static function receipt_refusal_message($api) {
         $translated = array(
-            'published text must include approved copy, disclosure and exact tracked link' => 'Il testo pubblicato deve includere la copia approvata, la disclosure e il link tracciato esatto.',
-            'receipt already recorded or placement unavailable' => 'La ricevuta risulta già registrata, oppure il placement non è disponibile.',
-            'receipt recording failed' => 'La registrazione della pubblicazione non è riuscita.',
-            'The distribution service could not complete this request.' => 'Il servizio ha rifiutato la pubblicazione.',
+            'published text must include approved copy, disclosure and exact tracked link' => Affilio_Text::t('The published text must include the approved copy, the disclosure and the exact tracked link.', 'Il testo pubblicato deve includere la copia approvata, la disclosure e il link tracciato esatto.'),
+            'receipt already recorded or placement unavailable' => Affilio_Text::t('The receipt is already recorded, or the placement is not available.', 'La ricevuta risulta già registrata, oppure il placement non è disponibile.'),
+            'receipt recording failed' => Affilio_Text::t('The publication could not be recorded.', 'La registrazione della pubblicazione non è riuscita.'),
+            'The distribution service could not complete this request.' => Affilio_Text::t('The service refused the publication.', 'Il servizio ha rifiutato la pubblicazione.'),
         );
         $api = trim((string) $api);
         if (isset($translated[$api])) {
@@ -120,9 +122,9 @@ class Affilio_Distribution {
         } elseif ($api !== '') {
             $detail = $api;
         } else {
-            $detail = 'Il servizio ha rifiutato la pubblicazione.';
+            $detail = Affilio_Text::t('The service refused the publication.', 'Il servizio ha rifiutato la pubblicazione.');
         }
-        return $detail . ' L\'inserimento è stato annullato.';
+        return $detail . ' ' . Affilio_Text::t('The insert was undone.', 'L\'inserimento è stato annullato.');
     }
 
     public function allowed() {
@@ -133,7 +135,7 @@ class Affilio_Distribution {
         if ($this->allowed()) {
             return true;
         }
-        return new WP_Error('affilio_forbidden', 'Administrator access required.', array('status' => 403));
+        return new WP_Error('affilio_forbidden', Affilio_Text::t('Administrator access required.', 'Serve un amministratore.'), array('status' => 403));
     }
 
     public function register_routes() {
@@ -185,7 +187,7 @@ class Affilio_Distribution {
 
     private function interpret_response($response) {
         if (is_wp_error($response)) {
-            return new WP_Error('affilio_distribution', 'Il servizio non è raggiungibile. Riprova tra qualche istante.', array('status' => 503));
+            return new WP_Error('affilio_distribution', Affilio_Text::t('Allagio is unavailable. Try again shortly.', 'Il servizio non è raggiungibile. Riprova tra qualche istante.'), array('status' => 503));
         }
         if ($response['code'] < 200 || $response['code'] >= 300) {
             $payload = isset($response['data']) && is_array($response['data']) ? $response['data'] : array();
@@ -216,7 +218,7 @@ class Affilio_Distribution {
         $id = absint($request->get_param('post_id'));
         $post = get_post($id);
         if (!$post || $post->post_type !== 'post' || $post->post_status !== 'publish' || !current_user_can('edit_post', $id)) {
-            return new WP_Error('affilio_post', 'Choose a published article you can edit.', array('status' => 403));
+            return new WP_Error('affilio_post', Affilio_Text::t('Choose a published article you can edit.', 'Scegli un articolo pubblicato che puoi modificare.'), array('status' => 403));
         }
         return $post;
     }
@@ -329,7 +331,7 @@ class Affilio_Distribution {
         }
         $expected = $this->origin() . '/owner/connect-site?';
         if (!isset($data['connect_url']) || strpos($data['connect_url'], $expected) !== 0) {
-            return new WP_Error('affilio_owner_url', 'The service returned an invalid connection link.', array('status' => 502));
+            return new WP_Error('affilio_owner_url', Affilio_Text::t('The service returned an invalid connection link.', 'Il servizio ha restituito un link di collegamento non valido.'), array('status' => 502));
         }
         return rest_ensure_response($data);
     }
@@ -416,7 +418,7 @@ class Affilio_Distribution {
             if (is_wp_error($data)) {
                 $this->publisher_error = $data;
             } elseif (empty($data['connected'])) {
-                $this->publisher_error = new WP_Error('affilio_publisher', 'Collega prima il tuo account publisher.', array('status' => 403));
+                $this->publisher_error = new WP_Error('affilio_publisher', Affilio_Text::t('Connect your publisher account first.', 'Collega prima il tuo account publisher.'), array('status' => 403));
             }
         }
         if ($this->publisher_error !== null) {
@@ -436,14 +438,14 @@ class Affilio_Distribution {
         }
         $id = (string) $request->get_param('placement_id');
         if (!preg_match('/^[a-f0-9-]{36}$/i', $id)) {
-            return new WP_Error('affilio_placement', 'Invalid placement.', array('status' => 400));
+            return new WP_Error('affilio_placement', Affilio_Text::t('Invalid placement.', 'Inserimento non valido.'), array('status' => 400));
         }
         $data = $this->request('GET', '/placements/' . $id);
         if (is_wp_error($data)) {
             return $data;
         }
         if (!self::placement_matches_article(is_array($data) ? $data : array(), $post)) {
-            return new WP_Error('affilio_surface', 'This placement belongs to another article.', array('status' => 409));
+            return new WP_Error('affilio_surface', Affilio_Text::t('This placement belongs to another article.', 'Questo inserimento riguarda un altro articolo.'), array('status' => 409));
         }
         $data = $this->request('POST', '/placements/' . $id . '/commit', array());
         if (is_wp_error($data)) {
@@ -452,13 +454,13 @@ class Affilio_Distribution {
         $placement = (is_array($data) && isset($data['placement']) && is_array($data['placement'])) ? $data['placement'] : array();
         $link = isset($placement['receipt']['tracked_link']) ? $placement['receipt']['tracked_link'] : '';
         if (!self::tracked_link_ok($link, $id)) {
-            return new WP_Error('affilio_link', 'Invalid tracked link.', array('status' => 502));
+            return new WP_Error('affilio_link', Affilio_Text::t('Invalid tracked link.', 'Link tracciato non valido.'), array('status' => 502));
         }
         $original = $post->post_content;
         $content = $original;
         $inserted = false;
         if (!self::placement_present($content, $id)) {
-            $content = $this->append_box($content, $placement, $id);
+            $content = $this->append_box($content, $placement, $id, $post);
             $updated = $this->save_content($post->ID, $content);
             if (is_wp_error($updated)) {
                 return $updated;
@@ -527,11 +529,11 @@ class Affilio_Distribution {
         $surface = Affilio_A2UI::validated_surface($placement, $id);
         $this->remember_box($id, $post->ID, $copy_text, $disclosure_text, $fallback, 'pending', $surface);
         if (class_exists('Affilio_Plugin_Ack') && defined('AFFILIO_PLUGIN_ACK_PLACED')) {
-            $confirmed = $this->confirm_box($post->ID, $id, true, AFFILIO_PLUGIN_ACK_PLACED, function ($current) use ($placement, $id) {
+            $confirmed = $this->confirm_box($post->ID, $id, true, AFFILIO_PLUGIN_ACK_PLACED, function ($current) use ($placement, $id, $post) {
                 if (self::box_in_content($current, $id)) {
                     return $current;
                 }
-                return $this->append_box($current, $placement, $id);
+                return $this->append_box($current, $placement, $id, $post);
             });
             if ($confirmed === false && is_array($this->last_ack_refusal)) {
                 // Publish inserts before the acknowledgement. A one-box refusal
@@ -571,18 +573,20 @@ class Affilio_Distribution {
         return $path;
     }
 
-    private function append_box($content, $placement, $id) {
+    private function append_box($content, $placement, $id, $post) {
+        $language = Affilio_Text::language(Affilio_Inserter::content_locale($post)) ?: 'en';
         $class = 'affilio-placement-' . $id;
         $href = self::local_go_href($id);
         $copy = isset($placement['copy']) ? (string) $placement['copy'] : '';
         $disclosure = isset($placement['disclosure']) ? (string) $placement['disclosure'] : '';
-        $card = Affilio_A2UI::render($placement, $id, $href);
+        $card = Affilio_A2UI::render($placement, $id, $href, $language);
         if ($card !== '') {
             // Card headlines and labels are not evidence of a pre-existing disclosure.
             $disclosure_source = $content;
             $content .= "\n<!-- wp:html -->\n" . $card . "\n<!-- /wp:html -->";
         } else {
-            $inner = esc_html($copy) . ' <a class="affilio-product-link" href="' . esc_url($href) . '" rel="sponsored nofollow">Vedi&nbsp;il&nbsp;prodotto</a> (link sponsorizzato)';
+            $inner = esc_html($copy) . ' <a class="affilio-product-link" href="' . esc_url($href) . '" rel="sponsored nofollow">'
+                . str_replace(' ', '&nbsp;', Affilio_Text::reader('see_product', $language)) . '</a> (' . Affilio_Text::reader('sponsored_link', $language) . ')';
             $content .= "\n" . $this->paragraph_block('<p class="' . $class . '">' . $inner . '</p>', $class);
             $disclosure_source = $content;
         }
@@ -687,7 +691,8 @@ class Affilio_Distribution {
     }
 
     public function register_revert_page() {
-        add_submenu_page(null, 'Rimuovi inserimento', 'Rimuovi inserimento', 'edit_posts', 'affilio-revert', array($this, 'render_revert_screen'));
+        $title = Affilio_Text::t('Remove placement', 'Rimuovi inserimento');
+        add_submenu_page(null, $title, $title, 'edit_posts', 'affilio-revert', array($this, 'render_revert_screen'));
     }
 
     public function render_revert_screen() {
@@ -703,14 +708,14 @@ class Affilio_Distribution {
 
     public function confirmation_view($post_id, $placement, $nonce) {
         if (!current_user_can('edit_post', $post_id)) {
-            return array('status' => 403, 'message' => 'You cannot edit this post.', 'html' => '');
+            return array('status' => 403, 'message' => Affilio_Text::t('You cannot edit this post.', 'Non puoi modificare questo articolo.'), 'html' => '');
         }
         if (!wp_verify_nonce($nonce, 'affilio_revert_' . $post_id . '_' . $placement)) {
-            return array('status' => 403, 'message' => 'The link expired. Refresh the placements list and try again.', 'html' => '');
+            return array('status' => 403, 'message' => Affilio_Text::t('The link expired. Refresh the placements list and try again.', 'Il link è scaduto. Aggiorna l\'elenco degli inserimenti e riprova.'), 'html' => '');
         }
         $post = get_post($post_id);
         if (!$post) {
-            return array('status' => 404, 'message' => 'Post not found.', 'html' => '');
+            return array('status' => 404, 'message' => Affilio_Text::t('Post not found.', 'Articolo non trovato.'), 'html' => '');
         }
         $link = self::removal_link($post->post_content, $placement);
         $title = esc_html($post->post_title);
@@ -719,8 +724,8 @@ class Affilio_Distribution {
         $action = esc_url(admin_url('admin-post.php'));
         $back = esc_url(admin_url('admin.php?page=affilio-distribution'));
         $field = wp_nonce_field('affilio_revert_' . $post_id . '_' . $placement, '_wpnonce', true, false);
-        $html = '<h1>Rimuovi inserimento</h1>';
-        $html .= '<p>Articolo: ' . $title . '</p>';
+        $html = '<h1>' . Affilio_Text::t('Remove placement', 'Rimuovi inserimento') . '</h1>';
+        $html .= '<p>' . Affilio_Text::t('Post', 'Articolo') . ': ' . $title . '</p>';
         $html .= '<p>Link: ' . $anchor . '</p>';
         $html .= '<p>' . $href . '</p>';
         $html .= '<form method="post" action="' . $action . '">';
@@ -728,8 +733,8 @@ class Affilio_Distribution {
         $html .= '<input type="hidden" name="post_id" value="' . (int) $post_id . '">';
         $html .= '<input type="hidden" name="placement" value="' . esc_html($placement) . '">';
         $html .= $field;
-        $html .= '<a href="' . $back . '">Annulla</a> ';
-        $html .= '<button type="submit">Rimuovi</button></form>';
+        $html .= '<a href="' . $back . '">' . Affilio_Text::t('Cancel', 'Annulla') . '</a> ';
+        $html .= '<button type="submit">' . Affilio_Text::t('Remove', 'Rimuovi') . '</button></form>';
         return array('status' => 200, 'message' => '', 'html' => $html, 'anchor' => $link['anchor'], 'href' => $link['href'], 'title' => $post->post_title);
     }
 
@@ -798,7 +803,7 @@ class Affilio_Distribution {
             if (!is_array($notice)) {
                 continue;
             }
-            $message = isset($notice['message']) ? (string) $notice['message'] : 'The Allagio box is live without a receipt.';
+            $message = isset($notice['message']) ? (string) $notice['message'] : Affilio_Text::t('The Allagio box is live without a receipt.', 'Il riquadro Allagio è online senza ricevuta.');
             $placement_id = isset($notice['placement_id']) ? (string) $notice['placement_id'] : '';
             $post_id = isset($notice['post_id']) ? (string) $notice['post_id'] : '';
             echo '<div class="notice notice-error"><p>' . esc_html($message) . ' Placement ' . esc_html($placement_id) . ', post ' . esc_html($post_id) . '.</p></div>';
@@ -807,41 +812,41 @@ class Affilio_Distribution {
 
     public static function removal_notice($title, $anchor, $href, $api_state, $matched) {
         if (!$matched) {
-            return 'Nessun inserimento da rimuovere.';
+            return Affilio_Text::t('No placement to remove.', 'Nessun inserimento da rimuovere.');
         }
         $outcome = is_array($api_state) ? $api_state : array('state' => (string) $api_state);
         $state = isset($outcome['state']) ? $outcome['state'] : 'unreachable';
         if ($state === 'not_published') {
-            return "Rimosso dal post. L'inserimento non era pubblicato, quindi non c'è niente da segnalare.";
+            return Affilio_Text::t('Removed from the post. The placement was not published, so there is nothing to report.', 'Rimosso dal post. L\'inserimento non era pubblicato, quindi non c\'è niente da segnalare.');
         }
         if ($state === 'client_error') {
             $code = isset($outcome['code']) ? (int) $outcome['code'] : 0;
             $line = self::admin_client_error_line($code);
         } else {
             $states = array(
-                'reported' => 'API: segnalato',
-                'already' => 'API: già rimosso',
-                'unreachable' => 'API: non raggiungibile, riprovo più tardi',
+                'reported' => Affilio_Text::t('API: reported', 'API: segnalato'),
+                'already' => Affilio_Text::t('API: already removed', 'API: già rimosso'),
+                'unreachable' => Affilio_Text::t('API: not reachable, will retry later', 'API: non raggiungibile, riprovo più tardi'),
             );
             $line = isset($states[$state]) ? $states[$state] : $states['unreachable'];
         }
-        return 'Inserimento rimosso da «' . $title . '»: ' . $anchor . ' ' . $href . '. ' . $line;
+        return Affilio_Text::t('Placement removed from', 'Inserimento rimosso da') . ' «' . $title . '»: ' . $anchor . ' ' . $href . '. ' . $line;
     }
 
     public static function client_error_line($code, $reason) {
         $reason = trim((string) $reason);
         if ($reason === '') {
-            $reason = 'richiesta rifiutata';
+            $reason = Affilio_Text::t('request refused', 'richiesta rifiutata');
         }
-        return 'API: errore 4xx (' . (int) $code . '): ' . $reason . '. Non riprovo.';
+        return Affilio_Text::t('API: 4xx error', 'API: errore 4xx') . ' (' . (int) $code . '): ' . $reason . '. ' . Affilio_Text::t('No retry.', 'Non riprovo.');
     }
 
     public static function admin_client_error_line($code) {
         $code = (int) $code;
         if ($code === 401) {
-            return 'Chiave API non valida: controlla la chiave in Impostazioni › Allagio.';
+            return Affilio_Text::t('The API key is not valid. Check it under Settings › Allagio.', 'Chiave API non valida: controlla la chiave in Impostazioni › Allagio.');
         }
-        return 'Errore dall\'API (' . $code . '), non riprovo.';
+        return sprintf(Affilio_Text::t('API error (%d), no retry.', 'Errore dall\'API (%d), non riprovo.'), $code);
     }
 
     public function retry_removals() {
@@ -1158,11 +1163,11 @@ class Affilio_Distribution {
             $index = function_exists('get_option') ? get_option('affilio_box_index', array()) : array();
             $box = (is_array($index) && isset($index[$placement_id]) && is_array($index[$placement_id])) ? $index[$placement_id] : array();
         }
-        return $this->confirm_box($post_id, $placement_id, true, AFFILIO_PLUGIN_ACK_RESTORED, function ($content) use ($placement_id, $box) {
+        return $this->confirm_box($post_id, $placement_id, true, AFFILIO_PLUGIN_ACK_RESTORED, function ($content) use ($post_id, $placement_id, $box) {
             if (self::box_in_content($content, $placement_id)) {
                 return $content;
             }
-            return $this->append_box($content, $box, $placement_id);
+            return $this->append_box($content, $box, $placement_id, get_post($post_id));
         });
     }
 
@@ -1409,7 +1414,7 @@ class Affilio_Distribution {
                 if (self::ack_is_one_per_post($acked)) {
                     $text = self::ack_refusal_text($acked);
                     if ($text === '') {
-                        $text = 'Keep one box on this post.';
+                        $text = Affilio_Text::t('Keep one box on this post.', 'Tieni un solo riquadro in questo articolo.');
                     }
                     if ($changed && $expect_present) {
                         $this->rollback_inserted_placement($post_id, $placement_id);
@@ -1722,7 +1727,7 @@ class Affilio_Distribution {
             $message = self::ack_field($response, 'error');
         }
         if ($message === '') {
-            $message = 'Allagio could not confirm the box change.';
+            $message = Affilio_Text::t('Allagio could not confirm the box change.', 'Allagio non ha potuto confermare la modifica del riquadro.');
         }
         $this->remember_ack_error($placement_id, $status, $message);
     }
@@ -1834,7 +1839,7 @@ class Affilio_Distribution {
             $notices = array();
         }
         if (!is_string($message) || $message === '') {
-            $message = 'Allagio could not confirm the box change.';
+            $message = Affilio_Text::t('Allagio could not confirm the box change.', 'Allagio non ha potuto confermare la modifica del riquadro.');
         }
         $notices[] = array(
             'placement_id' => (string) $placement_id,
@@ -1857,7 +1862,7 @@ class Affilio_Distribution {
             if (!is_array($notice)) {
                 continue;
             }
-            $message = isset($notice['message']) ? (string) $notice['message'] : 'Allagio could not confirm the box change.';
+            $message = isset($notice['message']) ? (string) $notice['message'] : Affilio_Text::t('Allagio could not confirm the box change.', 'Allagio non ha potuto confermare la modifica del riquadro.');
             $placement_id = isset($notice['placement_id']) ? (string) $notice['placement_id'] : '';
             $post_id = isset($notice['post_id']) ? (string) $notice['post_id'] : '';
             echo '<div class="notice notice-error"><p>' . esc_html($message) . ' Placement ' . esc_html($placement_id) . ', post ' . esc_html($post_id) . '.</p></div>';

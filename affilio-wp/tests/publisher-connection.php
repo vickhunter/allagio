@@ -18,6 +18,7 @@ function esc_html($value) { return htmlspecialchars((string) $value, ENT_QUOTES,
 function esc_url($value) { return (string) $value; }
 function wp_slash($value) { return addslashes((string) $value); }
 function wp_update_post($values, $error = false) { $GLOBALS['updates']++; $GLOBALS['post']->post_content = stripslashes($values['post_content']); return $values['ID']; }
+function get_locale() { return 'it_IT'; }
 function get_option($key, $default = false) { return $default; }
 if (!function_exists('mb_substr')) {
     function mb_substr($string, $start, $length = null, $encoding = null) { return substr($string, $start, $length); }

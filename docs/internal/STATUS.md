@@ -89,6 +89,9 @@ Add a dated note at the top for each behavior change.
 - **Agents** use the Abilities API: `allagio/list-posts-to-improve`, `allagio/check-post`, `allagio/propose-change`. Each kind of change is on ask, alone, or never, and starts on ask. Requests with an application password, or without a browser session, cannot approve, apply, undo, or change permissions, and cannot publish a post Allagio drafted.
 - **Connecting** needs no address. Connect uses `AFFILIO_DEFAULT_API_URL` (allagio.dev) when no address is set, saves it only if the connection succeeds, and sends nothing before that. A download from another service connects to that service, and one from localhost has no default. Defining `AFFILIO_API_URL`, even as blank, turns the default off.
 - **Generated copy**: the prompt no longer imitates the author. Text that claims the author used, tested, or prefers a product is refused, including copies saved earlier (`services.ClaimsAuthorExperience`).
+- **Deleting the plugin** runs `uninstall.php`, which removes options, transients, post notes and scheduled jobs whose names start with `affilio`. Post texts stay.
+- **Local sites** (private or reserved address, no dot, or `.local`, `.localhost`, `.test`, `.internal`) cannot connect to allagio.dev. `POST /v1/sites/register` also answers 400 for them, unless the service itself runs on a loopback address.
+- Admin texts follow the user's language, and texts readers see follow the language of the post. Paid links and cards carry `sponsored nofollow`. The unused `affilio-track.js` and `Affilio_Tracker` are gone.
 - The plugin is named Allagio on every screen. The readme lists the outside services it uses, and setup shows how many posts it will send.
 
 ## D-234 · A2UI 1.0 placement cards

@@ -67,6 +67,12 @@ No. Search engines treat many pages made without added value as spam. Allagio st
 
 Your posts stay as they are. When you deactivate the plugin, Allagio links in your posts point straight to the seller's page, so they keep working without Allagio. Clicks on them are not counted while the plugin is off, so sales from paid placements may not be credited to you. A link whose seller page is not saved on your site points at the service instead. If you activate the plugin again, the links return to your own address.
 
+If you also delete the plugin, WordPress removes its keys, settings, history of changes and scheduled jobs from your database. Your post texts are not changed.
+
+= Can I try it on a local copy of my site? =
+
+Yes. Improve posts, Write and the templates work there. Connect is refused for an address that is not public, such as localhost, so that test posts do not reach allagio.dev. Developers can set their own service address in Settings.
+
 = Does it replace my affiliate links? =
 
 No. It never replaces a link of yours with another one.
@@ -81,6 +87,10 @@ No. It never replaces a link of yours with another one.
 * Connecting no longer needs an address. Connect uses allagio.dev unless you set another service, and nothing is sent before you press it.
 * Links placed by Allagio point to the seller's page after the plugin is deactivated, and return when it is activated again.
 * Fixed: the setup, marketplace, earnings, analytics and distribution screens load again. They stayed empty since the menu was renamed in 0.1.32.
+* Deleting the plugin removes everything it stored: keys, settings, history and scheduled jobs.
+* A site with a local address cannot connect to allagio.dev.
+* Sponsored cards and the links marked by Improve posts carry rel="sponsored nofollow", and card labels follow the language of the post.
+* The distribution screen and all error messages follow your WordPress language.
 * The setup screen says how many published posts will be sent before you connect.
 * The plugin is named Allagio on every screen. Menu addresses, the affilio/v1 REST namespace, and saved option names stay the same.
 

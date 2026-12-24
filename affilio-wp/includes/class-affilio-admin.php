@@ -52,12 +52,12 @@ class Affilio_Admin {
         if ($this->proxy_allowed()) {
             return true;
         }
-        return new WP_Error('affilio_forbidden', 'Administrator access required.', array('status' => 403));
+        return new WP_Error('affilio_forbidden', $this->t('Administrator access required.', 'Serve un amministratore.'), array('status' => 403));
     }
 
     public function proxy($request) {
         if (!$this->proxy_allowed()) {
-            return new WP_Error('affilio_forbidden', 'Administrator access required.', array('status' => 403));
+            return new WP_Error('affilio_forbidden', $this->t('Administrator access required.', 'Serve un amministratore.'), array('status' => 403));
         }
         $payload = $request->get_json_params();
         if (!is_array($payload)) {
@@ -66,7 +66,7 @@ class Affilio_Admin {
         $method = strtoupper((string) (isset($payload['method']) ? $payload['method'] : ''));
         $path = $this->proxy_target(isset($payload['path']) ? $payload['path'] : '');
         if (!in_array($method, array('GET', 'POST', 'PATCH', 'DELETE'), true) || $path === '') {
-            return new WP_Error('affilio_proxy', 'Path not allowed.', array('status' => 404));
+            return new WP_Error('affilio_proxy', $this->t('Path not allowed.', 'Percorso non consentito.'), array('status' => 404));
         }
         $body = isset($payload['body']) && is_array($payload['body']) ? $payload['body'] : null;
         $bare = strstr($path, '?', true);
@@ -82,7 +82,7 @@ class Affilio_Admin {
             $response = $this->api->request($method, $path, $body);
         }
         if (is_wp_error($response)) {
-            return new WP_Error('affilio_api', 'Allagio is unavailable. Try again shortly.', array('status' => 502));
+            return new WP_Error('affilio_api', $this->t('Allagio is unavailable. Try again shortly.', 'Il servizio non è raggiungibile. Riprova tra qualche istante.'), array('status' => 502));
         }
         return new WP_REST_Response(isset($response['data']) ? $response['data'] : array(), isset($response['code']) ? (int) $response['code'] : 502);
     }
@@ -110,8 +110,9 @@ class Affilio_Admin {
             wp_localize_script('affilio-distribution', 'AffilioDistribution', array(
                 'restBase' => rest_url('affilio/v1'),
                 'nonce' => wp_create_nonce('wp_rest'),
-                'noEligibleOffers' => $this->t('Nessuna offerta idonea al momento.', 'Nessuna offerta idonea al momento.'),
-                'belowRelevance' => $this->t('Nessuna offerta adatta: la più vicina ha rilevanza %1$d/100, serve almeno %2$d.', 'Nessuna offerta adatta: la più vicina ha rilevanza %1$d/100, serve almeno %2$d.'),
+                'locale' => get_user_locale(),
+                'noEligibleOffers' => $this->t('No suitable offers right now.', 'Nessuna offerta idonea al momento.'),
+                'belowRelevance' => $this->t('No suitable offer: the closest scores %1$d/100, and at least %2$d is needed.', 'Nessuna offerta adatta: la più vicina ha rilevanza %1$d/100, serve almeno %2$d.'),
             ));
             return;
         }
@@ -212,7 +213,7 @@ class Affilio_Admin {
     }
 
     public function render_distribution() {
-        echo '<div class="wrap affilio-distribution"><h1>Allagio</h1><p>Relevant recommendations. Approved by you. Tracked from purchase to commission.</p><div id="affilio-distribution-root"></div></div>';
+        echo '<div class="wrap affilio-distribution"><h1>Allagio</h1><p>' . esc_html($this->t('Relevant recommendations. Approved by you. Tracked from purchase to commission.', 'Consigli pertinenti, approvati da te e tracciati dall\'acquisto alla commissione.')) . '</p><div id="affilio-distribution-root"></div></div>';
     }
 
     public function render_discovery() {
@@ -274,7 +275,7 @@ class Affilio_Admin {
 
     public function render_settings() {
         if (!current_user_can('manage_options')) {
-            wp_die('Administrator access required.');
+            wp_die(esc_html($this->t('Administrator access required.', 'Serve un amministratore.')));
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             check_admin_referer('affilio_settings');
