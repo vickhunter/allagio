@@ -24,6 +24,16 @@ Build Allagio: a WordPress plugin + Go backend that scans posts, detects affilia
 - If you add a new endpoint, add a matching UI change or document it in docs/internal/STATUS.md.
 - Always update `docs/internal/STATUS.md` when adding features or changing behavior.
 
+## Checks before a merge
+GitHub does not run the checks while this repository is private. Run them yourself on the commit that will land:
+
+1. Merge current `main` into your branch and commit.
+2. Run `python3 scripts/check.py`. It runs every step of the workflows that your change affects. Add `--all` for a release.
+3. Write the result in the pull request: the commit, each job, and anything listed as "not checked".
+4. Merge only when every job passed. If `main` moved in between, start again.
+
+[CONTRIBUTING.md](CONTRIBUTING.md#every-check) explains what the command needs. `.github/workflows` is the only list of checks, so add a new check there.
+
 ## Current Gaps (see docs/internal/STATUS.md)
 - Claude integration is stubbed.
 - Content generation is placeholder.

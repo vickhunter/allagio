@@ -40,6 +40,24 @@ npm install
 npm test
 ```
 
+### Every check
+
+```bash
+python3 scripts/check.py          # the jobs that your change affects
+python3 scripts/check.py --all    # every job
+python3 scripts/check.py handbook # one workflow
+```
+
+The command reads `.github/workflows` and runs each step in a clean copy of your last commit. It needs Docker, Go, Node 22, PHP with Composer, and Python with PyYAML. `--skip-live` leaves out the comparison with allagio.dev and says so.
+
+Behind a proxy that uses its own certificate, run this first:
+
+```bash
+export DOCKER_BUILD_OPTIONS="$(scripts/proxied-docker-bases.sh)"
+```
+
+GitHub runs the same workflows by itself only when the repository is public, where standard runners are [free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). While it is private, a run starts only by hand.
+
 ## Where to start
 
 | If you want to… | Start here |
