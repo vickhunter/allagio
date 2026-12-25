@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
 import { askedDeals, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, members, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
+import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
@@ -12,7 +13,7 @@ const agents = { grants: [{ client_name: 'Claude' }] }
 
 async function signIn(t, answers = {}) {
   const visit = await openLanding(t)
-  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, trades: { trades: [] }, slots: { slots }, ...answers }
+  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, trades: { trades: [] }, slots: { slots }, session: { members: members.slice(0, 1) }, ...answers }
   return async (path, viewport = desktop) => {
     const sent = []
     const page = await visit('live/', viewport)
@@ -20,7 +21,7 @@ async function signIn(t, answers = {}) {
       const request = route.request()
       const name = new URL(request.url()).pathname.replace(/^\/owner\/api\//, '')
       if (request.method() !== 'GET') {
-        sent.push([request.method(), name, request.postData()])
+        sent.push([request.method(), name + new URL(request.url()).search, request.postData()])
         return route.fulfill({ json: known[name.split('/').slice(0, 2).join('/')] ?? {} })
       }
       const answer = known[name] ?? dealAnswer(name.replace('deals/', ''))
@@ -98,6 +99,19 @@ test('a trade says who gives what, and where each side stands', () => {
   assert.equal(tradeNews({ ...trades.trade_missing, you: { ...trades.trade_missing.you, missing: 'late' } }).headline, 'Something is missing on both sides.')
   assert.equal(placementNews({ state: 'late', due_at: '2027-01-15T00:00:00Z' }), 'Was due by 15 January')
   assert.equal(actionWords('pause', { you: { gives: 'mention' } }).name, 'Pause my side')
+})
+
+test('an agent is named only when the account has several', () => {
+  assert.equal(memberName(members, 'owner_app'), 'Tidy Ledger')
+  assert.equal(memberName(members, 'owner_blog'), 'allagio.example/blog')
+  assert.equal(memberName(members.slice(0, 1), 'owner_app'), '')
+  assert.equal(connectedNews(['Claude', 'Cursor', 'Claude']), '2 agents are connected')
+  assert.equal(connectedNews(['Claude', 'Claude']), 'Claude is connected')
+})
+
+test('two agents that wait on the same deal keep their own links', () => {
+  const asks = ['owner_app', 'owner_blog'].map((owner_id) => ({ ...approval, owner_id }))
+  assert.deepEqual(openAsks(deals, asks).map(({ href }) => href), ['/owner/deals/deal_waiting?owner=owner_app', '/owner/deals/deal_waiting?owner=owner_blog'])
 })
 
 test('a permission row shows the strictest of its steps and changes them all', () => {
@@ -231,6 +245,30 @@ test('the spot in an app can be emptied at once', { timeout: 60_000 }, async (t)
   await page.getByRole('button', { name: 'Empty it now' }).click()
   await page.waitForTimeout(100)
   assert.deepEqual(sent, [['PUT', 'slots/slot_1', '{"empty":true}']])
+})
+
+test('an owner of several agents answers for the right one', { timeout: 60_000 }, async (t) => {
+  const mine = { ...heldOffer, owner_id: 'owner_app' }
+  const theirs = { ...heldOffer, owner_id: 'owner_blog', title: 'An offer to an app' }
+  const open = await signIn(t, {
+    session: { members },
+    deals: { deals: deals.map((deal) => ({ ...deal, owner_id: 'owner_app' })) },
+    approvals: { approvals: [mine, theirs] },
+    permissions: { ...permissions, agents: members.map(({ owner_id }, index) => ({ ...permissions.agents[0], id: `agent_${index}`, owner_id })) },
+  })
+  const { page, sent, text } = await open('/owner/deals')
+  assert.match(await text(), /For Tidy Ledger\. An offer to a podcast[\s\S]*Tidy Ledger\. /)
+  await page.getByRole('link', { name: 'An offer to an app, for allagio.example/blog' }).click()
+  await page.getByText('For allagio.example/blog').waitFor()
+  assert.match(await text(), /An offer to an app/)
+  await page.getByRole('button', { name: 'Yes, go ahead' }).click()
+  await page.getByRole('heading', { name: /^Done/ }).waitFor()
+  assert.deepEqual(sent.map(([, name]) => name), ['approvals/ask_2/approve?owner_id=owner_blog'])
+
+  const rules = await open('/owner/permissions', phone)
+  assert.equal(await rules.page.getByRole('radio', { name: 'Claude, Tidy Ledger' }).count(), 1)
+  assert.ok(await sidewaysScroll(rules.page) <= 0)
+  assert.deepEqual(await accessibilityProblems(rules.page), [])
 })
 
 test('permissions are saved step by step, amount by amount, and agents can be stopped', { timeout: 60_000 }, async (t) => {

@@ -87,3 +87,8 @@ const tradeTerms = {
 export const tradeDeals = Object.keys(trades).map((id) => ({ ...deal(id, id === 'trade_waiting' ? 'awaiting' : id === 'trade_ended' ? 'completed' : 'active', { title: tradeTerms.title, side: undefined, pay: undefined }), terms: tradeTerms }))
 export const tradeApproval = { ...approval, id: 'ask_6', deal_id: 'trade_waiting', title: tradeTerms.title, terms: tradeTerms, reasons: ['new_counterparty'] }
 export const slots = [{ id: 'slot_1', space_id: 'space_1', name: 'Tidy Ledger', listed: true, empty: false, loaded_at: lately, showing: { deal_id: 'trade_running', title: 'Five clauses I put in every contract' }, snippet: '' }]
+
+export const members = [
+  { owner_id: 'owner_app', party: 'orp:allagio.example/app', name: 'Tidy Ledger', publisher: false, maker: true, current: true },
+  { owner_id: 'owner_blog', party: 'orp:allagio.example/blog', name: '', publisher: true, maker: false, current: false },
+]

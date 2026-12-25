@@ -20,17 +20,17 @@ type LoadedDeal = { deal: DealDetail; events: DealEvent[]; approval?: Approval; 
 
 const backToDeals = <ButtonLink href="/owner/deals" track="owner_back" tone="ink">Back to your deals</ButtonLink>
 
-async function loadDeal(id: string): Promise<LoadedDeal | null> {
+async function loadDeal(id: string, ownerId?: string): Promise<LoadedDeal | null> {
   const [found, { approvals }, trade] = await Promise.all([
     orNull(ownerApi<{ deal: DealDetail; events: DealEvent[] }>(`/deals/${encodeURIComponent(id)}`)),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
     orNull(ownerApi<Trade>(`/trades/${encodeURIComponent(id)}`)),
   ])
-  return found && { ...found, trade, approval: approvals.find((approval) => approval.kind === 'deal' && approval.deal_id === id) }
+  return found && { ...found, trade, approval: approvals.find((approval) => approval.kind === 'deal' && approval.deal_id === id && (!ownerId || approval.owner_id === ownerId)) }
 }
 
-export function DealPage({ id }: { id: string }) {
-  const { data, error, reload } = useOwnerData(useCallback(() => loadDeal(id), [id]))
+export function DealPage({ id, ownerId }: { id: string; ownerId?: string }) {
+  const { data, error, reload } = useOwnerData(useCallback(() => loadDeal(id, ownerId), [id, ownerId]))
   const [answer, setAnswer] = useState('')
 
   if (answer) return <OwnerPage title="Answered" ground="morning"><Notice action={backToDeals}>{answer}</Notice></OwnerPage>
@@ -53,7 +53,7 @@ function WaitingDeal({ deal, events, approval, onAnswered }: LoadedDeal & { appr
   const [hour] = useState(() => new Date().getHours())
   const { step, terms } = approval
   return (
-    <OwnerPage title={deal.title} ground="morning">
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="morning">
       <DealScene time="morning" headline={`${greeting(hour)} ${askHeadline(step, deal.side, deal.pay)}`} terms={terms} sides={sidesOf(deal)} close>{deal.title}</DealScene>
       <TermsColumns terms={terms} sides={sidesOf(deal)} progress={deal.obligations} />
       <Decision approval={approval} onAnswered={onAnswered} />
@@ -65,7 +65,7 @@ function WaitingDeal({ deal, events, approval, onAnswered }: LoadedDeal & { appr
 function WaitingTrade({ deal, events, approval, trade, onAnswered }: LoadedDeal & { approval: Approval; trade: Trade; onAnswered: (answer: string) => void }) {
   const paid = approval.terms?.obligations?.some(({ action }) => action === 'pay') ?? false
   return (
-    <OwnerPage title={deal.title} ground="morning">
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="morning">
       <section className={styles.trade}>
         <h1>{ratioHeadline(trade, paid)}</h1>
         <p>{deal.title}. Your agent agreed this with theirs. It starts only if you say yes.</p>
@@ -81,7 +81,7 @@ function WaitingTrade({ deal, events, approval, trade, onAnswered }: LoadedDeal 
 function OpenDeal({ deal, events }: LoadedDeal) {
   const headline = deal.waiting_on_you ? 'It’s your agent’s turn.' : deal.state === 'proposed' ? 'Still talking.' : 'Waiting for them.'
   return (
-    <OwnerPage title={deal.title} ground="night">
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="night">
       <DealScene time="night" headline={headline} terms={deal.terms} sides={sidesOf(deal)}>{deal.title}. Nobody is bound to anything yet.</DealScene>
       <section className={`${styles.records} ${styles.dark}`}>
         <History title="What was said" deal={deal} events={events} />
@@ -106,7 +106,7 @@ function AgreedDeal({ deal, events }: LoadedDeal) {
   const proof = checked.find(({ url }) => url)?.url
   const isTest = deal.obligations?.some(({ test_fixture: test }) => test)
   return (
-    <OwnerPage title={deal.title} ground="noon">
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="noon">
       <DealScene time="noon" headline={deal.state === 'completed' ? 'Done, on both sides.' : delivered ? 'It’s out, and it’s what you agreed.' : 'It’s a deal.'} terms={deal.terms} sides={sidesOf(deal)} close>
         {deal.title}{isTest && '. A test deal: no money moves.'}
       </DealScene>
@@ -128,7 +128,7 @@ function AgreedDeal({ deal, events }: LoadedDeal) {
 
 function MissingDeal({ deal, events }: LoadedDeal) {
   return (
-    <OwnerPage title={deal.title} ground="missing">
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="missing">
       <section className={styles.missing}>
         <h1>Something you agreed is missing.</h1>
         <p>{deal.title}. Allagio checked and did not find it. The line marked “Checked and not found” below says what.</p>
@@ -144,7 +144,7 @@ function MissingDeal({ deal, events }: LoadedDeal) {
 
 function DisputedDeal({ deal, events }: LoadedDeal) {
   return (
-    <OwnerPage title={deal.title} ground="missing">
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="missing">
       <section className={styles.missing}>
         <h1>One side says something is wrong.</h1>
         <p>{deal.title}. Below you see what you both promised, and what Allagio checked.</p>
@@ -162,7 +162,7 @@ const endings: Record<string, string> = { declined: 'This one ended with a no.',
 
 function EndedDeal({ deal, events }: LoadedDeal) {
   return (
-    <OwnerPage title={deal.title} ground="day">
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="day">
       <Notice action={<p className={styles.ended}>{deal.title}</p>}>{endings[deal.state] ?? 'This deal is over.'}</Notice>
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>

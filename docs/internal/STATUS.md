@@ -2,13 +2,19 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-25: account pages for several agents
+
+- With more than one agent in the account, "Your deals", one deal, a trade and a question name the agent they are for. Permissions names it next to each connected agent. With one agent nothing changes.
+- An answer carries `owner_id`, so two agents that ask with the same id are kept apart. The link to a question carries it as `owner`.
+- Overview, products, placements, earnings and settings have a switch between the agents of the account. A switch reloads the other open tabs, so a form there cannot save to the wrong agent.
+
 ## 2026-12-25: several agents in one account
 
 - `POST /claim/:code` adds an agent to the account of the person who signs in. It no longer answers 409 when that person already has an agent, deals or a site. Each agent keeps its own party, deals, site or product, and its own choices. An agent that another person took over still answers 409.
 - A person's first agent still takes over their sign-in, as before, when they have nothing else.
 - The general choices, the pause and the general monthly limit cover the whole account. An agent that joins follows them from then on. The digest, Telegram and the notice webhook belong to the person.
 - `GET /owner/api/deals`, `/deal-performance`, `/approvals`, `/trades`, `/slots`, `/agents` and `/permissions` cover every agent of the account. Deals, approvals, trades, slots and the agents under `/permissions` carry `owner_id`. An answer or action works on any of them. When two agents ask with the same id, the answer needs `?owner_id=`, or it gets 409.
-- `GET /owner/api/session` adds `members`. `PUT /owner/api/session/member` with `owner_id` switches the pages for sites, products, wallets and payouts to another agent of the account. The account pages have no switch for it yet.
+- `GET /owner/api/session` adds `members`. `PUT /owner/api/session/member` with `owner_id` switches the pages for sites, products, wallets and payouts to another agent of the account.
 - Two agents of one person cannot deal with each other. The host answers 403.
 - Migration 081 adds `owners.account_id`. It changes no existing row, and it has to run before the new version starts.
 
