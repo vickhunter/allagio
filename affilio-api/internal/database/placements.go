@@ -228,7 +228,17 @@ func (d *DB) PlacementOfferNames(ctx context.Context, ids []string) (map[string]
 }
 
 func (d *DB) ListPlacements(ctx context.Context, siteID string) ([]Placement, error) {
-	rows, err := d.Pool.Query(ctx, `SELECT `+placementColumns+` FROM placement_proposals WHERE site_id=$1 ORDER BY created_at DESC LIMIT 50`, siteID)
+	return d.placements(ctx, `SELECT `+placementColumns+` FROM placement_proposals WHERE site_id=$1 ORDER BY created_at DESC LIMIT 50`, siteID)
+}
+
+// ListPlacementsWaiting lists the exact placements that still need a yes.
+func (d *DB) ListPlacementsWaiting(ctx context.Context, siteID string) ([]Placement, error) {
+	return d.placements(ctx, `SELECT `+placementColumns+` FROM placement_proposals
+WHERE site_id=$1 AND status='pending' AND expires_at>NOW() ORDER BY created_at DESC`, siteID)
+}
+
+func (d *DB) placements(ctx context.Context, query string, args ...any) ([]Placement, error) {
+	rows, err := d.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

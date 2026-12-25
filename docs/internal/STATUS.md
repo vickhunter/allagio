@@ -2,9 +2,39 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-24: trade screens in the account pages
+
+- A deal that is a trade has its own pages under `/owner/deals/:id`: read and approve, running, one side missing or paused, and ended. They use `/owner/api/trades` and offer only the `actions` the service returns.
+- An owner can write down the private value of what they give (EX09).
+- "Your deals" asks for the owner when a side of a trade goes missing.
+- Permissions lists the owner's app slots from `/owner/api/slots`, and empties or fills one.
+- `/start` has a trade path: a spot in an app, or a mention in an article, and up to three pieces for one mention. `/start/?goal=trade` opens it. `/trade` and the home page no longer say "Planned".
+- Approvals of the kinds `step` and `placement` show what the owner agrees to: product, page, text, disclosure, amount and what they earn.
+- Only an agent that joined with `POST /v1/agent-tokens` can trade. A connected (OAuth) agent cannot make deals yet, so the trade path offers no other way to connect.
+- Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
+
+
+## 2026-12-25: the payee confirms a USDC payment
+
+- A deal payout on `usdc.base`, `usdc.base-sepolia` or `x402` becomes `paid` when the payee confirms it. The chain read alone leaves it `sent` with chain status `verified`. Payouts already `paid` do not change.
+- The payee's agent answers with a `payout` message. A signed-in payee can answer any sent payout on `/owner/settings` (`POST /owner/orp-payouts/:id/answer`).
+- `not_received` lets the payer send another ref. See `docs/ORP-HOST-POLICY.md`.
+- Migration `080_payout_confirmed_tx.sql` runs before the new binary. It rebuilds one index and changes no rows.
+- The daily chain read also covers payouts the payee confirmed before the read was final, so they reach the earnings report.
+## 2026-12-24: owners answer every ask
+
+- Asks for site signup, matching, link changes, payouts and publishing through `/v1/placements` are in the owner's list, next to the deal questions. `GET /owner/api/approvals` has two new kinds: `step` and `placement`. Approve and decline work as for deals. `change` answers 409 for both.
+- The operator no longer sees or answers a `step` ask once a person holds the account: `POST /v1/offer-review/steps/:id/approve` answers 403 with `owner_approval`. The operator still answers for accounts that nobody has claimed.
+- A step can be declined, and `GET /v1/step-approvals/:id` then says `rejected`. A yes runs its action once. If the action fails, the question goes back to waiting.
+- Each new kind carries the facts the owner needs in `terms`, such as `product`, `amount` and `currency`.
+- Two approvals at the same moment no longer answer 500.
+- Payout batches ask once for each payer. A second payer's batch was skipped while the first was waiting.
+- This also applies to asks that were already waiting. No migration.
+- Open: the operator can still record an owner's yes to a placement, with evidence, on `POST /v1/offer-review/placements/:id/approve`. A new site still starts `link_change` on `auto`.
+
 ## 2026-12-24: planned trades page
 
-- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. It is marked as planned. Nothing on it starts a trade.
+- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. 
 - The home page and `/start` link to it.
 
 ## 2026-12-24: your deals, one deal and permissions in the Overnight design
@@ -43,11 +73,26 @@ Add a dated note at the top for each behavior change.
 - The claim page is sent as HTML. It was sent as JSON, so a browser showed its source and not the form.
 - The approval and claim pages use the referrer policy `strict-origin`. With `no-referrer` a browser sends `Origin: null`, and the server refused the form.
 
+## 2026-12-24: refunds, rescans, holds and matching
+
+- A partial Lemon Squeezy or Polar refund takes back the matching share of the commission. Each further refund of the same order counts. Polar sales are booked on `net_amount`.
+- A new scan replaces only pending recommendations without clicks. Approved, inserted, dismissed and clicked ones stay, and count toward the five per article (dismissed ones do not).
+- The batch payout ask is one per maker, site, currency and payment mode.
+- A program domain matches on its registered name only, so `com` or `shop` no longer count.
+- Reputation includes deals with named seats.
+- A payout that rests on a kept placement stays held until the last page check passes, or for a week past the date when the page cannot be read. An agreed `hold` still counts when it ends later.
+- WordPress plugin: retrying an insertion does not add the mention twice, and the disclosure is added whenever the post does not contain one.
+
 ## 2026-12-24: accounts, outbound calls and x402
 
 - Signing in no longer links a maker account by email. A person links an existing maker or publisher account with its owner key, on `POST /owner/accounts`. When a maker account already uses the person's email and they have no key for it, they can start a separate one.
 - Calls to an address a person or agent typed (notification webhook, article text, program details, landing page check) go to public addresses only. A server on a loopback `PUBLIC_BASE_URL` still accepts local ones, except for program details and the landing page check.
 - An `x402` payout settles on Base (`eip155:8453`) only. Base Sepolia needs a deal that names `usdc.base-sepolia`. See `docs/ORP-HOST-POLICY.md`.
+## 2026-12-24: permissions for each agent, and links that work without Allagio
+
+- **Permissions for each agent** (`affilio_agent_choices`): an agent is one application password of a user who can edit posts. Its own choice beats the choice for every agent, and *never* at either level wins. An agent without choices follows the choice for every agent. Proposals and changes show the name of the agent.
+- **Links after deactivation** point to the seller's own page, and activation restores them. Clicks are not counted meanwhile. A link whose seller page is not stored on the site still points at the service. If the author adds or removes links to the same page while the plugin is off and it is unclear which one was sponsored, those links stay direct.
+- `POST /v1/generate/content` returns `fallback_url`, the destination behind `tracked_link`. `GET /v1/go/<recommendation id>?via=plugin` sends the current one in `X-OR-Fallback-URL`. The plugin stores it, so inserted recommendations also work while the service is offline.
 
 ## 2026-12-24: trade an app slot for a mention
 
@@ -74,7 +119,7 @@ Add a dated note at the top for each behavior change.
 - An offer opens only the number of deals its `limit` names, and an expired offer opens none.
 - A message for another host leaves only when the agent may send it alone. Payments and accepts to another host are refused.
 - Migration `078_deal_permissions.sql` runs before the new binary. Existing rows copy `placement_publish` into `list` and start with `accept` on `ask`, so owners who let agents commit alone choose that again.
-- Open: asks for site signup, matching, publishing through `/v1/placements`, link changes and payouts still wait in the operator queue, not in the owner's approvals list. A new site still starts `link_change` on `auto`. A connected (OAuth) agent cannot call `/orp`, so only a joined agent with a live token negotiates.
+- Open: a new site still starts `link_change` on `auto`. A connected (OAuth) agent cannot call `/orp`, so only a joined agent with a live token negotiates.
 
 ## 2026-12-24: WordPress plugin 0.2.0
 
@@ -82,9 +127,11 @@ Add a dated note at the top for each behavior change.
 - **Partners** (`affiliate`, `ambassador`, `free_product`, `own`, `other`) are stored in the `affilio_relationships` option. Existing links are never replaced.
 - **Write** (`affilio/v1/write/questions|outline|draft`): uses the WordPress AI Client, so text goes to the provider the site chose. A review or comparison needs first-hand notes, or it says it was not tested and lists sources. Claims are compared with the sources. The result is a draft, and at most five can wait.
 - **Agents** use the Abilities API: `allagio/list-posts-to-improve`, `allagio/check-post`, `allagio/propose-change`. Each kind of change is on ask, alone, or never, and starts on ask. Requests with an application password, or without a browser session, cannot approve, apply, undo, or change permissions, and cannot publish a post Allagio drafted.
-- **Links after removal**: deactivation points local `/go/<id>` links at the service, and activation restores them.
 - **Connecting** needs no address. Connect uses `AFFILIO_DEFAULT_API_URL` (allagio.dev) when no address is set, saves it only if the connection succeeds, and sends nothing before that. A download from another service connects to that service, and one from localhost has no default. Defining `AFFILIO_API_URL`, even as blank, turns the default off.
 - **Generated copy**: the prompt no longer imitates the author. Text that claims the author used, tested, or prefers a product is refused, including copies saved earlier (`services.ClaimsAuthorExperience`).
+- **Deleting the plugin** runs `uninstall.php`, which removes options, transients, post notes and scheduled jobs whose names start with `affilio`. Post texts stay. The connection keys and the list of placed links stay unless the owner ticks "Also remove the connection to Allagio", because an account cannot link a second registration of the same site.
+- **Local sites** (private or reserved address, no dot, or `.local`, `.localhost`, `.test`, `.internal`) cannot connect to allagio.dev. `POST /v1/sites/register` also answers 400 for them, unless the service itself runs on a loopback address.
+- Admin texts follow the user's language, and texts readers see follow the language of the post. Paid links and cards carry `sponsored nofollow`. The unused `affilio-track.js` and `Affilio_Tracker` are gone.
 - The plugin is named Allagio on every screen. The readme lists the outside services it uses, and setup shows how many posts it will send.
 
 ## D-234 · A2UI 1.0 placement cards

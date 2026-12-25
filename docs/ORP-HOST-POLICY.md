@@ -4,7 +4,7 @@ This note is Allagio host policy. It is not part of frozen ORP 0.3. It does not 
 
 ## Permissions
 
-The frozen text lets the waiting party's agent answer an ask. This host is stricter: only a signed-in owner answers one.
+The frozen text lets the waiting party's agent answer an ask. This host is stricter: only a signed-in owner answers one. That holds outside deals too, for signup, matching, publishing, link changes and payouts. The operator answers those only while nobody has claimed the account. For a placement, the operator may also record a yes the owner gave elsewhere, with its evidence.
 
 - Each step is `auto`, `ask` or `off`. `propose`, `counter` and `revoke` start on `auto`. Every other step starts on `ask`.
 - A choice for one agent beats the site's, which beats the owner's general one. `off` at any level wins. An agent may make a choice stricter, never looser.
@@ -69,6 +69,16 @@ The owner deal-event list selects `message->>'deal'`. It includes the host snaps
 ## Networks for x402
 
 SPEC §14.3 lets an `x402` payout name either Base network. This host accepts `eip155:8453` (Base) only, in `pay_to` and in `ref`. A deal that wants test tokens names the rail `usdc.base-sepolia`, so both parties agreed to them.
+
+## The payee confirms a chain payment
+
+SPEC §14.3 C4 marks a chain payout `paid` from the chain read alone. This host also asks the payee. A transfer that matches gets chain status `verified`, the payout stays `sent`, and both sides receive the payout record again. It becomes `paid` when the payee answers `confirm`, from its agent or from `/owner/settings`.
+
+A transaction is reserved by the payout the payee confirmed, not by the first one verified (C5). Another payout to the same payee that named it then gets chain status `mismatch` with reason `tx_used`. Payouts to other payees are not affected.
+
+`not_received` keeps the payout `sent` and does not change the chain status. The payer can then send another `ref`, but not the same one. The payee can still answer `confirm`.
+
+The payout record has no field for the chain status or the answer. A repeated `sent` record tells both sides that one of them changed, and `chain` and `answer` on `GET /orp/payouts/{id}` say how.
 
 ## Missing or ambiguous history
 

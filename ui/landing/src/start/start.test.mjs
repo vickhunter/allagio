@@ -13,6 +13,9 @@ test('the line for an agent carries the goal, the address, the limits and who sa
   assert.match(earning, /find sponsors for my content\./)
   assert.match(earning, /at least €200 for one mention and agree to no more than 2 in a month/)
   assert.match(earning, /You may say yes to a deal that fits/)
+
+  const trade = agentLine({ ...startingPlan, goal: 'trade', gives: 'mention', piecesPerMention: 1, finalYes: 'agent' })
+  assert.match(trade, /shows at least one article of mine\. No money\..*Ask me before you say yes/)
 })
 
 test('a visitor goes from a goal to a line that carries their own limits', { timeout: 60_000 }, async (t) => {
@@ -46,20 +49,26 @@ test('skipping to the content keeps the step', { timeout: 60_000 }, async (t) =>
   assert.equal(await page.getByRole('heading', { level: 1 }).innerText(), 'How far may your agent go?')
 })
 
-test('trading a mention says it is not ready and offers no next step', { timeout: 60_000 }, async (t) => {
+test('a trade carries what each side gives, and always asks first', { timeout: 60_000 }, async (t) => {
   const visit = await openLanding(t)
-  const page = await visit('start/', phone)
-  await page.getByRole('radio', { name: /Trade a mention/ }).check()
-  assert.match(await page.getByRole('status').innerText(), /can’t trade a mention yet/)
-  assert.equal(await page.getByRole('link', { name: 'Next' }).count(), 0)
-  assert.equal(await page.getByRole('link', { name: 'Your limits' }).count(), 0)
+  const page = await visit('start/?goal=trade', phone)
+  await page.getByLabel('Your app’s or blog’s address').fill('tidyledger.app')
+  await page.getByRole('link', { name: 'Next' }).click()
+  await page.getByRole('radio', { name: '3 for 1' }).check()
+  assert.match(await page.locator('main').innerText(), /for up to three articles of theirs shown in your app/)
+  await page.getByRole('radio', { name: /A mention in my article/ }).check()
+  assert.match(await page.locator('main').innerText(), /shows at least three articles of yours/)
+  await page.getByRole('radio', { name: /A spot in my app/ }).check()
+  await page.getByRole('link', { name: 'Next' }).click()
+  assert.match(await page.getByRole('button', { name: /Copy$/ }).innerText(), /trade a mention for my app at tidyledger\.app\. Show at most 3 articles of theirs/)
+  assert.match(await page.locator('main').innerText(), /first trade always asks you/)
 })
 
 test('every start step fits and is accessible on every screen', { timeout: 120_000 }, async (t) => {
   const visit = await openLanding(t)
-  for (const step of ['need', 'limits', 'connect']) {
+  for (const step of ['#need', '#limits', '#connect', '?goal=trade#limits']) {
     for (const viewport of everyScreen) {
-      const page = await visit(`start/#${step}`, viewport)
+      const page = await visit(`start/${step}`, viewport)
       const at = `${step} at ${viewport.width}`
       assert.ok(await sidewaysScroll(page) <= 0, `${at} scrolls sideways`)
       assert.deepEqual(await accessibilityProblems(page), [], at)

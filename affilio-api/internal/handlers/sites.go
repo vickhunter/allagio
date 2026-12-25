@@ -28,6 +28,7 @@ type SitesHandler struct {
 	RegisterLimiter *IPRateLimiter
 	Audit           *services.AuditLogger
 	Fetch           preview.Fetcher
+	PublicBaseURL   string
 }
 
 type siteRegisterRequest struct {
@@ -173,6 +174,10 @@ func (h *SitesHandler) Register(c *gin.Context) {
 	}
 	if req.Domain == "" || !validDomain(req.Domain) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "valid domain is required"})
+		return
+	}
+	if !loopbackOrigin(h.PublicBaseURL) && localSiteDomain(req.Domain) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "site must have a public address"})
 		return
 	}
 	if len(storedName) > 255 {
@@ -388,6 +393,19 @@ func validHost(host string) bool {
 		return false
 	}
 	return domainPattern.MatchString(host)
+}
+
+var localDomainPattern = regexp.MustCompile(`(^|\.)(localhost|local|test|internal)$`)
+
+func localSiteDomain(domain string) bool {
+	host, _, ok := splitOptionalPort(domain)
+	if !ok {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return !services.PublicIP(ip)
+	}
+	return localDomainPattern.MatchString(host)
 }
 
 func validDomain(domain string) bool {

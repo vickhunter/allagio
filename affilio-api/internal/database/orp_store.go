@@ -1621,7 +1621,7 @@ SELECT id, offer_id, offerer_owner::text, acceptor_owner::text, offerer_party, a
 FROM orp_deals
 WHERE
     (parties IS NULL AND (offerer_party=$1 OR acceptor_party=$1))
-    OR (parties IS NOT NULL AND parties->'seats' @> jsonb_build_array(jsonb_build_object('party', $1::text)))
+    OR (parties IS NOT NULL AND parties->'seats' @> jsonb_build_array(jsonb_build_object('id', $1::text)))
 ORDER BY created_at ASC
 LIMIT $2`, party, limit)
 	if err != nil {
@@ -1825,11 +1825,19 @@ SELECT id FROM orp_deals WHERE state IN ('awaiting','pending') AND waiting->>'pa
 		if err != nil {
 			return nil, err
 		}
-		if found {
+		if found && waitsFor(deal.Waiting, party) {
 			deals = append(deals, deal)
 		}
 	}
 	return deals, nil
+}
+
+// waitsFor is false when the deal moved on after its id was listed.
+func waitsFor(waiting json.RawMessage, party string) bool {
+	var on struct {
+		Party string `json:"party"`
+	}
+	return json.Unmarshal(waiting, &on) == nil && on.Party == party
 }
 
 // ErrA2ATaskTaken is a task id stored under another owner.

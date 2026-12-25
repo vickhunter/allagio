@@ -1616,3 +1616,19 @@ VALUES ('seller_report', 'evt-bad-trust', 'sale', 1, 'USD', NOW(), 'spoofed')`)
 		t.Fatalf("bad trust level accepted: %v", err)
 	}
 }
+
+func TestLemonPartialRefundKeepsTheRestOfTheCommission(t *testing.T) {
+	fx := newTrustFixture(t)
+	fx.sell("seller_signed_webhook", "order-partial")
+	for _, step := range []struct {
+		refunded int
+		want     float64
+	}{{2500, 15}, {2500, 15}, {5000, 10}, {10000, 0}} {
+		payload := lemonOrder("order_refunded", "order-partial", "", 10000, "")
+		payload["data"].(map[string]interface{})["attributes"].(map[string]interface{})["refunded_amount"] = step.refunded
+		rec, body := fx.sendLemon(payload)
+		if rec.Code != http.StatusOK || !moneyNear(fx.pending("order-partial"), step.want) {
+			t.Fatalf("refunded %d: %d %v, commission %v, want %v", step.refunded, rec.Code, body, fx.pending("order-partial"), step.want)
+		}
+	}
+}

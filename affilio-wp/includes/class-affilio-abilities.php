@@ -96,7 +96,7 @@ class Affilio_Abilities {
             'title' => $description['title'],
             'status' => $description['status'],
             'findings' => $description['findings'],
-            'permissions' => Affilio_Changes::permissions(),
+            'permissions' => Affilio_Agents::permissions(Affilio_Agents::current()),
         );
     }
 
@@ -106,9 +106,9 @@ class Affilio_Abilities {
         if (!$finding || !$finding['edits']) {
             return array('status' => 'refused', 'message' => 'There is no such change for this post. Call check-post again.');
         }
-        $choice = Affilio_Changes::permission($finding);
+        $choice = Affilio_Changes::permission($finding, Affilio_Agents::permissions(Affilio_Agents::current()));
         if ($choice === 'never') {
-            return array('status' => 'refused', 'message' => 'The site owner does not allow agents to make this kind of change.');
+            return array('status' => 'refused', 'message' => 'The site owner does not allow you to make this kind of change.');
         }
         if ($choice === 'alone') {
             $change = Affilio_Changes::apply($post, $finding, 'agent');

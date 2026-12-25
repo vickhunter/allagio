@@ -126,12 +126,6 @@
   font-weight: 500;
 }
 
-.planned {
-  margin-top: 22px;
-  font-size: 19px;
-  font-weight: 500;
-}
-
 @media (max-width: 820px) {
   .step {
     min-height: 1220px;

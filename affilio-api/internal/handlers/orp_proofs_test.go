@@ -568,6 +568,30 @@ func TestORPKeepRecheck(t *testing.T) {
 	if state != "held" {
 		t.Fatalf("payout %s", state)
 	}
+	advanced, err := entry.DB.AdvanceORPHolds(context.Background(), before.Add(72*time.Hour))
+	if err != nil || len(advanced) != 0 {
+		t.Fatalf("a passed date released %d payouts before the final check, error %v", len(advanced), err)
+	}
+
+	advanced, err = entry.DB.AdvanceORPHolds(context.Background(), before.Add(10*24*time.Hour))
+	if err != nil || len(advanced) != 1 {
+		t.Fatalf("released %d payouts a week after the date, want 1, error %v", len(advanced), err)
+	}
+
+	// A payout minted after the date still waits for that check.
+	for _, statement := range []string{
+		`DELETE FROM orp_payouts WHERE deal_id=$1`,
+		`UPDATE orp_deals SET obligations=jsonb_set(obligations,'{0,keep_until}',to_jsonb(to_char(NOW() AT TIME ZONE 'UTC' - INTERVAL '1 hour','YYYY-MM-DD"T"HH24:MI:SS"Z"'))) WHERE id=$1`,
+	} {
+		if _, err := entry.DB.Pool.Exec(context.Background(), statement, dealID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inboxMessages(t, r, pubToken)
+	if err := entry.DB.Pool.QueryRow(context.Background(),
+		`SELECT state FROM orp_payouts WHERE deal_id=$1`, dealID).Scan(&state); err != nil || state != "held" {
+		t.Fatalf("late payout %s, error %v", state, err)
+	}
 
 	// A day later the page is gone: the recheck fails the obligation, opens
 	// a removed_early dispute, and reverses the held payout.

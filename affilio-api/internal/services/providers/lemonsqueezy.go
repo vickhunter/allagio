@@ -41,6 +41,7 @@ type lemonSqueezyEvent struct {
 		Attributes struct {
 			Identifier string `json:"identifier"`
 			Total      int64  `json:"total"`
+			Refunded   int64  `json:"refunded_amount"`
 			Currency   string `json:"currency"`
 			CreatedAt  string `json:"created_at"`
 		} `json:"attributes"`
@@ -81,6 +82,7 @@ func (l *LemonSqueezy) ParseEvent(body []byte) (*ConversionEvent, error) {
 		out.Ref = event.Meta.CustomData["dtr"]
 	case "order_refunded":
 		out.Kind = "refund"
+		out.setPartialRefund(event.Data.Attributes.Refunded, event.Data.Attributes.Total)
 	default:
 		out.Kind = "ignore"
 	}

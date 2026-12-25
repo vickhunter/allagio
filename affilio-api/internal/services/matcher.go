@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 type ProgramMatch struct {
@@ -165,6 +167,13 @@ func compareMatch(a, b ProgramMatch) bool {
 	return a.ProgramID < b.ProgramID
 }
 
+// SameProgram reports whether two matches name one product, also when one comes
+// from the catalog and the other from the user's own programs.
+func SameProgram(a, b ProgramMatch) bool {
+	key := normalizeMatchKey(a)
+	return a.ProgramID == b.ProgramID || key != "" && key == normalizeMatchKey(b)
+}
+
 func normalizeMatchKey(m ProgramMatch) string {
 	if m.IsUserProgram {
 		if key := normalizeKey(m.Domain); key != "" {
@@ -267,7 +276,7 @@ func semanticOverlapScore(tokens []string, terms []string) (int, string) {
 	bestScore := 0
 	bestTerm := ""
 	for _, t := range terms {
-		termTokens := tokenize(t)
+		termTokens := tokenize(domainLabel(t))
 		if len(termTokens) == 0 {
 			continue
 		}
@@ -293,6 +302,21 @@ func semanticOverlapScore(tokens []string, terms []string) (int, string) {
 		bestScore = 95
 	}
 	return bestScore, bestTerm
+}
+
+// domainLabel reduces a domain to the name its owner registered: shop.acme.co.uk
+// gives acme. Subdomains and suffixes such as com say nothing about a product.
+func domainLabel(term string) string {
+	term = strings.ToLower(strings.TrimSpace(term))
+	if !strings.Contains(term, ".") || strings.ContainsAny(term, " /") {
+		return term
+	}
+	registered, err := publicsuffix.EffectiveTLDPlusOne(term)
+	if err != nil {
+		return term
+	}
+	label, _, _ := strings.Cut(registered, ".")
+	return label
 }
 
 func tokenize(input string) []string {

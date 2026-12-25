@@ -94,16 +94,6 @@ WHERE id=$1 AND updated_at=$5`, dealID, obligations, state, updatedAt, expectUpd
 	return true, nil
 }
 
-// ReleaseORPKeepPayouts ends the keep hold on payouts minted against basis
-// (empty basis covers per-deal payouts) so the next hold advance pays them.
-func (d *DB) ReleaseORPKeepPayouts(ctx context.Context, dealID, basis string, now time.Time) error {
-	_, err := d.Pool.Exec(ctx, `
-UPDATE orp_payouts SET hold_until=$3
-WHERE deal_id=$1 AND state='held'
-  AND COALESCE(basis_obligation,'')=$2`, dealID, basis, now)
-	return err
-}
-
 // ReverseORPKeepPayouts cancels payouts minted against a keep obligation
 // that failed a recheck. Sent and paid records stay — the dispute resolves
 // those.

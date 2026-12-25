@@ -8487,7 +8487,7 @@
         "tags": [
           "ORP host"
         ],
-        "summary": "Payer reports the transfer with the rail's ref; a chain rail is read at once and marked paid when it matches",
+        "summary": "Payer reports the transfer with the rail's ref; a chain rail is read at once, and the payee confirms it",
         "requestBody": {
           "required": false,
           "content": {

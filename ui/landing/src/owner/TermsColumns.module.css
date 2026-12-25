@@ -55,6 +55,7 @@
 }
 
 .terms blockquote {
+  white-space: pre-line;
   margin-top: 8px;
   padding: 12px 14px;
   border-radius: var(--radius-md);

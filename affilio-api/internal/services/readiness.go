@@ -243,6 +243,11 @@ func (e *ReadinessEngine) dialPublic(ctx context.Context, network, address strin
 	return nil, dialErr
 }
 
+// PublicIP reports whether an address is reachable from the internet.
+func PublicIP(ip net.IP) bool {
+	return !blockedProbeIP(ip)
+}
+
 // refusePrivateAddress runs once an address is resolved and before it is
 // contacted, so a name that changes its answer after the check is refused too.
 func refusePrivateAddress(_, address string, _ syscall.RawConn) error {

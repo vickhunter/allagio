@@ -39,6 +39,7 @@ function Promises({ obligations, progress = [], label, signed = false }: { oblig
 export function TermsColumns({ terms, sides: { isYours, others }, progress }: TermsColumnsProps) {
   const obligations = terms?.obligations ?? []
   const label = terms?.disclosure?.label
+  const paid = obligations.some(({ action }) => action === 'pay')
   return (
     <section className={styles.terms}>
       <div className={styles.yours}>
@@ -52,7 +53,7 @@ export function TermsColumns({ terms, sides: { isYours, others }, progress }: Te
       </div>
       <div className={styles.proof}>
         <h2>How you’ll know it happened</h2>
-        <p>Allagio checks the published link or page before it counts the work as done. Money goes straight from one side to the other. Allagio never holds it.</p>
+        <p>Allagio checks the published link or page before it counts the work as done. {paid ? 'Money goes straight from one side to the other. Allagio never holds it.' : 'No money moves.'}</p>
         <details>
           <summary>Read the full terms</summary>
           <pre>{JSON.stringify(terms, null, 2)}</pre>

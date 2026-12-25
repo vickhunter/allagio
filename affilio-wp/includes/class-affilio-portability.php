@@ -5,69 +5,115 @@ if (class_exists('Affilio_Portability')) {
 }
 
 class Affilio_Portability {
-    const OPTION = 'affilio_portable_posts';
+    const META = '_affilio_released_links';
+    const HREF = '#(\shref=(["\']))(.*?)\2#i';
 
-    // /go/ links are served by this plugin. Without it they would break, so the
-    // posts point to the same placement on the service until the plugin is back.
+    // /go/ links are served by this plugin. Without it they would break, so each
+    // one points to the seller's own page until the plugin is back. What was
+    // there is saved before each post changes, so an interruption loses nothing.
     public static function release_links() {
         global $wpdb;
-        $base = rtrim(Affilio_API::resolve_base_url(), '/');
-        if (!is_object($wpdb) || strpos($base, 'https://') !== 0) {
+        if (!is_object($wpdb)) {
             return;
         }
+        self::restore_links();
+        $base = rtrim(Affilio_API::resolve_base_url(), '/');
         $ids = $wpdb->get_col($wpdb->prepare(
             "SELECT ID FROM {$wpdb->posts} WHERE post_type NOT IN ('revision', 'attachment') AND post_content LIKE %s",
             '%' . $wpdb->esc_like('/go/') . '%'
         ));
-        $released = array();
         foreach ($ids as $id) {
-            if (self::rewrite((int) $id, function ($content) use ($base) {
-                return self::to_service($content, $base);
-            })) {
-                $released[] = (int) $id;
+            $post = get_post((int) $id);
+            if (!$post) {
+                continue;
             }
-        }
-        if ($released) {
-            $previous = get_option(self::OPTION, array());
-            update_option(self::OPTION, array_values(array_unique(array_merge(is_array($previous) ? $previous : array(), $released))), false);
+            list($content, $links) = self::release($post->post_content, $base);
+            if ($links) {
+                update_post_meta($post->ID, self::META, wp_slash($links));
+                self::save($post, $content);
+            }
         }
     }
 
     public static function restore_links() {
-        $ids = get_option(self::OPTION, array());
-        $base = rtrim(Affilio_API::resolve_base_url(), '/');
-        if (!is_array($ids) || !$ids || $base === '') {
+        global $wpdb;
+        if (!is_object($wpdb)) {
             return;
         }
-        foreach ($ids as $id) {
-            self::rewrite((int) $id, function ($content) use ($base) {
-                return self::to_site($content, $base);
-            });
+        foreach ($wpdb->get_col($wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", self::META)) as $id) {
+            $post = get_post((int) $id);
+            $links = get_post_meta((int) $id, self::META, true);
+            if ($post && is_array($links)) {
+                self::save($post, self::restore($post->post_content, $links));
+            }
+            delete_post_meta((int) $id, self::META);
         }
-        delete_option(self::OPTION);
     }
 
-    public static function to_service($content, $base) {
+    // Returns the new content and, for each address that was written, the
+    // placement of every link to it in reading order. A link the author wrote
+    // to the same address is listed as ''.
+    public static function release($content, $base) {
+        $links = array();
+        $content = self::replace_hrefs($content, function ($url) use ($base, &$links) {
+            $id = self::local_id($url);
+            $target = $id === '' ? $url : self::target($id, $base);
+            $links[$target][] = $target === $url ? '' : $id;
+            return $target;
+        });
+        return array($content, array_filter($links, 'array_filter'));
+    }
+
+    public static function restore($content, $links) {
+        $found = array();
+        self::replace_hrefs($content, function ($url) use (&$found) {
+            $found[$url] = isset($found[$url]) ? $found[$url] + 1 : 1;
+            return $url;
+        });
+        $seen = array();
+        return self::replace_hrefs($content, function ($url) use ($links, $found, &$seen) {
+            if (!isset($links[$url])) {
+                return $url;
+            }
+            $ids = $links[$url];
+            $position = isset($seen[$url]) ? $seen[$url] : 0;
+            $seen[$url] = $position + 1;
+            if (count($ids) === $found[$url]) {
+                $id = $ids[$position];
+            } else {
+                $id = $found[$url] < count($ids) && count(array_unique($ids)) === 1 ? $ids[0] : '';
+            }
+            return $id === '' ? $url : Affilio_Go::local_href($id);
+        });
+    }
+
+    private static function target($id, $base) {
+        $seller = Affilio_Go::cached_fallback($id);
+        if ($seller !== '') {
+            return html_entity_decode(esc_url($seller), ENT_QUOTES, 'UTF-8');
+        }
+        return strpos($base, 'https://') === 0 ? $base . '/go/' . $id : Affilio_Go::local_href($id);
+    }
+
+    private static function local_id($url) {
         $home = preg_quote(preg_replace('#^https?:#', '', home_url('/go/')), '#');
-        return (string) preg_replace('#(href=["\'])(?:https?:' . $home . '|/go/)([a-f0-9-]{36})/?(?=["\'])#i', '${1}' . $base . '/go/${2}', $content);
+        return preg_match('#^(?:https?:' . $home . '|/go/)([a-f0-9-]{36})/?$#i', $url, $match) ? $match[1] : '';
     }
 
-    public static function to_site($content, $base) {
-        return (string) preg_replace('#(href=["\'])' . preg_quote($base . '/go/', '#') . '([a-f0-9-]{36})(?=["\'])#i', '${1}' . home_url('/go/') . '${2}', $content);
+    private static function replace_hrefs($content, $change) {
+        return (string) preg_replace_callback(self::HREF, function ($match) use ($change) {
+            $url = html_entity_decode($match[3], ENT_QUOTES, 'UTF-8');
+            $new = $change($url);
+            return $new === $url ? $match[0] : $match[1] . esc_url($new) . $match[2];
+        }, $content);
     }
 
-    private static function rewrite($id, $change) {
+    private static function save($post, $content) {
         global $wpdb;
-        $post = get_post($id);
-        if (!$post) {
-            return false;
-        }
-        $content = $change($post->post_content);
         if ($content === '' || $content === $post->post_content) {
-            return false;
+            return;
         }
-        $wpdb->update($wpdb->posts, array('post_content' => $content), array('ID' => $id));
-        clean_post_cache($id);
-        return true;
+        $wpdb->update($wpdb->posts, array('post_content' => $content), array('ID' => $post->ID));
+        clean_post_cache($post->ID);
     }
 }

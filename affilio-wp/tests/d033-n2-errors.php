@@ -70,6 +70,7 @@ if (!function_exists('is_wp_error')) {
     function add_action($name, $callback) { $GLOBALS['actions'][$name][] = $callback; }
     function wp_next_scheduled($hook) { return isset($GLOBALS['cron'][$hook]) ? $GLOBALS['cron'][$hook] : false; }
     function wp_schedule_single_event($when, $hook) { $GLOBALS['cron'][$hook] = $when; }
+    function get_locale() { return 'it_IT'; }
     function get_option($key, $default = false) {
         return array_key_exists($key, $GLOBALS['options']) ? $GLOBALS['options'][$key] : $default;
     }

@@ -655,6 +655,9 @@ func TestORPDisputeOpenerWithoutPeerOwner(t *testing.T) {
 UPDATE orp_deals SET offerer_owner = NULL, parties = $2 WHERE id = $1`, dealID, rawParties); err != nil {
 		t.Fatal(err)
 	}
+	if deals, err := entry.DB.ListORPDealsForParty(context.Background(), publisher, 10); err != nil || len(deals) != 1 {
+		t.Fatalf("deals for a seated party: %d, error %v", len(deals), err)
+	}
 	openDispute(t, r, pubToken, publisher, dealID, "m_trust_nolocal_open")
 	var stored int
 	if err = entry.DB.Pool.QueryRow(context.Background(), `

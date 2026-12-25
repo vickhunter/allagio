@@ -1,6 +1,8 @@
 ( function() {
     const root = document.getElementById('affilio-discovery-root');
     if (!root) return;
+    const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const webUrl = (value) => (/^https?:\/\//i.test(String(value || '')) ? escape(value) : '');
     const affilioProxy = (method, path, body) => {
         const base = String((AffilioData && AffilioData.restBase) || '').replace(/\/$/, '');
         const payload = { method: method, path: path };
@@ -13,7 +15,7 @@
     };
     if (!AffilioData.adminKey) {
         const settings = AffilioData.settingsUrl || '/wp-admin/admin.php?page=affilio-settings';
-        root.innerHTML = `<h2>Program Discovery Queue</h2><p>Admin API key is missing. Configure it in advanced settings: <a href="${settings}">Open settings</a></p>`;
+        root.innerHTML = `<h2>Program Discovery Queue</h2><p>Admin API key is missing. Configure it in advanced settings: <a href="${escape(settings)}">Open settings</a></p>`;
         return;
     }
     root.innerHTML = '<h2>Program Discovery Queue</h2><p>Loading...</p>';
@@ -27,25 +29,25 @@
             return;
         }
         const rows = items.map(item => {
-            const sample = item.sample_url ? `<a href="${item.sample_url}" target="_blank" rel="noopener noreferrer">Preview</a>` : '';
-            const logo = item.logo_url ? `<img src="${item.logo_url}" alt="" style="height:20px;vertical-align:middle;" />` : '';
-            const hint = item.suggested_name ? `Suggested: ${item.suggested_name}` : '';
-            const reviews = (item.reviews || []).map(r => `<div style="font-size:12px;">${r.status} by ${r.actor || 'system'} (${r.reviewed_at})</div>`).join('');
+            const sample = webUrl(item.sample_url) ? `<a href="${webUrl(item.sample_url)}" target="_blank" rel="noopener noreferrer">Preview</a>` : '';
+            const logo = webUrl(item.logo_url) ? `<img src="${webUrl(item.logo_url)}" alt="" style="height:20px;vertical-align:middle;" />` : '';
+            const hint = item.suggested_name ? `Suggested: ${escape(item.suggested_name)}` : '';
+            const reviews = (item.reviews || []).map(r => `<div style="font-size:12px;">${escape(r.status)} by ${escape(r.actor || 'system')} (${escape(r.reviewed_at)})</div>`).join('');
             return `
-                <tr data-domain="${item.domain}" data-id="${item.id}">
-                    <td>${logo} ${item.domain}</td>
+                <tr data-domain="${escape(item.domain)}" data-id="${escape(item.id)}">
+                    <td>${logo} ${escape(item.domain)}</td>
                     <td>${sample}</td>
                     <td>${hint}</td>
-                    <td>${item.sites_count}</td>
-                    <td>${item.status}</td>
+                    <td>${escape(item.sites_count)}</td>
+                    <td>${escape(item.status)}</td>
                     <td>
-                        <button class="button" data-id="${item.id}" data-status="reviewed">Mark Reviewed</button>
-                        <button class="button" data-id="${item.id}" data-status="rejected">Reject</button>
-                        <button class="button" data-id="${item.id}" data-action="promote">Promote</button>
-                        <button class="button" data-toggle="history" data-id="${item.id}">History</button>
+                        <button class="button" data-id="${escape(item.id)}" data-status="reviewed">Mark Reviewed</button>
+                        <button class="button" data-id="${escape(item.id)}" data-status="rejected">Reject</button>
+                        <button class="button" data-id="${escape(item.id)}" data-action="promote">Promote</button>
+                        <button class="button" data-toggle="history" data-id="${escape(item.id)}">History</button>
                     </td>
                 </tr>
-                <tr class="affilio-history" data-history="${item.id}" style="display:none;">
+                <tr class="affilio-history" data-history="${escape(item.id)}" style="display:none;">
                     <td colspan="6">${reviews || 'No history yet.'}</td>
                 </tr>
             `;
@@ -59,7 +61,7 @@
         if (pagination) {
             html += `<div style="margin-top:12px;">
                 <button class="button" id="affilio-prev" ${pagination.prev_offset === null ? 'disabled' : ''}>Prev</button>
-                <span style="margin:0 8px;">Page ${pagination.page}</span>
+                <span style="margin:0 8px;">Page ${escape(pagination.page)}</span>
                 <button class="button" id="affilio-next" ${pagination.next_offset === null ? 'disabled' : ''}>Next</button>
             </div>`;
         }

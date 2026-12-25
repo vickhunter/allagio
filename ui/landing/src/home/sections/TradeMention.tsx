@@ -11,7 +11,7 @@ export function TradeMention() {
         <p className={section.lead}>Show a writer’s work in a small spot in your app, and they mention your app in an article. Both are marked as advertising.</p>
       </div>
       <div className={styles.pair}><TradePair /></div>
-      <p className={section.note}><b>Planned.</b> Spots inside apps don’t exist in Allagio yet. Example app and example blog. <a href={routes.trade}>See how a trade will go</a></p>
+      <p className={section.note}>Example app and example blog. <a href={routes.trade}>See how a trade goes</a></p>
     </section>
   )
 }

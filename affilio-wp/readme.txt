@@ -35,7 +35,7 @@ Writing uses the AI provider you connect to WordPress in Settings, Connectors. I
 
 = Work with your own AI agent =
 
-Agents that support the WordPress Abilities API can check posts and propose changes. For each kind of change you choose: ask me, agent decides, or never. "Ask me" always waits for a person.
+Agents that support the WordPress Abilities API can check posts and propose changes. For each agent and each kind of change you choose: ask me, agent decides, or never. Give each agent its own application password, so that you can tell them apart. "Ask me" always waits for a person.
 
 = Templates =
 
@@ -65,7 +65,13 @@ No. Search engines treat many pages made without added value as spam. Allagio st
 
 = What happens if I remove the plugin? =
 
-Your posts stay as they are. When you deactivate the plugin, Allagio links in your posts are pointed at the service so that they keep working. They return to your own address if you activate it again.
+Your posts stay as they are. When you deactivate the plugin, Allagio links in your posts point straight to the seller's page, so they keep working without Allagio. Clicks on them are not counted while the plugin is off, so sales from paid placements may not be credited to you. A link whose seller page is not saved on your site points at the service instead. If you activate the plugin again, the links return to your own address.
+
+If you also delete the plugin, WordPress removes its settings, history of changes and scheduled jobs from your database. Your post texts are not changed. The connection to Allagio stays, so that a new installation finds your account and placements again. To remove its keys too, choose "Also remove the connection to Allagio" in Settings first.
+
+= Can I try it on a local copy of my site? =
+
+Yes. Improve posts, Write and the templates work there. Connect is refused for an address that is not public, such as localhost, so that test posts do not reach allagio.dev. Developers can set their own service address in Settings.
 
 = Does it replace my affiliate links? =
 
@@ -76,11 +82,15 @@ No. It never replaces a link of yours with another one.
 = 0.2.0 =
 * New: Improve posts. It finds unmarked paid links, missing disclosures, old prices, and partners you mention without your link. Each change is shown first and can be undone.
 * New: Write. Questions, an outline, then a draft with its claims compared with your sources.
-* New: your own AI agent can check posts and propose changes, within permissions you set.
+* New: your own AI agent can check posts and propose changes, within the permissions you set for each agent.
 * New: five block patterns.
 * Connecting no longer needs an address. Connect uses allagio.dev unless you set another service, and nothing is sent before you press it.
-* Links placed by Allagio keep working after the plugin is deactivated.
+* Links placed by Allagio point to the seller's page after the plugin is deactivated, and return when it is activated again.
 * Fixed: the setup, marketplace, earnings, analytics and distribution screens load again. They stayed empty since the menu was renamed in 0.1.32.
+* Deleting the plugin removes its settings, history and scheduled jobs. The connection keys are removed too if you choose so in Settings.
+* A site with a local address cannot connect to allagio.dev.
+* Sponsored cards and the links marked by Improve posts carry rel="sponsored nofollow", and card labels follow the language of the post.
+* The distribution screen and all error messages follow your WordPress language.
 * The setup screen says how many published posts will be sent before you connect.
 * The plugin is named Allagio on every screen. Menu addresses, the affilio/v1 REST namespace, and saved option names stay the same.
 
