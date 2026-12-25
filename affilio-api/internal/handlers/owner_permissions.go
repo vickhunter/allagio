@@ -35,6 +35,7 @@ type permissionsView struct {
 
 type agentPermissionsView struct {
 	ID        string          `json:"id"`
+	OwnerID   string          `json:"owner_id"`
 	Name      string          `json:"name"`
 	Kind      string          `json:"kind"`
 	ExpiresAt string          `json:"expires_at"`
@@ -73,17 +74,17 @@ func ownView(own database.AgentPermissions) permissionsView {
 	return limitsView(steps, own.Limits)
 }
 
-func (h *HostedHandler) agentView(c *gin.Context, ownerID string, agent database.OwnerAgent) (agentPermissionsView, error) {
-	own, err := h.DB.AgentPermissions(c.Request.Context(), ownerID, agent.ID)
+func (h *HostedHandler) agentView(c *gin.Context, agent database.OwnerAgent) (agentPermissionsView, error) {
+	own, err := h.DB.AgentPermissions(c.Request.Context(), agent.OwnerID, agent.ID)
 	if err != nil {
 		return agentPermissionsView{}, err
 	}
-	effective, err := h.DB.LoadPermissions(c.Request.Context(), ownerID, agent.ID)
+	effective, err := h.DB.LoadPermissions(c.Request.Context(), agent.OwnerID, agent.ID)
 	if err != nil {
 		return agentPermissionsView{}, err
 	}
 	return agentPermissionsView{
-		ID: agent.ID, Name: agent.Name, Kind: agent.Kind, ExpiresAt: orp.Stamp(agent.ExpiresAt),
+		ID: agent.ID, OwnerID: agent.OwnerID, Name: agent.Name, Kind: agent.Kind, ExpiresAt: orp.Stamp(agent.ExpiresAt),
 		Own: ownView(own), Effective: generalView(effective.Modes, effective.Limits),
 	}, nil
 }
@@ -108,7 +109,7 @@ func (h *HostedHandler) getPermissions(c *gin.Context) {
 	}
 	views := make([]agentPermissionsView, 0, len(agents))
 	for _, agent := range agents {
-		view, err := h.agentView(c, o.ID, agent)
+		view, err := h.agentView(c, agent)
 		if err != nil {
 			permissionsUnavailable(c)
 			return
@@ -145,7 +146,7 @@ func (h *HostedHandler) putPermissions(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err = h.DB.SaveGeneralPermissions(ctx, o.ID, o.SiteID, modes, limits); err != nil {
+	if err = h.DB.SaveGeneralPermissions(ctx, o.ID, modes, limits); err != nil {
 		permissionsUnavailable(c)
 		return
 	}
@@ -183,7 +184,7 @@ func (h *HostedHandler) ownedAgent(c *gin.Context) (database.OwnerAgent, bool) {
 }
 
 func (h *HostedHandler) writeAgentPermissions(c *gin.Context, agent database.OwnerAgent) {
-	view, err := h.agentView(c, ownerFrom(c).ID, agent)
+	view, err := h.agentView(c, agent)
 	if err != nil {
 		permissionsUnavailable(c)
 		return
@@ -207,8 +208,8 @@ func (h *HostedHandler) putAgentPermissions(c *gin.Context) {
 	if !ok {
 		return
 	}
-	o, ctx := ownerFrom(c), c.Request.Context()
-	own, err := h.DB.AgentPermissions(ctx, o.ID, agent.ID)
+	ctx := c.Request.Context()
+	own, err := h.DB.AgentPermissions(ctx, agent.OwnerID, agent.ID)
 	if err != nil {
 		permissionsUnavailable(c)
 		return
@@ -224,7 +225,7 @@ func (h *HostedHandler) putAgentPermissions(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err = h.DB.SaveAgentPermissions(ctx, o.ID, agent.ID, own); err != nil {
+	if err = h.DB.SaveAgentPermissions(ctx, agent.OwnerID, agent.ID, own); err != nil {
 		permissionsUnavailable(c)
 		return
 	}

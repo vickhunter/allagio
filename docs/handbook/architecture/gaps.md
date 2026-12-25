@@ -15,7 +15,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G14** | PF10 | Terms that cannot be settled are refused | Prices per click or per sale are accepted, and no payment is ever planned | `orp/payouts.go` `PlanPayouts` | Refuse them when they are proposed |
 | **G15** | PV02 | Party names are random and not derived from anything | The name contains the account's internal identifier | `orp/snapshot.go` `OwnerFromParty` | Check with the protocol whether this is allowed |
 | **G16** | PR01 | Deals between hosts are not in the protocol yet | Messages from other hosts are accepted and passed on | `handlers/orp_federation.go` `relayForeign` | Decide in the protocol first |
-| **G17** | DL04 | Nobody deals with themselves | Only the same account is refused | `handlers/orp_deal.go` `A party cannot accept its own offer` | Refuse deals between accounts of the same person |
+| **G17** | DL04 | Nobody deals with themselves | Agents in one account cannot deal with each other. A person who signs in with two different addresses is not noticed | `database/accounts.go` `func (d *DB) HoldsAnother` | Decide what else shows that two accounts belong to one person |
 | **G18** | EX01 | An app slot can be agreed and filled | A trade of a slot for a placement fills it. A slot sold for a period, without a placement in return, does not | `orp/trade.go` `func TradePlaces` | Fill the slot for a paid period too (UC08) |
 | **G19** | EX04 | A missed deadline lets the other side pause | This works for a trade that fills a slot. For other deals the deadline is read and stored, and nothing acts on it. The protocol says the obligation fails | `orp/terms.go` `obj["due"]` | Use the trade's deadlines for every exchange |
 | **G20** | EX11 | A placement is proved when it was seen in place | This holds for a trade that fills a slot. In other deals without a click target, one visit by a person verifies it | `database/orp_store.go` `target := 1` | Check the page for exchanges without a slot too |
@@ -23,7 +23,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner's permissions page shows matching, negotiating, accepting and publishing. It leaves out listing, link changes, paying, sharing data and stopping | `database/step_modes.go` `seedNewSitePublishAsk` | Decide first who answers for an account nobody has claimed. Starting on *ask* today would leave its agent waiting for the operator |
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
-| **G29** | AP01, AP21 | An owner can have several agents, each with its own choices | A sign-in holds one account. Taking over a second agent, or an agent whose site or maker would replace the owner's, is refused and changes nothing, so that agent cannot start deals | `database/identity.go` `func (d *DB) ClaimParty` | Add the agent to the owner's account |
 
 ## Closed gaps
 
@@ -42,6 +41,7 @@ Codes are never reused.
 | **G23** | WP15 | Turning the plugin off points its links somewhere that works without it, and turning it on restores them |
 | **G25** | AP17 | A deal starts only when both accounts have been claimed |
 | **G28** | AP03 | Asks for joining, matching, publishing, changing a link and paying wait in the owner's own list, no longer with the operator |
+| **G29** | AP01, AP21 | Taking over another agent adds it to the owner's account. One sign-in covers all of them, and each agent keeps its own choices |
 
 ## Documents that disagree with each other
 

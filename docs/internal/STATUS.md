@@ -2,11 +2,28 @@
 
 Add a dated note at the top for each behavior change.
 
-## 2026-12-24: first Shopify app (draft)
+## 2026-12-25: first Shopify app
 
 - `packages/shopify`: a merchant connects Allagio, lists products with a commission, and sees sales. Paid orders and refunds are reported through `POST /v1/maker/sales` and `POST /v1/maker/refunds`. How it works, and what is missing before the App Store, is in `packages/shopify/README.md`.
 - No service change. The app uses the existing sign-in with maker access.
 - Tested with a stand-in for Shopify, not with a real shop.
+- Not in the App Store, and not hosted anywhere yet.
+
+## 2026-12-25: account pages for several agents
+
+- With more than one agent in the account, "Your deals", one deal, a trade and a question name the agent they are for. Permissions names it next to each connected agent. With one agent nothing changes.
+- An answer carries `owner_id`, so two agents that ask with the same id are kept apart. The link to a question carries it as `owner`.
+- Overview, products, placements, earnings and settings have a switch between the agents of the account. A switch reloads the other open tabs, so a form there cannot save to the wrong agent.
+
+## 2026-12-25: several agents in one account
+
+- `POST /claim/:code` adds an agent to the account of the person who signs in. It no longer answers 409 when that person already has an agent, deals or a site. Each agent keeps its own party, deals, site or product, and its own choices. An agent that another person took over still answers 409.
+- A person's first agent still takes over their sign-in, as before, when they have nothing else.
+- The general choices, the pause and the general monthly limit cover the whole account. An agent that joins follows them from then on. The digest, Telegram and the notice webhook belong to the person.
+- `GET /owner/api/deals`, `/deal-performance`, `/approvals`, `/trades`, `/slots`, `/agents` and `/permissions` cover every agent of the account. Deals, approvals, trades, slots and the agents under `/permissions` carry `owner_id`. An answer or action works on any of them. When two agents ask with the same id, the answer needs `?owner_id=`, or it gets 409.
+- `GET /owner/api/session` adds `members`. `PUT /owner/api/session/member` with `owner_id` switches the pages for sites, products, wallets and payouts to another agent of the account.
+- Two agents of one person cannot deal with each other. The host answers 403.
+- Migration 081 adds `owners.account_id`. It changes no existing row, and it has to run before the new version starts.
 
 ## 2026-12-24: trade screens in the account pages
 
@@ -19,7 +36,6 @@ Add a dated note at the top for each behavior change.
 - Only an agent that joined with `POST /v1/agent-tokens` can trade. A connected (OAuth) agent cannot make deals yet, so the trade path offers no other way to connect.
 - Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
 
-
 ## 2026-12-25: the payee confirms a USDC payment
 
 - A deal payout on `usdc.base`, `usdc.base-sepolia` or `x402` becomes `paid` when the payee confirms it. The chain read alone leaves it `sent` with chain status `verified`. Payouts already `paid` do not change.
@@ -27,6 +43,7 @@ Add a dated note at the top for each behavior change.
 - `not_received` lets the payer send another ref. See `docs/ORP-HOST-POLICY.md`.
 - Migration `080_payout_confirmed_tx.sql` runs before the new binary. It rebuilds one index and changes no rows.
 - The daily chain read also covers payouts the payee confirmed before the read was final, so they reach the earnings report.
+
 ## 2026-12-24: owners answer every ask
 
 - Asks for site signup, matching, link changes, payouts and publishing through `/v1/placements` are in the owner's list, next to the deal questions. `GET /owner/api/approvals` has two new kinds: `step` and `placement`. Approve and decline work as for deals. `change` answers 409 for both.

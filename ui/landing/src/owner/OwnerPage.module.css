@@ -67,6 +67,12 @@
   white-space: nowrap;
 }
 
+.member {
+  padding: 0 var(--gutter) 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
 .notice {
   padding: 40px var(--gutter) 80px;
 }

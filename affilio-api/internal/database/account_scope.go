@@ -134,11 +134,29 @@ ORDER BY 1 DESC, 3`, ownerID)
 	return out, rows.Err()
 }
 
-func (d *DB) AccountDigest(ctx context.Context, ownerID string) (AccountDigest, error) {
-	projects, err := d.AccountProjects(ctx, ownerID)
+// PersonDigest is one digest over every agent in the owner's account.
+func (d *DB) PersonDigest(ctx context.Context, ownerID string) (AccountDigest, error) {
+	owners, err := d.AccountOwners(ctx, ownerID)
 	if err != nil {
 		return AccountDigest{}, err
 	}
+	ids := make([]string, len(owners))
+	for i, o := range owners {
+		ids[i] = o.ID
+	}
+	return d.AccountDigest(ctx, ids...)
+}
+
+func (d *DB) AccountDigest(ctx context.Context, ownerIDs ...string) (AccountDigest, error) {
+	projects := []AccountProject{}
+	for _, id := range ownerIDs {
+		found, err := d.AccountProjects(ctx, id)
+		if err != nil {
+			return AccountDigest{}, err
+		}
+		projects = append(projects, found...)
+	}
+	var err error
 	var digest AccountDigest
 	seenClicks := map[string]string{}
 	// A click on this owner's site and on this owner's offer is one id.
@@ -222,11 +240,11 @@ WHERE c.site_id = ANY($1::uuid[])
 	}
 	digest.ClicksBySource = sourcesFromMap(seenClicks)
 	digest.Clicks = sumSources(digest.ClicksBySource)
-	digest.PublisherEarnings, err = d.testAccountPublisherEarnings(ctx, ownerID)
+	digest.PublisherEarnings, err = d.testAccountPublisherEarnings(ctx, ownerIDs)
 	if err != nil {
 		return AccountDigest{}, err
 	}
-	digest.MakerEarnings, err = d.testAccountMakerEarnings(ctx, ownerID)
+	digest.MakerEarnings, err = d.testAccountMakerEarnings(ctx, ownerIDs)
 	if err != nil {
 		return AccountDigest{}, err
 	}
@@ -306,27 +324,27 @@ WHERE cv.offer_id=$1 AND cv.payment_mode='test' AND cv.commission_amount IS NOT 
 GROUP BY cv.currency ORDER BY cv.currency`, offerID)
 }
 
-func (d *DB) testAccountPublisherEarnings(ctx context.Context, ownerID string) ([]MoneyAmount, error) {
+func (d *DB) testAccountPublisherEarnings(ctx context.Context, ownerIDs []string) ([]MoneyAmount, error) {
 	return d.moneyQuery(ctx, `SELECT le.currency, COALESCE(SUM(le.amount),0)
 FROM ledger_entries le
 JOIN conversions cv ON cv.id=le.conversion_id
 JOIN owners o ON o.site_id=le.site_id
-WHERE o.id=$1 AND cv.payment_mode='test'`+unconfirmedRestoreEarnings+`
-GROUP BY le.currency ORDER BY le.currency`, ownerID)
+WHERE o.id = ANY($1::uuid[]) AND cv.payment_mode='test'`+unconfirmedRestoreEarnings+`
+GROUP BY le.currency ORDER BY le.currency`, ownerIDs)
 }
 
-func (d *DB) testAccountMakerEarnings(ctx context.Context, ownerID string) ([]MoneyAmount, error) {
+func (d *DB) testAccountMakerEarnings(ctx context.Context, ownerIDs []string) ([]MoneyAmount, error) {
 	return d.moneyQuery(ctx, `SELECT cv.currency, COALESCE(SUM(cv.commission_amount),0)
 FROM conversions cv
 JOIN offers ofr ON ofr.id=cv.offer_id
 JOIN products p ON p.id=ofr.product_id
 JOIN owners o ON o.maker_id=p.maker_id
-WHERE o.id=$1 AND cv.payment_mode='test' AND cv.commission_amount IS NOT NULL AND COALESCE(cv.refund_status,'applied')='applied'`+unconfirmedRestoreEarnings+`
-GROUP BY cv.currency ORDER BY cv.currency`, ownerID)
+WHERE o.id = ANY($1::uuid[]) AND cv.payment_mode='test' AND cv.commission_amount IS NOT NULL AND COALESCE(cv.refund_status,'applied')='applied'`+unconfirmedRestoreEarnings+`
+GROUP BY cv.currency ORDER BY cv.currency`, ownerIDs)
 }
 
-func (d *DB) moneyQuery(ctx context.Context, query, id string) ([]MoneyAmount, error) {
-	rows, err := d.Pool.Query(ctx, query, id)
+func (d *DB) moneyQuery(ctx context.Context, query string, arg any) ([]MoneyAmount, error) {
+	rows, err := d.Pool.Query(ctx, query, arg)
 	if err != nil {
 		return nil, err
 	}

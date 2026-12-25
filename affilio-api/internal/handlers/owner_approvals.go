@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -17,6 +18,7 @@ const maxOwnerNote = 1000
 // approvalItem is one question that waits for the signed-in owner.
 type approvalItem struct {
 	ID           string          `json:"id"`
+	OwnerID      string          `json:"owner_id"`
 	Kind         string          `json:"kind"`
 	Step         string          `json:"step"`
 	DealID       string          `json:"deal_id,omitempty"`
@@ -37,8 +39,29 @@ func titleOf(raw json.RawMessage) string {
 	return title
 }
 
+// approvalItems lists what waits for the owner, for every agent in the account.
 func (h *HostedHandler) approvalItems(c *gin.Context) ([]approvalItem, error) {
-	ownerID, ctx := ownerFrom(c).ID, c.Request.Context()
+	members, err := h.members(c)
+	if err != nil {
+		return nil, err
+	}
+	all := []approvalItem{}
+	for _, member := range members {
+		items, err := h.memberApprovals(c, member)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			item.OwnerID = member.ID
+			all = append(all, item)
+		}
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Since > all[j].Since })
+	return all, nil
+}
+
+func (h *HostedHandler) memberApprovals(c *gin.Context, member database.Owner) ([]approvalItem, error) {
+	ownerID, ctx := member.ID, c.Request.Context()
 	_, dns := h.Deals.origin(c)
 	party := orp.MemberParty(dns, ownerID)
 	items := []approvalItem{}
@@ -112,7 +135,7 @@ func (h *HostedHandler) approvalItems(c *gin.Context) ([]approvalItem, error) {
 		}
 		items = append(items, item)
 	}
-	if siteID := ownerFrom(c).SiteID; siteID != "" {
+	if siteID := member.SiteID; siteID != "" {
 		waiting, err := h.DB.ListPlacementsWaiting(ctx, siteID)
 		if err != nil {
 			return nil, err
@@ -133,7 +156,6 @@ func (h *HostedHandler) approvalItems(c *gin.Context) ([]approvalItem, error) {
 			items = append(items, item)
 		}
 	}
-	sort.SliceStable(items, func(i, j int) bool { return items[i].Since > items[j].Since })
 	return items, nil
 }
 
@@ -217,6 +239,8 @@ func (h *HostedHandler) listApprovals(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"approvals": items})
 }
 
+// openApproval finds the question a request names and acts for the owner row
+// it waits for.
 func (h *HostedHandler) openApproval(c *gin.Context) (approvalItem, bool) {
 	c.Header("Cache-Control", "no-store")
 	if h.Deals == nil {
@@ -228,13 +252,21 @@ func (h *HostedHandler) openApproval(c *gin.Context) (approvalItem, bool) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "approvals unavailable"})
 		return approvalItem{}, false
 	}
-	for _, item := range items {
-		if item.ID == c.Param("id") {
-			return item, true
-		}
+	id, ownerID := c.Param("id"), c.Query("owner_id")
+	items = slices.DeleteFunc(items, func(item approvalItem) bool {
+		return item.ID != id || (ownerID != "" && item.OwnerID != ownerID)
+	})
+	switch len(items) {
+	case 0:
+		c.JSON(http.StatusNotFound, gin.H{"error": "this question is not waiting for you"})
+		return approvalItem{}, false
+	case 1:
+		item := items[0]
+		return item, h.actForMember(c, func(ownerID string) (bool, error) { return ownerID == item.OwnerID, nil })
+	default:
+		c.JSON(http.StatusConflict, gin.H{"error": "two of your agents ask with this id. Add owner_id to say which one you mean"})
+		return approvalItem{}, false
 	}
-	c.JSON(http.StatusNotFound, gin.H{"error": "this question is not waiting for you"})
-	return approvalItem{}, false
 }
 
 func (h *HostedHandler) approveApproval(c *gin.Context) {

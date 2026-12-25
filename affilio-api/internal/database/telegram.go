@@ -48,10 +48,10 @@ func (d *DB) BindTelegramChat(ctx context.Context, ownerID string, chatID int64,
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err = tx.Exec(ctx, `UPDATE owners SET telegram_chat_id=NULL, telegram_username='' WHERE telegram_chat_id=$1 AND id<>$2`, chatID, ownerID); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE owners SET telegram_chat_id=NULL, telegram_username='' WHERE telegram_chat_id=$1 AND id<>(SELECT COALESCE(account_id,id) FROM owners WHERE id=$2)`, chatID, ownerID); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE owners SET telegram_chat_id=$2, telegram_username=$3 WHERE id=$1`, ownerID, chatID, username); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE owners SET telegram_chat_id=$2, telegram_username=$3 WHERE id=(SELECT COALESCE(account_id,id) FROM owners WHERE id=$1)`, ownerID, chatID, username); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -75,11 +75,11 @@ FROM owners WHERE telegram_chat_id=$1`, chatID).Scan(&o.ID, &o.Issuer, &o.Subjec
 // OwnerTelegram returns the chat currently bound to an owner; chatID 0 means
 // not linked.
 func (d *DB) OwnerTelegram(ctx context.Context, ownerID string) (chatID int64, username string, err error) {
-	err = d.Pool.QueryRow(ctx, `SELECT COALESCE(telegram_chat_id,0), telegram_username FROM owners WHERE id=$1`, ownerID).Scan(&chatID, &username)
+	err = d.Pool.QueryRow(ctx, `SELECT COALESCE(telegram_chat_id,0), telegram_username FROM owners WHERE id=(SELECT COALESCE(account_id,id) FROM owners WHERE id=$1)`, ownerID).Scan(&chatID, &username)
 	return chatID, username, err
 }
 
 func (d *DB) UnlinkTelegram(ctx context.Context, ownerID string) error {
-	_, err := d.Pool.Exec(ctx, `UPDATE owners SET telegram_chat_id=NULL, telegram_username='' WHERE id=$1`, ownerID)
+	_, err := d.Pool.Exec(ctx, `UPDATE owners SET telegram_chat_id=NULL, telegram_username='' WHERE `+inAccount, ownerID)
 	return err
 }

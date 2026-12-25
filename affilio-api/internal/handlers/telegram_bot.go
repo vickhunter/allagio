@@ -114,7 +114,7 @@ func (r *TelegramRunner) handle(ctx context.Context, m *services.TelegramMessage
 		if o == nil {
 			return
 		}
-		digest, err := r.DB.AccountDigest(ctx, o.ID)
+		digest, err := r.DB.PersonDigest(ctx, o.ID)
 		if err != nil {
 			log.Printf("telegram: digest for owner %s failed: %v", o.ID, err)
 			reply("Couldn't load your account right now.")
@@ -126,7 +126,7 @@ func (r *TelegramRunner) handle(ctx context.Context, m *services.TelegramMessage
 		if o == nil {
 			return
 		}
-		digest, err := r.DB.AccountDigest(ctx, o.ID)
+		digest, err := r.DB.PersonDigest(ctx, o.ID)
 		if err != nil {
 			log.Printf("telegram: digest for owner %s failed: %v", o.ID, err)
 			reply("Couldn't load your account right now.")

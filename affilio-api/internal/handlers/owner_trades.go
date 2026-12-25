@@ -26,6 +26,7 @@ var (
 
 type tradeView struct {
 	ID        string        `json:"id"`
+	OwnerID   string        `json:"owner_id"`
 	Title     string        `json:"title"`
 	State     string        `json:"state"`
 	TermsHash string        `json:"terms_hash"`
@@ -63,12 +64,12 @@ type tradePlacementView struct {
 
 func (h *HostedHandler) mountTrades(api *gin.RouterGroup) {
 	api.GET("/trades", h.listTrades)
-	api.GET("/trades/:id", h.getTrade)
-	api.POST("/trades/:id/pause", h.tradeAction("pause"))
-	api.POST("/trades/:id/resume", h.tradeAction("resume"))
-	api.POST("/trades/:id/extend", h.tradeAction("extend"))
-	api.POST("/trades/:id/end", h.tradeAction("end"))
-	api.PUT("/trades/:id/value", h.putTradeValue)
+	api.GET("/trades/:id", h.forTrade(h.getTrade))
+	api.POST("/trades/:id/pause", h.forTrade(h.tradeAction("pause")))
+	api.POST("/trades/:id/resume", h.forTrade(h.tradeAction("resume")))
+	api.POST("/trades/:id/extend", h.forTrade(h.tradeAction("extend")))
+	api.POST("/trades/:id/end", h.forTrade(h.tradeAction("end")))
+	api.PUT("/trades/:id/value", h.forTrade(h.putTradeValue))
 	api.GET("/slots", h.listSlots)
 	api.PUT("/slots/:id", h.putSlot)
 }
@@ -170,7 +171,7 @@ func (h *ORPHost) viewTrade(ctx context.Context, dealID, ownerID string) (*trade
 		return nil, err
 	}
 	view := &tradeView{
-		ID: deal.ID, Title: orp.TermsTitle(terms), State: w.viewState(waiting), TermsHash: deal.TermsHash, Label: orp.SlotLabel(terms),
+		ID: deal.ID, OwnerID: ownerID, Title: orp.TermsTitle(terms), State: w.viewState(waiting), TermsHash: deal.TermsHash, Label: orp.SlotLabel(terms),
 		EndedAt: trade.EndedAt, Actions: []string{},
 	}
 	if !waiting {
@@ -188,24 +189,50 @@ func (h *ORPHost) viewTrade(ctx context.Context, dealID, ownerID string) (*trade
 }
 
 func (h *HostedHandler) listTrades(c *gin.Context) {
-	ownerID, ctx := ownerFrom(c).ID, c.Request.Context()
-	ids, err := h.DB.ListTradeDeals(ctx, ownerID)
+	members, err := h.members(c)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
 	trades := []*tradeView{}
+	for _, member := range members {
+		if trades, err = h.memberTrades(c.Request.Context(), member.ID, trades); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"trades": trades})
+}
+
+func (h *HostedHandler) memberTrades(ctx context.Context, ownerID string, trades []*tradeView) ([]*tradeView, error) {
+	ids, err := h.DB.ListTradeDeals(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
 	for _, id := range ids {
 		view, err := h.Deals.viewTrade(ctx, id, ownerID)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
-			return
+			return nil, err
 		}
 		if view != nil {
 			trades = append(trades, view)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"trades": trades})
+	return trades, nil
+}
+
+// forTrade acts for the owner row of the account that sits on the trade.
+func (h *HostedHandler) forTrade(next gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		deal, found, err := h.DB.GetORPDeal(c.Request.Context(), c.Param("id"))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+		if h.actForMember(c, func(ownerID string) (bool, error) { return found && dealHasOwner(deal, ownerID), nil }) {
+			next(c)
+		}
+	}
 }
 
 func (h *HostedHandler) getTrade(c *gin.Context) {
@@ -295,10 +322,22 @@ func (h *HostedHandler) putTradeValue(c *gin.Context) {
 }
 
 func (h *HostedHandler) listSlots(c *gin.Context) {
-	items, err := h.Deals.slotItems(c, ownerFrom(c).ID)
+	members, err := h.members(c)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
+	}
+	items := []slotItem{}
+	for _, member := range members {
+		slots, err := h.Deals.slotItems(c, member.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+		for _, slot := range slots {
+			slot.OwnerID = member.ID
+			items = append(items, slot)
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"slots": items})
 }
@@ -311,14 +350,9 @@ func (h *HostedHandler) putSlot(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"reason": "invalid", "field": "empty"})
 		return
 	}
-	saved, err := h.DB.SetSlotEmpty(c.Request.Context(), ownerFrom(c).ID, c.Param("id"), *body.Empty, h.Deals.now())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
-		return
+	if h.actForMember(c, func(ownerID string) (bool, error) {
+		return h.DB.SetSlotEmpty(c.Request.Context(), ownerID, c.Param("id"), *body.Empty, h.Deals.now())
+	}) {
+		h.listSlots(c)
 	}
-	if !saved {
-		c.JSON(http.StatusNotFound, gin.H{"reason": "not_found"})
-		return
-	}
-	h.listSlots(c)
 }

@@ -112,7 +112,7 @@ export function TradePage({ trade, deal, events, onChanged }: TradePartProps & {
   const { headline, detail } = tradeNews(trade)
   const troubled = grounds[trade.state] === 'missing'
   return (
-    <OwnerPage title={trade.title} ground={grounds[trade.state]}>
+    <OwnerPage title={trade.title} ownerId={trade.owner_id} ground={grounds[trade.state]}>
       <section className={styles.top}>
         <h1>{headline}</h1>
         <p>{detail}</p>

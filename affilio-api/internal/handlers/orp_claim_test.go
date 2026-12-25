@@ -144,7 +144,7 @@ func TestORPPartyClaim(t *testing.T) {
 	}
 }
 
-func TestClaimNeverLocksAnOwnerOut(t *testing.T) {
+func TestClaimKeepsWhatAnOwnerHas(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		setup func(db *database.DB, personID, agentID string) error
@@ -175,7 +175,7 @@ UPDATE owners o SET site_id=s.id FROM s WHERE s.domain = o.id || '.example'`, pe
 			if err := tc.setup(entry.DB, personID, ownerOfParty(party)); err != nil {
 				t.Fatal(err)
 			}
-			refuseClaim(t, entry, r, mintClaim(t, r, token), cookie, csrf, personID)
+			joinClaim(t, entry, r, mintClaim(t, r, token), cookie, csrf, personID)
 		})
 	}
 
@@ -189,14 +189,13 @@ UPDATE owners o SET site_id=s.id FROM s WHERE s.domain = o.id || '.example'`, pe
 		}
 		owner := ownerOfParty(first)
 		session, sessionCSRF := sessionForOwner(t, entry.DB, owner, entry.BaseURL)
-		refuseClaim(t, entry, r, mintClaim(t, r, secondToken), session.Value, sessionCSRF, owner)
+		joinClaim(t, entry, r, mintClaim(t, r, secondToken), session.Value, sessionCSRF, owner)
 	})
 }
 
-func refuseClaim(t *testing.T, entry *AgentEntry, r http.Handler, code, cookie, csrf, ownerID string) {
+func joinClaim(t *testing.T, entry *AgentEntry, r http.Handler, code, cookie, csrf, ownerID string) {
 	t.Helper()
-	got := claimPost(t, r, entry.BaseURL, code, cookie, csrf)
-	if got.Code != http.StatusConflict || !strings.Contains(got.Body.String(), "nothing was changed") {
+	if got := claimPost(t, r, entry.BaseURL, code, cookie, csrf); got.Code != http.StatusSeeOther {
 		t.Fatalf("claim %d %s", got.Code, got.Body.String())
 	}
 	var issuer string
@@ -205,5 +204,9 @@ func refuseClaim(t *testing.T, entry *AgentEntry, r http.Handler, code, cookie, 
 	}
 	if strings.HasPrefix(issuer, "claimed:") {
 		t.Fatal("the owner lost the account")
+	}
+	owners, err := entry.DB.AccountOwners(context.Background(), ownerID)
+	if err != nil || len(owners) != 2 {
+		t.Fatalf("account: %+v %v", owners, err)
 	}
 }
