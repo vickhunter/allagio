@@ -1,6 +1,7 @@
 <?php
 
 require __DIR__ . '/d033-harness.php';
+$GLOBALS['user_locale'] = 'it_IT';
 if (!defined('AFFILIO_VERSION')) {
     define('AFFILIO_VERSION', '0.1.19');
 }

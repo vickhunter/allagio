@@ -33,10 +33,10 @@ ASSETS = (
 TEMPLATE_ASSETS = {"home.html", "workspace.html", "protocol.html"}
 WP_FILES = {
     "affilio-wp/affilio.php",
+    "affilio-wp/uninstall.php",
     "affilio-wp/includes/class-affilio-api.php",
     "affilio-wp/includes/class-affilio-scanner.php",
     "affilio-wp/includes/class-affilio-inserter.php",
-    "affilio-wp/includes/class-affilio-tracker.php",
     "affilio-wp/includes/class-affilio-admin.php",
     "affilio-wp/includes/class-affilio-editor-proxy.php",
     "affilio-wp/includes/class-affilio-onboarding.php",
@@ -46,6 +46,7 @@ WP_FILES = {
     "affilio-wp/includes/class-affilio-relationships.php",
     "affilio-wp/includes/class-affilio-audit.php",
     "affilio-wp/includes/class-affilio-changes.php",
+    "affilio-wp/includes/class-affilio-agents.php",
     "affilio-wp/includes/class-affilio-improve.php",
     "affilio-wp/includes/class-affilio-writer.php",
     "affilio-wp/includes/class-affilio-abilities.php",

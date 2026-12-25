@@ -88,6 +88,11 @@ Add a dated note at the top for each behavior change.
 - Signing in no longer links a maker account by email. A person links an existing maker or publisher account with its owner key, on `POST /owner/accounts`. When a maker account already uses the person's email and they have no key for it, they can start a separate one.
 - Calls to an address a person or agent typed (notification webhook, article text, program details, landing page check) go to public addresses only. A server on a loopback `PUBLIC_BASE_URL` still accepts local ones, except for program details and the landing page check.
 - An `x402` payout settles on Base (`eip155:8453`) only. Base Sepolia needs a deal that names `usdc.base-sepolia`. See `docs/ORP-HOST-POLICY.md`.
+## 2026-12-24: permissions for each agent, and links that work without Allagio
+
+- **Permissions for each agent** (`affilio_agent_choices`): an agent is one application password of a user who can edit posts. Its own choice beats the choice for every agent, and *never* at either level wins. An agent without choices follows the choice for every agent. Proposals and changes show the name of the agent.
+- **Links after deactivation** point to the seller's own page, and activation restores them. Clicks are not counted meanwhile. A link whose seller page is not stored on the site still points at the service. If the author adds or removes links to the same page while the plugin is off and it is unclear which one was sponsored, those links stay direct.
+- `POST /v1/generate/content` returns `fallback_url`, the destination behind `tracked_link`. `GET /v1/go/<recommendation id>?via=plugin` sends the current one in `X-OR-Fallback-URL`. The plugin stores it, so inserted recommendations also work while the service is offline.
 
 ## 2026-12-24: trade an app slot for a mention
 
@@ -122,9 +127,11 @@ Add a dated note at the top for each behavior change.
 - **Partners** (`affiliate`, `ambassador`, `free_product`, `own`, `other`) are stored in the `affilio_relationships` option. Existing links are never replaced.
 - **Write** (`affilio/v1/write/questions|outline|draft`): uses the WordPress AI Client, so text goes to the provider the site chose. A review or comparison needs first-hand notes, or it says it was not tested and lists sources. Claims are compared with the sources. The result is a draft, and at most five can wait.
 - **Agents** use the Abilities API: `allagio/list-posts-to-improve`, `allagio/check-post`, `allagio/propose-change`. Each kind of change is on ask, alone, or never, and starts on ask. Requests with an application password, or without a browser session, cannot approve, apply, undo, or change permissions, and cannot publish a post Allagio drafted.
-- **Links after removal**: deactivation points local `/go/<id>` links at the service, and activation restores them.
 - **Connecting** needs no address. Connect uses `AFFILIO_DEFAULT_API_URL` (allagio.dev) when no address is set, saves it only if the connection succeeds, and sends nothing before that. A download from another service connects to that service, and one from localhost has no default. Defining `AFFILIO_API_URL`, even as blank, turns the default off.
 - **Generated copy**: the prompt no longer imitates the author. Text that claims the author used, tested, or prefers a product is refused, including copies saved earlier (`services.ClaimsAuthorExperience`).
+- **Deleting the plugin** runs `uninstall.php`, which removes options, transients, post notes and scheduled jobs whose names start with `affilio`. Post texts stay. The connection keys and the list of placed links stay unless the owner ticks "Also remove the connection to Allagio", because an account cannot link a second registration of the same site.
+- **Local sites** (private or reserved address, no dot, or `.local`, `.localhost`, `.test`, `.internal`) cannot connect to allagio.dev. `POST /v1/sites/register` also answers 400 for them, unless the service itself runs on a loopback address.
+- Admin texts follow the user's language, and texts readers see follow the language of the post. Paid links and cards carry `sponsored nofollow`. The unused `affilio-track.js` and `Affilio_Tracker` are gone.
 - The plugin is named Allagio on every screen. The readme lists the outside services it uses, and setup shows how many posts it will send.
 
 ## D-234 · A2UI 1.0 placement cards

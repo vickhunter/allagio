@@ -3,6 +3,8 @@
  * Plugin Name: Allagio
  * Description: Write honest posts, fix old ones, and earn from the products you recommend. You approve every change.
  * Version: 0.2.0
+ * Requires at least: 6.2
+ * Requires PHP: 7.4
  * Author: Allagio
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -75,7 +77,6 @@ define('AFFILIO_PLUGIN_URL', plugin_dir_url(__FILE__));
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-api.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-scanner.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-inserter.php';
-require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-tracker.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-admin.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-editor-proxy.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-onboarding.php';
@@ -86,6 +87,7 @@ require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-text.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-relationships.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-audit.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-changes.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-agents.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-improve.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-writer.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-abilities.php';
@@ -106,7 +108,6 @@ function affilio_init() {
     $api = new Affilio_API();
     $scanner = new Affilio_Scanner($api);
     $inserter = new Affilio_Inserter($api);
-    $tracker = new Affilio_Tracker($api);
     $admin = new Affilio_Admin($api, $scanner, $inserter);
     $editor_proxy = new Affilio_Editor_Proxy($api, $inserter);
     $onboarding = new Affilio_Onboarding($api);

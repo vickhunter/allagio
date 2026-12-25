@@ -31,8 +31,8 @@ foreach ($paid as $href => $expected) {
 $post = studio_post($disclosed . '<p><a class=\'x\' title="a > b" href="https://amzn.to/1" rel="noopener">one</a> <a href="https://amzn.to/2" rel="nofollow sponsored">two</a> <a href="https://amzn.to/3">three</a></p>');
 $finding = studio_finding($post, 'mark_sponsored');
 check(count($finding['edits']) === 2, 'an already marked link was offered again');
-check($finding['edits'][0]['new'] === '<a class=\'x\' title="a > b" href="https://amzn.to/1" rel="noopener sponsored">', 'the first link was rewritten as ' . $finding['edits'][0]['new']);
-check($finding['edits'][1]['new'] === '<a href="https://amzn.to/3" rel="sponsored">', 'the bare link was rewritten as ' . $finding['edits'][1]['new']);
+check($finding['edits'][0]['new'] === '<a class=\'x\' title="a > b" href="https://amzn.to/1" rel="noopener sponsored nofollow">', 'the first link was rewritten as ' . $finding['edits'][0]['new']);
+check($finding['edits'][1]['new'] === '<a href="https://amzn.to/3" rel="sponsored nofollow">', 'the bare link was rewritten as ' . $finding['edits'][1]['new']);
 check(studio_types($post) === array('mark_sponsored'), 'the existing disclosure was not recognised');
 
 $commented = studio_post($disclosed . '<!-- <a href="https://amzn.to/1">old</a> --><p>Text</p>');
@@ -75,7 +75,7 @@ $finding = studio_finding($post, 'link_mention');
 check($finding !== null, 'the unlinked partner was not found');
 check(count($finding['edits']) === 2, 'the link came without a disclosure');
 $linked = $finding['edits'][1];
-check($linked['new'] === '<a href="https://semrush.sjv.io/abc" rel="sponsored">Semrush</a>', 'the mention became ' . $linked['new']);
+check($linked['new'] === '<a href="https://semrush.sjv.io/abc" rel="sponsored nofollow">Semrush</a>', 'the mention became ' . $linked['new']);
 check(substr($post->post_content, $linked['start'] - 5, 5) === ' and ' || substr($post->post_content, $linked['start'] - 4, 4) === 'and ', 'the wrong mention was linked at ' . $linked['start']);
 foreach (array('<p>Semrush, <a href="https://semrush.com/x">site</a></p>', '<p>Semrush, <a href="https://semrush.sjv.io/other">site</a></p>', '<p>Semrushing</p>', '<p><a href="/a">Semrush</a></p>') as $content) {
     check(!in_array('link_mention', studio_types(studio_post($content)), true), 'a link was offered in ' . $content);
@@ -114,7 +114,7 @@ $carded = "<!-- wp:html -->\n" . $card . "\n<!-- /wp:html -->\n<p class=\"affili
 check(studio_types(studio_post($carded)) === array(), 'a change was offered inside a sponsored card');
 $finding = studio_finding(studio_post($carded . '<p>I like ' . $name . '.</p>'), 'link_mention');
 check($finding['edits'][0]['start'] > strlen($carded), 'the mention outside the card was not used');
-$released = Affilio_Portability::to_service($card, 'https://api.example/v1');
-check(strpos($released, $href) === false && Affilio_Portability::to_site($released, 'https://api.example/v1') === $card, 'the card link does not survive deactivation');
+list($released, $links) = Affilio_Portability::release($card, 'https://api.example/v1');
+check(strpos($released, $href) === false && Affilio_Portability::restore($released, $links) === $card, 'the card link does not survive deactivation');
 
 echo "ok\n";

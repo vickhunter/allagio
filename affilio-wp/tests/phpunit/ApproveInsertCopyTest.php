@@ -133,6 +133,17 @@ class ApproveInsertCopyTest extends TestCase {
                 return (string) $value;
             }
         }
+        if (!function_exists('update_option')) {
+            function update_option($name, $value) {
+                $GLOBALS['affilio_options'][$name] = $value;
+                return true;
+            }
+        }
+        if (!function_exists('get_option')) {
+            function get_option($name, $default = false) {
+                return $GLOBALS['affilio_options'][$name] ?? $default;
+            }
+        }
         require_once dirname(__DIR__, 2) . '/includes/class-affilio-go.php';
         $this->require_inserter();
         $api = new Affilio_Approve_Insert_Fake_API();
@@ -143,6 +154,7 @@ class ApproveInsertCopyTest extends TestCase {
                 'html' => '<p><a href="https://example.com/tool?ref=staging" rel="nofollow sponsored">Tool</a> — Una frase utile per questo articolo.</p>',
                 'suggested_position' => 'end_of_article',
                 'tracked_link' => '/v1/go/' . $id,
+                'fallback_url' => 'https://example.com/tool?ref=staging',
                 'placement_reason' => 'Strong contextual fit. Score 80.',
             ),
         );
@@ -158,6 +170,7 @@ class ApproveInsertCopyTest extends TestCase {
         $this->assertSame(200, $response->status);
         $stored = $GLOBALS['affilio_post']->post_content;
         $this->assertStringContainsString('https://blog.example/go/' . $id, $stored);
+        $this->assertSame('https://example.com/tool?ref=staging', Affilio_Go::cached_fallback($id));
         $this->assertStringNotContainsString('example.com/tool', $stored);
         $this->assertStringNotContainsString('ref=staging', $stored);
         $this->assertStringContainsString('rel="nofollow sponsored"', $stored);

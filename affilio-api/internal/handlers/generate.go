@@ -78,7 +78,7 @@ func (h *GenerateHandler) GenerateContent(c *gin.Context) {
 			if !publishReaderHTML(c, preview.HTML, rec.Reason) {
 				return
 			}
-			writeGenerated(c, preview.HTML, preview.Text, preview.Position, preview.PlacementReason, preview.Transition, preview.ParagraphIndex, preview.Confidence, rec.ProgramName, href)
+			writeGenerated(c, preview.HTML, preview.Text, preview.Position, preview.PlacementReason, preview.Transition, preview.ParagraphIndex, preview.Confidence, rec.ProgramName, href, link)
 			return
 		}
 	}
@@ -164,13 +164,13 @@ func (h *GenerateHandler) GenerateContent(c *gin.Context) {
 	if encoded, err := json.Marshal(preview); err == nil {
 		_ = h.DB.SaveRecommendationGeneratedHTML(c.Request.Context(), siteID, req.RecommendationID, string(encoded))
 	}
-	writeGenerated(c, rendered, blurb, position, placementReason, transitionSentence, suggestedParagraphIndex, confidenceScore, rec.ProgramName, href)
+	writeGenerated(c, rendered, blurb, position, placementReason, transitionSentence, suggestedParagraphIndex, confidenceScore, rec.ProgramName, href, link)
 }
 
 // recommendationTrackedHref is the reader-facing href. An https affiliate URL
 // is published as /v1/go/<recommendation_id> so the click is recorded before
 // the browser follows the merchant link. The merchant ref stays on that
-// destination and is not written into the post.
+// destination, which the plugin writes into the post only while it is off.
 func recommendationTrackedHref(recommendationID, destination string) string {
 	recommendationID = strings.TrimSpace(recommendationID)
 	if !uuidPattern.MatchString(recommendationID) || !httpsDestination(destination) {
@@ -249,7 +249,7 @@ func visibleReaderText(rawHTML string) string {
 	return html.UnescapeString(withoutTags)
 }
 
-func writeGenerated(c *gin.Context, rendered, blurb, position, placementReason, transition string, paragraph int, confidence float64, programName, link string) {
+func writeGenerated(c *gin.Context, rendered, blurb, position, placementReason, transition string, paragraph int, confidence float64, programName, link, destination string) {
 	resp := gin.H{
 		"html":               rendered,
 		"generated_text":     blurb,
@@ -260,6 +260,7 @@ func writeGenerated(c *gin.Context, rendered, blurb, position, placementReason, 
 	}
 	if strings.HasPrefix(link, "/v1/go/") {
 		resp["tracked_link"] = link
+		resp["fallback_url"] = destination
 	}
 	if transition != "" {
 		resp["transition_sentence"] = transition

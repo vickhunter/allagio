@@ -1,6 +1,7 @@
 <?php
 
 require __DIR__ . '/bootstrap.php';
+$GLOBALS['user_locale'] = 'it_IT';
 
 $failures = array();
 function expect($condition, $message) {

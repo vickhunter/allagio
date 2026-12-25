@@ -20,17 +20,25 @@ class Affilio_Changes {
         $permissions = array();
         foreach (self::types() as $type) {
             $choice = is_array($stored) && isset($stored[$type]) ? $stored[$type] : 'ask';
-            $permissions[$type] = in_array($choice, array('alone', 'ask', 'never'), true) ? $choice : 'ask';
+            $permissions[$type] = self::is_choice($choice) ? $choice : 'ask';
         }
         return $permissions;
     }
 
-    public static function permission($finding) {
+    public static function is_choice($choice) {
+        return in_array($choice, array('alone', 'ask', 'never'), true);
+    }
+
+    public static function unknown_permission() {
+        return new WP_Error('affilio_permission', Affilio_Text::t('Unknown permission.', 'Permesso sconosciuto.'), array('status' => 400));
+    }
+
+    public static function permission($finding, $permissions) {
         $needed = array($finding['type']);
         if (in_array('', array_column($finding['edits'], 'old'), true)) {
             $needed[] = 'add_disclosure';
         }
-        $choices = array_intersect_key(self::permissions(), array_flip($needed));
+        $choices = array_intersect_key($permissions, array_flip($needed));
         foreach (array('never', 'ask') as $choice) {
             if (in_array($choice, $choices, true)) {
                 return $choice;
@@ -42,8 +50,8 @@ class Affilio_Changes {
     public static function save_permissions($choices) {
         $permissions = self::permissions();
         foreach (is_array($choices) ? $choices : array() as $type => $choice) {
-            if (!isset($permissions[$type]) || !in_array($choice, array('alone', 'ask', 'never'), true)) {
-                return new WP_Error('affilio_permission', Affilio_Text::t('Unknown permission.', 'Permesso sconosciuto.'), array('status' => 400));
+            if (!isset($permissions[$type]) || !self::is_choice($choice)) {
+                return self::unknown_permission();
             }
             $permissions[$type] = $choice;
         }
@@ -116,6 +124,7 @@ class Affilio_Changes {
             'at' => time(),
             'by' => get_current_user_id(),
             'via' => $via,
+            'agent' => $via === 'agent' ? Affilio_Agents::current_name() : '',
             'hash' => self::content_hash($updated),
             'edits' => $recorded,
             'undone_at' => 0,
@@ -230,7 +239,7 @@ class Affilio_Changes {
 
     public static function propose($post_id, $key, $reason) {
         $proposals = self::proposals($post_id);
-        $proposals[$key] = array('reason' => $reason, 'at' => time(), 'by' => get_current_user_id());
+        $proposals[$key] = array('reason' => $reason, 'at' => time(), 'by' => get_current_user_id(), 'agent' => Affilio_Agents::current_name());
         update_post_meta($post_id, self::PROPOSALS_META, wp_slash($proposals));
     }
 

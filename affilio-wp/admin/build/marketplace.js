@@ -108,7 +108,7 @@
                 <div class="affilio-rec-list">${cards || empty}</div>
             </div>
             <div class="affilio-panel affilio-panel-info">
-                <p style="margin: 0;">${t('Joining an offer gives your posts a tracked link. Allagio adds the FTC disclosure once per post automatically, and commissions appear under Earnings.', 'Attivando un\'offerta i tuoi articoli ricevono un link tracciato. Allagio aggiunge automaticamente la divulgazione FTC una volta per articolo e le commissioni compaiono in Guadagni.')}</p>
+                <p style="margin: 0;">${t('Joining an offer gives your posts a tracked link. The links Allagio inserts come with one notice for your readers in each post, and commissions appear under Earnings.', 'Attivando un\'offerta i tuoi articoli ricevono un link tracciato. I link inseriti da Allagio sono accompagnati da un avviso per chi legge, uno per articolo, e le commissioni compaiono in Guadagni.')}</p>
             </div>
         `;
         bind(offers || []);

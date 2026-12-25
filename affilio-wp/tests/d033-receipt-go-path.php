@@ -1,6 +1,7 @@
 <?php
 
 require __DIR__ . '/d033-harness.php';
+$GLOBALS['user_locale'] = 'it_IT';
 require __DIR__ . '/../includes/class-affilio-distribution.php';
 
 $placement_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';

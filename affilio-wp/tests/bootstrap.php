@@ -65,7 +65,7 @@ if (!function_exists('add_action')) {
     function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; return true; }
     function delete_option($key) { unset($GLOBALS['options'][$key]); }
     function current_user_can($capability, $id = null) { return !empty($GLOBALS['administrator']); }
-    function home_url($path = '') { return 'https://blog.example' . $path; }
+    function home_url($path = '') { return ($GLOBALS['home_url'] ?? 'https://blog.example') . $path; }
     function site_url($path = '') { return home_url($path); }
     function admin_url($path = '') { return 'https://blog.example/wp-admin/' . $path; }
     function rest_url($path = '') { return 'https://blog.example/wp-json/' . ltrim($path, '/'); }

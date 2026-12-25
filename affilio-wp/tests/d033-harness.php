@@ -41,6 +41,7 @@ if (!function_exists('check')) {
 if (!class_exists('Affilio_Walk_Wpdb')) {
     class Affilio_Walk_Wpdb {
         public $posts = 'wp_posts';
+        public $postmeta = 'wp_postmeta';
         public function esc_like($text) {
             return addcslashes((string) $text, '_%\\');
         }
@@ -114,6 +115,8 @@ if (!function_exists('is_wp_error')) {
     function wp_json_encode($value) { return json_encode($value); }
     function trailingslashit($value) { return rtrim((string) $value, '/\\') . '/'; }
     function home_url($path = '') { return 'https://blog.example' . $path; }
+    function get_locale() { return $GLOBALS['user_locale'] ?? 'en_US'; }
+    function get_user_locale() { return get_locale(); }
     function admin_url($path = '') { return 'https://blog.example/wp-admin/' . $path; }
     function get_option($key, $default = false) {
         return array_key_exists($key, $GLOBALS['options']) ? $GLOBALS['options'][$key] : $default;
