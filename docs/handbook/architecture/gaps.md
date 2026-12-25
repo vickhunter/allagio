@@ -22,6 +22,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G21** | EX05 | An identifier is added only with the visitor's agreement | Every live tracked link adds one, as the protocol requires (section 10, T3) | `handlers/orp_many.go` `param = "via"` | Needs a change in the protocol: a link that only counts |
 | **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner's permissions page shows matching, negotiating, accepting and publishing. It leaves out listing, link changes, paying, sharing data and stopping | `database/step_modes.go` `seedNewSitePublishAsk` | Decide first who answers for an account nobody has claimed. Starting on *ask* today would leave its agent waiting for the operator |
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
+| **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G29** | AP01, AP21 | An owner can have several agents, each with its own choices | A sign-in holds one account. Taking over a second agent, or an agent whose site or maker would replace the owner's, is refused and changes nothing, so that agent cannot start deals | `database/identity.go` `func (d *DB) ClaimParty` | Add the agent to the owner's account |
 
 ## Closed gaps
@@ -40,7 +41,6 @@ Codes are never reused.
 | **G22** | WP04 | The writing instruction forbids speaking as the author, and text that claims the author used or tested a product is refused |
 | **G23** | WP15 | Turning the plugin off points its links somewhere that works without it, and turning it on restores them |
 | **G25** | AP17 | A deal starts only when both accounts have been claimed |
-| **G27** | WP15 | With the plugin off, links go to the seller's own page. A link whose seller page is not stored still goes through Allagio |
 | **G28** | AP03 | Asks for joining, matching, publishing, changing a link and paying wait in the owner's own list, no longer with the operator |
 
 ## Documents that disagree with each other
