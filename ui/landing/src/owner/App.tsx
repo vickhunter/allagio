@@ -5,9 +5,11 @@ import { PermissionsPage } from './PermissionsPage'
 
 export function App() {
   const [, , page, id] = location.pathname.split('/')
-  const ask = new URLSearchParams(location.search).get('ask')
+  const query = new URLSearchParams(location.search)
+  const ask = query.get('ask')
+  const ownerId = query.get('owner') ?? undefined
   if (page === 'permissions') return <PermissionsPage />
-  if (id) return <DealPage id={decodeURIComponent(id)} />
-  if (ask) return <AskPage id={ask} />
+  if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} />
+  if (ask) return <AskPage id={ask} ownerId={ownerId} />
   return <DayPage />
 }

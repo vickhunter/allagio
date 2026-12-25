@@ -252,3 +252,5 @@ button[data-primary-action]:hover,a.button[data-primary-action]:hover{box-shadow
 .workspace .button{min-height:50px;border-radius:10px;font-weight:700}
 .workspace button[data-primary-action],
 .workspace .button[data-primary-action]{background:#ff6b2c;border-color:#ff6b2c;color:#161a3f}
+.workspace .member-switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:20px;font-weight:600}
+.workspace .member-switch select{width:auto;max-width:100%;min-height:44px}

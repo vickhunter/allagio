@@ -9,7 +9,7 @@ export type Rules = {
   ask_above?: Money | null
   min_price?: Money | null
 }
-export type AgentRules = { id: string; name: string; kind: string; expires_at?: string; own?: Rules | null; effective: Rules }
+export type AgentRules = { id: string; owner_id?: string; name: string; kind: string; expires_at?: string; own?: Rules | null; effective: Rules }
 export type OwnerPermissions = { general: Rules; paused: boolean; agents: AgentRules[] }
 
 const stepsBehind: Record<keyof Permissions, string[]> = {

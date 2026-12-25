@@ -28,6 +28,7 @@ export type TradeAction = 'pause' | 'resume' | 'extend' | 'end'
 
 export type Trade = {
   id: string
+  owner_id?: string
   title: string
   state: 'waiting' | 'running' | 'missing' | 'paused' | 'disputed' | 'ended'
   label: string
