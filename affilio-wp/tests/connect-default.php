@@ -45,4 +45,17 @@ foreach ($GLOBALS['http'] as $call) {
     check(strpos($call['url'], 'https://own.example/v1/') === 0, 'the default replaced a configured service');
 }
 
+$GLOBALS['options'] = array();
+$GLOBALS['http'] = array();
+foreach (array('http://127.0.0.1:18871', 'http://localhost:8888', 'http://192.168.1.4', 'http://[::1]', 'https://blog.local', 'https://blog.test') as $url) {
+    $GLOBALS['home_url'] = $url;
+    $refused = $setup->connect();
+    check(is_wp_error($refused) && $refused->get_error_data()['status'] === 400, $url . ' could connect to the public service');
+}
+check($GLOBALS['http'] === array(), 'a local site contacted the public service');
+$GLOBALS['options'] = array('affilio_api_url_override' => 'http://127.0.0.1:8080/v1');
+$setup->connect();
+check($GLOBALS['http'] !== array(), 'a local site could not use a local service');
+unset($GLOBALS['home_url']);
+
 echo "Connect works without an address, and nothing is sent before it.\n";

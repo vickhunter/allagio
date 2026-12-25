@@ -131,7 +131,7 @@ class Affilio_Improve {
                 'title' => $finding['title'],
                 'detail' => $finding['detail'],
                 'preview' => Affilio_Changes::preview((string) $post->post_content, $finding['edits']),
-                'proposed' => $proposal ? array('reason' => $proposal['reason']) : null,
+                'proposed' => $proposal ? array('reason' => $proposal['reason'], 'agent' => isset($proposal['agent']) ? $proposal['agent'] : '') : null,
             );
         }, $findings);
         return array(
@@ -148,6 +148,7 @@ class Affilio_Improve {
                     'title' => $change['title'],
                     'at' => gmdate('c', $change['at']),
                     'via' => $change['via'],
+                    'agent' => isset($change['agent']) ? $change['agent'] : '',
                 );
             }, array_reverse(Affilio_Changes::active($post->ID))),
         );
@@ -205,6 +206,7 @@ class Affilio_Improve {
         return rest_ensure_response(array(
             'partners' => Affilio_Relationships::all(),
             'permissions' => Affilio_Changes::permissions(),
+            'agents' => Affilio_Agents::all(),
         ));
     }
 
@@ -213,6 +215,12 @@ class Affilio_Improve {
         $payload = is_array($payload) ? $payload : array();
         if (isset($payload['partners'])) {
             $saved = Affilio_Relationships::save($payload['partners']);
+            if (is_wp_error($saved)) {
+                return $saved;
+            }
+        }
+        if (isset($payload['agents'])) {
+            $saved = Affilio_Agents::save($payload['agents']);
             if (is_wp_error($saved)) {
                 return $saved;
             }

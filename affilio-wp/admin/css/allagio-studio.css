@@ -117,12 +117,14 @@
     text-align: center;
 }
 
+.allagio-choices,
 .allagio-partner,
 .allagio-writer {
     display: grid;
     gap: 16px;
 }
 
+.allagio-choices > p,
 .allagio-writer > p,
 .allagio-writer > h3 {
     margin: 0;

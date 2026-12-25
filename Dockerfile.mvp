@@ -9,6 +9,7 @@ RUN mkdir /release && cd packages/distributoor-setup && npm pack --pack-destinat
  && test "$(node -p "require('./package.json').name")" = "$PACKAGE_NAME" \
  && test -f "/release/$INSTALLER_TGZ"
 COPY affilio-wp/affilio.php ./wordpress/affilio-wp/affilio.php
+COPY affilio-wp/uninstall.php ./wordpress/affilio-wp/uninstall.php
 COPY affilio-wp/readme.txt ./wordpress/affilio-wp/readme.txt
 COPY affilio-wp/includes ./wordpress/affilio-wp/includes
 COPY affilio-wp/admin ./wordpress/affilio-wp/admin

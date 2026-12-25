@@ -19,9 +19,28 @@ function get_post_status($id) { return get_post($id)->post_status; }
 function rest_get_authenticated_app_password() { return $GLOBALS['app_password']; }
 function wp_get_session_token() { return $GLOBALS['session_token']; }
 function wp_remote_retrieve_header($response, $name) { return isset($response['headers'][$name]) ? $response['headers'][$name] : ''; }
+function user_can($user, $capability) { return $user->can_edit; }
+function get_users($query) { return array_values(array_filter($GLOBALS['app_users'], function ($user) { return (bool) $user->passwords; })); }
+
+class WP_Application_Passwords {
+    const USERMETA_KEY_APPLICATION_PASSWORDS = '_application_passwords';
+
+    public static function get_user_application_passwords($user_id) { return $GLOBALS['app_users'][$user_id]->passwords; }
+    public static function get_user_application_password($user_id, $uuid) {
+        foreach (self::get_user_application_passwords($user_id) as $password) {
+            if ($password['uuid'] === $uuid) {
+                return $password;
+            }
+        }
+        return null;
+    }
+}
+
+$GLOBALS['app_users'] = array(1 => (object) array('ID' => 1, 'display_name' => 'Editor', 'can_edit' => true, 'passwords' => array()));
+
 function wp_check_invalid_utf8($text, $strip = false) { return $text; }
 
-foreach (array('api', 'inserter', 'distribution', 'text', 'relationships', 'audit', 'changes', 'improve', 'writer', 'abilities', 'patterns', 'portability') as $name) {
+foreach (array('api', 'inserter', 'distribution', 'text', 'relationships', 'audit', 'changes', 'agents', 'go', 'improve', 'writer', 'abilities', 'patterns', 'portability') as $name) {
     require_once dirname(__DIR__) . '/includes/class-affilio-' . $name . '.php';
 }
 

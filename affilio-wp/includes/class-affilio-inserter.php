@@ -14,7 +14,7 @@ class Affilio_Inserter {
     public function insert_inline_mention($post_id, $html, $suggested_position = 'end_of_article') {
         $post = get_post($post_id);
         if (!$post) {
-            return new WP_Error('affilio_not_found', 'Post not found');
+            return new WP_Error('affilio_not_found', Affilio_Text::t('Post not found.', 'Articolo non trovato.'));
         }
         $block = strpos((string) $post->post_content, '<!-- wp:') !== false;
         $html = wp_kses_post((string) $html);

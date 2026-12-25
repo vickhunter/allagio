@@ -1,6 +1,7 @@
 <?php
 
 require __DIR__ . '/d033-harness.php';
+$GLOBALS['user_locale'] = 'it_IT';
 d033_log_file();
 if (!defined('AFFILIO_VERSION')) {
     define('AFFILIO_VERSION', '0.1.19');
@@ -69,7 +70,7 @@ check(strpos($log, 'affilio plugin ack failed placement_id=' . $placement_id . '
 ob_start();
 $distribution->render_revert_notice();
 $notice = ob_get_clean();
-check(strpos($notice, 'Allagio could not confirm the box change.') !== false, 'admin notice was missing: ' . $notice);
+check(strpos($notice, 'Allagio non ha potuto confermare la modifica del riquadro.') !== false, 'admin notice was missing: ' . $notice);
 check(strpos($notice, $placement_id) !== false && strpos($notice, '2615') !== false, 'admin notice omitted the placement or post');
 
 echo "Plugin ack re-read, retry, and failure notice passed.\n";

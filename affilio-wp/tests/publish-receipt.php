@@ -22,6 +22,7 @@ function wp_update_post($values, $error = false) {
     $GLOBALS['post']->post_content = stripslashes($values['post_content']);
     return $values['ID'];
 }
+function get_locale() { return 'it_IT'; }
 function get_option($key, $default = false) {
     return array_key_exists($key, $GLOBALS['options']) ? $GLOBALS['options'][$key] : $default;
 }

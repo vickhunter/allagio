@@ -163,3 +163,28 @@ func TestSitesRegisterStoresPluginVersionOnlyWhenColumnExists(t *testing.T) {
 		t.Fatalf("plugin_version column was not stored: %q", version)
 	}
 }
+
+func TestSitesRegisterRefusesLocalSitesOnAHostedService(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	gin.SetMode(gin.TestMode)
+	hosted, local := gin.New(), gin.New()
+	hosted.POST("/sites/register", (&SitesHandler{DB: db, PublicBaseURL: "https://allagio.dev"}).Register)
+	local.POST("/sites/register", (&SitesHandler{DB: db, PublicBaseURL: "http://127.0.0.1:8080"}).Register)
+
+	for _, site := range []string{"http://127.0.0.1:18871", "http://192.168.1.20", "http://localhost:8888", "https://blog.local", "https://shop.test"} {
+		payload := []byte(`{"site_url":"` + site + `"}`)
+		if rec := registerRaw(t, hosted, payload); rec.Code != http.StatusBadRequest {
+			t.Errorf("hosted service accepted %s: %d %s", site, rec.Code, rec.Body.String())
+		}
+		if rec := registerRaw(t, local, payload); rec.Code != http.StatusOK {
+			t.Errorf("local service refused %s: %d %s", site, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := registerRaw(t, hosted, []byte(`{"domain":"10.0.0.5"}`)); rec.Code != http.StatusBadRequest {
+		t.Errorf("hosted service accepted a private address in domain: %d", rec.Code)
+	}
+	if rec := registerRaw(t, hosted, []byte(`{"site_url":"https://local.example.com"}`)); rec.Code != http.StatusOK {
+		t.Errorf("hosted service refused a public name: %d %s", rec.Code, rec.Body.String())
+	}
+}

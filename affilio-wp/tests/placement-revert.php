@@ -28,11 +28,14 @@ function wp_update_post($values, $error = false) {
     $GLOBALS['updates']++;
     return $values['ID'];
 }
+function get_locale() { return 'it_IT'; }
 function get_option($key, $default = false) {
     return array_key_exists($key, $GLOBALS['options']) ? $GLOBALS['options'][$key] : $default;
 }
 function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; return true; }
 function wp_verify_nonce($nonce, $action) { return $nonce === 'nonce-for-' . $action; }
+function wp_create_nonce($action) { return 'nonce-for-' . $action; }
+function get_posts($args) { return array($GLOBALS['post']); }
 function wp_nonce_field($action, $name, $referer, $echo) { return '<input type="hidden" name="' . $name . '" value="nonce-for-' . $action . '">'; }
 function admin_url($path = '') { return 'https://blog.example/wp-admin/' . $path; }
 function add_query_arg($args, $url) {
@@ -379,5 +382,13 @@ $GLOBALS['options']['affilio_removal_queue'] = array($placement_id => array('att
 $api->removed_mode = 'not_published';
 $distribution->retry_removals();
 check(empty($GLOBALS['options']['affilio_removal_queue']), 'cron kept a 409 not_published removal');
+
+$listed = new Affilio_Distribution(new class($placement_id) {
+    private $id;
+    public function __construct($id) { $this->id = $id; }
+    public function request() { return array('code' => 200, 'data' => array('placements' => array(array('id' => $this->id, 'surface_url' => 'https://blog.example/post')))); }
+});
+parse_str((string) parse_url($listed->placements()['placements'][0]['revert_url'], PHP_URL_QUERY), $query);
+check($query === array('page' => 'affilio-revert', 'post_id' => '7', 'placement' => $placement_id, '_wpnonce' => 'nonce-for-affilio_revert_7_' . $placement_id), 'the remove link does not open the confirmation: ' . json_encode($query));
 
 echo "Placement className insert, legacy revert, confirmation and CLI passed.\n";

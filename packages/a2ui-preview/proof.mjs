@@ -42,9 +42,9 @@ try {
     await page.getByRole("link", { name: /WordPress article/ }).click();
     await page.waitForURL("**/wordpress.html");
     await page.addScriptTag({ path: axe });
-    const card = page.getByRole("region", { name: "Sponsored placement" });
+    const card = page.getByRole("region", { name: "Sponsored" });
     assert.ok(await card.getByText("Sponsored", { exact: true }).isVisible());
-    assert.equal(await card.getByRole("link").getAttribute("rel"), "sponsored noopener noreferrer");
+    assert.equal(await card.getByRole("link").getAttribute("rel"), "sponsored nofollow noopener noreferrer");
     assert.ok(await card.evaluate(node => {
       const style = getComputedStyle(node);
       const article = getComputedStyle(node.closest("article"));

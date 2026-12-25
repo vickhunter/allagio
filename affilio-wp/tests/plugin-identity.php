@@ -53,7 +53,6 @@ function affilio_init() {}
 class Affilio_API {}
 class Affilio_Scanner {}
 class Affilio_Inserter {}
-class Affilio_Tracker {}
 class Affilio_Admin {}
 class Affilio_Editor_Proxy {}
 class Affilio_Onboarding {}

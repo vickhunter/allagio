@@ -96,7 +96,7 @@ class Affilio_Scanner {
     public function scan_single_post($post_id) {
         $post = get_post($post_id);
         if (!$post || !isset($post->post_status) || $post->post_status !== 'publish') {
-            return new WP_Error('affilio_unpublished', 'Only published posts can be scanned.');
+            return new WP_Error('affilio_unpublished', Affilio_Text::t('Only published posts can be scanned.', 'Si possono analizzare solo gli articoli pubblicati.'));
         }
         $payload = array(
             'wp_post_id' => $post->ID,

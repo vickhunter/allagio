@@ -12,7 +12,7 @@ test("Sponsored shows disclosure, aggregate history and the tracked CTA", () => 
   assert.match(html, /<aside aria-label="Sponsored placement"|<aside class="a2ui-card" aria-label="Sponsored placement"/);
   assert.match(html, />Sponsored<\/span>/);
   assert.match(html, /18 verified placements · 90 days/);
-  assert.match(html, /rel="sponsored noopener noreferrer"/);
+  assert.match(html, /rel="sponsored nofollow noopener noreferrer"/);
   assert.ok(html.includes(sponsored.createSurface.dataModel.tracked_url));
   assert.doesNotMatch(html, /<script|<iframe/);
 });
