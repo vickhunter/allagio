@@ -34,6 +34,7 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 | [Payments and fees](v1/payments.md) `PF` | Who owes what, and who moves the money? |
 | [Exchanges](v1/exchanges.md) `EX` | What can people trade without money? |
 | [WordPress plugin](v1/wordpress.md) `WP` | What may the plugin write, insert and send? |
+| [Shopify app](v1/shopify.md) `SH` | What may the app list, count and learn? |
 | [Privacy](v1/privacy.md) `PV` | What does each side learn? |
 | [Architecture](architecture/README.md) | How is it built? |
 | [Rule map](architecture/rule-map.md) | Where is each rule in the code? |

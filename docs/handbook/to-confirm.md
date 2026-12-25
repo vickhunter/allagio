@@ -32,4 +32,14 @@ The owner gave a general go-ahead on 24 December 2026. These are the answers we 
 | **Q16** | Ambassador roles and free products are disclosed too ([WP09](v1/wordpress.md)) |
 | **Q17** | A new kind of partner content starts on *ask* ([EX07](v1/exchanges.md)) |
 
+## Still a proposal
+
+These came after the go-ahead. Code that relies on them is not merged before the owner answers.
+
+| Code | We propose this |
+|---|---|
+| **Q20** | A creator earns commission on the whole order, on goods after discounts and before tax and shipping ([SH05, SH06](v1/shopify.md)) |
+| **Q21** | The last creator link in the 30 days before the order earns it ([SH04](v1/shopify.md)) |
+| **Q22** | The other rules of the Shopify app ([SH01 to SH03, SH07 to SH09](v1/shopify.md)) |
+
 Questions 1, 11, 14 and 19 were answered and are in [decisions](decisions.md). Codes are never reused.

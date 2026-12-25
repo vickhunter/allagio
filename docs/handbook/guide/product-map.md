@@ -10,6 +10,8 @@ flowchart LR
   W --> V
   X[Exchanges EX] --> D
   WP[WordPress plugin WP] --> W
+  SH[Shopify app SH] --> L
+  SH --> M
 ```
 
 **Scope:** the modules of Allagio, not its servers. **Legend:** an arrow means "is needed by". Privacy limits what deals and proof may show.
@@ -23,6 +25,7 @@ flowchart LR
 | [Payments](../v1/payments.md) | What is owed, held, sent and confirmed |
 | [Exchanges](../v1/exchanges.md) | Deals where both sides give something other than money |
 | [WordPress plugin](../v1/wordpress.md) | Writing help, suggestions and insertions on a blog |
+| [Shopify app](../v1/shopify.md) | Offers from a shop, and the sales that creators bring. Proposed |
 | [Privacy](../v1/privacy.md) | What the other side and the public can see |
 
 ## Life of a deal
@@ -46,4 +49,4 @@ stateDiagram-v2
   Active --> Completed
 ```
 
-**Scope:** a deal between two parties, as the protocol describes it. **Legend:** boxes are states, arrows are events. **In short:** Allagio today never reaches *Completed* or *Expired*, and cannot resolve a dispute. See [G05, G06 and G07](../architecture/gaps.md).
+**Scope:** a deal between two parties, as the protocol describes it. **Legend:** boxes are states, arrows are events. **In short:** Allagio today reaches *Completed* only for a trade that fills a slot, never reaches *Expired*, and cannot resolve a dispute. See [G05, G06 and G07](../architecture/gaps.md).
