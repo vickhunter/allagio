@@ -271,6 +271,15 @@ func (h *ORPHost) sendBoardProposal(c *gin.Context, dns, ownerID, offerID string
 		h.writeProblem(c, dns, party, "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A party cannot negotiate its own offer."}, false)
 		return
 	}
+	self, err := h.Entry.DB.HoldsAnother(c.Request.Context(), ownerID, []string{offer.OwnerID})
+	if err != nil {
+		h.writeProblem(c, dns, party, "", internalProblem(), false)
+		return
+	}
+	if self {
+		h.writeProblem(c, dns, party, "", ownDealProblem(), false)
+		return
+	}
 	declared := map[string]bool{}
 	for _, field := range offer.NegotiableFields {
 		declared[field] = true

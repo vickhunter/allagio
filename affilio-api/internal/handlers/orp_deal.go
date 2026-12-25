@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -202,7 +203,11 @@ func (h *ORPHost) fixtureAccess(c *gin.Context, deal database.ORPDeal) int {
 	if !ok || owner == nil {
 		return http.StatusUnauthorized
 	}
-	if dealHasOwner(deal, owner.ID) {
+	members, err := h.Entry.DB.AccountOwners(c.Request.Context(), owner.ID)
+	if err != nil {
+		return http.StatusInternalServerError
+	}
+	if slices.ContainsFunc(members, func(member database.Owner) bool { return dealHasOwner(deal, member.ID) }) {
 		return http.StatusOK
 	}
 	return http.StatusNotFound
@@ -306,6 +311,15 @@ func (h *ORPHost) Activate(c *gin.Context) {
 	}
 	if waiting["step"] != "accept" && needsPerson(waiting) {
 		writeOwnerApproval(c)
+		return
+	}
+	own, err := h.Entry.DB.HoldsAnother(c.Request.Context(), grant.OwnerID, dealOwners(deal))
+	if err != nil {
+		h.writeProblem(c, dns, party, "", internalProblem(), false)
+		return
+	}
+	if own {
+		h.writeProblem(c, dns, party, "", ownDealProblem(), false)
 		return
 	}
 	terms, err := decodeObject(deal.Terms)
@@ -500,7 +514,12 @@ func (h *ORPHost) writeApprovalForm(c *gin.Context, ownerID string, terms map[st
 		h.writeOwnerApprovalFor(c, ownerID)
 		return
 	}
-	if owner.ID != ownerID {
+	owner, err := h.memberOf(c, owner, ownerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	if owner == nil {
 		c.JSON(http.StatusForbidden, gin.H{
 			"reason":  "forbidden",
 			"message": "This approval link is for the waiting owner.",
@@ -532,7 +551,12 @@ func (h *ORPHost) approveOwnerPost(c *gin.Context) {
 		writeOwnerApproval(c)
 		return
 	}
-	if owner.ID != ownerID {
+	owner, err = h.memberOf(c, owner, ownerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+		return
+	}
+	if owner == nil {
 		c.JSON(http.StatusForbidden, gin.H{
 			"reason":  "forbidden",
 			"message": "This approval link is for the waiting owner.",
@@ -606,6 +630,17 @@ func (h *ORPHost) approveAs(c *gin.Context, ownerID, id, termsHash string) {
 		return
 	}
 	step, _ := waiting["step"].(string)
+	if step == "accept" || step == "list" {
+		own, err := h.Entry.DB.HoldsAnother(c.Request.Context(), ownerID, dealOwners(deal))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
+			return
+		}
+		if own {
+			c.JSON(http.StatusForbidden, gin.H{"reason": "own_deal", "message": ownDealMsg})
+			return
+		}
+	}
 	if len(deal.Parties) == 0 || string(deal.Parties) == "null" {
 		h.finishOwner03(c, dns, deal, terms, waiting, party)
 		return
@@ -934,6 +969,9 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such party for this sender."}), database.ORPEffect{})
 		return
 	}
+	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, acceptorOwner) {
+		return
+	}
 	own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.From, OwnerID: ownerID, AgentID: agentID(c), Role: "offerer"}, terms)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
@@ -1022,6 +1060,9 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 	}
 	if offererParty == msg.From {
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A party cannot accept its own offer."}), database.ORPEffect{})
+		return
+	}
+	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, offererOwner) {
 		return
 	}
 	deal := newTestDeal(offerID, offererOwner, ownerID, offererParty, msg.From, terms, termsHash, nil, nil, h.now())
@@ -1115,6 +1156,9 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 	terms, err := decodeObject(deal.Terms)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return
+	}
+	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, dealOwners(deal)...) {
 		return
 	}
 	sides, err := h.storedSides(c.Request.Context(), deal, terms, &database.ORPDealAgent{OwnerID: ownerID, AgentID: agentID(c)})

@@ -145,10 +145,14 @@ func stepScopeKey(ownerID, siteID string) (string, bool) {
 // A site row wins over an owner-wide row, except that off in either row wins.
 // No row reads each step as its default. A saved auto stays auto.
 func (d *DB) LoadStepModes(ctx context.Context, ownerID, siteID string) (StepModes, error) {
+	return loadStepModes(ctx, d.Pool, ownerID, siteID)
+}
+
+func loadStepModes(ctx context.Context, q rowsQuerier, ownerID, siteID string) (StepModes, error) {
 	if ownerID == "" && siteID == "" {
 		return StepModes{}.filled(), nil
 	}
-	rows, err := d.Pool.Query(ctx, `
+	rows, err := q.Query(ctx, `
 SELECT site_signup, offer_match, placement_publish, link_change, payout, share, revoke, list, propose, counter, accept
 FROM agent_step_modes
 WHERE (NULLIF($2,'') IS NOT NULL AND site_id = NULLIF($2,'')::uuid)
@@ -248,9 +252,10 @@ type OwnerRef struct {
 	SiteID string
 }
 
-// OwnersByEmail returns every owner for an email. Email is not unique.
+// OwnersByEmail returns every owner who signs in with an email. Email is not
+// unique.
 func (d *DB) OwnersByEmail(ctx context.Context, email string) ([]OwnerRef, error) {
-	rows, err := d.Pool.Query(ctx, `SELECT id::text, COALESCE(site_id::text,'') FROM owners WHERE lower(email)=lower($1) ORDER BY id`, email)
+	rows, err := d.Pool.Query(ctx, `SELECT id::text, COALESCE(site_id::text,'') FROM owners WHERE lower(email)=lower($1) AND account_id IS NULL ORDER BY id`, email)
 	if err != nil {
 		return nil, err
 	}

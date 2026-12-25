@@ -57,7 +57,7 @@ func (r *DigestEmailRunner) runOnce(ctx context.Context) {
 		return
 	}
 	for _, o := range owners {
-		digest, err := r.DB.AccountDigest(ctx, o.ID)
+		digest, err := r.DB.PersonDigest(ctx, o.ID)
 		if err != nil {
 			log.Printf("weekly digest: digest for owner %s failed: %v", o.ID, err)
 			continue
