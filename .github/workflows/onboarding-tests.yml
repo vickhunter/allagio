@@ -14,12 +14,15 @@ concurrency:
 
 jobs:
   onboarding:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test the local check runner
+        run: python3 -m unittest discover -s scripts -p test_check.py
       - name: Test builder setup
         working-directory: packages/distributoor-setup
         run: npm test
@@ -32,8 +35,9 @@ jobs:
         run: find affilio-wp/tests -name '*.php' ! -name 'bootstrap.php' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 php
       - name: PHPUnit walk blockers
         run: |
-          curl -fsSL -o /tmp/phpunit.phar https://phar.phpunit.de/phpunit-10.5.45.phar
-          php /tmp/phpunit.phar --do-not-cache-result -c affilio-wp/phpunit.xml.dist
+          mkdir -p /tmp/phpunit
+          composer require --quiet --no-interaction --working-dir=/tmp/phpunit phpunit/phpunit:10.5.45
+          php /tmp/phpunit/vendor/bin/phpunit --do-not-cache-result -c affilio-wp/phpunit.xml.dist
       - name: Test A2UI preview and check generated WordPress article
         working-directory: packages/a2ui-preview
         run: |

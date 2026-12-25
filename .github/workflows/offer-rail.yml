@@ -48,6 +48,7 @@ concurrency:
 
 jobs:
   offer-rail:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: offer-rail
     runs-on: ubuntu-latest
     steps:

@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   cli:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: offer-rails-cli
     runs-on: ubuntu-latest
     services:
