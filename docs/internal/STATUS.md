@@ -10,7 +10,7 @@ Add a dated note at the top for each behavior change.
 - `GET /owner/api/deals`, `/deal-performance`, `/approvals`, `/trades`, `/slots`, `/agents` and `/permissions` cover every agent of the account. Deals, approvals, trades, slots and the agents under `/permissions` carry `owner_id`. An answer or action works on any of them. When two agents ask with the same id, the answer needs `?owner_id=`, or it gets 409.
 - `GET /owner/api/session` adds `members`. `PUT /owner/api/session/member` with `owner_id` switches the pages for sites, products, wallets and payouts to another agent of the account. The account pages have no switch for it yet.
 - Two agents of one person cannot deal with each other. The host answers 403.
-- Migration 080 adds `owners.account_id`. It changes no existing row, and it has to run before the new version starts.
+- Migration 081 adds `owners.account_id`. It changes no existing row, and it has to run before the new version starts.
 
 ## 2026-12-24: owners answer every ask
 
