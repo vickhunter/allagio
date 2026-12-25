@@ -2,7 +2,7 @@
 
 The app lets a merchant offer commission on products they choose. It counts the sales that creators bring, and never learns who bought.
 
-Every rule here is a `Proposal`. The app is a draft and has not been tried in a real shop. The [listings](listings.md), [payments](payments.md) and [privacy](privacy.md) rules apply too. For example, the app is free for merchants (PF01), and test orders never count (PF11).
+The app is a draft and has not been tried in a real shop. The [listings](listings.md), [payments](payments.md) and [privacy](privacy.md) rules apply too. For example, the app is free for merchants (PF01), and test orders never count (PF11).
 
 ## Listing
 
@@ -12,8 +12,8 @@ Every rule here is a `Proposal`. The app is a draft and has not been tried in a 
 ## Counting a sale
 
 - **SH03** `Proposal` Only a paid order counts.
-- **SH04** `Proposal` The last creator link that the buyer followed in the 30 days before the order earns the commission.
-- **SH05** `Proposal` Commission is paid on the whole order, not only on the listed product.
+- **SH04** `Confirmed` The last creator link that the buyer followed in the 30 days before the order earns the commission.
+- **SH05** `Confirmed` Commission is paid on the whole order, not only on the listed product.
 - **SH06** `Proposal` Commission is worked out on the goods after discounts, before tax and shipping.
 - **SH07** `Proposal` The refund window is at most 45 days. A refund of part of the order lowers the commission by the same share.
 
