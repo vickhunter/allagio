@@ -4,6 +4,7 @@ Only the owner's decisions go here. Newer rows win over older ones. A rule marke
 
 | Date | Who | Rules | Decision | Source |
 |---|---|---|---|---|
+| 2026-12-25 | Victor | SH04, SH05 | The direction of the Shopify app is right: commission on the whole order, credited to the last creator link followed within 30 days | Written, project conversation |
 | 2026-12-25 | Victor | AP21 | One owner can have several agents in one account, instead of one agent per account | Decision card, project conversation |
 | 2026-12-24 | Victor | AP01, AP02 | The owner decides what the agent may do alone and when it must ask. Paid deals may start without a person if those permissions allow it | Written, project conversation |
 | 2026-12-24 | Victor | none | The main audience is people who build software with AI tools, and bloggers and influencers | Written, project conversation |

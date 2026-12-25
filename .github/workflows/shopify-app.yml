@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   shopify-app:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: shopify-app
     runs-on: ubuntu-latest
     services:

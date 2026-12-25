@@ -35,7 +35,7 @@ test("every rule code that is mentioned exists", () => {
     for (const [, id] of read(page).matchAll(/^(?:\| |## )\**([A-Z]{1,2}\d{2})\b/gm)) known.add(id);
   }
   const unknown = pages.flatMap((page) =>
-    [...read(page).matchAll(/\b(?:AP|LM|DL|PT|PF|PV|PR|EX|WP|QS|DT|G|Q)\d{2}\b/g)]
+    [...read(page).matchAll(/\b(?:AP|LM|DL|PT|PF|PV|PR|EX|WP|SH|QS|DT|G|Q)\d{2}\b/g)]
       .filter(([id]) => !known.has(id))
       .map(([id]) => `${page}: ${id}`),
   );
@@ -55,11 +55,11 @@ test("every rule taken from the code is in the rule map", () => {
 
 test("every pointer to code still finds its target", () => {
   const pointers = ["architecture/rule-map.md", "architecture/gaps.md"].flatMap((page) =>
-    [...read(page).matchAll(/`([\w/-]+\.(?:go|php))` `([^`]+)`/g)].map(([, file, name]) => ({ file, name })),
+    [...read(page).matchAll(/`([\w/.-]+\.(?:go|php|ts|tsx))` `([^`]+)`/g)].map(([, file, name]) => ({ file, name })),
   );
   assert.ok(pointers.length > 0);
   const stale = pointers.filter(({ file, name }) => {
-    const path = file.startsWith("affilio-wp/") ? join(repo, file) : join(code, file);
+    const path = join(/^(affilio-wp|packages)\//.test(file) ? repo : code, file);
     return !existsSync(path) || !readFileSync(path, "utf8").includes(name);
   });
   assert.deepEqual(stale, []);

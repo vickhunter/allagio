@@ -7,19 +7,26 @@ on:
       - "docs/handbook/**"
       - "affilio-api/internal/**"
       - "affilio-wp/**"
+      - "packages/shopify/**"
       - ".github/workflows/handbook.yml"
   pull_request:
     paths:
       - "docs/handbook/**"
       - "affilio-api/internal/**"
       - "affilio-wp/**"
+      - "packages/shopify/**"
       - ".github/workflows/handbook.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   check:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

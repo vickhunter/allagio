@@ -115,14 +115,9 @@ WP_ADMIN_USER=admin WP_ADMIN_PASS=password \
   AFFILIO_E2E_API_KEY=<key> npm test
 ```
 
-### CI Pipeline
+### Every check
 
-GitHub Actions (`.github/workflows/affilio-api-tests.yml`):
-- Triggers on changes to `affilio-api/**`
-- Spins up PostgreSQL 15 service
-- Runs `make ci-test` with coverage gate
-- Uploads coverage artifact
-- Branch protection requires `affilio-api-tests` to pass
+`python3 scripts/check.py` runs the steps of `.github/workflows` on your own machine. GitHub does not run them while the repository is private. Follow "Checks before a merge" in [AGENTS.md](AGENTS.md).
 
 ## Architecture
 

@@ -2,6 +2,7 @@ name: ORP protocol
 
 on:
   push:
+    branches: [main]
     paths:
       - "docs/protocol/**"
       - "tools/orp-conformance/**"
@@ -14,8 +15,13 @@ on:
       - "examples/orp-host-min/**"
       - ".github/workflows/orp-protocol.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   conformance:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +37,7 @@ jobs:
         run: npx --yes ./tools/orp-conformance --local --level L3
 
   afternoon-host:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

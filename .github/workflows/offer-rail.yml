@@ -3,6 +3,7 @@ name: Offer rail
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - "affilio-wp/admin/build/workspace.*"
       - "affilio-wp/admin/build/landing.css"
@@ -41,8 +42,13 @@ on:
       - "affilio-wp/e2e/package.json"
       - ".github/workflows/offer-rail.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   offer-rail:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: offer-rail
     runs-on: ubuntu-latest
     steps:

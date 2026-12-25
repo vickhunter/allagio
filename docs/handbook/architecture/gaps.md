@@ -2,7 +2,7 @@
 
 Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026. The rule wins in every row, unless the owner changes it. An agent may add a row.
 
-Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 to G29 were read, not tested.
+Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `packages`. G18 to G30 were read, not tested.
 
 | Code | Rules | The rule says | The code does | Where | Suggested fix |
 |---|---|---|---|---|---|
@@ -23,6 +23,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp`. G18 
 | **G24** | AP16 | The owner sees starting choices, and link changes start on *ask* | A new site starts with link changes on *auto*. The owner's permissions page shows matching, negotiating, accepting and publishing. It leaves out listing, link changes, paying, sharing data and stopping | `database/step_modes.go` `seedNewSitePublishAsk` | Decide first who answers for an account nobody has claimed. Starting on *ask* today would leave its agent waiting for the operator |
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
+| **G30** | SH02 | Removing the Shopify app pauses its listings | If the merchant is signed out of Allagio when they remove the app, their listings stay up | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` | Make the sign-in last longer, or let Allagio pause the listings itself |
 
 ## Closed gaps
 
