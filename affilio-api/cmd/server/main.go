@@ -106,11 +106,11 @@ func runOutcomes(cfg config.Config) {
 		log.Fatalf("outcome sweep: %v", err)
 	}
 	log.Printf("outcome sweep done: deals=%d sent=%d finals=%d trades=%d", stats.Deals, stats.Sent, stats.Finals, stats.Trades)
-	paid, err := handlers.SweepORPChainPayouts(ctx, db, cfg.PublicBaseURL, chainVerifier(cfg), time.Now())
+	verified, err := handlers.SweepORPChainPayouts(ctx, db, cfg.PublicBaseURL, chainVerifier(cfg), time.Now())
 	if err != nil {
 		log.Fatalf("chain payout sweep: %v", err)
 	}
-	log.Printf("chain payout sweep done: paid=%d", paid)
+	log.Printf("chain payout sweep done: verified=%d", verified)
 }
 
 // chainVerifier is the read-only chain reader for dev.allagio.settle-chain.

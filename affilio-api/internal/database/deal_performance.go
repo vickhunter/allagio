@@ -39,9 +39,9 @@ deals AS (
 money AS (
 	SELECT d.id, p.currency,
 		SUM(p.amount_minor) FILTER (WHERE p.payee_owner IN (SELECT id FROM own) AND p.created_at >= $2 AND p.created_at < $3) AS earned,
-		SUM(p.amount_minor) FILTER (WHERE p.payee_owner IN (SELECT id FROM own) AND p.chain_checked_at >= $2 AND p.chain_checked_at < $3) AS settled,
+		SUM(p.amount_minor) FILTER (WHERE p.payee_owner IN (SELECT id FROM own) AND GREATEST(p.chain_checked_at, p.answered_at) >= $2 AND GREATEST(p.chain_checked_at, p.answered_at) < $3) AS settled,
 		BOOL_OR((p.created_at >= $2 AND p.created_at < $3)
-			OR (p.chain_checked_at >= $2 AND p.chain_checked_at < $3)) AS in_period,
+			OR (GREATEST(p.chain_checked_at, p.answered_at) >= $2 AND GREATEST(p.chain_checked_at, p.answered_at) < $3)) AS in_period,
 		COUNT(*) OVER (PARTITION BY d.id) AS currencies
 	FROM deals d
 	JOIN orp_payouts p ON p.deal_id=d.id

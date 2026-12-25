@@ -292,6 +292,7 @@ func migrationFiles() []string {
 		"077_product_domain_proof.sql",
 		"078_deal_permissions.sql",
 		"079_slot_trades.sql",
+		"080_payout_confirmed_tx.sql",
 		"081_owner_accounts.sql",
 	}
 }

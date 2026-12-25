@@ -6,6 +6,7 @@ if (!defined('AFFILIO_VERSION')) {
 }
 require __DIR__ . '/../includes/class-affilio-plugin-ack.php';
 require __DIR__ . '/../includes/class-affilio-distribution.php';
+require __DIR__ . '/../includes/class-affilio-inserter.php';
 
 $placement_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 $copy = 'Uno strumento utile per il team.';
@@ -83,6 +84,10 @@ check(apply_filters('wp_revisions_to_keep', 12, $post) === 12, 'revision filter 
 $release = file_get_contents(__DIR__ . '/../includes/class-affilio-distribution.php');
 check(strpos($release, 'function add_filter') === false && strpos($release, 'function remove_filter') === false, 'filter stubs are shipped in the plugin class');
 check(strpos(file_get_contents(__DIR__ . '/wp-filters.php'), 'function add_filter') !== false, 'test filter stubs are missing');
+
+$post->post_content = '<p>Articolo da conservare.</p>';
+$distribution->restore_box(2615, $placement_id, array('copy' => $copy));
+check(preg_match('/<p class="affilio-disclosure-' . $placement_id . '">[^<]+<\/p>/', $post->post_content) === 1, 'a box without its own disclosure was left undisclosed');
 
 echo "Sponsor label, go-link revert, and revision skip passed.\n";
 

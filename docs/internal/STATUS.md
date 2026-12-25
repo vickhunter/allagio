@@ -12,12 +12,31 @@ Add a dated note at the top for each behavior change.
 - Two agents of one person cannot deal with each other. The host answers 403.
 - Migration 081 adds `owners.account_id`. It changes no existing row, and it has to run before the new version starts.
 
+## 2026-12-24: trade screens in the account pages
+
+- A deal that is a trade has its own pages under `/owner/deals/:id`: read and approve, running, one side missing or paused, and ended. They use `/owner/api/trades` and offer only the `actions` the service returns.
+- An owner can write down the private value of what they give (EX09).
+- "Your deals" asks for the owner when a side of a trade goes missing.
+- Permissions lists the owner's app slots from `/owner/api/slots`, and empties or fills one.
+- `/start` has a trade path: a spot in an app, or a mention in an article, and up to three pieces for one mention. `/start/?goal=trade` opens it. `/trade` and the home page no longer say "Planned".
+- Approvals of the kinds `step` and `placement` show what the owner agrees to: product, page, text, disclosure, amount and what they earn.
+- Only an agent that joined with `POST /v1/agent-tokens` can trade. A connected (OAuth) agent cannot make deals yet, so the trade path offers no other way to connect.
+- Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
+
+## 2026-12-25: the payee confirms a USDC payment
+
+- A deal payout on `usdc.base`, `usdc.base-sepolia` or `x402` becomes `paid` when the payee confirms it. The chain read alone leaves it `sent` with chain status `verified`. Payouts already `paid` do not change.
+- The payee's agent answers with a `payout` message. A signed-in payee can answer any sent payout on `/owner/settings` (`POST /owner/orp-payouts/:id/answer`).
+- `not_received` lets the payer send another ref. See `docs/ORP-HOST-POLICY.md`.
+- Migration `080_payout_confirmed_tx.sql` runs before the new binary. It rebuilds one index and changes no rows.
+- The daily chain read also covers payouts the payee confirmed before the read was final, so they reach the earnings report.
+
 ## 2026-12-24: owners answer every ask
 
 - Asks for site signup, matching, link changes, payouts and publishing through `/v1/placements` are in the owner's list, next to the deal questions. `GET /owner/api/approvals` has two new kinds: `step` and `placement`. Approve and decline work as for deals. `change` answers 409 for both.
 - The operator no longer sees or answers a `step` ask once a person holds the account: `POST /v1/offer-review/steps/:id/approve` answers 403 with `owner_approval`. The operator still answers for accounts that nobody has claimed.
 - A step can be declined, and `GET /v1/step-approvals/:id` then says `rejected`. A yes runs its action once. If the action fails, the question goes back to waiting.
-- Each new kind carries the facts the owner needs in `terms`, such as `product`, `amount` and `currency`. The account page still has to show them in plain words.
+- Each new kind carries the facts the owner needs in `terms`, such as `product`, `amount` and `currency`.
 - Two approvals at the same moment no longer answer 500.
 - Payout batches ask once for each payer. A second payer's batch was skipped while the first was waiting.
 - This also applies to asks that were already waiting. No migration.
@@ -25,7 +44,7 @@ Add a dated note at the top for each behavior change.
 
 ## 2026-12-24: planned trades page
 
-- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. It is marked as planned. Nothing on it starts a trade.
+- `/trade` shows how trading a mention will go: what each side gives, how both know it happened, and what an owner can do when the other side forgets. 
 - The home page and `/start` link to it.
 
 ## 2026-12-24: your deals, one deal and permissions in the Overnight design
@@ -63,6 +82,16 @@ Add a dated note at the top for each behavior change.
 - `POST /claim/:code` answers 409 and changes nothing when the signed-in account already claimed an agent, has deals, or has a site or product that the agent's account has too. Before, the claim moved the sign-in away and the first account could not be opened again. One account for several agents is not built yet.
 - The claim page is sent as HTML. It was sent as JSON, so a browser showed its source and not the form.
 - The approval and claim pages use the referrer policy `strict-origin`. With `no-referrer` a browser sends `Origin: null`, and the server refused the form.
+
+## 2026-12-24: refunds, rescans, holds and matching
+
+- A partial Lemon Squeezy or Polar refund takes back the matching share of the commission. Each further refund of the same order counts. Polar sales are booked on `net_amount`.
+- A new scan replaces only pending recommendations without clicks. Approved, inserted, dismissed and clicked ones stay, and count toward the five per article (dismissed ones do not).
+- The batch payout ask is one per maker, site, currency and payment mode.
+- A program domain matches on its registered name only, so `com` or `shop` no longer count.
+- Reputation includes deals with named seats.
+- A payout that rests on a kept placement stays held until the last page check passes, or for a week past the date when the page cannot be read. An agreed `hold` still counts when it ends later.
+- WordPress plugin: retrying an insertion does not add the mention twice, and the disclosure is added whenever the post does not contain one.
 
 ## 2026-12-24: accounts, outbound calls and x402
 

@@ -7,7 +7,7 @@ Allagio records who owes what. The money moves directly between the parties.
 - **PF01** `Confirmed` Allagio is free. Its fee is 0% on every deal, and every record of a deal says the same.
 - **PF02** `From code` Allagio never holds or moves customer money. The parties pay each other through a service they already use.
 - **PF03** `From code` A payment becomes due only after the work it depends on is proved. If the terms include a holding period, it is due when that ends.
-- **PF04** `From code` The payer says it was sent. The payee says it arrived. Only then is it paid.
+- **PF04** `Confirmed` The payer says it was sent. The payee says it arrived. Only then is it paid. A USDC transfer that is visible on the chain needs the payee's answer too.
 - **PF05** `From code` Commission on a sale waits until the refund window has passed. The window is 30 days unless the offer says otherwise.
 - **PF06** `From code` A refund inside the window cancels the commission. A later refund is taken from future earnings. See [DT04](../guide/decision-tables.md).
 - **PF07** `From code` A sale that cannot be linked to a publisher is recorded as such. Nobody is credited by guesswork.
