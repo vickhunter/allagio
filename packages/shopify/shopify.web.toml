@@ -1,0 +1,7 @@
+name = "allagio-shopify"
+roles = ["frontend", "backend"]
+webhooks_path = "/webhooks/app"
+
+[commands]
+predev = "npm run setup"
+dev = "npx react-router dev"

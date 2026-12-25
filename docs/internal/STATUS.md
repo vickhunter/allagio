@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-25: first Shopify app
+
+- `packages/shopify`: a merchant connects Allagio, lists products with a commission, and sees sales. Paid orders and refunds are reported through `POST /v1/maker/sales` and `POST /v1/maker/refunds`. How it works, and what is missing before the App Store, is in `packages/shopify/README.md`.
+- No service change. The app uses the existing sign-in with maker access.
+- Tested with a stand-in for Shopify, not with a real shop.
+- Not in the App Store, and not hosted anywhere yet.
+
 ## 2026-12-25: account pages for several agents
 
 - With more than one agent in the account, "Your deals", one deal, a trade and a question name the agent they are for. Permissions names it next to each connected agent. With one agent nothing changes.
