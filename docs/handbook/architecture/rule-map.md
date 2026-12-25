@@ -1,6 +1,6 @@
 # Rule map
 
-Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, unless it starts with `affilio-wp`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
+Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, unless it starts with `affilio-wp` or `packages`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
 
 Rules tagged `Recommended` are not listed unless part of them is built. Differences are in [gaps](gaps.md).
 
@@ -75,3 +75,9 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | WP13 | `affilio-wp/includes/class-affilio-changes.php` `PERMISSIONS_OPTION` |
 | WP14 | `affilio-wp/includes/class-affilio-changes.php` `public static function undo` |
 | WP15 | `affilio-wp/includes/class-affilio-portability.php` `release_links` |
+| SH02 | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` |
+| SH03 | `packages/shopify/app/order.ts` `COUNTED_STATUSES` |
+| SH04 | `packages/shopify/app/order.ts` `export function clickIds` |
+| SH05 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
+| SH06 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
+| SH07 | `packages/shopify/app/listings.server.ts` `MAX_REFUND_WINDOW_DAYS` |

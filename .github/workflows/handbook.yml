@@ -7,12 +7,14 @@ on:
       - "docs/handbook/**"
       - "affilio-api/internal/**"
       - "affilio-wp/**"
+      - "packages/shopify/**"
       - ".github/workflows/handbook.yml"
   pull_request:
     paths:
       - "docs/handbook/**"
       - "affilio-api/internal/**"
       - "affilio-wp/**"
+      - "packages/shopify/**"
       - ".github/workflows/handbook.yml"
 
 concurrency:

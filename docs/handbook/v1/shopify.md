@@ -2,7 +2,7 @@
 
 The app lets a merchant offer commission on products they choose. It counts the sales that creators bring, and never learns who bought.
 
-The app is a draft and has not been tried in a real shop. The [listings](listings.md), [payments](payments.md) and [privacy](privacy.md) rules apply too. For example, the app is free for merchants (PF01), and test orders never count (PF11).
+The first version is built, but has not been tried in a real shop. The [listings](listings.md), [payments](payments.md) and [privacy](privacy.md) rules apply too. For example, the app is free for merchants (PF01), and test orders never count (PF11).
 
 ## Listing
 
