@@ -47,6 +47,7 @@ const state = {
 
 function reset() {
   state.products = [];
+  state.members = [];
   state.offers = [];
   state.assessments = {};
   state.assessCounts = {};
@@ -123,7 +124,13 @@ async function handle(req, res) {
     Object.assign(state, await readBody(req));
     return send(res, 200, { ok: true });
   }
-  if (pathname === '/owner/api/session') return send(res, 200, session);
+  if (pathname === '/owner/api/session') return send(res, 200, { ...session, members: state.members });
+  if (pathname === '/owner/api/session/member' && req.method === 'PUT') {
+    const { owner_id } = await readBody(req);
+    if (!state.members.some(member => member.owner_id === owner_id)) return send(res, 404, { reason: 'not_found' });
+    state.members = state.members.map(member => ({ ...member, current: member.owner_id === owner_id }));
+    return send(res, 200, { owner_id });
+  }
   if (pathname === '/skill.md') return send(res, 200, fs.readFileSync(path.join(build, 'landing-v9/skill.md')), 'text/markdown; charset=utf-8');
   if (pathname === '/health') {
     state.healthHits += 1;
@@ -783,6 +790,34 @@ test('workspace nav is reachable at 390 and 360', async ({ browser }) => {
     if (viewport.shot) await shotD020(page, viewport.shot);
     await context.close();
   }
+});
+
+test('an owner of several agents switches whose site and products are shown', async ({ browser }) => {
+  reset();
+  state.members = [
+    { owner_id: 'owner-1', party: 'orp:example.test/app', name: 'Tidy Ledger', current: true },
+    { owner_id: 'owner-2', party: 'orp:example.test/blog', name: 'Freelance <b>Contracts</b>', current: false },
+  ];
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await page.goto(base + '/owner');
+  const choice = page.getByLabel('Site and products of');
+  const otherTab = await context.newPage();
+  await otherTab.goto(base + '/owner/settings');
+  await expect(otherTab.getByLabel('Site and products of').locator('option:checked')).toHaveText('Tidy Ledger');
+  await expect(choice.locator('option:checked')).toHaveText('Tidy Ledger');
+  await Promise.all([page.waitForEvent('load'), choice.selectOption('owner-2')]);
+  await expect(choice.locator('option:checked')).toHaveText('Freelance <b>Contracts</b>');
+  await expect(otherTab.getByLabel('Site and products of').locator('option:checked')).toHaveText('Freelance <b>Contracts</b>');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  state.members = state.members.filter(member => member.current);
+  await choice.selectOption('owner-1');
+  await expect(page.locator('#workspace-feedback')).not.toBeEmpty();
+  await expect(choice.locator('option:checked')).toHaveText('Freelance <b>Contracts</b>');
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Open products ↗', exact: true })).toBeVisible();
+  await expect(choice).toHaveCount(0);
+  await context.close();
 });
 
 test('a slow health check wakes the workspace and keeps typed input', async ({ browser }) => {

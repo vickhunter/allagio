@@ -778,11 +778,27 @@ function offerRailsFindEmptyState(result, context, surfaceURL) {
     const pages = {'/owner/products':['Products & offers',productsPage],'/owner/placements':['Placements',placementsPage],'/owner/earnings':['Earnings',earningsPage],'/owner/deal-performance':['Deal performance',dealPerformancePage],'/owner/settings':['Setup & agents',settingsPage],'/owner/review':['Offer review',reviewPage]};
     const [title,render] = pages[location.pathname] || ['Your Allagio workspace',overview];
     document.querySelector('h1').textContent = title;
+    const pagesPerAgent = ['/owner','/owner/products','/owner/placements','/owner/earnings','/owner/settings'];
+    const memberSwitched = 'BroadcastChannel' in window ? new BroadcastChannel('allagio-member') : null;
+    memberSwitched?.addEventListener('message',() => location.reload());
+    const memberSwitch = members => {
+        if (members.length < 2 || !pagesPerAgent.includes(location.pathname) || document.getElementById('member-switch')) return;
+        const options = members.map(member => `<option value="${escape(member.owner_id)}"${member.current ? ' selected' : ''}>${escape(member.name || member.party)}</option>`).join('');
+        document.getElementById('workspace-feedback').insertAdjacentHTML('beforebegin',`<label class="member-switch" for="member-switch">Site and products of <select id="member-switch" autocomplete="off">${options}</select></label>`);
+        const select = document.getElementById('member-switch');
+        select.addEventListener('change',() => run(select,async () => {
+            try { await api('/session/member','PUT',{owner_id:select.value}); }
+            catch (error) { select.value = members.find(member => member.current).owner_id; throw error; }
+            memberSwitched?.postMessage(select.value);
+            location.reload();
+        }));
+    };
     const boot = async () => {
         root.textContent = 'Loading your workspace…';
         try {
             if (await healthState() === 'asleep') await ensureAwake();
             session = await api('/session');
+            memberSwitch(session.members || []);
             await render();
         } catch (error) {
             if (isAsleep(error) && await healthState() === 'asleep') {

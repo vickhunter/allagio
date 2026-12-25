@@ -15,9 +15,9 @@ const withTerms: Approval['kind'][] = ['deal', 'proposal', 'counter', 'offer']
 
 type LoadedAsk = { approval: Approval; sides: Sides }
 
-async function loadAsk(id: string): Promise<LoadedAsk | null> {
+async function loadAsk(id: string, ownerId?: string): Promise<LoadedAsk | null> {
   const waiting = await ownerApi<{ approvals: Approval[] }>('/approvals')
-  const approval = waiting.approvals.find((candidate) => candidate.id === id)
+  const approval = waiting.approvals.find((candidate) => candidate.id === id && (!ownerId || candidate.owner_id === ownerId))
   if (!approval) return null
   const found = approval.kind === 'counter' && approval.deal_id ? await orNull(ownerApi<{ deal: DealDetail }>(`/deals/${encodeURIComponent(approval.deal_id)}`)) : null
   return { approval, sides: found ? sidesOf(found.deal) : sidesOfUnsent(approval) }
@@ -31,8 +31,8 @@ function SpaceScene({ terms, headline }: { terms: Approval['terms']; headline: s
   )
 }
 
-export function AskPage({ id }: { id: string }) {
-  const { data, error } = useOwnerData(useCallback(() => loadAsk(id), [id]))
+export function AskPage({ id, ownerId }: { id: string; ownerId?: string }) {
+  const { data, error } = useOwnerData(useCallback(() => loadAsk(id, ownerId), [id, ownerId]))
   const [answer, setAnswer] = useState('')
   const [hour] = useState(() => new Date().getHours())
   const back = <ButtonLink href="/owner/deals" track="owner_back" tone="ink">Back to your deals</ButtonLink>
@@ -45,7 +45,7 @@ export function AskPage({ id }: { id: string }) {
   const { approval, sides } = data
   const headline = `${greeting(hour)} ${askHeadline(approval.step)}`
   return (
-    <OwnerPage title="Your answer" ground="morning">
+    <OwnerPage title="Your answer" ground="morning" ownerId={approval.owner_id}>
       {approval.kind === 'space' && <SpaceScene terms={approval.terms} headline={headline} />}
       {!withTerms.includes(approval.kind) && approval.kind !== 'space' && (
         <>

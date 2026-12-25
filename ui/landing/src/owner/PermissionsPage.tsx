@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PermissionSteps } from '@/overnight/PermissionSteps'
 import type { Permissions } from '@/overnight/permissions'
 import { ownerApi, useOwnerData } from './api'
+import { memberName, type Member } from './members'
 import { Notice, OwnerPage } from './OwnerPage'
 import { changedSteps, toMoney, toPermissions, typedAmount, type OwnerPermissions, type Rules } from './permissions'
 import { Slots } from './Slots'
@@ -16,7 +17,13 @@ const amounts: { key: AmountKey; name: string }[] = [
   { key: 'min_price', name: 'Least for one mention' },
 ]
 
-const loadPermissions = () => ownerApi<OwnerPermissions>('/permissions')
+async function loadPermissions() {
+  const [permissions, { members = [] }] = await Promise.all([
+    ownerApi<OwnerPermissions>('/permissions'),
+    ownerApi<{ members?: Member[] }>('/session'),
+  ])
+  return { ...permissions, members }
+}
 
 export function PermissionsPage() {
   const { data, error, reload } = useOwnerData(loadPermissions)
@@ -63,8 +70,8 @@ export function PermissionsPage() {
           <h1>While you sleep, your agent may</h1>
           <div className={styles.agents} role="radiogroup" aria-label="Agent">
             <label><input type="radio" name="agent" checked={!agent} onChange={() => setChosen('')} />All agents</label>
-            {data.agents.map(({ id, name }) => (
-              <label key={id}><input type="radio" name="agent" checked={id === chosen} onChange={() => setChosen(id)} />{name}</label>
+            {data.agents.map(({ id, owner_id: ownerId, name }) => (
+              <label key={id}><input type="radio" name="agent" checked={id === chosen} onChange={() => setChosen(id)} />{[name, memberName(data.members, ownerId)].filter(Boolean).join(', ')}</label>
             ))}
             <a href="/start/#connect">Add another</a>
           </div>

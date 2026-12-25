@@ -36,7 +36,8 @@ export function Decision({ approval, trade = false, onAnswered }: DecisionProps)
     }
   }
 
-  const tell = (path: string, body: object) => () => ownerApi(`/approvals/${encodeURIComponent(approval.id)}/${path}`, 'POST', body)
+  const agent = approval.owner_id ? `?owner_id=${encodeURIComponent(approval.owner_id)}` : ''
+  const tell = (path: string, body: object) => () => ownerApi(`/approvals/${encodeURIComponent(approval.id)}/${path}${agent}`, 'POST', body)
 
   const approve = () => answer(
     tell('approve', { terms_hash: approval.terms_hash }),

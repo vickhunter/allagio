@@ -23,6 +23,7 @@ export type ObligationProgress = { id: string; state: string; url?: string; veri
 
 export type Deal = {
   id: string
+  owner_id?: string
   state: string
   role: string
   title: string
@@ -63,6 +64,7 @@ export type AskFacts = {
 
 export type Approval = {
   id: string
+  owner_id?: string
   kind: 'deal' | 'proposal' | 'counter' | 'offer' | 'space' | 'step' | 'placement'
   step: string
   deal_id?: string

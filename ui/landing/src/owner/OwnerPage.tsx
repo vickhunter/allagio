@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Logo } from '@/overnight/Logo'
 import { SkipLink } from '@/overnight/SkipLink'
 import { ownerApi } from './api'
+import { connectedNews, memberName, type Member } from './members'
 import styles from './OwnerPage.module.css'
 
 export type Ground = 'day' | 'night' | 'morning' | 'noon' | 'missing'
@@ -13,14 +14,20 @@ const destinations = [
   { href: '/owner', label: 'Account' },
 ]
 
-export function OwnerPage({ title, ground, children }: { title: string; ground: Ground; children: ReactNode }) {
-  const [agent, setAgent] = useState<string>()
+export function OwnerPage({ title, ground, ownerId, children }: { title: string; ground: Ground; ownerId?: string; children: ReactNode }) {
+  const [agents, setAgents] = useState<string[]>()
+  const [members, setMembers] = useState<Member[]>([])
+  const member = memberName(members, ownerId)
 
   useEffect(() => { document.title = `Allagio · ${title}` }, [title])
 
   useEffect(() => {
-    ownerApi<{ grants?: { client_name: string }[] }>('/agents').then(({ grants }) => setAgent(grants?.[0]?.client_name ?? ''), () => {})
+    ownerApi<{ grants?: { client_name: string }[] }>('/agents').then(({ grants }) => setAgents(grants?.map(({ client_name: name }) => name) ?? []), () => {})
   }, [])
+
+  useEffect(() => {
+    if (ownerId) ownerApi<{ members?: Member[] }>('/session').then((session) => setMembers(session.members ?? []), () => {})
+  }, [ownerId])
 
   return (
     <div className={`${styles.page} ${styles[ground]}`}>
@@ -32,9 +39,12 @@ export function OwnerPage({ title, ground, children }: { title: string; ground: 
             <a key={href} href={href} aria-current={location.pathname === href ? 'page' : undefined}>{label}</a>
           ))}
         </nav>
-        {agent !== undefined && <a className={styles.agent} href={agent ? '/owner/permissions' : '/start/#connect'}>{agent ? `${agent} is connected` : 'Connect your agent'}</a>}
+        {agents && <a className={styles.agent} href={agents.length > 0 ? '/owner/permissions' : '/start/#connect'}>{connectedNews(agents)}</a>}
       </header>
-      <main id="main">{children}</main>
+      <main id="main">
+        {member && <p className={styles.member}>For {member}</p>}
+        {children}
+      </main>
     </div>
   )
 }

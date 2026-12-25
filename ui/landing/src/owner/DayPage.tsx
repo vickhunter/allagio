@@ -3,6 +3,7 @@ import { ButtonLink } from '@/overnight/ButtonLink'
 import { ownerApi, useOwnerData } from './api'
 import { askedDeals, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
 import { DealRow } from './DealRow'
+import { memberName, type Member } from './members'
 import { Notice, OwnerPage } from './OwnerPage'
 import type { OwnerPermissions } from './permissions'
 import type { Trade } from './trades'
@@ -18,14 +19,15 @@ const sides: { id: Side; name: string }[] = [
 ]
 
 async function loadDay() {
-  const [{ deals }, { approvals }, { general }, agents, { trades }] = await Promise.all([
+  const [{ deals }, { approvals }, { general }, agents, { trades }, { members = [] }] = await Promise.all([
     ownerApi<{ deals: Deal[] }>('/deals'),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
     ownerApi<OwnerPermissions>('/permissions'),
     ownerApi<{ grants?: unknown[] }>('/agents'),
     ownerApi<{ trades: Trade[] }>('/trades'),
+    ownerApi<{ members?: Member[] }>('/session'),
   ])
-  return { loadedAt: new Date(), deals, approvals, trades, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
+  return { loadedAt: new Date(), deals, approvals, trades, members, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
 }
 
 export function DayPage() {
@@ -38,6 +40,7 @@ export function DayPage() {
   const now = data.loadedAt
   const asks = [...openAsks(data.deals, data.approvals), ...tradeAsks(data.trades)]
   const [first, ...rest] = asks
+  const agentOf = (ownerId?: string) => memberName(data.members, ownerId)
   const deals = data.deals.filter((deal) => !side || !deal.side || deal.side === side)
   const asked = askedDeals(data.approvals, data.trades)
   const { recent, underWay } = splitDay(deals, asked, now.getTime())
@@ -60,16 +63,16 @@ export function DayPage() {
         <div className={styles.night}>
           <h2>{nightTitle(now.getHours())}</h2>
           {recent.length === 0 && <p>No deal has moved.</p>}
-          {recent.map((deal) => <DealRow key={deal.id} deal={deal} />)}
+          {recent.map((deal) => <DealRow key={deal.id} deal={deal} agent={agentOf(deal.owner_id)} />)}
         </div>
         <div className={styles.morning}>
           <h2>Needs you now</h2>
           {first ? (
             <>
               <p className={styles.ask}>{first.headline}</p>
-              <p>{first.title}. {first.why}</p>
+              <p>{agentOf(first.ownerId) && `For ${agentOf(first.ownerId)}. `}{first.title}. {first.why}</p>
               <ButtonLink href={first.href} track="owner_decide" tone="ink" primary>Read it and decide</ButtonLink>
-              {rest.map((ask) => <a key={ask.href} className={styles.more} href={ask.href}>{ask.title}</a>)}
+              {rest.map((ask) => <a key={ask.href} className={styles.more} href={ask.href}>{ask.title}{agentOf(ask.ownerId) && `, for ${agentOf(ask.ownerId)}`}</a>)}
             </>
           ) : data.connected ? (
             <>
@@ -87,7 +90,7 @@ export function DayPage() {
         <div className={styles.noon}>
           <h2>Under way</h2>
           <p>Nothing here needs you unless you want it to.</p>
-          {underWay.map((deal) => <DealRow key={deal.id} deal={deal} />)}
+          {underWay.map((deal) => <DealRow key={deal.id} deal={deal} agent={agentOf(deal.owner_id)} />)}
         </div>
       </section>
       <section className={styles.below}>
@@ -100,7 +103,7 @@ export function DayPage() {
         <div>
           <h2>All your deals</h2>
           {deals.length === 0 && <p>None yet. <a href="/marketplace/">See what is on offer</a></p>}
-          {deals.map((deal) => <DealRow key={deal.id} deal={deal} asked={asked.includes(deal.id)} dated />)}
+          {deals.map((deal) => <DealRow key={deal.id} deal={deal} agent={agentOf(deal.owner_id)} asked={asked.includes(deal.id)} dated />)}
           <p><a href="/owner/deal-performance">See what your deals brought in</a></p>
         </div>
       </section>
