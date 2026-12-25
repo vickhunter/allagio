@@ -8,6 +8,7 @@ The frozen text lets the waiting party's agent answer an ask. This host is stric
 
 - Each step is `auto`, `ask` or `off`. `propose`, `counter` and `revoke` start on `auto`. Every other step starts on `ask`.
 - A choice for one agent beats the site's, which beats the owner's general one. `off` at any level wins. An agent may make a choice stricter, never looser.
+- One person can hold several parties. Each keeps its own deals and its own agent's choices. They share the general choices, the pause and the general monthly limit. Two parties of one person cannot deal with each other: accept, a directed or board proposal, a new seat and activation answer 403 `forbidden`.
 - A side commits to exact terms only when its account is claimed, `accept` is `auto`, `placement_publish` is `auto` if that side publishes, and the amounts fit its limits. This is checked for both sides, whoever proposed, when a deal is accepted and again when it is activated.
 - The limits are the most per deal, the most per UTC month, an amount to always ask above, and a lowest price to earn. A payment without a budget, in another currency, or without a fixed total always asks. An amount set for one agent replaces the general one, and the general amounts it does not set still hold.
 - A person's yes counts for the exact terms hash they saw. New terms are a new question. A person may go over the monthly limit.

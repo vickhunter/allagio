@@ -70,6 +70,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.POST("/approvals/:id/decline", h.declineApproval)
 	api.POST("/approvals/:id/change", h.changeApproval)
 	h.mountTrades(api)
+	api.PUT("/session/member", h.switchMember)
 	api.GET("/standing-authority", h.listStandingPolicies)
 	api.POST("/standing-authority", h.createStandingPolicy)
 	api.POST("/standing-authority/:id/revoke", h.revokeStandingPolicy)
@@ -91,7 +92,12 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 				return
 			}
 		}
-		c.JSON(200, gin.H{"name": o.Name, "email": o.Email, "owner_id": o.ID, "maker": o.MakerID != "", "publisher": o.SiteID != "", "publisher_domain": publisherDomain, "publisher_verified": publisherVerified, "operator": h.OperatorID != "" && o.ID == h.OperatorID, "mcp_url": h.resource(), "install_command": h.installCommand()})
+		members, err := h.memberViews(c)
+		if err != nil {
+			c.Status(500)
+			return
+		}
+		c.JSON(200, gin.H{"members": members, "name": o.Name, "email": o.Email, "owner_id": o.ID, "maker": o.MakerID != "", "publisher": o.SiteID != "", "publisher_domain": publisherDomain, "publisher_verified": publisherVerified, "operator": h.OperatorID != "" && o.ID == h.OperatorID, "mcp_url": h.resource(), "install_command": h.installCommand()})
 	})
 	products := &ProductsHandler{DB: h.DB}
 	offers := &OffersHandler{DB: h.DB, ClaimsCheck: h.ClaimsCheck}

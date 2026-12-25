@@ -6647,6 +6647,47 @@
         ]
       }
     },
+    "/owner/api/session/member": {
+      "put": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Show the pages of another agent in the same account",
+        "description": "Needs the X-CSRF-Token header. GET /owner/api/session lists the agents under members.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "owner_id"
+                ],
+                "properties": {
+                  "owner_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The agent now shown"
+          },
+          "404": {
+            "description": "No such agent in this account"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/owner/api/products": {
       "get": {
         "tags": [

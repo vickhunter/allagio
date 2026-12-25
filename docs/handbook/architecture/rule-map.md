@@ -23,6 +23,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP17 | `handlers/deal_permissions.go` `!p.Claimed` |
 | AP18 | `handlers/deal_permissions.go` `func (h *ORPHost) dealSides` |
 | AP19 | `database/permissions.go` `func (d *DB) LoadPermissions` |
+| AP21 | `database/accounts.go` `func joinAccount` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
 | LM02 | `services/readiness.go` `Assess` |
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |

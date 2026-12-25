@@ -145,6 +145,9 @@ func (h *ORPHost) offerMany(c *gin.Context, dns string, msg orp.Message, hash, o
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "The sender is not a party on this deal."}), database.ORPEffect{})
 		return
 	}
+	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, owners...) {
+		return
+	}
 	hashed := orp.DealHash(terms, seats)
 	if given, _ := msg.Body["terms_hash"].(string); given != "" && given != hashed {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
@@ -237,6 +240,9 @@ func (h *ORPHost) acceptFresh(c *gin.Context, dns string, msg orp.Message, hash,
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A party cannot accept its own offer."}), database.ORPEffect{})
 		return
 	}
+	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, offer.OwnerID) {
+		return
+	}
 	if orp.OfferExpired(terms, h.now()) {
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such offer for this sender."}), database.ORPEffect{})
 		return
@@ -311,6 +317,9 @@ func (h *ORPHost) acceptMany(c *gin.Context, dns string, msg orp.Message, hash, 
 	}
 	if deal.State != "pending" && deal.State != "awaiting" && deal.State != "active" {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}), database.ORPEffect{})
+		return
+	}
+	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, dealOwners(deal)...) {
 		return
 	}
 	expectHash, expectAt := deal.TermsHash, deal.UpdatedAt
@@ -424,6 +433,9 @@ func (h *ORPHost) seat04(c *gin.Context, dns string, msg orp.Message, hash, owne
 		return
 	}
 	next := seats[0]
+	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, next.Owner) {
+		return
+	}
 	next.Signed = false
 	if next.Required {
 		taken := map[string]bool{}

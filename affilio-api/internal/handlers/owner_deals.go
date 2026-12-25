@@ -2,9 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
-	"net/url"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -17,6 +15,7 @@ import (
 // carries the terms, their hash and the state of each obligation.
 type ownerDeal struct {
 	ID           string           `json:"id"`
+	OwnerID      string           `json:"owner_id"`
 	State        string           `json:"state"`
 	Role         string           `json:"role"`
 	Title        string           `json:"title"`
@@ -42,26 +41,36 @@ type ownerDealParty struct {
 	You  bool   `json:"you"`
 }
 
-// OwnerDeals lists the signed-in owner's ORP deals for the workspace inbox.
+// OwnerDeals lists the ORP deals of every agent in the signed-in owner's
+// account for the workspace inbox.
 // An approve URL is only returned for a deal whose waiting party is this owner;
 // the token stays out of JSON for every other deal.
 func (h *HostedHandler) OwnerDeals(c *gin.Context) {
-	o := ownerFrom(c)
-	deals, err := h.DB.ListOwnerORPDeals(c.Request.Context(), o.ID, 50)
+	members, err := h.members(c)
 	if err != nil {
 		c.Status(500)
 		return
 	}
-	dns := ""
-	if base, err := url.Parse(h.BaseURL); err == nil {
-		dns = base.Host
+	dns := h.host()
+	out := []ownerDeal{}
+	for _, member := range members {
+		deals, err := h.DB.ListOwnerORPDeals(c.Request.Context(), member.ID, 50)
+		if err != nil {
+			c.Status(500)
+			return
+		}
+		for _, deal := range deals {
+			out = append(out, ownerDealView(deal, member.ID, dns))
+		}
 	}
-	out := make([]ownerDeal, 0, len(deals))
-	for _, deal := range deals {
-		out = append(out, ownerDealView(deal, o.ID, dns))
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return out[i].WaitingOnYou && !out[j].WaitingOnYou
+	slices.SortStableFunc(out, func(a, b ownerDeal) int {
+		if a.WaitingOnYou != b.WaitingOnYou {
+			if a.WaitingOnYou {
+				return -1
+			}
+			return 1
+		}
+		return b.UpdatedAt.Compare(a.UpdatedAt)
 	})
 	c.JSON(200, gin.H{"deals": out})
 }
@@ -70,20 +79,15 @@ func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 // plus the message timeline this owner's inbox recorded for it.
 // A deal the owner does not sit on answers 404, same as an unknown id.
 func (h *HostedHandler) OwnerDeal(c *gin.Context) {
-	o := ownerFrom(c)
 	deal, found, err := h.DB.GetORPDeal(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		c.Status(500)
 		return
 	}
-	if !found || !dealHasOwner(deal, o.ID) {
-		c.JSON(404, gin.H{"reason": "not_found"})
+	if !h.actForMember(c, func(ownerID string) (bool, error) { return found && dealHasOwner(deal, ownerID), nil }) {
 		return
 	}
-	dns := ""
-	if base, err := url.Parse(h.BaseURL); err == nil {
-		dns = base.Host
-	}
+	o := ownerFrom(c)
 	messages, err := h.DB.ListORPDealEvents(c.Request.Context(), o.ID, deal.ID, 200)
 	if err != nil {
 		c.Status(500)
@@ -109,7 +113,7 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		}
 		events = append(events, event)
 	}
-	view := ownerDealView(deal, o.ID, dns)
+	view := ownerDealView(deal, o.ID, h.host())
 	if terms, err := decodeObject(deal.Terms); err == nil {
 		view.Terms = terms
 		view.TermsHash = deal.TermsHash
@@ -138,7 +142,7 @@ func dealHasOwner(deal database.ORPDeal, ownerID string) bool {
 }
 
 func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
-	view := ownerDeal{ID: deal.ID, State: deal.State, UpdatedAt: deal.UpdatedAt, CreatedAt: deal.CreatedAt}
+	view := ownerDeal{ID: deal.ID, OwnerID: ownerID, State: deal.State, UpdatedAt: deal.UpdatedAt, CreatedAt: deal.CreatedAt}
 	if terms, err := decodeObject(deal.Terms); err == nil && terms != nil {
 		view.Title = orp.TermsTitle(terms)
 		view.Disclosure = orp.DisclosureLabel(terms)
