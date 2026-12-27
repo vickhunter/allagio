@@ -549,14 +549,38 @@ func TestHostedPKCECodeReplayRefreshAndAudience(t *testing.T) {
 	if rec.Code != 200 || rotated["refresh_token"] == tokens["refresh_token"] {
 		t.Fatal("refresh not rotated")
 	}
-	if rotated["expires_in"].(float64) > 45 {
-		t.Fatal("token response overstated the remaining grant lifetime")
+	var days float64
+	if err := db.Pool.QueryRow(context.Background(), `SELECT EXTRACT(EPOCH FROM expires_at-NOW())/86400 FROM oauth_grants WHERE client_id=$1`, clientID).Scan(&days); err != nil {
+		t.Fatal(err)
+	}
+	if days < database.ConnectedAppDays-1 || days > database.ConnectedAppDays {
+		t.Fatalf("a renewal left %.1f days of access, want %d", days, database.ConnectedAppDays)
 	}
 	if rec, _ = exchangeTestToken(t, h, r, refresh); rec.Code != 400 {
 		t.Fatal("refresh reused")
 	}
 	if _, err := db.AgentToken(context.Background(), services.HashAPIKey(rotated["access_token"].(string)), h.resource()); err == nil {
 		t.Fatal("replayed refresh did not revoke grant")
+	}
+}
+
+func TestConnectedAppEndsWithoutUse(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	h, r, _ := hostedTestServer(t, db)
+	o, cookie := testOwnerSession(t, h, "idle-owner", "idle-owner@example.com")
+	if rec := ownerForm(t, h, r, cookie, "/owner/accounts", url.Values{"csrf": {o.CSRF}, "role": {"maker"}}); rec.Code != 303 {
+		t.Fatal(rec.Body.String())
+	}
+	o, _ = db.OwnerSession(context.Background(), services.HashAPIKey(cookie.Value))
+	values, clientID := authorizeTestAgent(t, h, r, o, cookie, "maker")
+	_, tokens := exchangeTestToken(t, h, r, values)
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE oauth_grants SET expires_at=NOW()-INTERVAL '1 second' WHERE client_id=$1`, clientID); err != nil {
+		t.Fatal(err)
+	}
+	refresh := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tokens["refresh_token"].(string)}, "client_id": {clientID}, "resource": {h.resource()}}
+	if rec, _ := exchangeTestToken(t, h, r, refresh); rec.Code != 400 {
+		t.Fatalf("access that ended was renewed: %d", rec.Code)
 	}
 }
 

@@ -1,5 +1,5 @@
 import { AllagioError } from "./allagio.server.ts";
-import { SignInNeeded, withAllagio } from "./connection.server.ts";
+import { renewIdleConnections, SignInNeeded, withAllagio } from "./connection.server.ts";
 import { db } from "./db.server.ts";
 import type { ShopifyOrder } from "./order.ts";
 import { closeUninstalledShops } from "./shop-data.server.ts";
@@ -101,6 +101,7 @@ export function startOrderWorker(fetchOrder: FetchOrder): void {
   const poll = async () => {
     try {
       await closeUninstalledShops();
+      await renewIdleConnections();
       await processDueOrders(fetchOrder);
     } catch (error) {
       console.error("order worker failed", error);

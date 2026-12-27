@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: connected apps stay connected
+
+- An app or agent that a person connects through the sign-in (OAuth) keeps its access while it is used. Access ends 30 days after the last renewal, instead of 7 days after connecting. The consent page says so.
+- The Shopify app renews its access every week, so a shop without sales stays connected.
+
 ## 2026-12-27: buyers can see how to list an offer
 
 - `propose_deal`, `draft_placement_deal` and the agent reference say that a buyer can list a standing offer, such as 80 EUR for a blog mention. Only the descriptions changed. A test covers listing, finding and accepting one.

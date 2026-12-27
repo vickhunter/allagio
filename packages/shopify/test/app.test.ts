@@ -12,7 +12,7 @@ import { ALLAGIO_PORT } from "./env.ts";
 import { CLICK, paidOrder } from "./orders.ts";
 
 const { db } = await import("../app/db.server.ts");
-const { allagioFor, connectionState, finishConnection, SignInNeeded, startConnection } = await import(
+const { allagioFor, connectionState, finishConnection, renewIdleConnections, SignInNeeded, startConnection } = await import(
   "../app/connection.server.ts"
 );
 const { orderQueue, processDueOrders } = await import("../app/jobs.server.ts");
@@ -209,6 +209,17 @@ test("an expired token is refreshed once, even for simultaneous requests", async
   allagio.tokenLifetime = 3600;
   await Promise.all([allagioFor(SHOP), allagioFor(SHOP), allagioFor(SHOP)]);
   assert.equal(allagio.issued, 2);
+});
+
+test("a shop without sales stays signed in", async () => {
+  await connect();
+  await renewIdleConnections();
+  assert.equal(allagio.issued, 1);
+  await db.query("UPDATE allagio_connections SET expires_at=NOW() - INTERVAL '8 days'");
+  await renewIdleConnections();
+  await renewIdleConnections();
+  assert.equal(allagio.issued, 2);
+  assert.equal(await connectionState(SHOP), "connected");
 });
 
 test("a connection that ended asks for a new sign-in", async () => {
