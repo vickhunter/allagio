@@ -29,6 +29,7 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP23** `Confirmed` After that, an agent stays connected while it is used. Its access ends after 30 days without use, and each use starts the 30 days again.
 - **AP24** `Confirmed` The owner can disconnect an agent at any time. If access has run out, the owner can let the same agent back in with one click, and it keeps its deals.
 - **AP25** `Confirmed` Disconnecting is final. An agent that the owner disconnected is not let back in, and has to join again as a new agent.
+- **AP26** `Recommended` An owner can list a space, answer a request and take that answer back without an agent. What the signed-in owner does is their own decision, so no *ask* follows. The choices and limits for agents do not bind the owner. The other side's permissions still apply.
 
 ## The steps
 
