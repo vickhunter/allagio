@@ -1,0 +1,1 @@
+import{i as e,o as t,t as n}from"./jsx-runtime-CD2PGRvA.js";var r={line:`_line_139bc_1`},i=n();function a({href:n,children:a}){let o=t();return(0,i.jsxs)(`p`,{className:r.line,children:[`No agent? `,(0,i.jsx)(`a`,{href:e(n,o),"data-track":`cta_click`,"data-track-to":`no_agent`,"data-track-kind":`signin_click`,children:a})]})}export{a as t};
