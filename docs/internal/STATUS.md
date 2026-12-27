@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: connected apps stay connected
+
+- An app or agent that a person connects through the sign-in (OAuth) keeps its access while it is used. Access ends 30 days after the last renewal, instead of 7 days after connecting. The consent page says so.
+- The Shopify app renews its access every week, so a shop without sales stays connected.
+
 ## 2026-12-27: sign-in with Google or an email code
 
 - With mail set up, `/auth/login` is a page with the provider and a code by email. Without mail it goes straight to the provider, as before. `/auth/provider` starts the provider.
@@ -17,7 +22,6 @@ Add a dated note at the top for each behavior change.
 - An agent that joins by itself has 7 days instead of 24 hours. When a person takes over its account it gets 30 days, and each use starts them again.
 - `POST /owner/api/agents/:id/disconnect` ends an agent's access for good. `POST /owner/api/agents/:id/reconnect` lets an agent whose access ran out back in with the key it has.
 - `GET /owner/api/permissions` also lists agents whose access ran out. `expires_at` tells them apart.
-- Agents connected through the owner's sign-in (OAuth) keep their 7 days.
 
 ## 2026-12-27: buyers can see how to list an offer
 

@@ -41,6 +41,6 @@ npm run typecheck
 
 - Shopify has to confirm that an app that connects merchants with creators is allowed. Its rules exclude some marketplaces.
 - Shopify has to approve access to order data.
-- An Allagio sign-in lasts seven days. After that, orders wait until the merchant signs in again, so the sign-in has to last longer. The app also cannot pause the listings of a shop that is signed out when it is uninstalled.
+- The app keeps its Allagio sign-in alive. If the merchant ends it in Allagio, orders wait until they sign in again, and removing the app then cannot pause its listings.
 - Shopify lets an app read an order for 60 days only, unless it approves more. That is why the refund window ends at 45 days.
 - The amounts were tested with made-up orders. Check a shipping refund with tax on a development store, because Shopify's documentation does not say whether the refunded shipping amount includes tax.

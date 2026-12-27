@@ -271,7 +271,7 @@ RETURNING id,owner_id,client_id,redirect_uri,resource,scope,challenge,state`, re
 	}
 	var grantID string
 	err = tx.QueryRow(ctx, `INSERT INTO oauth_grants(owner_id,client_id,resource,scope,site_id,maker_id,expires_at)
-VALUES($1,$2,$3,$4,$5,$6,NOW()+INTERVAL '7 days') RETURNING id`, ownerID, a.ClientID, a.Resource, a.Scope, siteID, makerID).Scan(&grantID)
+VALUES($1,$2,$3,$4,$5,$6,NOW()+$7*INTERVAL '1 day') RETURNING id`, ownerID, a.ClientID, a.Resource, a.Scope, siteID, makerID, AgentAccessDays).Scan(&grantID)
 	if err != nil {
 		return a, err
 	}
@@ -334,6 +334,9 @@ AND (g.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers WHERE id=g.maker_id AND s
 		return "", errors.New("refresh token already used")
 	}
 	if _, err = tx.Exec(ctx, `UPDATE oauth_tokens SET consumed_at=NOW() WHERE token_hash=$1`, hash); err != nil {
+		return "", err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE oauth_grants SET expires_at=NOW()+$2*INTERVAL '1 day' WHERE id=$1`, grantID, AgentAccessDays); err != nil {
 		return "", err
 	}
 	if err = insertAgentTokens(ctx, tx, grantID, accessHash, refreshHash); err != nil {
