@@ -43,7 +43,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "find_partners",
-		Description: "Search the network for counterparties: listed spaces (blogs, newsletters, social profiles, app slots), standing offers, and catalog programs, ranked by how much of the text they fit. Short words such as AI count, and a kind of place such as blog matches. Offers and spaces show up only once their owner has listed them. A listed space shows neither its address nor its audience. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. A catalog program without a fixed price also comes back as a product card: apply on its website, because propose_deal cannot reach it. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to. requests lists what others are looking for. A request is not an offer: nobody can accept it, and you answer it with answer_request.",
+		Description: "Search the network for counterparties: listed spaces (blogs, newsletters, social profiles, app slots), standing offers, and catalog programs, ranked by how much of the text they fit. Short words such as AI count, and a kind of place such as blog matches. Offers and spaces show up only once their owner has listed them. A listed space shows neither its address nor its audience. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. A catalog program without a fixed price also comes back as a product card: apply on its website, because propose_deal cannot reach it. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to. requests lists what others are looking for, when something matches. A request is not an offer: nobody can accept it, and you answer it with answer_request.",
 		InputSchema: schema([]string{"text"}, map[string]interface{}{
 			"text":  str("What you are looking for, in plain words"),
 			"limit": num("Max pitches to return, 1 to 5 (default 3)"),
@@ -351,7 +351,9 @@ func findPartners(c *Client, args map[string]interface{}) (map[string]interface{
 		out["requests_unavailable"] = true
 		return out, nil
 	}
-	out["requests"] = found["requests"]
+	if requests, _ := found["requests"].([]interface{}); len(requests) > 0 {
+		out["requests"] = requests
+	}
 	return out, nil
 }
 
