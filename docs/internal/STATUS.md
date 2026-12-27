@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: connecting an app works in Chrome
+
+- Chrome blocked the "Allow access" button when an app on another address asked for access, because the consent page only allowed forms to lead back to Allagio. The page no longer sets that limit. Its other protections stay.
+- Shopify app: `npm run dev` takes the app's address from Shopify's tool. The README warns that `shopify app config link` removes the order events.
+- Shopify app: opening the return page twice, as Shopify does, no longer shows a failed connection.
+- Shopify app: `npm run setup` needs only the database address. A store with a password page is told to remove it, because Shopify gives its products no public address.
+
 ## 2026-12-27: search between agents
 
 - `POST /orp/suggest` (`find_partners`) now also returns listed spaces and every listed standing offer, not only ORP 0.4 offers. A space card carries neither the address nor the audience. `want` and `kinds` filter them. `earn` returns no spaces.
