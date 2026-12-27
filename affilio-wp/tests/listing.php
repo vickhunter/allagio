@@ -6,10 +6,17 @@ require dirname(__DIR__) . '/affilio.php';
 $GLOBALS['options']['affilio_api_url_override'] = 'https://api.example.test/v1';
 $GLOBALS['options']['affilio_api_key'] = 'site-key';
 
-$service = array('spaces' => array(), 'linked' => true, 'known' => true, 'refuse' => null, 'waiting_url' => 'https://api.example.test/owner/deals?ask=sp_1');
+$service = array('spaces' => array(), 'linked' => true, 'known' => true, 'refuse' => null, 'proved' => false, 'provable' => false, 'waiting_url' => 'https://api.example.test/owner/deals?ask=sp_1');
 add_filter('pre_http_request', function ($pre, $args, $url) use (&$service) {
     $path = substr($url, strlen('https://api.example.test/v1'));
     $reply = function ($code, $data) { return array('response' => array('code' => $code), 'body' => json_encode($data)); };
+    if ($path === '/sites/current') {
+        return $reply(200, array('site_id' => 'site-1', 'verified' => $service['proved'], 'verification_token' => 'orv_token'));
+    }
+    if ($path === '/sites/site-1/verify') {
+        $service['proved'] = $service['provable'];
+        return $reply($service['proved'] ? 200 : 422, array());
+    }
     if (strpos($path, '/spaces') !== 0) {
         return $reply(200, array());
     }
@@ -24,6 +31,10 @@ add_filter('pre_http_request', function ($pre, $args, $url) use (&$service) {
     }
     if ($service['refuse']) {
         return $reply(400, array('body' => $service['refuse']));
+    }
+    if (substr($path, -7) === '/verify') {
+        $service['spaces'][0]['verified'] = $service['proved'] ? array('domain') : array();
+        return $reply(200, array('space' => $service['spaces'][0]));
     }
     if (substr($path, -9) === '/withdraw') {
         $service['spaces'][0]['status'] = 'withdrawn';
@@ -40,7 +51,7 @@ $page = function () use ($listing) {
     return ob_get_clean();
 };
 $writes = function () {
-    return array_values(array_filter($GLOBALS['http'], function ($call) { return $call['args']['method'] !== 'GET'; }));
+    return array_values(array_filter($GLOBALS['http'], function ($call) { return $call['args']['method'] !== 'GET' && strpos($call['url'], '/v1/spaces') !== false; }));
 };
 
 $html = $page();
@@ -75,7 +86,18 @@ check(json_decode($sent[0]['args']['body'], true) == array('title' => 'Ada trave
 check(strpos($page(), 'elsewhere.example') === false, 'a link to another site was shown');
 
 $service['spaces'][0]['status'] = 'listed';
-check(strpos($page(), 'Your blog is listed.') !== false, 'a listed blog is not shown as listed');
+$html = $page();
+check(strpos($html, 'Your blog is listed.') !== false, 'a listed blog is not shown as listed');
+check(strpos($html, 'may leave the list until you say yes again') !== false, 'a change takes the blog down without a warning');
+check(strpos($page(), 'the address is not confirmed yet') !== false, 'the owner is not told that the address is unproved');
+$listing->apply(array('step' => 'prove', 'space' => 'sp_1'));
+check(strpos($page(), 'could not confirm the address') !== false, 'a failed proof looks like a success');
+check(get_option('affilio_verification_token') === 'orv_token', 'the site does not serve the line that proves it');
+$service['provable'] = true;
+$listing->apply(array('step' => 'prove', 'space' => 'sp_1'));
+$html = $page();
+check(strpos($html, 'Your address is confirmed') !== false && strpos($html, 'value="prove"') === false, 'a proved address still asks for proof');
+
 $listing->apply(array('step' => 'withdraw', 'space' => 'sp_1'));
 $html = $page();
 check(strpos($html, 'no longer listed') !== false && strpos($html, 'This blog is not listed') !== false && strpos($html, 'name="space" value="sp_1"') !== false, 'the blog cannot be taken down and listed again');

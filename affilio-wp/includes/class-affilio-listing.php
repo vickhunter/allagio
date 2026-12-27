@@ -50,6 +50,20 @@ class Affilio_Listing {
             $this->remember('success', Affilio_Text::t('Your blog is no longer listed.', 'Il tuo blog non è più nell\'elenco.'));
             return;
         }
+        $this->prove_address();
+        if ($this->text($input, 'step') === 'prove' && $id !== '') {
+            $response = $this->api->request('POST', $path . '/verify', array());
+            if (!$this->succeeded($response)) {
+                $this->remember('error', $this->problem($response));
+                return;
+            }
+            if (!empty($response['data']['space']['verified'])) {
+                $this->remember('success', Affilio_Text::t('Your address is confirmed.', 'Il tuo indirizzo è confermato.'));
+                return;
+            }
+            $this->remember('error', Affilio_Text::t('Allagio could not confirm the address. Check that your site is public and that no cache or security plugin blocks it, then try again.', 'Allagio non ha potuto confermare l\'indirizzo. Controlla che il sito sia pubblico e che nessun plugin di cache o sicurezza lo blocchi, poi riprova.'));
+            return;
+        }
         $fields = $this->fields($input);
         $response = $id === ''
             ? $this->api->request('POST', $path, $fields + array('kind' => self::KIND, 'url' => home_url('/')))
@@ -93,6 +107,13 @@ class Affilio_Listing {
         echo '</div>';
     }
 
+    private function prove_address() {
+        $site = $this->api->refresh_verification_token();
+        if (isset($site['site_id']) && empty($site['verified'])) {
+            $this->api->request('POST', '/sites/' . rawurlencode($site['site_id']) . '/verify', array());
+        }
+    }
+
     public static function own_space($spaces) {
         $own = array();
         foreach ($spaces as $space) {
@@ -128,6 +149,11 @@ class Affilio_Listing {
             echo '<p>' . esc_html(Affilio_Text::t('This blog is not listed. If you list it, sponsors can find it and send you proposals. You decide on each one.', 'Questo blog non è nell\'elenco. Se lo aggiungi, gli sponsor possono trovarlo e mandarti proposte. Decidi tu su ognuna.')) . '</p>';
         }
         $live = $status === 'listed' || $status === 'waiting';
+        if ($live && empty($space['verified'])) {
+            $this->open_form($space['id'], 'prove');
+            echo '<p>' . esc_html(Affilio_Text::t('Sponsors see that the address is not confirmed yet.', 'Gli sponsor vedono che l\'indirizzo non è ancora confermato.')) . '</p>';
+            echo '<p><button type="submit" class="button">' . esc_html(Affilio_Text::t('Confirm the address', 'Conferma l\'indirizzo')) . '</button></p></form>';
+        }
         if ($live) {
             echo '<details' . ($typed ? ' open' : '') . '><summary>' . esc_html(Affilio_Text::t('Change what is shown', 'Cambia ciò che si vede')) . '</summary>';
         }
@@ -154,6 +180,9 @@ class Affilio_Listing {
         echo '</select><p class="description">' . esc_html(Affilio_Text::t('Only a range, marked as your own count.', 'Solo una fascia, indicata come stima tua.')) . '</p></td></tr></table>';
         echo '<p>' . esc_html(sprintf(Affilio_Text::t('Only a partner in an active deal also sees the address: %s', 'Solo un partner con un accordo attivo vede anche l\'indirizzo: %s'), home_url('/'))) . '</p>';
         echo '<p>' . esc_html(Affilio_Text::t('Nothing is sent until you press the button. You may then be asked for a final yes in Allagio.', 'Non viene inviato nulla finché non premi il pulsante. Poi Allagio può chiederti un ultimo sì.')) . '</p>';
+        if (self::status($space) === 'listed') {
+            echo '<p>' . esc_html(Affilio_Text::t('After a change, the blog may leave the list until you say yes again.', 'Dopo una modifica, il blog può uscire dall\'elenco finché non dici di nuovo di sì.')) . '</p>';
+        }
         echo '<p><button type="submit" class="button button-primary">' . esc_html($live ? Affilio_Text::t('Send the change', 'Invia la modifica') : Affilio_Text::t('List this blog', 'Metti il blog nell\'elenco')) . '</button></p></form>';
     }
 
