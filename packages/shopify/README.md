@@ -21,8 +21,8 @@ The app adds nothing to the storefront, the checkout or the pages after a purcha
 
 You need Node 22.12 or later, PostgreSQL, and a Shopify developer account with a development store.
 
-1. Create an app in the Shopify Dev Dashboard. Put its client ID in `shopify.app.toml`.
-2. Copy `.env.example` to `.env` and fill it in. Create `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`.
+1. Create an app in the Shopify Dev Dashboard. Put its client ID in `shopify.app.toml` by hand. Don't use `shopify app config link`: it removes the `[webhooks]` section, and then no sales are reported.
+2. Copy `.env.example` to `.env` and fill it in. Create `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`. For `npm run dev`, Shopify's tool supplies the app's address and keys.
 3. Run `npm install`, `npm run setup`, then `npm run dev`.
 
 For a server: `npm run build`, then `npm start`, which creates the tables first. Several copies can run at once.

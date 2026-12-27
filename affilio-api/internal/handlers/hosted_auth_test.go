@@ -118,6 +118,9 @@ func authorizeTestAgent(t *testing.T, h *HostedHandler, r http.Handler, o *datab
 	if rec.Code != 200 {
 		t.Fatalf("authorize: %d %s", rec.Code, rec.Body.String())
 	}
+	if csp := rec.Header().Get("Content-Security-Policy"); strings.Contains(csp, "form-action") || !strings.Contains(csp, "frame-ancestors 'none'") {
+		t.Fatalf("consent page must let the form redirect to the client and refuse framing, got %q", csp)
+	}
 	match := regexp.MustCompile(`name="request_id" value="([^"]+)"`).FindStringSubmatch(rec.Body.String())
 	if len(match) != 2 {
 		t.Fatalf("no consent request: %s", rec.Body.String())

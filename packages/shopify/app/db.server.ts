@@ -1,7 +1,7 @@
 import pg from "pg";
-import { config } from "./config.server.ts";
+import { required } from "./env.server.ts";
 
-export const db = new pg.Pool({ connectionString: config.databaseUrl, connectionTimeoutMillis: 10_000 });
+export const db = new pg.Pool({ connectionString: required("DATABASE_URL"), connectionTimeoutMillis: 10_000 });
 db.on("error", (error) => console.error("idle database connection failed", error));
 
 export async function transaction<T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> {

@@ -145,7 +145,7 @@ async function currentOffer(allagio: AllagioClient, offerId: string): Promise<Of
 
 function productDetails({ shop, product }: ShopifyProduct): ProductDetails {
   if (!product) throw new ListingError("This product no longer exists in your shop.");
-  if (!product.onlineStoreUrl) throw new ListingError("Publish this product to your Online Store first.");
+  if (!product.onlineStoreUrl) throw new ListingError("Publish this product to your Online Store first, and remove the password page of your store if it has one.");
   if (!SUPPORTED_CURRENCIES.includes(shop.currencyCode)) {
     throw new ListingError("Allagio can count sales in dollars, euros and pounds only for now.");
   }

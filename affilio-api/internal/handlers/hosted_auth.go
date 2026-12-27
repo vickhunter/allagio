@@ -359,6 +359,13 @@ func setPublicDocHeaders(c *gin.Context) {
 	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self'; img-src 'self' data: https:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 }
 
+// allowFormRedirects drops form-action from the consent page. Chrome applies it
+// to every redirect after the form, so 'self' stops the code from reaching the client.
+func allowFormRedirects(c *gin.Context) {
+	policy := c.Writer.Header().Get("Content-Security-Policy")
+	c.Header("Content-Security-Policy", strings.Replace(policy, " form-action 'self';", "", 1))
+}
+
 // cleanedRouteRedirect is a 301 target when path.Clean changes the path onto
 // a route for this method. A missing /docs file stays a 404. The target is
 // always a single-slash on-host path.
@@ -869,6 +876,7 @@ func (h *HostedHandler) Authorize(c *gin.Context) {
 		c.Status(500)
 		return
 	}
+	allowFormRedirects(c)
 	h.render(c, "Connect your agent", "", template.HTML(fmt.Sprintf(`<p>Allow <strong>%s</strong> to use <strong>%s</strong> tools for seven days?</p><p>The client supplies its name. Its callback is <code>%s</code>.</p><p>Publisher agents can prepare placements, commit approved placements and read earnings. Maker agents can manage products and draft offers. Publishing approval, payment connections and receipt of money require your separate confirmation.</p><form method="post" action="/owner/authorize"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="request_id" value="%s"><button>Allow access</button></form><p><a href="/owner">Cancel</a></p>`, template.HTMLEscapeString(client.Name), template.HTMLEscapeString(scope), template.HTMLEscapeString(a.RedirectURI), template.HTMLEscapeString(o.CSRF), id)))
 }
 
