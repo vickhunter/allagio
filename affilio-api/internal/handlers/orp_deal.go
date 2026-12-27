@@ -1521,7 +1521,8 @@ func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash s
 // listed spaces, one search reads before ranking.
 const searchPoolSize = 200
 
-func (h *ORPHost) standingItems(c *gin.Context, text string) ([]any, error) {
+// offerListings returns the listed standing offers the request allows.
+func (h *ORPHost) offerListings(c *gin.Context, req orp.SuggestRequest) ([]orp.Listing, error) {
 	if h.Entry == nil || h.Entry.DB == nil {
 		return nil, errors.New("no database")
 	}
@@ -1529,32 +1530,18 @@ func (h *ORPHost) standingItems(c *gin.Context, text string) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	items := make([]any, 0)
+	listings := []orp.Listing{}
 	for _, offer := range offers {
 		terms, err := decodeObject(offer.Terms)
 		if err != nil || orp.OfferExpired(terms, h.now()) {
 			continue
 		}
-		score, reason, ok := orp.ScoreOffer(terms, text)
-		if !ok {
+		if kind, _ := terms["kind"].(string); !req.Allows(kind) {
 			continue
 		}
-		items = append(items, map[string]any{
-			"offer": map[string]any{
-				"id":         offer.ID,
-				"terms":      terms,
-				"terms_hash": offer.TermsHash,
-			},
-			"party": offer.Party,
-			"fit": map[string]any{
-				"score":   score,
-				"reasons": []any{reason},
-			},
-			"pool":   "test",
-			"checks": map[string]any{"claims": "not_checked"},
-		})
+		listings = append(listings, orp.OfferListing(offer.ID, offer.Party, offer.TermsHash, terms))
 	}
-	return items, nil
+	return listings, nil
 }
 
 func (h *ORPHost) catalogTerms(c *gin.Context, dns, id string) (map[string]any, string, string, bool, error) {

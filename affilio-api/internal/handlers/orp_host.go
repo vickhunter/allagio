@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -212,25 +213,23 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 			return
 		}
 	}
-	items, empty := orp.Match(dns, req, rows)
-	listed, err := h.listedPitches(c, req)
+	listings, err := h.offerListings(c, req)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
 		return
 	}
-	items = append(listed, items...)
-	orp.SortByFit(items)
-	items = orp.PromoteExactProduct(items, req.Text)
-	limit := req.Limit
-	if limit <= 0 {
-		limit = 3
+	spaces, err := h.spaceListings(c, req, "locator", "audience")
+	if err != nil {
+		h.writeProblem(c, dns, "", "", internalProblem(), true)
+		return
 	}
-	if len(items) > limit {
-		items = items[:limit]
+	listings = append(listings, spaces...)
+	empty := "filtered"
+	if req.AllowsAffiliate() {
+		listings = append(listings, orp.CatalogListings(dns, rows)...)
+		empty = "no_match"
 	}
-	if len(items) > 0 {
-		empty = ""
-	}
+	items := orp.Rank(req.Text, listings, req.Limit)
 	writeORP(c, http.StatusOK, orp.SuggestResponse(origin, items, empty, joined), true)
 }
 
@@ -431,22 +430,19 @@ func (h *ORPHost) discover(c *gin.Context, dns string, msg orp.Message, hash str
 		return
 	}
 	text, limit := orp.DiscoverHaystack(msg.Body)
-	standing, err := h.standingItems(c, text)
+	listings, err := h.offerListings(c, orp.SuggestRequest{})
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	catalog, empty := orp.Match(dns, orp.SuggestRequest{Text: text, Haystack: text, Limit: limit}, rows)
-	items := append(standing, catalog...)
-	orp.SortByFit(items)
-	if len(items) > limit {
-		items = items[:limit]
+	if text != "" {
+		priced := slices.DeleteFunc(rows, func(row orp.Candidate) bool { return !row.HasPrice() })
+		listings = append(listings, orp.CatalogListings(dns, priced)...)
 	}
-	if len(items) == 0 && empty == "" {
+	items := orp.Rank(text, listings, limit)
+	empty := ""
+	if len(items) == 0 {
 		empty = "no_match"
-	}
-	if len(items) > 0 {
-		empty = ""
 	}
 	doc := orp.ResultsReply(dns, msg.From, msg.ID, items, empty, h.now())
 	if msg.ORP == orp.Version04 {
@@ -455,11 +451,15 @@ func (h *ORPHost) discover(c *gin.Context, dns string, msg orp.Message, hash str
 	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{})
 }
 
+// catalogPoolSize is how many listed maker offers, and how many curated
+// programs, one search reads.
+const catalogPoolSize = 1000
+
 func (h *ORPHost) candidates(c *gin.Context) ([]orp.Candidate, error) {
 	if h.Entry == nil || h.Entry.DB == nil {
 		return nil, errors.New("no database")
 	}
-	rows, err := h.Entry.DB.ListSuggestCandidates(c.Request.Context(), 200)
+	rows, err := h.Entry.DB.ListSuggestCandidates(c.Request.Context(), catalogPoolSize)
 	if err != nil {
 		return nil, err
 	}
@@ -479,6 +479,7 @@ func (h *ORPHost) candidates(c *gin.Context) ([]orp.Candidate, error) {
 			CommissionValue: row.CommissionValue,
 			Currency:        row.Currency,
 			CookieDays:      row.CookieDays,
+			PublishedPrice:  row.CommissionText,
 		}
 	}
 	return out, nil

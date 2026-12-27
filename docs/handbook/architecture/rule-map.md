@@ -29,6 +29,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
 | LM04 | `services/site_profiler.go` `RelevanceFloor` |
 | LM05 | `database/product_verification.go` `refreshOfferTrust` |
+| LM06 | `orp/suggest.go` `func openPriceCard` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |
