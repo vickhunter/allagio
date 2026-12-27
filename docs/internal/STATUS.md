@@ -17,7 +17,11 @@ Add a dated note at the top for each behavior change.
 
 - `POST /orp/suggest` (`find_partners`) now also returns listed spaces and every listed standing offer, not only ORP 0.4 offers. A space card carries neither the address nor the audience. `want` and `kinds` filter them. `earn` returns no spaces.
 - Suggest and `discover` share one word match. Words of two or three letters match as whole words, longer words match anywhere, common filler words are ignored, and singular and plural match each other. A kind of place matches in plain words, such as blog for `web.article`.
-- Results are ordered by fit across spaces, standing offers and the catalog. An exact product name stays first. A search reads the newest 200 listed offers and spaces, up from 50.
+- Results are ordered by fit across spaces, standing offers and the catalog. A word counts more the fewer listings contain it, listings far below the best one are left out, and the score says how much of the request a listing covers. An exact product name stays first.
+- A search reads the newest 200 standing offers and 200 spaces, up from 50, and 1000 maker offers and 1000 programs, up from 200.
+- Catalog programs whose price is only published as text now match (LM06). They come back from `POST /orp/suggest` as a product card without terms, and the pitch says that the price is still to be agreed. `discover` leaves them out, because ORP 0.3 results have no product card.
+- Maker offers with a `flat` commission match too, and an imported program is found by its category.
+- `TestSearchFindsAGoodPartner` sends 26 plain requests from both sides and fails when fewer than 24 find a good partner in the first three.
 - `/v1/maker/offers/:id` and its actions answer 404 for an id that is not a maker offer. For an `ofr_` id the answer names the tools that read standing offers.
 - `POST /orp/join` answers `join_bearer_unknown` when the bearer scheme is sent without one token, as the reference already said.
 
