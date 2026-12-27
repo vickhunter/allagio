@@ -77,13 +77,12 @@ type Candidate struct {
 
 // SuggestRequest is a credential-free suggest body.
 type SuggestRequest struct {
-	Text     string
-	Want     []string
-	Kinds    []string
-	Limit    int
-	HasJoin  bool
-	Join     JoinRequest
-	Haystack string
+	Text    string
+	Want    []string
+	Kinds   []string
+	Limit   int
+	HasJoin bool
+	Join    JoinRequest
 }
 
 // JoinRequest is the optional join object. Key holds a public Ed25519 JWK.
@@ -113,7 +112,7 @@ func ParseSuggest(value any) (SuggestRequest, Problem, bool) {
 	if text == "" || utf8.RuneCountInString(text) > 4000 {
 		return SuggestRequest{}, Invalid("The suggest request is not valid.", "/text"), false
 	}
-	req := SuggestRequest{Text: text, Haystack: text, Limit: 3}
+	req := SuggestRequest{Text: text, Limit: 3}
 	if platform, present := obj["platform"]; present {
 		text, ok := platform.(string)
 		if !ok || !DraftSurfaceAllowed(text) {
@@ -132,7 +131,6 @@ func ParseSuggest(value any) (SuggestRequest, Problem, bool) {
 			return SuggestRequest{}, problem, false
 		}
 		req.Want = items
-		req.Haystack += " " + strings.Join(items, " ")
 	}
 	if kinds, present := obj["kinds"]; present {
 		items, problem, bad := stringEnum(kinds, "/kinds", dealKinds)
