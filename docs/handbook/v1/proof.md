@@ -15,6 +15,7 @@ A claim that work was done is not proof. Allagio checks.
 - **PT09** `From code` Reputation fades with time, counts repeated deals with the same party less, and is not shown until there is enough evidence.
 - **PT10** `Confirmed` Where the public cannot open a mention, as with some newsletters and Instagram posts, the sponsor confirms that it ran. This is the exception to PT04. Every mention the public can open is still checked by Allagio.
 - **PT11** `Confirmed` Allagio asks the sponsor to confirm once the publisher says the mention ran. No answer within 7 days is not a confirmation. The publisher can then open a dispute, unless visits through the tracked link already proved the mention.
+- **PT12** `Recommended` For a mention the public cannot open, *enough visits* in PT11 means 10 counted visits by different visitors, unless the deal names another number. One visit is too weak, because [mail scanners open links too](https://www.omeda.com/resources/report/bot-clicks-in-email/).
 
 ## Strength of proof
 
