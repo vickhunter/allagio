@@ -77,7 +77,7 @@ export const agentsShell = shell(agents.hero, [
   `<h3>1. Create a 7-day agent token.</h3>\n      <pre>${tokenSnippet}</pre>`,
   `<h3>2. Add the server to your MCP client.</h3>\n      <pre>${mcpSnippet}</pre>`,
   `<p>${tokenNote}</p>`,
-  `<p>${agents.setup.dealsNeedKey}</p>`,
+  `<p>${agents.setup.browserAgents}</p>`,
   section('Give your agent this line to start', `<p>${joinLead}</p>`, `<p>${joinPrompt}</p>`, staticSetupSteps(), `<p>${noSignIn}</p>`),
   section('Limits', facts(agents.limits.rows), `<p>${agents.limits.userAgent}</p>`),
   section('Files to read', ...agents.files.map(({ name, href, detail }) => `<p><a href="${href}">${name}</a>: ${detail}</p>`)),
