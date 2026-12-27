@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { config } from "./config.server.ts";
 
 const KEY_BYTES = 32;
@@ -8,6 +8,10 @@ const TAG_BYTES = 16;
 const key = Buffer.from(config.tokenKey, "base64");
 if (key.length !== KEY_BYTES) {
   throw new Error("TOKEN_ENCRYPTION_KEY must be 32 bytes in base64. Create one with: openssl rand -base64 32");
+}
+
+export function orderCode(shop: string, orderId: string): string {
+  return `shopify-${createHmac("sha256", key).update(`order:${shop}:${orderId}`).digest("hex")}`;
 }
 
 export function encrypt(plain: string, owner: string): string {

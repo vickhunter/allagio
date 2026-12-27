@@ -13,7 +13,7 @@ Status: first version, not in the Shopify App Store.
 
 ## Data
 
-Allagio receives the products the merchant lists, and for each counted order its number, amount, currency, date and refunds. The app does not ask Shopify for names, emails or addresses. An order number is stored only until the order is sent or found not to count, and for at most 90 days if sending it fails. Allagio tokens are encrypted.
+Allagio receives the products the merchant lists, and for each counted order a scrambled code, its amount, currency, date and refunds. The app does not ask Shopify for names, emails or addresses. An order number is stored only until the order is sent or found not to count, and for at most 90 days if sending it fails. Allagio tokens are encrypted.
 
 The app adds nothing to the storefront, the checkout or the pages after a purchase.
 
@@ -22,7 +22,7 @@ The app adds nothing to the storefront, the checkout or the pages after a purcha
 You need Node 22.12 or later, PostgreSQL, and a Shopify developer account with a development store.
 
 1. Create an app in the Shopify Dev Dashboard. Put its client ID in `shopify.app.toml` by hand. Don't use `shopify app config link`: it removes the `[webhooks]` section, and then no sales are reported.
-2. Copy `.env.example` to `.env` and fill it in. Create `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`. For `npm run dev`, Shopify's tool supplies the app's address and keys.
+2. Copy `.env.example` to `.env` and fill it in. Create `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`, and never change it: a new key signs every shop out, and a refund of an older order would be counted as a new sale. For `npm run dev`, Shopify's tool supplies the app's address and keys.
 3. Run `npm install`, `npm run setup`, then `npm run dev`.
 
 For a server: `npm run build`, then `npm start`, which creates the tables first. Several copies can run at once.
