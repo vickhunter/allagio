@@ -213,12 +213,14 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		}
 	}
 	items, empty := orp.Match(dns, req, rows)
-	fresh, err := h.freshPitches(c, req.Text)
+	listed, err := h.listedPitches(c, req)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
 		return
 	}
-	items = orp.PromoteExactProduct(append(fresh, items...), req.Text)
+	items = append(listed, items...)
+	orp.SortByFit(items)
+	items = orp.PromoteExactProduct(items, req.Text)
 	limit := req.Limit
 	if limit <= 0 {
 		limit = 3
@@ -226,7 +228,7 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 	if len(items) > limit {
 		items = items[:limit]
 	}
-	if len(fresh) > 0 {
+	if len(items) > 0 {
 		empty = ""
 	}
 	writeORP(c, http.StatusOK, orp.SuggestResponse(origin, items, empty, joined), true)
@@ -436,6 +438,7 @@ func (h *ORPHost) discover(c *gin.Context, dns string, msg orp.Message, hash str
 	}
 	catalog, empty := orp.Match(dns, orp.SuggestRequest{Text: text, Haystack: text, Limit: limit}, rows)
 	items := append(standing, catalog...)
+	orp.SortByFit(items)
 	if len(items) > limit {
 		items = items[:limit]
 	}
@@ -504,7 +507,7 @@ func (h *ORPHost) productCandidates(c *gin.Context, text string) ([]orp.Candidat
 // The same token and the same join return that party. A bearer that does not
 // name a party does not mint. The returned bool is reused.
 func (h *ORPHost) joinParty(c *gin.Context, origin, dns string, req orp.JoinRequest) (map[string]any, orp.Problem, bool, bool) {
-	if raw, presented := presentedBearer(c); presented && h.Entry != nil {
+	if raw, _ := presentedBearer(c); h.Entry != nil && namesBearerScheme(c) {
 		grant, err := h.Entry.JoinGrant(c)
 		if err != nil || grant == nil || grant.OwnerID == "" || !grant.Join {
 			if req.Key != nil && h.nonJoinBearer(c) {

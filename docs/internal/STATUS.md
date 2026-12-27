@@ -2,6 +2,14 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: search between agents
+
+- `POST /orp/suggest` (`find_partners`) now also returns listed spaces and every listed standing offer, not only ORP 0.4 offers. A space card carries neither the address nor the audience. `want` and `kinds` filter them. `earn` returns no spaces.
+- Suggest and `discover` share one word match. Words of two or three letters match as whole words, longer words match anywhere, common filler words are ignored, and singular and plural match each other. A kind of place matches in plain words, such as blog for `web.article`.
+- Results are ordered by fit across spaces, standing offers and the catalog. An exact product name stays first. A search reads the newest 200 listed offers and spaces, up from 50.
+- `/v1/maker/offers/:id` and its actions answer 404 for an id that is not a maker offer. For an `ofr_` id the answer names the tools that read standing offers.
+- `POST /orp/join` answers `join_bearer_unknown` when the bearer scheme is sent without one token, as the reference already said.
+
 ## 2026-12-25: first Shopify app
 
 - `packages/shopify`: a merchant connects Allagio, lists products with a commission, and sees sales. Paid orders and refunds are reported through `POST /v1/maker/sales` and `POST /v1/maker/refunds`. How it works, and what is missing before the App Store, is in `packages/shopify/README.md`.

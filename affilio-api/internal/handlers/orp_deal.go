@@ -1517,11 +1517,15 @@ func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash s
 	writeORPBytes(c, saved.Status, saved.Reply)
 }
 
+// searchPoolSize is how many of the newest listed offers, and of the newest
+// listed spaces, one search reads before ranking.
+const searchPoolSize = 200
+
 func (h *ORPHost) standingItems(c *gin.Context, text string) ([]any, error) {
 	if h.Entry == nil || h.Entry.DB == nil {
 		return nil, errors.New("no database")
 	}
-	offers, err := h.Entry.DB.ListORPOffers(c.Request.Context(), 50)
+	offers, err := h.Entry.DB.ListORPOffers(c.Request.Context(), searchPoolSize)
 	if err != nil {
 		return nil, err
 	}

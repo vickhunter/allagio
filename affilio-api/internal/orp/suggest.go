@@ -3,10 +3,10 @@ package orp
 import (
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -200,26 +200,41 @@ func stringEnum(value any, path string, allowed map[string]bool) ([]string, Prob
 	return out, Problem{}, false
 }
 
-// AllowsAffiliate reports whether the request can take affiliate pitches.
-// Earn is the curated catalog. Grow-only, or a kinds list without affiliate,
-// is filtered.
-func (r SuggestRequest) AllowsAffiliate() bool {
-	if len(r.Want) > 0 && !contains(r.Want, "earn") {
-		return false
-	}
-	if len(r.Kinds) > 0 && !contains(r.Kinds, "affiliate") {
-		return false
-	}
-	return true
+// wantKinds are the deal kinds each want asks for, as the protocol's suggest
+// request defines them.
+var wantKinds = map[string][]string{
+	"earn": {"affiliate", "sponsored", "cross_sell"},
+	"grow": {"swap", "traffic_swap", "link_exchange", "repost"},
 }
 
-func contains(items []string, want string) bool {
-	for _, item := range items {
-		if item == want {
-			return true
-		}
+// Allows reports whether the request can take a deal of this kind. Asking for
+// both wants is the same as asking for neither.
+func (r SuggestRequest) Allows(kind string) bool {
+	if len(r.Kinds) > 0 && !slices.Contains(r.Kinds, kind) {
+		return false
 	}
-	return false
+	return len(r.Want) != 1 || slices.ContainsFunc(r.Want, func(want string) bool {
+		return slices.Contains(wantKinds[want], kind)
+	})
+}
+
+// AllowsAffiliate reports whether the request can take affiliate pitches.
+func (r SuggestRequest) AllowsAffiliate() bool {
+	return r.Allows("affiliate")
+}
+
+// AllowsSpace reports whether the request can take this space. A request that
+// only wants to earn needs offers, not another place to appear in. A space
+// that names no kinds accepts every kind.
+func (r SuggestRequest) AllowsSpace(space map[string]any) bool {
+	if len(r.Want) > 0 && !slices.Contains(r.Want, "grow") {
+		return false
+	}
+	accepts := stringItems(space["accepts"])
+	if len(accepts) == 0 || len(r.Kinds) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(accepts, func(kind string) bool { return slices.Contains(r.Kinds, kind) })
 }
 
 // Match builds suggest items from candidates. It does not write and it does
@@ -274,21 +289,11 @@ func Match(dns string, req SuggestRequest, candidates []Candidate) ([]any, strin
 // is NeutralFitReason.
 func FitReason(draft string, terms ...string) string {
 	words := matchWords(draft)
-	blob := strings.ToLower(strings.Join(terms, " "))
-	lowerDraft := strings.ToLower(draft)
-	cited := make([]string, 0, 4)
-	for _, word := range words {
-		if !strings.Contains(blob, word) || !strings.Contains(lowerDraft, word) {
-			continue
-		}
-		cited = append(cited, word)
-		if len(cited) == 4 {
-			break
-		}
-	}
+	cited := newSearchText(terms...).matching(words)
 	if len(cited) == 0 {
 		return NeutralFitReason
 	}
+	cited = cited[:min(len(cited), 4)]
 	reason := "The draft mentions " + joinCited(cited) + "."
 	if utf8.RuneCountInString(reason) > 200 {
 		return clipRunes(reason, 200)
@@ -307,25 +312,8 @@ func joinCited(words []string) string {
 	}
 }
 
-func matchWords(text string) []string {
-	fields := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	})
-	seen := map[string]bool{}
-	out := make([]string, 0, len(fields))
-	for _, word := range fields {
-		if len(word) < 4 || seen[word] {
-			continue
-		}
-		seen[word] = true
-		out = append(out, word)
-	}
-	return out
-}
-
 // PromoteExactProduct moves a product whose name equals the search text
-// ahead of fresher pitches. Match already ranks it first; fresh standing
-// offers are prepended after that sort.
+// ahead of every other pitch, whatever their fit.
 func PromoteExactProduct(items []any, text string) []any {
 	if len(items) < 2 || strings.TrimSpace(text) == "" {
 		return items
@@ -359,15 +347,7 @@ func pitch(dns string, candidate Candidate, draft string, words []string) (map[s
 	if candidate.Source == "product" {
 		return pitchProduct(dns, candidate, draft, words)
 	}
-	blob := strings.ToLower(strings.Join([]string{
-		candidate.Name, candidate.Company, candidate.Blurb, candidate.Category, strings.Join(candidate.Keywords, " "),
-	}, " "))
-	hits := 0
-	for _, word := range words {
-		if strings.Contains(blob, word) {
-			hits++
-		}
-	}
+	hits := len(newSearchText(candidate.Name, candidate.Company, candidate.Blurb, candidate.Category, strings.Join(candidate.Keywords, " ")).matching(words))
 	if hits == 0 {
 		return nil, 0, false
 	}
@@ -422,13 +402,7 @@ func pitchProduct(dns string, candidate Candidate, draft string, words []string)
 		return nil, 0, false
 	}
 	exact := strings.EqualFold(name, strings.TrimSpace(draft))
-	blob := strings.ToLower(strings.Join([]string{name, candidate.Blurb, candidate.Category, strings.Join(candidate.Keywords, " ")}, " "))
-	hits := 0
-	for _, word := range words {
-		if strings.Contains(blob, word) {
-			hits++
-		}
-	}
+	hits := len(newSearchText(name, candidate.Blurb, candidate.Category, strings.Join(candidate.Keywords, " ")).matching(words))
 	if !exact && hits == 0 {
 		return nil, 0, false
 	}
@@ -641,7 +615,7 @@ func JoinResponse(origin, dns, ownerID, token string) map[string]any {
 }
 
 // OfferMatches reports whether a standing offer fits discover text.
-// An empty word list matches every offer. A word counts at length 4.
+// An empty text matches every offer.
 func OfferMatches(terms map[string]any, text string) bool {
 	_, _, ok := ScoreOffer(terms, text)
 	return ok
@@ -654,20 +628,14 @@ func OfferMatches(terms map[string]any, text string) bool {
 // "no query" reason.
 func ScoreOffer(terms map[string]any, text string) (score int, reason string, ok bool) {
 	words := matchWords(text)
-	if len(words) == 0 {
+	if strings.TrimSpace(text) == "" {
 		reason = "Standing offer: " + TermsTitle(terms) + "."
 		if utf8.RuneCountInString(reason) > 200 {
 			reason = clipRunes(reason, 200)
 		}
 		return 55, reason, true
 	}
-	blob := strings.ToLower(termsBlob(terms))
-	hits := 0
-	for _, word := range words {
-		if strings.Contains(blob, word) {
-			hits++
-		}
-	}
+	hits := len(newSearchText(termsBlob(terms)).matching(words))
 	if hits == 0 {
 		return 0, "", false
 	}
@@ -679,10 +647,19 @@ func ScoreOffer(terms map[string]any, text string) (score int, reason string, ok
 }
 
 func termsBlob(terms map[string]any) string {
-	parts := []string{TermsTitle(terms)}
+	kind, _ := terms["kind"].(string)
+	parts := append([]string{TermsTitle(terms), kind}, stringItems(terms["categories"])...)
 	raw, _ := terms["obligations"].([]any)
 	for _, item := range raw {
 		obj, _ := item.(map[string]any)
+		content, _ := obj["content"].(map[string]any)
+		if brief, _ := content["brief"].(string); brief != "" {
+			parts = append(parts, brief)
+		}
+		space, _ := obj["space"].(map[string]any)
+		for _, spaceKind := range stringItems(space["kinds"]) {
+			parts = append(parts, spaceKind, spaceKindWords[spaceKind])
+		}
 		if dest, _ := obj["destination"].(string); dest != "" {
 			parts = append(parts, dest)
 		}
