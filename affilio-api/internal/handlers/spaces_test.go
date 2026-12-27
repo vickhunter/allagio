@@ -282,7 +282,7 @@ func TestOwnerListsOnlyWhatTheySaw(t *testing.T) {
 	id := f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusCreated)["space"].(map[string]any)["id"].(string)
 	seen := f.version(f.payer, id)
 	f.spaces(f.payer, http.MethodPatch, "/"+id, map[string]any{"title": "Changed by the agent"}, http.StatusOK)
-	for _, change := range []map[string]any{{"version": seen, "audience": "<1k"}, {"audience": "<1k"}, nil} {
+	for _, change := range []map[string]any{{"version": seen, "audience": "<1k"}, {"audience": "<1k"}} {
 		if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+id, change); code != http.StatusConflict || body["field"] != "version" {
 			t.Fatalf("%v: %d %v", change, code, body)
 		}

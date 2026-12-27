@@ -618,7 +618,11 @@ func ownerSent(c *gin.Context) (map[string]any, bool) {
 		return nil, false
 	}
 	sent, ok := value.(map[string]any)
-	if field := orp.DirtyPointer(value); !ok || field != "" {
+	if !ok {
+		writeOwnerSpaceProblem(c, orp.Invalid("Send the fields of the listing.", ""))
+		return nil, false
+	}
+	if field := orp.DirtyPointer(value); field != "" {
 		writeOwnerSpaceProblem(c, orp.Invalid("Write plain text, without HTML or hidden characters.", field))
 		return nil, false
 	}

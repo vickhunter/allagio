@@ -4293,6 +4293,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "description": "Which agent's listing, when two use the same id",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4360,8 +4369,15 @@
                   "house_rules": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version that the owner looked at"
                   }
-                }
+                },
+                "required": [
+                  "version"
+                ]
               }
             }
           }
@@ -4377,7 +4393,7 @@
             "description": "No such listing in the account"
           },
           "409": {
-            "description": "This address is already listed"
+            "description": "error and field: the listing changed since (version), the address is already listed (url), or two agents use this id (owner_id)"
           }
         },
         "security": [
@@ -4401,6 +4417,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "description": "Which agent's listing, when two use the same id",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4409,6 +4434,9 @@
           },
           "404": {
             "description": "No such listing in the account"
+          },
+          "409": {
+            "description": "error and field: the listing changed meanwhile, or two agents use this id"
           }
         },
         "security": [
@@ -4432,6 +4460,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "description": "Which agent's listing, when two use the same id",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4440,6 +4477,9 @@
           },
           "404": {
             "description": "No such listing in the account"
+          },
+          "409": {
+            "description": "error and field: two agents use this id"
           }
         },
         "security": [

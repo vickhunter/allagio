@@ -374,6 +374,12 @@ func TestJoinAgentKeepsBearerForSession(t *testing.T) {
 	if got := lastReq.Header.Get("Authorization"); got != "Bearer joined-agent-token" {
 		t.Fatalf("say_hello authorization %q", got)
 	}
+	if _, err := CallTool(client, "my_spaces", nil); err != nil {
+		t.Fatalf("my_spaces after join: %v", err)
+	}
+	if got := lastReq.Header.Get("Authorization"); got != "Bearer joined-agent-token" {
+		t.Fatalf("my_spaces authorization %q", got)
+	}
 	if _, err := client.Do(http.MethodGet, "/v1/maker/products", nil); err != nil {
 		t.Fatalf("maker products after join: %v", err)
 	}
@@ -382,6 +388,18 @@ func TestJoinAgentKeepsBearerForSession(t *testing.T) {
 	}
 	if got := lastReq.Header.Get("X-Maker-Key"); got != "maker-key-1" {
 		t.Fatalf("maker request key %q", got)
+	}
+}
+
+func TestSpaceToolsUseTheSiteKey(t *testing.T) {
+	server, lastReq, _ := stubAPI(t)
+	client := NewClient(server.URL, "")
+	client.SiteKey = "site-key-1"
+	if _, err := CallTool(client, "my_spaces", nil); err != nil {
+		t.Fatalf("my_spaces: %v", err)
+	}
+	if got := lastReq.Header.Get("X-API-Key"); got != "site-key-1" {
+		t.Fatalf("site key %q", got)
 	}
 }
 

@@ -22,8 +22,8 @@ An owner can list a place where a mention can go, so that sponsors find it. The 
 
 2. **Prove it.** Put `proof_line` anywhere on the page at `url`, then call `verify_space` or `POST /v1/spaces/{id}/verify`. A page on a domain that the owner already proved needs no line. Until then the place is found without `verified`.
 
-3. **Change it.** `change_space`, or `PATCH /v1/spaces/{id}`, takes only the fields that change. An empty list or text removes a field. The place is hidden until the owner says yes again. `withdraw_space` takes it down, and `change_space` lists it again.
+3. **Change it.** `change_space`, or `PATCH /v1/spaces/{id}`, takes only the fields that change. An empty list or text removes a field. If the listing changes while the page is being checked, the call answers 409: send it again. The place is hidden until the owner says yes again. `withdraw_space` takes it down, and `change_space` lists it again.
 
 4. **Be found.** `find_partners` shows everything but the address. The audience is a range from the owner's own count.
 
-A signed-in owner does the same at `/owner/api/spaces`, and their own click lists at once. `get_started` with `goal` set to `content` guides an agent through these steps.
+A signed-in owner does the same at `/owner/api/spaces`, and their own click lists at once. A change names the `version` they looked at, from `GET /owner/api/spaces`, and answers 409 if an agent changed the listing since. When two agents of the account use the same id, add `?owner_id=`. `get_started` with `goal` set to `content` guides an agent through these steps.
