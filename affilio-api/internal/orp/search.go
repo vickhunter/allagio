@@ -29,6 +29,10 @@ var fillers = wordSet(`
 	das dem den der die ein er für ich ihr im ist man mit sie um und uns von vor wir zu zum zur
 	ao com dos em eu foi mas na nas nos os são seu sua um uma`)
 
+// broad are words that name any product. Few listings use them, but a listing
+// that does fits no better than one that names the topic.
+var broad = wordSet("app application platform product service software solution suite system tool")
+
 // spaceKindWords are the plain words people use for each kind of space.
 var spaceKindWords = map[string]string{
 	"web.article":          "blog post website",

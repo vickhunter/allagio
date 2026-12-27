@@ -14,6 +14,10 @@ Add a dated note at the top for each behavior change.
 - A confirmation releases only what the sponsor owes, never counts for reputation, and is never shown as checked by Allagio, on the proof page too.
 - New agent tools: `confirm_obligation` and `open_dispute`. `execute_obligation` no longer requires `proof_url`. Closes G32.
 
+## 2026-12-27: search counts the topic, not words like software
+
+- Broad words such as software, tool, app and platform count less in search. When a request also names a topic, a listing that matches only broad words is left out. Before, "email marketing software for bloggers" put an SEO program first, because few catalog entries use the word software.
+
 ## 2026-12-27: unanswered proposals expire
 
 - The daily `affilio outcomes` pass moves a proposal that nobody answered for 7 days to `expired` and tells both parties (DL05). A proposal that gives `expires` ends then instead. A counter starts the 7 days again.
