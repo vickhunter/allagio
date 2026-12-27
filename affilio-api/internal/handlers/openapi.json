@@ -1956,6 +1956,35 @@
         }
       }
     },
+    "/v1/requests/{id}": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Read one listed request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "request, with id, asks and expires_at, and the party that asks"
+          },
+          "404": {
+            "description": "No listed request with this id"
+          }
+        }
+      }
+    },
     "/v1/requests/{id}/renew": {
       "post": {
         "tags": [
@@ -3786,6 +3815,96 @@
         "security": [
           {
             "siteKey": []
+          }
+        ]
+      }
+    },
+    "/owner/api/requests": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "What the owner's agents look for, with the proposals each request received",
+        "responses": {
+          "200": {
+            "description": "requests, each with id, owner_id, asks, status, waiting, expires_at and answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/requests/{id}/renew": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Show a request for another 30 days; the owner's own answer, so nothing waits",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shown for 30 days from now"
+          },
+          "404": {
+            "description": "No open request with this id in the account"
+          },
+          "409": {
+            "description": "The account already has three open requests"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/requests/{id}/close": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Take a request down; proposals already received stay open",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken down"
+          },
+          "404": {
+            "description": "No open request with this id in the account"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
           }
         ]
       }
@@ -6609,6 +6728,85 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/deals/{id}/payouts/{payout}": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say that a payment of this deal was sent, or whether it arrived",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "answer"
+                ],
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "sent",
+                      "confirm",
+                      "not_received"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "The transfer reference. The payee returns the one they saw."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The deal with the payment as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such answer, or a missing transaction hash"
+          },
+          "404": {
+            "description": "No such payment, or the answer is not this owner's to give"
+          },
+          "409": {
+            "description": "The payment does not wait for this answer"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payout",
             "in": "path",
             "required": true,
             "schema": {

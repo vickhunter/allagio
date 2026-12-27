@@ -225,6 +225,7 @@ func (h *HostedHandler) confirmObligation(c *gin.Context) {
 	case !saved:
 		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "This deal has just changed. Load the page again."})
 	default:
+		h.Deals.sweepPayouts(c, dns)
 		h.OwnerDeal(c)
 	}
 }

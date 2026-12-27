@@ -3,6 +3,7 @@ import { DayPage } from './DayPage'
 import { DealPage } from './DealPage'
 import { ListingPage } from './ListingPage'
 import { PermissionsPage } from './PermissionsPage'
+import { RequestsPage } from './RequestsPage'
 
 export function App() {
   const [, , page, id] = location.pathname.split('/')
@@ -11,6 +12,7 @@ export function App() {
   const ownerId = query.get('owner') ?? undefined
   if (page === 'permissions') return <PermissionsPage />
   if (page === 'listing') return <ListingPage />
+  if (page === 'requests') return <RequestsPage />
   if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} />
   if (ask) return <AskPage id={ask} ownerId={ownerId} />
   return <DayPage />

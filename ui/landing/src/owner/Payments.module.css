@@ -1,0 +1,125 @@
+.payments {
+  display: grid;
+  gap: 12px;
+  padding: 60px var(--gutter) 64px;
+  background: var(--color-white);
+}
+
+.payment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  padding: 32px;
+  border-radius: var(--radius-lg);
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.payment h2 {
+  font: 700 32px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.payment p {
+  max-width: 680px;
+  margin-top: 10px;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.payment .error {
+  font-weight: 700;
+}
+
+.payment code {
+  overflow-wrap: anywhere;
+}
+
+.answers label {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.answers input {
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: 500 17px/1 var(--font-body);
+}
+
+.agreed {
+  max-width: 440px;
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--color-gold);
+  color: var(--color-ink);
+  font-size: 18px;
+}
+
+.agreed h2 {
+  margin-bottom: 8px;
+  font: 700 32px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.answers {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 6px;
+}
+
+.button {
+  composes: button ink from '../overnight/ButtonLink.module.css';
+  flex: none;
+  min-width: 180px;
+  border: 0;
+  cursor: pointer;
+}
+
+.later {
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 18px/1.2 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+.button:disabled,
+.later:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 820px) {
+  .payments {
+    padding: 42px 20px;
+  }
+
+  .payment {
+    display: grid;
+    padding: 22px;
+  }
+
+  .payment h2 {
+    font-size: 28px;
+  }
+
+  .answers {
+    justify-items: stretch;
+  }
+}

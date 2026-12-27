@@ -6,6 +6,7 @@ import { greeting } from './day'
 import { DealScene } from './DealScene'
 import { Decision } from './Decision'
 import { Notice, OwnerPage } from './OwnerPage'
+import { RequestAsk } from './RequestAsk'
 import { sidesOf, sidesOfUnsent, type Sides } from './sides'
 import { TermsColumns } from './TermsColumns'
 import type { Approval, DealDetail } from './types'
@@ -47,7 +48,8 @@ export function AskPage({ id, ownerId }: { id: string; ownerId?: string }) {
   return (
     <OwnerPage title="Your answer" ground="morning" ownerId={approval.owner_id}>
       {approval.kind === 'space' && <SpaceScene terms={approval.terms} headline={headline} />}
-      {!withTerms.includes(approval.kind) && approval.kind !== 'space' && (
+      {approval.kind === 'request' && <RequestAsk title={approval.title} facts={approval.terms ?? {}} />}
+      {!withTerms.includes(approval.kind) && approval.kind !== 'space' && approval.kind !== 'request' && (
         <>
           <Notice action={<p>{approval.title}</p>}>{headline}</Notice>
           <AskDetails facts={approval.terms ?? {}} />
