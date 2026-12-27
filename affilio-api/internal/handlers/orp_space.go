@@ -62,7 +62,7 @@ func (h *ORPHost) space(c *gin.Context, dns string, msg orp.Message, hash, owner
 	}
 	if !listed {
 		body["status"] = "waiting"
-		body["waiting"] = waitingOn(msg.From, "list", []any{"step_ask"}, origin, now)
+		body["waiting"] = waitingOnListing(msg.From, ownerID, spaceID, []any{"step_ask"}, origin, now)
 	}
 	doc := orp.SpaceReply(dns, msg.From, msg.ID, body, now)
 	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{

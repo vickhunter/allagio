@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,8 +68,26 @@ func TestORPSpacePutAskWaiting(t *testing.T) {
 	if code != http.StatusOK || inner["status"] != "waiting" || waiting["step"] != "list" {
 		t.Fatalf("space put %d %v", code, body)
 	}
+	assertListingLink(t, r, waiting, publisher, "sp_news_1")
 	if items := discoverSpaces(t, r, makerToken, maker, "m_spdcd1"); len(items) != 0 {
 		t.Fatalf("waiting space discoverable %v", items)
+	}
+}
+
+func assertListingLink(t *testing.T, r http.Handler, waiting map[string]any, party, id string) {
+	t.Helper()
+	link, _ := waiting["url"].(string)
+	escalation, _ := waiting["escalation"].(string)
+	if escalation == "" || !strings.Contains(link, "/orp/approve/"+escalation+"?") {
+		t.Fatalf("waiting %v", waiting)
+	}
+	rec, _ := postJSON(t, r, http.MethodGet, link, nil, map[string]string{"Accept": "text/html,*/*"})
+	want := "/owner/deals?ask=" + id + "&owner=" + ownerOfParty(party)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != want {
+		t.Fatalf("listing link %d %s, want %s", rec.Code, rec.Header().Get("Location"), want)
+	}
+	if _, ok := loginReturnPathAllowed(want); !ok {
+		t.Fatalf("sign-in cannot return to %s", want)
 	}
 }
 

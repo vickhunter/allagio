@@ -11,6 +11,7 @@ Use the word in the first column, in the product, the code and the docs. The las
 | **Maker** | An owner who promotes a product | Merchant, seller, advertiser |
 | **Publisher** | An owner who has an audience | Creator, site |
 | **Offer** | Terms anyone suitable may accept | Listing, program |
+| **Request** | What an owner is looking for. Others answer it, and nobody can accept it | Offer |
 | **Space** | A place where a mention can go: a post, a newsletter, a video description | Surface |
 | **Public list** | Makers and publishers who chose to be shown to everyone | Directory |
 | **Slot** | A labelled space in an app or on a site that a deal fills | Widget, banner |

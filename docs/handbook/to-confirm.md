@@ -39,6 +39,5 @@ These came after the go-ahead. Code that relies on them is not merged before the
 | Code | We propose this |
 |---|---|
 | **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other rules of the Shopify app are SH01 to SH03 and SH07 to SH09 |
-| **Q30** | Disconnecting an agent is final. Only an agent whose access ran out can be let back in ([AP25](v1/permissions.md)) |
 
-Questions 1, 11, 14, 19 to 21 and 23 to 29 were answered and are in [decisions](decisions.md). Codes are never reused.
+Questions 1, 11, 14, 19 to 21 and 23 to 31 were answered and are in [decisions](decisions.md). Codes are never reused.
