@@ -59,7 +59,7 @@ export const homeShell = `<div id="static-landing">
         <h2>One line and you’re on board.</h2>
         <p>${testedClientsBefore}<a href="${testedClientsHref}">${testedClientsLink}</a>${testedClientsAfter}</p>
         <p>${compatibilityLine}</p>
-        <h3>1. Create a 24-hour agent token.</h3>
+        <h3>1. Create a 7-day agent token.</h3>
         <pre>${tokenSnippet}</pre>
         <h3>2. Add the server to your MCP client.</h3>
         <pre>${mcpSnippet}</pre>

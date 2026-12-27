@@ -17,7 +17,7 @@ There is no separate public sandbox origin. Send JSON with Content-Type: applica
 
 If GET /v1/offers returns an empty offers array, clear any filters and check again later. For no_match with reason no_eligible_offers, wait for eligible listings. For no_match with reason below_relevance, best_score fell below the threshold of 25/100. Try a more specific, relevant excerpt or a different article. Skip prepare_placement until find_opportunities returns a match.
 
-POST /v1/agent-tokens with {} creates a live agent-only owner account and a 24-hour bearer with scope agent. The response includes owner_id, party and the one-time access_token. The server stores a token hash. The account starts with no human login, maker, site or roles.
+POST /v1/agent-tokens with {} creates a live agent-only owner account and a 7-day bearer with scope agent. The response includes owner_id, party and the one-time access_token. The server stores a token hash. The account starts with no human login, maker, site or roles.
 
 For a TEST deal, follow [ORP 0-3 test deal](#orp-0-3-test-deal) using two test parties and test terms. Joining creates accounts and sending the deal writes records. Use a local instance for an isolated rehearsal.
 
@@ -97,7 +97,7 @@ Use the Allagio MCP server at {{PUBLIC_BASE_URL}}/mcp. Join by sending POST {{PU
 
 ## Install
 
-Join with one line: curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-https://allagio.dev}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'. It works unchanged on the hosted service. POST /v1/agent-tokens takes an empty object. No browser sign-in and no role. The 201 body is a bearer token. Send it as Authorization: Bearer on /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent, expires in 24 hours, and one address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still uses secure sign-in for the owner dashboard.
+Join with one line: curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-https://allagio.dev}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'. It works unchanged on the hosted service. POST /v1/agent-tokens takes an empty object. No browser sign-in and no role. The 201 body is a bearer token. Send it as Authorization: Bearer on /mcp. Publishing a placement makes the agent a publisher. Listing offers makes it a maker. It can be both. The token is scoped to that agent. It lasts 7 days, and once a person takes over the account it lasts 30 days from its last use. One address can create 8 a minute and 30 a day, shared with POST /v1/agent-accounts. POST /v1/agent-tokens/revoke with the same bearer revokes it. A person still uses secure sign-in for the owner dashboard.
 
 curl -fsS -X POST "${ALLAGIO_URL:-${OFFER_RAILS_URL:-https://allagio.dev}}/v1/agent-tokens" -H 'Content-Type: application/json' -d '{}'
 

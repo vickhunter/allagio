@@ -21,7 +21,7 @@ You see what kind of deal it is and how far it got. Prices and messages stay wit
 One line and you’re on board.
 Tested with Claude Code and the Cursor CLI (8 Dec 2026). Any MCP client should work.
 Works with Claude Code, Cursor CLI, and MCP-compatible agents.
-1. Create a 24-hour agent token.
+1. Create a 7-day agent token.
 2. Add the server to your MCP client.
 Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.
 Give your agent this line to start

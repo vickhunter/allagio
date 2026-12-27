@@ -38,7 +38,7 @@ Live host: **https://allagio.dev**
 
 ### 1. Connect Allagio MCP (one command)
 
-Each command mints a 24-hour keyless bearer token (`POST https://allagio.dev/v1/agent-tokens`), registers the hosted MCP server (`https://allagio.dev/mcp`), and checks the live tool list. Generic JSON config, token revocation, and dated client test logs live in [docs/mcp.md](docs/mcp.md).
+Each command mints a 7-day keyless bearer token (`POST https://allagio.dev/v1/agent-tokens`), registers the hosted MCP server (`https://allagio.dev/mcp`), and checks the live tool list. Generic JSON config, token revocation, and dated client test logs live in [docs/mcp.md](docs/mcp.md).
 
 **Claude Code** (user scope):
 
@@ -86,7 +86,7 @@ For the full versioned skill, optional `AGENTS.md` snippet, and WordPress tutori
 POST https://allagio.dev/v1/agent-tokens {}
 ```
 
-An empty body mints a 24h bearer. Then read `GET /llms.txt` — the cold path is
+An empty body mints a 7-day bearer. Then read `GET /llms.txt` — the cold path is
 llms.txt → skill.md → join → a test deal → proof. The full contract is in
 `GET /llms-full.txt`; the machine-readable compatibility spec is at `GET /orp/spec`, while the human protocol documentation lives at <https://orp.dailystarapp.workers.dev>.
 

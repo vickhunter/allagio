@@ -2,6 +2,23 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: sign-in with Google or an email code
+
+- With mail set up, `/auth/login` is a page with the provider and a code by email. Without mail it goes straight to the provider, as before. `/auth/provider` starts the provider.
+- An account opens with any sign-in that proves its address. If Google cannot vouch for an address, the person confirms it once with a code. Accounts from the old sign-in need no change.
+- A code has 6 digits, works once in the browser that asked for it, lasts 10 minutes and allows 5 tries.
+- `SMTP_USER` without `SMTP_PASSWORD` now turns mail off. The weekly digest tried and failed every hour.
+- Once codes are on, an earlier sign-in that Google does not vouch for confirms its address once.
+- A sign-in that fails shows a page instead of JSON. Signing out leads to the home page, because Chrome blocked the way to the provider.
+- Migration 082 runs before the new binary.
+
+## 2026-12-27: agents stay connected
+
+- An agent that joins by itself has 7 days instead of 24 hours. When a person takes over its account it gets 30 days, and each use starts them again.
+- `POST /owner/api/agents/:id/disconnect` ends an agent's access for good. `POST /owner/api/agents/:id/reconnect` lets an agent whose access ran out back in with the key it has.
+- `GET /owner/api/permissions` also lists agents whose access ran out. `expires_at` tells them apart.
+- Agents connected through the owner's sign-in (OAuth) keep their 7 days.
+
 ## 2026-12-27: buyers can see how to list an offer
 
 - `propose_deal`, `draft_placement_deal` and the agent reference say that a buyer can list a standing offer, such as 80 EUR for a blog mention. Only the descriptions changed. A test covers listing, finding and accepting one.

@@ -41,6 +41,7 @@ type HostedHandler struct {
 	DemoCheckoutURL string
 	ClaimsCheck     string
 	EventLimiter    *IPRateLimiter
+	CodeLimiter     *IPRateLimiter
 	// TrustedProxies is the TRUSTED_PROXIES list. Empty trusts no proxy.
 	TrustedProxies string
 	// Render is RENDER=true. The landing event limit then uses the client
@@ -60,6 +61,8 @@ type HostedHandler struct {
 	pluginZipBuilds int
 	// Telegram is the bot client used to show the bot name in settings.
 	Telegram *services.TelegramClient
+	// Mail sends sign-in codes. Without it the provider is the only way in.
+	Mail services.MailSender
 }
 
 func ValidatePublicURL(raw string) error {
@@ -111,6 +114,9 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	if h.EventLimiter == nil {
 		h.EventLimiter = NewIPRateLimiter(60, time.Minute)
 	}
+	if h.CodeLimiter == nil {
+		h.CodeLimiter = NewIPRateLimiter(20, time.Hour)
+	}
 	// Gin trusts every proxy until this runs. An empty list trusts none, so a
 	// client cannot pick a new rate-limit key with X-Forwarded-For. Render
 	// traffic does not use that list: eventClientIP reads the address Render
@@ -133,6 +139,11 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	public.POST("/oauth/token", h.Token)
 	public.GET("/auth/login", h.LoginStart)
 	public.GET("/auth/callback", h.LoginCallback)
+	public.GET("/auth/provider", h.ProviderStart)
+	public.GET("/auth/email", h.EmailCodePage)
+	public.POST("/auth/email", h.sameOriginForm, h.SendEmailCode)
+	public.POST("/auth/email/verify", h.sameOriginForm, h.VerifyEmailCode)
+	public.POST("/auth/email/again", h.sameOriginForm, h.ResendEmailCode)
 	public.GET("/device", h.DevicePage)
 	public.POST("/device", h.ownerSession, h.DeviceDecision)
 	owner := public.Group("/owner", h.ownerSession)
@@ -581,106 +592,6 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 	return u, false
 }
 
-func (h *HostedHandler) LoginStart(c *gin.Context) {
-	if h.limited(c) {
-		return
-	}
-	returnTo := c.DefaultQuery("return_to", "/owner")
-	u, ok := loginReturnPathAllowed(returnTo)
-	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid return path"})
-		return
-	}
-	if deviceSignInReturn(u) {
-		returnTo = deviceReturnPath(u.Query().Get("user_code"))
-	} else {
-		returnTo = mergeAttributionSource(returnTo, c.Query("source"))
-		returnTo = mergeDemoReferral(returnTo, c.Query("ref"), c.Query("via"))
-	}
-	if len(returnTo) > 8192 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid return path"})
-		return
-	}
-	state, err := randomToken()
-	if err != nil {
-		c.Status(500)
-		return
-	}
-	nonce, err := randomToken()
-	if err != nil {
-		c.Status(500)
-		return
-	}
-	verifier, err := randomToken()
-	if err != nil {
-		c.Status(500)
-		return
-	}
-	login := h.ownerLogin()
-	if login == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "sign-in is starting"})
-		return
-	}
-	if err = h.DB.SaveLoginAttempt(c.Request.Context(), services.HashAPIKey(state), database.LoginAttempt{Nonce: nonce, Verifier: verifier, ReturnTo: returnTo}); err != nil {
-		c.Status(500)
-		return
-	}
-	h.cookie(c, h.loginCookieName(), state, 600)
-	c.Redirect(http.StatusFound, login.AuthorizationURL(state, nonce, verifier))
-}
-
-func (h *HostedHandler) LoginCallback(c *gin.Context) {
-	if h.limited(c) {
-		return
-	}
-	// Discovery can still be running. Leave the login cookie and the stored
-	// attempt in place so the browser can retry this same callback.
-	if h.ownerLogin() == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "sign-in is starting"})
-		return
-	}
-	state := c.Query("state")
-	cookie, err := c.Cookie(h.loginCookieName())
-	h.cookie(c, h.loginCookieName(), "", -1)
-	if err != nil || state == "" || subtle.ConstantTimeCompare([]byte(state), []byte(cookie)) != 1 || c.Query("code") == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "sign-in state mismatch"})
-		return
-	}
-	a, err := h.DB.ConsumeLoginAttempt(c.Request.Context(), services.HashAPIKey(state))
-	if err != nil {
-		c.JSON(400, gin.H{"error": "sign-in attempt expired"})
-		return
-	}
-	o, err := h.ownerLogin().Verify(c.Request.Context(), c.Query("code"), a.Nonce, a.Verifier)
-	if err != nil {
-		c.JSON(401, gin.H{"error": "sign-in identity could not be verified"})
-		return
-	}
-	token, err := randomToken()
-	if err != nil {
-		c.Status(500)
-		return
-	}
-	csrf, err := randomToken()
-	if err != nil {
-		c.Status(500)
-		return
-	}
-	existed, err := h.DB.OwnerSubjectExists(c.Request.Context(), o.Issuer, o.Subject)
-	if err != nil {
-		c.Status(500)
-		return
-	}
-	o.Source = attributionSourceFromReturn(a.ReturnTo)
-	if err = h.DB.StartOwnerSession(c.Request.Context(), o, services.HashAPIKey(token), csrf); err != nil {
-		c.Status(500)
-		return
-	}
-	h.recordOwnerSignup(c, !existed)
-	h.cookie(c, h.cookieName(), token, 8*3600)
-	c.Redirect(http.StatusFound, a.ReturnTo)
-}
-
 func (h *HostedHandler) Logout(c *gin.Context) {
 	token, _ := c.Cookie(h.cookieName())
 	if err := h.DB.EndOwnerSession(c.Request.Context(), services.HashAPIKey(token)); err != nil {
@@ -688,7 +599,7 @@ func (h *HostedHandler) Logout(c *gin.Context) {
 		return
 	}
 	h.cookie(c, h.cookieName(), "", -1)
-	c.Redirect(http.StatusSeeOther, "/auth/login")
+	c.Redirect(http.StatusSeeOther, "/")
 }
 
 func (h *HostedHandler) origin() string {

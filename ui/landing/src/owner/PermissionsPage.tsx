@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { PermissionSteps } from '@/overnight/PermissionSteps'
 import type { Permissions } from '@/overnight/permissions'
+import { AgentAccess } from './AgentAccess'
 import { ownerApi, useOwnerData } from './api'
 import { memberName, type Member } from './members'
 import { Notice, OwnerPage } from './OwnerPage'
-import { changedSteps, toMoney, toPermissions, typedAmount, type OwnerPermissions, type Rules } from './permissions'
+import { accessEnded, changedSteps, toMoney, toPermissions, typedAmount, type OwnerPermissions, type Rules } from './permissions'
 import { Slots } from './Slots'
 import styles from './PermissionsPage.module.css'
 
@@ -70,12 +71,16 @@ export function PermissionsPage() {
           <h1>While you sleep, your agent may</h1>
           <div className={styles.agents} role="radiogroup" aria-label="Agent">
             <label><input type="radio" name="agent" checked={!agent} onChange={() => setChosen('')} />All agents</label>
-            {data.agents.map(({ id, owner_id: ownerId, name }) => (
-              <label key={id}><input type="radio" name="agent" checked={id === chosen} onChange={() => setChosen(id)} />{[name, memberName(data.members, ownerId)].filter(Boolean).join(', ')}</label>
+            {data.agents.map((item) => (
+              <label key={item.id}>
+                <input type="radio" name="agent" checked={item.id === chosen} onChange={() => setChosen(item.id)} />
+                <span>{[item.name, memberName(data.members, item.owner_id)].filter(Boolean).join(', ')}{accessEnded(item) && <small>Access ended</small>}</span>
+              </label>
             ))}
             <a href="/start/#connect">Add another</a>
           </div>
         </section>
+        {agent && <AgentAccess key={agent.id} agent={agent} onChange={reload} />}
         <fieldset className={styles.rules} disabled={data.paused || saving}>
           <PermissionSteps value={toPermissions(rules)} onChange={changeSteps} />
           <div className={styles.amounts} key={`${chosen}-${JSON.stringify(rules)}`}>
