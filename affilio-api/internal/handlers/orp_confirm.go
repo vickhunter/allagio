@@ -22,7 +22,7 @@ const confirmWindow = 7 * 24 * time.Hour
 // startConfirmation sets the date to confirm by on work that was reported and
 // that only the counterparty can vouch for (PT10). Reporting it again does not
 // move the date.
-func startConfirmation(raw json.RawMessage, obligation map[string]any, now time.Time) (json.RawMessage, bool) {
+func startConfirmation(raw json.RawMessage, obligation map[string]any, address string, now time.Time) (json.RawMessage, bool) {
 	if !orp.ProofAllows(obligation, "attestation") {
 		return raw, false
 	}
@@ -35,6 +35,9 @@ func startConfirmation(raw json.RawMessage, obligation map[string]any, now time.
 			continue
 		}
 		row["confirm_by"] = now.Add(confirmWindow).UTC().Format(time.RFC3339)
+		if strings.HasPrefix(address, "https://") {
+			row["url"] = address
+		}
 		next, err := json.Marshal(rows)
 		return next, err == nil
 	}
@@ -81,7 +84,7 @@ func (h *ORPHost) askConfirmers(ctx context.Context, deal database.ORPDeal, obli
 }
 
 // attest records what a counterparty says about an obligation, on the deal it
-// is given.
+// is given. Work can be denied only after it was reported.
 func attest(deal *database.ORPDeal, obligationID, party, result, receiptID string, now time.Time) (*orp.Problem, error) {
 	conflict := &orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}
 	if deal.State != "active" {
@@ -109,7 +112,7 @@ func attest(deal *database.ORPDeal, obligationID, party, result, receiptID strin
 		if row["id"] != obligationID {
 			continue
 		}
-		if state := str(row["state"]); state != "" && state != "pending" && state != "claimed" {
+		if state := str(row["state"]); state != "claimed" && (result != "verified" || state != "" && state != "pending") {
 			return conflict, nil
 		}
 		row["state"] = result
@@ -125,8 +128,9 @@ func attest(deal *database.ORPDeal, obligationID, party, result, receiptID strin
 	return nil, nil
 }
 
-// ownerConfirmation is work that waits for a counterparty to confirm it. Yours
-// says that the answer is this owner's to give.
+// ownerConfirmation is work that waits for a counterparty to confirm it. Only
+// whoever did it and whoever answers see it. Yours says the answer is this
+// owner's to give.
 type ownerConfirmation struct {
 	Obligation string `json:"obligation"`
 	By         string `json:"by"`
@@ -147,7 +151,11 @@ func (h *ORPHost) ownerConfirmations(deal database.ORPDeal, ownerID string) []ow
 		if by == "" || row["state"] != "claimed" {
 			continue
 		}
-		out = append(out, ownerConfirmation{Obligation: id, By: by, Yours: h.confirmerFor(deal, id, ownerID) != ""})
+		yours := h.confirmerFor(deal, id, ownerID) != ""
+		obligor, _ := database.ObligationObligor(deal, id)
+		if yours || h.ownerOf(deal, obligor) == ownerID {
+			out = append(out, ownerConfirmation{Obligation: id, By: by, Yours: yours})
+		}
 	}
 	return out
 }
@@ -184,6 +192,12 @@ func (h *HostedHandler) confirmObligation(c *gin.Context) {
 		}
 		return party != "", nil
 	}) {
+		return
+	}
+	if !slices.ContainsFunc(h.Deals.ownerConfirmations(deal, ownerFrom(c).ID), func(asked ownerConfirmation) bool {
+		return asked.Obligation == body.Obligation
+	}) {
+		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "There is nothing to confirm here now."})
 		return
 	}
 	result := "failed"

@@ -74,7 +74,7 @@ var ORPTools = []Tool{
 			"count":            num("Optional placement count (1-100)"),
 			"due":              str("Optional placement deadline: RFC3339 timestamp or ISO-8601 duration (e.g. 2026-12-31T23:59:59Z or P14D)"),
 			"keep":             str("Optional ISO-8601 duration to keep the placement live (e.g. P30D)"),
-			"proof":            strList("Optional proof methods. Default [\"link\"]; a newsletter.* space also gets proof_url and attestation, and a social.* space attestation, so the sponsor can confirm what the public cannot open. Valid: link, proof_url, platform_check, attestation, witness, provider"),
+			"proof":            strList("Optional proof methods. Default [\"link\"]; a newsletter.* space also gets proof_url and attestation, and a social.* space platform_check and attestation, so the sponsor can confirm what the public cannot open. Valid: link, proof_url, platform_check, attestation, witness, provider"),
 			"disclosure_label": str("Optional disclosure label (default \"Sponsored\")"),
 			"disclosure_lang":  str("Optional BCP-47 language tag for disclosure (e.g. en)"),
 			"brief":            str("Optional placement brief (<= 1000 chars)"),

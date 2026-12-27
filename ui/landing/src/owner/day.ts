@@ -32,7 +32,7 @@ export function tradeAsks(trades: Trade[]): Ask[] {
 export function confirmAsks(deals: Deal[], now: number): Ask[] {
   return deals.flatMap(({ id, owner_id: ownerId, title, confirm = [] }) => {
     const ask = { href: `/owner/deals/${id}${ownerId ? `?${new URLSearchParams({ owner: ownerId })}` : ''}`, ownerId, title }
-    if (confirm.some(({ yours }) => yours)) return { ...ask, headline: 'Did they do it?', why: 'They say it’s done, where the public can’t look. Only you can confirm it.' }
+    if (confirm.some(({ yours }) => yours)) return { ...ask, headline: 'Did they do it?', why: 'They say it’s done, and Allagio couldn’t check it. Only you can confirm it.' }
     if (confirm.some((asked) => isOverdue(asked, now))) return { ...ask, headline: 'They didn’t confirm your work.', why: 'They had 7 days. No answer isn’t a yes, and you can open a dispute.' }
     return []
   })

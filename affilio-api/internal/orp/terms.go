@@ -1299,7 +1299,7 @@ func defaultProof(spaceKind string) []any {
 	case strings.HasPrefix(spaceKind, "newsletter."):
 		return []any{"link", "proof_url", "attestation"}
 	case strings.HasPrefix(spaceKind, "social."):
-		return []any{"link", "attestation"}
+		return []any{"link", "platform_check", "attestation"}
 	}
 	return []any{"link"}
 }

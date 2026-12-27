@@ -92,8 +92,8 @@ test('a trade whose other side is missing needs its owner, and only then', () =>
 
 test('only the sponsor is asked, and the publisher hears when nobody answered', () => {
   const asks = confirmAsks(reportedDeals, Date.now())
-  assert.deepEqual(asks.map(({ href, headline }) => [href, headline]), [['/owner/deals/deal_confirm', 'Did they do it?'], ['/owner/deals/deal_silent', 'They didn’t confirm your work.']])
-  assert.deepEqual(askedDeals(reportedDeals, [], [], Date.now()), ['deal_confirm', 'deal_silent'])
+  assert.deepEqual(asks.map(({ href, headline }) => [href, headline]), [['/owner/deals/deal_confirm', 'Did they do it?'], ['/owner/deals/deal_silent', 'They didn’t confirm your work.'], ['/owner/deals/deal_mixed', 'Did they do it?']])
+  assert.deepEqual(askedDeals(reportedDeals, [], [], Date.now()), ['deal_confirm', 'deal_silent', 'deal_mixed'])
 })
 
 test('a confirmed promise never reads as checked by Allagio', () => {
@@ -160,6 +160,12 @@ test('the sponsor says whether a newsletter mention ran', { timeout: 60_000 }, a
   await page.getByRole('button', { name: 'Yes, it’s done' }).click()
   await page.waitForFunction(() => !document.querySelector('button[disabled]'))
   assert.deepEqual(sent, [['POST', 'deals/deal_confirm/confirm', '{"obligation":"place","ran":true}']])
+})
+
+test('an answer that is still open, or a dispute, comes before an earlier no', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [] } })
+  await (await open('/owner/deals/deal_mixed')).page.getByRole('button', { name: 'Yes, it’s done' }).waitFor()
+  assert.match(await (await open('/owner/deals/deal_contested')).text(), /One side says something is wrong/)
 })
 
 test('the publisher sees where a reported mention stands', { timeout: 60_000 }, async (t) => {

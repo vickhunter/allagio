@@ -23,7 +23,7 @@ const backToDeals = <ButtonLink href="/owner/deals" track="owner_back" tone="ink
 
 async function loadDeal(id: string, ownerId?: string): Promise<LoadedDeal | null> {
   const [found, { approvals }, trade] = await Promise.all([
-    orNull(ownerApi<{ deal: DealDetail; events: DealEvent[] }>(`/deals/${encodeURIComponent(id)}`)),
+    orNull(ownerApi<{ deal: DealDetail; events: DealEvent[] }>(`/deals/${encodeURIComponent(id)}${ownerId ? `?${new URLSearchParams({ owner: ownerId })}` : ''}`)),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
     orNull(ownerApi<Trade>(`/trades/${encodeURIComponent(id)}`)),
   ])
@@ -43,7 +43,10 @@ export function DealPage({ id, ownerId }: { id: string; ownerId?: string }) {
   if (approval?.step === 'accept' && trade) return <WaitingTrade {...data} approval={approval} trade={trade} onAnswered={setAnswer} />
   if (approval) return <WaitingDeal {...data} approval={approval} onAnswered={setAnswer} />
   if (trade && trade.state !== 'waiting') return <TradePage trade={trade} deal={deal} events={events} onChanged={reload} />
-  if (deal.obligations?.some(({ state }) => state === 'failed')) return failedOnTheirWord(deal) ? <UnconfirmedDeal {...data} /> : <MissingDeal {...data} />
+  const needsAnswer = deal.confirm?.some((asked) => asked.yours || isOverdue(asked))
+  const failed = deal.obligations?.filter(({ state }) => state === 'failed') ?? []
+  if (failed.some(({ method }) => method !== 'attestation') && !needsAnswer) return <MissingDeal {...data} />
+  if (failed.length > 0 && deal.state === 'active' && !needsAnswer) return <UnconfirmedDeal {...data} />
   if (deal.state === 'disputed') return <DisputedDeal {...data} />
   if (deal.state === 'active' || deal.state === 'completed') return <AgreedDeal {...data} onAnswered={reload} />
   if (['proposed', 'pending', 'awaiting'].includes(deal.state)) return <OpenDeal {...data} />
@@ -149,8 +152,6 @@ function MissingDeal({ deal, events }: LoadedDeal) {
   )
 }
 
-const failedOnTheirWord = ({ obligations = [] }: DealDetail) => obligations.filter(({ state }) => state === 'failed').every(({ method }) => method === 'attestation')
-
 function UnconfirmedDeal({ deal, events }: LoadedDeal) {
   const { isYours } = sidesOf(deal)
   const failed = deal.obligations?.filter(({ state }) => state === 'failed').map(({ id }) => id) ?? []
@@ -159,9 +160,9 @@ function UnconfirmedDeal({ deal, events }: LoadedDeal) {
     <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="missing">
       <section className={styles.missing}>
         <h1>{wasYours ? 'They say it didn’t happen.' : 'You said it didn’t happen.'}</h1>
-        <p>{deal.title}. The public can’t look, so Allagio goes by {wasYours ? 'their answer. It doesn’t count against your reputation.' : 'your answer. You owe nothing for it.'}</p>
+        <p>{deal.title}. Allagio couldn’t check it, so it goes by {wasYours ? 'their answer. It doesn’t count against your reputation.' : 'your answer. You owe nothing for it.'}</p>
         <h2>What should your agent say?</h2>
-        {wasYours && deal.state === 'active' && <CopyLine text={`On Allagio, open a dispute on deal ${deal.id}. I did what we agreed: `} />}
+        {wasYours && <CopyLine text={`On Allagio, open a dispute on deal ${deal.id}. I did what we agreed: `} />}
         <CopyLine text={`On Allagio, call off deal ${deal.id}.`} />
       </section>
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />

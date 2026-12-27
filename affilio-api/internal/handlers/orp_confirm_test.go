@@ -145,6 +145,14 @@ func TestSponsorIsAskedToConfirm(t *testing.T) {
 func TestSponsorSaysItDidNotRun(t *testing.T) {
 	f := setupPermissions(t)
 	id := f.runningDeal(newsletterTerms(t))
+	for _, ran := range []bool{true, false} {
+		if code, _ := f.owner(f.payer, http.MethodPost, "/deals/"+id+"/confirm", map[string]any{"obligation": "placement", "ran": ran}); code != http.StatusConflict {
+			t.Fatalf("answered before anything was reported: %d", code)
+		}
+	}
+	if code, _ := f.send(f.payer, "0.3", "receipt", id, map[string]any{"obligation": "placement", "result": "failed", "method": "attestation", "at": f.stamp().Format(time.RFC3339)}); code != http.StatusConflict {
+		t.Fatalf("denied before anything was reported: %d", code)
+	}
 	f.report(id, map[string]any{})
 	if code, body := f.owner(f.payer, http.MethodPost, "/deals/"+id+"/confirm", map[string]any{"obligation": "placement", "ran": false}); code != http.StatusOK {
 		t.Fatalf("answer: %d %v", code, body)
@@ -205,7 +213,7 @@ func TestOrdinaryPlacementsAskNobody(t *testing.T) {
 func TestDraftsLetTheSponsorConfirmWhereThePublicCannotLook(t *testing.T) {
 	for kind, want := range map[string][]any{
 		"newsletter.issue": {"link", "proof_url", "attestation"},
-		"social.post":      {"link", "attestation"},
+		"social.post":      {"link", "platform_check", "attestation"},
 		"web.article":      {"link"},
 		"":                 {"link"},
 	} {
@@ -217,5 +225,53 @@ func TestDraftsLetTheSponsorConfirmWhereThePublicCannotLook(t *testing.T) {
 		if got := terms["obligations"].([]any)[0].(map[string]any)["proof"].([]any); !slices.Equal(got, want) {
 			t.Errorf("%q: proof %v, want %v", kind, got, want)
 		}
+	}
+}
+
+func TestVisitsProveAMentionTheSponsorDenied(t *testing.T) {
+	f := setupPermissions(t)
+	id := f.runningDeal(newsletterTerms(t))
+	f.report(id, map[string]any{})
+	if code, body := f.owner(f.payer, http.MethodPost, "/deals/"+id+"/confirm", map[string]any{"obligation": "placement", "ran": false}); code != http.StatusOK {
+		t.Fatalf("answer: %d %v", code, body)
+	}
+	deal, _, err := f.db.GetORPDeal(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	visit := httptest.NewRequest(http.MethodGet, "/go/"+trackingEntry(deal, "placement").Token, nil)
+	visit.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15")
+	f.r.ServeHTTP(httptest.NewRecorder(), visit)
+	if row := obligationRow(t, f.db, id, "placement"); row["state"] != "verified" || row["method"] != nil || row["attester"] != nil {
+		t.Fatalf("row %v", row)
+	}
+}
+
+func TestSponsorIsAskedWhenAPlatformHidesTheLink(t *testing.T) {
+	f := setupPermissions(t)
+	f.hosted.Deals.FetchProof = staticFetch(`{"html":"<p>Look at this https://t.co/abc</p>"}`, http.StatusOK, true)
+	terms := newsletterTerms(t)
+	terms["obligations"].([]any)[0].(map[string]any)["proof"] = []any{"link", "platform_check", "attestation"}
+	id := f.runningDeal(terms)
+	f.report(id, map[string]any{"proof_url": "https://x.com/someone/status/123"})
+	if row := obligationRow(t, f.db, id, "placement"); row["state"] != "claimed" || row["url"] != "https://x.com/someone/status/123" {
+		t.Fatalf("row %v", row)
+	}
+	if asked := f.confirmation(f.payer, id); asked["yours"] != true {
+		t.Fatalf("the sponsor was not asked: %v", asked)
+	}
+}
+
+func TestDealsToConfirmComeFirst(t *testing.T) {
+	f := setupPermissions(t)
+	id := f.runningDeal(newsletterTerms(t))
+	f.report(id, map[string]any{})
+	f.runningDeal(newsletterTerms(t))
+	deals, err := f.db.ListOwnerORPDeals(context.Background(), f.payer.owner, 1)
+	if err != nil || len(deals) != 1 || deals[0].ID != id {
+		t.Fatalf("deals %v %v", deals, err)
+	}
+	if code, _ := f.owner(f.payer, http.MethodGet, "/deals/"+id+"?owner="+f.publisher.owner, nil); code != http.StatusNotFound {
+		t.Fatalf("read a deal as someone else: %d", code)
 	}
 }

@@ -1465,7 +1465,7 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 	}
 	asked := false
 	if trade == nil {
-		obligations, asked = startConfirmation(obligations, obligation, now)
+		obligations, asked = startConfirmation(obligations, obligation, str(msg.Body["proof_url"]), now)
 	}
 	prior := deal.UpdatedAt
 	deal.Obligations = obligations

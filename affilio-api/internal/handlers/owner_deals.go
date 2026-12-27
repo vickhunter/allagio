@@ -88,7 +88,10 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		c.Status(500)
 		return
 	}
-	if !h.actForMember(c, func(ownerID string) (bool, error) { return found && dealHasOwner(deal, ownerID), nil }) {
+	asked := c.Query("owner")
+	if !h.actForMember(c, func(ownerID string) (bool, error) {
+		return found && dealHasOwner(deal, ownerID) && (asked == "" || asked == ownerID), nil
+	}) {
 		return
 	}
 	o := ownerFrom(c)

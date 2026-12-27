@@ -1223,8 +1223,8 @@ func repeatClass(clicks []json.RawMessage, obligation, class string, at time.Tim
 
 // linkReceipt verifies a place obligation once the human clicks reach its
 // target. The default target is the first human click. The deal must be
-// active, and the stored obligation must be pending or claimed. failed,
-// partial, verified, and any other state stay as they are, with no receipt.
+// active, and the stored obligation must be pending or claimed, or failed only
+// on the counterparty's word. Any other state stays as it is, with no receipt.
 func linkReceipt(deal ORPDeal, termsRaw, obligationsRaw []byte, clicks []any, obligation, class, dealState string, at time.Time) (receiptID string, obligations json.RawMessage, body map[string]any) {
 	if class != "human" || dealState != "active" {
 		return "", nil, nil
@@ -1267,10 +1267,13 @@ func linkReceipt(deal ORPDeal, termsRaw, obligationsRaw []byte, clicks []any, ob
 			continue
 		}
 		stored, _ := rows[i]["state"].(string)
-		if stored != "pending" && stored != "claimed" {
+		denied := stored == "failed" && rows[i]["method"] == "attestation"
+		if stored != "pending" && stored != "claimed" && !denied {
 			return "", nil, nil
 		}
 		found = true
+		delete(rows[i], "method")
+		delete(rows[i], "attester")
 		rows[i]["state"] = "verified"
 		rows[i]["receipt"] = newReceiptID()
 		rows[i]["verified_at"] = verifiedAt
@@ -1571,7 +1574,8 @@ func (d *DB) OwnerExists(ctx context.Context, id string) (bool, error) {
 	return ok, err
 }
 
-// ListOwnerORPDeals returns deals where the owner holds a seat, newest first.
+// ListOwnerORPDeals returns deals where the owner holds a seat: those with work
+// to confirm first, then the newest.
 func (d *DB) ListOwnerORPDeals(ctx context.Context, ownerID string, limit int) ([]ORPDeal, error) {
 	if limit <= 0 {
 		limit = 50
@@ -1583,7 +1587,7 @@ FROM orp_deals
 WHERE
     (parties IS NULL AND (offerer_owner=$1::uuid OR acceptor_owner=$1::uuid))
     OR (parties IS NOT NULL AND parties->'seats' @> jsonb_build_array(jsonb_build_object('owner', $1::text)))
-ORDER BY updated_at DESC
+ORDER BY state='active' AND obligations @? '$[*] ? (@.state == "claimed" && exists (@.confirm_by))' DESC, updated_at DESC
 LIMIT $2`, ownerID, limit)
 	if err != nil {
 		return nil, err

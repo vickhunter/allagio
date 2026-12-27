@@ -27,7 +27,7 @@ export function Confirm({ deal, asked, onAnswered }: { deal: DealDetail; asked: 
     <section className={styles.decision}>
       <div>
         <p className={styles.reason}>They say they did this{promised && `: ${promise(promised)}`}.</p>
-        <p>The public can’t open it, so Allagio can’t check. Look at your copy, then answer.{deal.pay && ' A yes means you owe what you agreed.'}</p>
+        <p>Allagio couldn’t check it. Look for yourself, then answer.{deal.pay && ' A yes means you owe what you agreed.'}</p>
       </div>
       <div className={styles.answers}>
         <button type="button" className={styles.yes} disabled={busy} onClick={() => answer(true)}>Yes, it’s done</button>

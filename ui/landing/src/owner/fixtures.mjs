@@ -24,7 +24,7 @@ const reported = (yours, by) => ({ title: newsletterTerms.title, terms: newslett
 const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
 export const toConfirm = deal('deal_confirm', 'active', reported(true, nextWeek))
-export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined })]
+export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined })]
 
 export const waitingDeal = deal('deal_waiting', 'awaiting', { waiting_on_you: true, waiting_step: 'accept' })
 export const deals = [
@@ -42,6 +42,8 @@ const progress = {
   deal_reported: [{ id: 'place', state: 'claimed' }],
   deal_silent: [{ id: 'place', state: 'claimed' }],
   deal_denied: [{ id: 'place', state: 'failed', method: 'attestation' }],
+  deal_mixed: [{ id: 'place', state: 'claimed' }, { id: 'extra', state: 'failed', method: 'attestation' }],
+  deal_contested: [{ id: 'place', state: 'failed', method: 'attestation' }],
   deal_missing: [{ id: 'place', state: 'failed', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
 }
 

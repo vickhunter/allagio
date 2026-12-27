@@ -371,6 +371,11 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 		}
 	} else {
 		verdict = h.runProof(ctx, h.proofFetch(), method, fetchURL, proofURL, obligation, terms, origin, deal)
+		// Platforms shorten links, so a missing link on them is no proof of
+		// absence while the sponsor can still be asked.
+		if verdict.result == "failed" && method == "platform_check" && orp.ProofAllows(obligation, "attestation") {
+			verdict.terminal = false
+		}
 	}
 	at := now.UTC().Format(time.RFC3339)
 	body := map[string]any{
