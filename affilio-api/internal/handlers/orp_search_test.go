@@ -115,7 +115,7 @@ func TestSuggestFindsSpacesAndStandingOffers(t *testing.T) {
 	}
 	item := items[0].(map[string]any)
 	space := item["space"].(map[string]any)
-	if item["party"] != party || space["locator"] != nil || space["audience"] != nil {
+	if item["party"] != party || space["locator"] != nil || space["audience"].(map[string]any)["size"] != "1k-10k" {
 		t.Fatalf("space card %v", item)
 	}
 	if ids := searchCards(t, suggestFor(t, r, map[string]any{"text": "zqtestmention"})["items"].([]any), "offer"); len(ids) != 1 || ids[0] != offerID {

@@ -85,6 +85,7 @@ func (h *ORPHost) withdrawSpace(c *gin.Context, dns string, msg orp.Message, has
 	}
 	var space map[string]any
 	_ = json.Unmarshal(stored.Space, &space)
+	delete(space, houseRules)
 	now := h.now()
 	doc := orp.SpaceReply(dns, msg.From, msg.ID, map[string]any{
 		"action": "listed", "space": space, "status": "withdrawn",
@@ -107,7 +108,7 @@ func (h *ORPHost) spaceVerified(c *gin.Context, ownerID, party string, rawSpace 
 	if locator == "" {
 		return nil
 	}
-	domain, err := h.Entry.DB.OwnerSiteDomain(c.Request.Context(), ownerID)
+	domain, err := h.Entry.DB.ProvedSiteDomain(c.Request.Context(), ownerID)
 	if err == nil && domain != "" {
 		host := locator
 		if i := strings.Index(host, "://"); i >= 0 {
@@ -214,7 +215,7 @@ func (h *ORPHost) request(c *gin.Context, dns string, msg orp.Message, hash, own
 // stripped, best fit first.
 func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, hash string) {
 	text, limit := orp.DiscoverHaystack(msg.Body)
-	listings, err := h.spaceListings(c, orp.SuggestRequest{}, "locator")
+	listings, err := h.spaceListings(c, orp.SuggestRequest{}, "locator", houseRules)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return

@@ -158,24 +158,30 @@ func (h *ORPHost) requestCaller(c *gin.Context, dns, signedType string, into any
 	if !ok {
 		return "", false
 	}
-	party := orp.MemberParty(dns, grant.OwnerID)
-	if !h.allowBoardAction(c, dns, party, grant.OwnerID, signedType) {
-		return "", false
+	return grant.OwnerID, h.callerMayAct(c, dns, grant.OwnerID, signedType, into)
+}
+
+// callerMayAct applies the message limits and reads the body into a value. It
+// answers when the call can't go on.
+func (h *ORPHost) callerMayAct(c *gin.Context, dns, ownerID, signedType string, into any) bool {
+	party := orp.MemberParty(dns, ownerID)
+	if !h.allowBoardAction(c, dns, party, ownerID, signedType) {
+		return false
 	}
 	if into == nil {
-		return grant.OwnerID, true
+		return true
 	}
 	obj, ok := h.boardActionObject(c, dns, party)
 	if !ok {
-		return "", false
+		return false
 	}
 	decoder := json.NewDecoder(bytes.NewReader(rawJSON(obj)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil {
 		h.writeProblem(c, dns, party, "", orp.Invalid("The request has a field that is unknown or has the wrong type.", ""), false)
-		return "", false
+		return false
 	}
-	return grant.OwnerID, true
+	return true
 }
 
 // requestListing reads the owner's choice for listing. The request waits when

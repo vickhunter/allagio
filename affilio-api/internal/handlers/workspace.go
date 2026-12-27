@@ -83,6 +83,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	if h.Deals != nil {
 		api.POST("/spaces", h.createOwnerSpace)
 		api.PATCH("/spaces/:id", h.changeOwnerSpace)
+		api.POST("/spaces/:id/verify", h.verifyOwnerSpace)
 		api.POST("/spaces/:id/withdraw", h.withdrawOwnerSpace)
 	}
 	api.GET("/listing", h.ownerListing)

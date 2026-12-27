@@ -1810,6 +1810,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "siteKey": []
           }
         ]
       },
@@ -1827,8 +1830,7 @@
                 "additionalProperties": false,
                 "required": [
                   "title",
-                  "kind",
-                  "url"
+                  "kind"
                 ],
                 "properties": {
                   "title": {
@@ -1845,7 +1847,7 @@
                   "url": {
                     "type": "string",
                     "format": "uri",
-                    "description": "Public https address. It stays out of the search"
+                    "description": "Public https address, required for a web page. It stays out of the search"
                   },
                   "topics": {
                     "type": "array",
@@ -1878,6 +1880,16 @@
                       "type": "string"
                     },
                     "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -1904,6 +1916,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "siteKey": []
           }
         ]
       }
@@ -1925,6 +1940,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "siteKey": []
           }
         ]
       }
@@ -1967,7 +1985,7 @@
                   "url": {
                     "type": "string",
                     "format": "uri",
-                    "description": "Public https address. It stays out of the search"
+                    "description": "Public https address, required for a web page. It stays out of the search"
                   },
                   "topics": {
                     "type": "array",
@@ -2000,6 +2018,16 @@
                       "type": "string"
                     },
                     "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -2029,6 +2057,46 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "siteKey": []
+          }
+        ]
+      }
+    },
+    "/v1/spaces/{id}/verify": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Look for the owner's line on the page again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "space, with verified empty when the line was not found"
+          },
+          "401": {
+            "description": "No credential or a bad credential"
+          },
+          "404": {
+            "description": "No such listing"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "siteKey": []
           }
         ]
       }
@@ -2063,6 +2131,9 @@
         "security": [
           {
             "bearerAuth": []
+          },
+          {
+            "siteKey": []
           }
         ]
       }
@@ -4124,8 +4195,7 @@
                 "additionalProperties": false,
                 "required": [
                   "title",
-                  "kind",
-                  "url"
+                  "kind"
                 ],
                 "properties": {
                   "title": {
@@ -4142,7 +4212,7 @@
                   "url": {
                     "type": "string",
                     "format": "uri",
-                    "description": "Public https address. It stays out of the search"
+                    "description": "Public https address, required for a web page. It stays out of the search"
                   },
                   "topics": {
                     "type": "array",
@@ -4175,6 +4245,16 @@
                       "type": "string"
                     },
                     "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -4237,7 +4317,7 @@
                   "url": {
                     "type": "string",
                     "format": "uri",
-                    "description": "Public https address. It stays out of the search"
+                    "description": "Public https address, required for a web page. It stays out of the search"
                   },
                   "topics": {
                     "type": "array",
@@ -4270,6 +4350,16 @@
                       "type": "string"
                     },
                     "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -4288,6 +4378,37 @@
           },
           "409": {
             "description": "This address is already listed"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/spaces/{id}/verify": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Look for the owner's line on the page again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "space, with verified empty when the line was not found"
+          },
+          "404": {
+            "description": "No such listing in the account"
           }
         },
         "security": [

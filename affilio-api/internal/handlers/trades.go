@@ -147,7 +147,7 @@ func wrongProofPage(trade *database.Trade, obligation any, proofURL string) *orp
 
 // spacePage is the host name of a space's https address, or empty.
 func (h *ORPHost) spacePage(ctx context.Context, ownerID, spaceID string) (string, error) {
-	spaces, err := h.Entry.DB.ListORPSpacesByOwner(ctx, ownerID)
+	spaces, err := h.Entry.DB.AllORPSpacesByOwner(ctx, ownerID)
 	if err != nil {
 		return "", err
 	}

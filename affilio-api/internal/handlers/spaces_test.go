@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"affilio-api/internal/orp"
+	"affilio-api/internal/services"
 )
 
 func blog() map[string]any {
@@ -59,7 +62,7 @@ func TestBlogIsFoundOnceItsOwnerSaysYes(t *testing.T) {
 		t.Fatalf("approve %d %v", code, body)
 	}
 	found := f.partners(f.publisher, "AI blog")
-	if !strings.Contains(found, id) || strings.Contains(found, "notes.example") || strings.Contains(found, "1k-10k") {
+	if !strings.Contains(found, id) || strings.Contains(found, "notes.example") || !strings.Contains(found, "1k-10k") {
 		t.Fatalf("search %s", found)
 	}
 
@@ -72,8 +75,97 @@ func TestBlogIsFoundOnceItsOwnerSaysYes(t *testing.T) {
 	f.spaces(f.publisher, http.MethodPost, "/"+id+"/withdraw", nil, http.StatusNotFound)
 	f.spaces(f.payer, http.MethodPost, "/"+id+"/withdraw", nil, http.StatusOK)
 	f.spaces(f.payer, http.MethodPost, "/"+id+"/withdraw", nil, http.StatusNotFound)
-	if mine := f.spaces(f.payer, http.MethodGet, "", nil, http.StatusOK)["spaces"].([]any); len(mine) != 0 {
-		t.Fatalf("withdrawn space is still there: %v", mine)
+	mine := f.spaces(f.payer, http.MethodGet, "", nil, http.StatusOK)["spaces"].([]any)[0].(map[string]any)
+	if mine["status"] != "withdrawn" || mine["withdrawn_at"] == nil || mine["title"] != "Notes on building with AI" {
+		t.Fatalf("withdrawn %v", mine)
+	}
+	f.spaces(f.payer, http.MethodPost, "/"+id+"/verify", nil, http.StatusNotFound)
+	again := f.spaces(f.payer, http.MethodPatch, "/"+id, map[string]any{}, http.StatusOK)["space"].(map[string]any)
+	if again["status"] != "waiting" || again["withdrawn_at"] != nil {
+		t.Fatalf("listed again %v", again)
+	}
+}
+
+func TestSpaceProof(t *testing.T) {
+	f := setupPermissions(t)
+	page := ""
+	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) { return page, true }
+	space := f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusCreated)["space"].(map[string]any)
+	verify := "/" + space["id"].(string) + "/verify"
+	if looked := f.spaces(f.payer, http.MethodPost, verify, nil, http.StatusOK)["space"].(map[string]any); looked["verified"] != nil {
+		t.Fatalf("proved without the line %v", looked)
+	}
+	page = "<footer>allagio: " + space["proof_line"].(string) + "</footer>"
+	looked := f.spaces(f.payer, http.MethodPost, verify, nil, http.StatusOK)["space"].(map[string]any)
+	if !reflect.DeepEqual(looked["verified"], []any{"challenge_post"}) || looked["status"] != "waiting" {
+		t.Fatalf("not proved %v", looked)
+	}
+}
+
+func TestSiteKeyListsItsBlog(t *testing.T) {
+	f := setupPermissions(t)
+	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) { return "", false }
+	ctx := context.Background()
+	key := map[string]string{"X-API-Key": "site-key-for-spaces"}
+	var site string
+	if err := f.db.Pool.QueryRow(ctx, `INSERT INTO sites(api_key_hash,api_key_prefix,domain,name) VALUES($1,$2,'notes.example','Notes') RETURNING id::text`,
+		services.HashAPIKey(key["X-API-Key"]), services.KeyPrefix(key["X-API-Key"])).Scan(&site); err != nil {
+		t.Fatal(err)
+	}
+	if rec, _ := postJSON(t, f.r, http.MethodPost, "/v1/spaces", blog(), key); rec.Code != http.StatusConflict {
+		t.Fatalf("site without an account %d %s", rec.Code, rec.Body)
+	}
+	if rec, _ := postJSON(t, f.r, http.MethodGet, "/v1/spaces", nil, map[string]string{"X-API-Key": "wrong"}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong key %d", rec.Code)
+	}
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE owners SET site_id=$2 WHERE id=$1`, f.payer.owner, site); err != nil {
+		t.Fatal(err)
+	}
+	rec, body := postJSON(t, f.r, http.MethodPost, "/v1/spaces", blog(), key)
+	space, _ := body["space"].(map[string]any)
+	if rec.Code != http.StatusCreated || space["status"] != "waiting" || space["verified"] != nil {
+		t.Fatalf("create %d %s", rec.Code, rec.Body)
+	}
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE sites SET verified_at=NOW() WHERE id=$1`, site); err != nil {
+		t.Fatal(err)
+	}
+	path := "/v1/spaces/" + space["id"].(string)
+	if rec, body = postJSON(t, f.r, http.MethodPost, path+"/verify", nil, key); !reflect.DeepEqual(body["space"].(map[string]any)["verified"], []any{"domain"}) {
+		t.Fatalf("proved domain %d %s", rec.Code, rec.Body)
+	}
+	if rec, _ = postJSON(t, f.r, http.MethodPost, path+"/withdraw", nil, key); rec.Code != http.StatusOK {
+		t.Fatalf("withdraw %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestNewsletterNeedsOnlyAName(t *testing.T) {
+	f := setupPermissions(t)
+	letter := map[string]any{"title": "The Self-Employed Letter", "kind": "newsletter.issue"}
+	code, body := f.owner(f.payer, http.MethodPost, "/spaces", letter)
+	space, _ := body["space"].(map[string]any)
+	if code != http.StatusCreated || space["status"] != "listed" || space["label"] != "Sponsored" || space["url"] != nil || space["proof_line"] != nil {
+		t.Fatalf("create %d %v", code, body)
+	}
+	if code, body := f.owner(f.payer, http.MethodPost, "/spaces", letter); code != http.StatusConflict {
+		t.Fatalf("listed twice %d %v", code, body)
+	}
+}
+
+func TestHouseRulesStayOutOfTheProtocol(t *testing.T) {
+	f := setupPermissions(t)
+	const rule = "One sponsor in each issue."
+	if code, body := f.owner(f.payer, http.MethodPost, "/spaces", with(blog(), "house_rules", rule)); code != http.StatusCreated {
+		t.Fatalf("create %d %v", code, body)
+	}
+	if !strings.Contains(f.partners(f.publisher, "AI blog"), rule) {
+		t.Fatal("sponsors can't read the house rules")
+	}
+	rec, _ := postJSON(t, f.r, http.MethodPost, "/orp", map[string]any{
+		"orp": "0.3", "type": "discover", "id": "msg_houserules", "ts": orp.Stamp(f.hosted.Deals.now()), "from": f.publisher.party,
+		"body": map[string]any{"want": "spaces", "query": "AI blog"},
+	}, bearerHeader(f.publisher.token))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Notes on building with AI") || strings.Contains(rec.Body.String(), rule) {
+		t.Fatalf("discover %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -90,6 +182,11 @@ func TestSpaceSaysWhatIsWrong(t *testing.T) {
 		{"url", "http://notes.example"},
 		{"url", "https://user:secret@notes.example"},
 		{"url", "https://localhost"},
+		{"url", ""},
+		{"label", "x"},
+		{"house_rules", strings.Repeat("a", 501)},
+		{"house_rules", "Write to me@notes.example first"},
+		{"languages", []any{"en-GB"}},
 		{"topics", []any{"Building with AI"}},
 		{"languages", []any{"Italian"}},
 		{"audience", "4200"},
@@ -114,6 +211,7 @@ func TestSpaceKeepsWhatTheFormDoesNotShow(t *testing.T) {
 	want := map[string]any{
 		"id": "sp_1", "title": "Weekly", "locator": "https://notes.example", "platform": "ghost", "kind": "newsletter.issue",
 		"rules": map[string]any{"max_per_week": 2.0}, "audience": map[string]any{"size": "1k-10k", "k_min": 50.0, "source": "platform"},
+		"disclosure": map[string]any{"label": "Sponsored"},
 	}
 	if !reflect.DeepEqual(space, want) {
 		t.Fatalf("space %v", space)

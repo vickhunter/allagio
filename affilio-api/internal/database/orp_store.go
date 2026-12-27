@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -128,6 +129,8 @@ type ORPSpace struct {
 	Party   string
 	Space   json.RawMessage
 	Listed  bool
+	// WithdrawnAt is set once the space was taken down.
+	WithdrawnAt *time.Time
 }
 
 // ORPSpaceRef names one space for a withdraw effect.
@@ -1756,9 +1759,15 @@ WHERE owner_id=$1::uuid AND id=$2`, ownerID, id).Scan(&sp.ID, &sp.OwnerID, &sp.P
 
 // ListORPSpacesByOwner returns one owner's not-withdrawn spaces for the dashboard.
 func (d *DB) ListORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpace, error) {
+	spaces, err := d.AllORPSpacesByOwner(ctx, ownerID)
+	return slices.DeleteFunc(spaces, func(space ORPSpace) bool { return space.WithdrawnAt != nil }), err
+}
+
+// AllORPSpacesByOwner returns one owner's spaces, the withdrawn ones included.
+func (d *DB) AllORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpace, error) {
 	rows, err := d.Pool.Query(ctx, `
-SELECT id, owner_id::text, party, space, listed FROM orp_spaces
-WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY updated_at DESC`, ownerID)
+SELECT id, owner_id::text, party, space, listed, withdrawn_at FROM orp_spaces
+WHERE owner_id=$1::uuid ORDER BY updated_at DESC`, ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -1766,7 +1775,7 @@ WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY updated_at DESC`, owne
 	var out []ORPSpace
 	for rows.Next() {
 		var sp ORPSpace
-		if err = rows.Scan(&sp.ID, &sp.OwnerID, &sp.Party, &sp.Space, &sp.Listed); err != nil {
+		if err = rows.Scan(&sp.ID, &sp.OwnerID, &sp.Party, &sp.Space, &sp.Listed, &sp.WithdrawnAt); err != nil {
 			return nil, err
 		}
 		out = append(out, sp)
@@ -1810,10 +1819,10 @@ WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL AND space=$3::jsonb`,
 	return tag.RowsAffected() == 1, err
 }
 
-// OwnerSiteDomain is the claimed site's bare domain for one owner.
-func (d *DB) OwnerSiteDomain(ctx context.Context, ownerID string) (string, error) {
+// ProvedSiteDomain is the bare domain that one owner's site has proved.
+func (d *DB) ProvedSiteDomain(ctx context.Context, ownerID string) (string, error) {
 	var domain string
-	err := d.Pool.QueryRow(ctx, `SELECT s.domain FROM sites s JOIN owners o ON o.site_id=s.id WHERE o.id=$1::uuid`, ownerID).Scan(&domain)
+	err := d.Pool.QueryRow(ctx, `SELECT s.domain FROM sites s JOIN owners o ON o.site_id=s.id WHERE o.id=$1::uuid AND s.verified_at IS NOT NULL`, ownerID).Scan(&domain)
 	return domain, err
 }
 

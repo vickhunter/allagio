@@ -4,9 +4,12 @@ Add a dated note at the top for each behavior change.
 
 ## 2026-12-27: agents and owners list a blog or newsletter
 
-- MCP tools: `create_space`, `my_spaces`, `change_space`, `withdraw_space` and `invite_owner`. HTTP: `/v1/spaces`. Before, only a hand-written ORP `space` message did this. The listing is the same protocol space, so nothing else changes and there is no migration.
+- MCP tools: `create_space`, `my_spaces`, `change_space`, `verify_space`, `withdraw_space` and `invite_owner`. HTTP: `/v1/spaces`. Before, only a hand-written ORP `space` message did this. The listing is the same protocol space, and there is no migration. See [places](../spaces.md).
 - `get_started` with `goal` set to `content` guides an owner with a blog or newsletter: list it, take over the account, say yes, answer requests. Without a goal it stays the maker recipe.
-- `/owner/api/spaces` does the same for the signed-in owner, and their own click lists at once. The pages follow separately.
+- `/owner/api/spaces` does the same for the signed-in owner, and their own click lists at once. The pages follow separately. A connected site, such as a WordPress blog, can use its site key on `/v1/spaces`; the listing waits for the owner like an agent's.
+- A withdrawn listing stays in the owner's list, so it can be listed again. `house_rules` is a field of Allagio's own and never enters a protocol message.
+- `find_partners` now shows the audience range of a listing, as `discover` already did. Only the address stays hidden.
+- A listing counts as proved through its domain only when that domain was proved, not when a site was only registered.
 - A listing or a request that waits says when a person has to take over the account first (`claim_first`).
 
 ## 2026-12-27: listings pause when an app loses its access
