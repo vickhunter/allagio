@@ -334,14 +334,17 @@ func (h *ORPHost) acceptMany(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	if own.Off {
+	if own.Off && !personSent(c) {
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("accept", "The owner has turned off this kind of deal, so this agent cannot accept it.")), database.ORPEffect{})
 		return
 	}
-	if own.needsPerson() {
+	if own.needsPerson() && !personSent(c) {
 		h.holdMany(&deal, msg.From, "accept", holdReasons(own.Reasons), now)
 		h.publishMany(c, dns, msg, hash, deal, expectHash, expectAt)
 		return
+	}
+	if personSent(c) {
+		h.noteApproval(&deal, msg.From, "accept", "owner")
 	}
 	h.signSeat(&deal, msg.From, now)
 	h.refreshMany(&deal, terms, now)

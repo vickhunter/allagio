@@ -7349,6 +7349,277 @@
         ]
       }
     },
+    "/owner/api/deals/{id}/accept": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say yes to the terms you read, without an agent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "terms_hash"
+                ],
+                "properties": {
+                  "terms_hash": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The deal. It starts at once unless the other side's owner still has to answer"
+          },
+          "400": {
+            "description": "error and field: terms_hash is missing"
+          },
+          "403": {
+            "description": "error and field: the other side doesn't take this deal"
+          },
+          "404": {
+            "description": "No such deal for this owner"
+          },
+          "409": {
+            "description": "error and field: the terms changed, or it is not this owner's turn"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/deals/{id}/decline": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say no to a proposal, or take your own back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The declined deal"
+          },
+          "404": {
+            "description": "No such deal for this owner"
+          },
+          "409": {
+            "description": "error and field: the deal already started or ended"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/deals/{id}/done": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say that you did your part, which starts the check",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "obligation"
+                ],
+                "properties": {
+                  "obligation": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The deal"
+          },
+          "400": {
+            "description": "error and field: which value is wrong"
+          },
+          "403": {
+            "description": "error and field: this part is the other side's"
+          },
+          "404": {
+            "description": "No such deal or part for this owner"
+          },
+          "409": {
+            "description": "error and field: the deal is not active"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/marketplace/requests/{id}/answers": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Answer a request with a proposal, without an agent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "publish_on"
+                ],
+                "properties": {
+                  "space": {
+                    "type": "string",
+                    "description": "Id of one of your listings"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Which agent's listing, when two use the same id"
+                  },
+                  "place": {
+                    "type": "object",
+                    "description": "A place that isn't listed, instead of space",
+                    "required": [
+                      "kind",
+                      "title"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "list": {
+                    "type": "boolean",
+                    "description": "List that place too"
+                  },
+                  "price": {
+                    "type": "object",
+                    "properties": {
+                      "amount_minor": {
+                        "type": "integer"
+                      },
+                      "currency": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "return": {
+                    "type": "string",
+                    "description": "What the other side shows for you, with a price or instead of one"
+                  },
+                  "publish_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "keep": {
+                    "type": "string",
+                    "description": "How long it stays up, such as P3M"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "deal.id: the proposal"
+          },
+          "400": {
+            "description": "error and field: which value is wrong"
+          },
+          "403": {
+            "description": "error and field: your own request, or a side that takes no deals"
+          },
+          "404": {
+            "description": "error and field: the request or the listing is gone"
+          },
+          "409": {
+            "description": "error and field: you already have an open answer"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/owner/api/deals/{id}/confirm": {
       "post": {
         "tags": [

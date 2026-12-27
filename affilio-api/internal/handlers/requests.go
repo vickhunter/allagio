@@ -21,6 +21,7 @@ import (
 
 const (
 	requestExtension = "dev.allagio.request"
+	noteExtension    = "dev.allagio.note"
 	requestResults   = 20
 	requestPrefix    = "req_"
 )
@@ -332,9 +333,13 @@ func (h *ORPHost) answerRequest(c *gin.Context) {
 		h.writeNoRequest(c, dns)
 		return
 	}
-	body := map[string]any{"terms": input.Terms}
-	if input.Note != "" {
-		body["note"] = input.Note
+	h.sendAnswer(c, dns, ownerID, request, input.Terms, input.Note)
+}
+
+func (h *ORPHost) sendAnswer(c *gin.Context, dns, ownerID string, request database.Request, terms map[string]any, note string) {
+	body := map[string]any{"terms": terms}
+	if note != "" {
+		body["note"] = note
 	}
 	party, id := orp.MemberParty(dns, ownerID), orp.NewMessageID()
 	envelope, err := decodeObject(rawJSON(map[string]any{

@@ -162,6 +162,9 @@ func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms ma
 			}
 		}
 		if side.Approved {
+			// A yes to a private proposal is the owner's own. A yes to a
+			// standing offer leaves its deals to the agent.
+			v.Off = v.Off && deal.OfferID != ""
 			v.Reasons = nil
 			if v.Spend != nil {
 				v.Spend.MonthCap = nil
@@ -195,6 +198,11 @@ func undecidedSides(sides []dealSide) []dealSide {
 		}
 	}
 	return out
+}
+
+// sidesWithout leaves out the side whose own person has just decided.
+func sidesWithout(sides []dealSide, party string) []dealSide {
+	return slices.DeleteFunc(slices.Clone(sides), func(side dealSide) bool { return side.Party == party })
 }
 
 func sideOf(sides []dealSide, party string) dealSide {

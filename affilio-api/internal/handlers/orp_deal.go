@@ -1169,6 +1169,9 @@ func (h *ORPHost) refuseOff(c *gin.Context, dns string, msg orp.Message, hash st
 		}
 		problem := orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: partyPausedMsg}
 		if side.Party == msg.From {
+			if personSent(c) {
+				continue
+			}
 			problem = stepOff("accept", "The owner has turned off this kind of deal, so this agent cannot accept it.")
 		}
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, problem), database.ORPEffect{})
@@ -1227,6 +1230,9 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 	if h.refuseOff(c, dns, msg, hash, sides) || h.refuseTrade(c, dns, msg, hash, deal, terms) {
 		return
 	}
+	if personSent(c) {
+		sides = sidesWithout(sides, party)
+	}
 	now := h.now()
 	effect := database.ORPEffect{}
 	// Only the counterparty accept of a proposed deal stores awaiting.
@@ -1260,6 +1266,9 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		}
 		deal.Waiting = rawJSON(waiting)
 		effect.UpdateWaiting = deal.Waiting
+		if waiting["party"] != party {
+			effect.Approvals = ownerSaidYes(c, ownerID, party, "accept", given)
+		}
 	}
 	doc, err := h.dealMessage(dns, party, msg.ID, deal, now)
 	if err != nil {
@@ -1462,11 +1471,11 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if obligation["action"] == "place" && mode == database.ModeOff {
+	if obligation["action"] == "place" && mode == database.ModeOff && !personSent(c) {
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("execute", "The owner has turned off placement publish, so this agent cannot claim a placement.")), database.ORPEffect{})
 		return
 	}
-	if obligation["action"] == "share" {
+	if obligation["action"] == "share" && !personSent(c) {
 		share, err := h.modeFor(c, ownerID, database.StepShare)
 		if err != nil {
 			h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
@@ -1537,7 +1546,7 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		UpdateObligations: obligations,
 		ExpectUpdatedAt:   prior,
 		UpdatedAt:         now.UTC(),
-		Inbox:             append(h.dealInbox(dns, msg.ID, deal, now), receipts...),
+		Inbox:             append(withNote(h.dealInbox(dns, msg.ID, deal, now), msg), receipts...),
 	})
 	if saved && asked {
 		h.askConfirmers(c.Request.Context(), deal, obligationID)
@@ -1561,7 +1570,7 @@ func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash s
 		return
 	}
 	effect.Deal, effect.DealID = &deal, deal.ID
-	effect.Inbox = h.dealInbox(dns, msg.ID, deal, now)
+	effect.Inbox = withNote(h.dealInbox(dns, msg.ID, deal, now), msg)
 	saved, err := h.store(c, msg, hash, http.StatusOK, raw, effect)
 	if err != nil {
 		if errors.Is(err, database.ErrORPState) {
@@ -1877,6 +1886,21 @@ func (h *ORPHost) dealInbox(dns, re string, deal database.ORPDeal, now time.Time
 		h.inboxDeal(dns, deal.OffererParty, deal.OffererOwner, re, deal, now),
 		h.inboxDeal(dns, deal.AcceptorParty, deal.AcceptorOwner, re, deal, now),
 	}
+}
+
+// withNote adds the sender's note to what each party reads about the message.
+func withNote(inbox []database.ORPInboxItem, msg orp.Message) []database.ORPInboxItem {
+	note, _ := msg.Body["note"].(string)
+	if note == "" {
+		return inbox
+	}
+	for i, item := range inbox {
+		if doc, err := decodeObject(item.Message); err == nil && doc != nil {
+			doc["ext"] = map[string]any{noteExtension: note}
+			inbox[i].Message = rawJSON(doc)
+		}
+	}
+	return inbox
 }
 
 func (h *ORPHost) inboxDeal(dns, party, owner, re string, deal database.ORPDeal, now time.Time) database.ORPInboxItem {

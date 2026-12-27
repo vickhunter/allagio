@@ -1533,10 +1533,12 @@ func (d *DB) GetORPDeal(ctx context.Context, id string) (ORPDeal, bool, error) {
 	var offerID, offererOwner *string
 	err := d.Pool.QueryRow(ctx, `
 SELECT id, offer_id, offerer_owner::text, acceptor_owner::text, offerer_party, acceptor_party,
-       terms, terms_hash, state, waiting, obligations, bound, parties, tracking, updated_at, created_at
+       terms, terms_hash, state, waiting, obligations, bound, parties, tracking, updated_at, created_at,
+       COALESCE(request_id,''), expires_at
 FROM orp_deals WHERE id=$1`, id).Scan(
 		&deal.ID, &offerID, &offererOwner, &deal.AcceptorOwner, &deal.OffererParty, &deal.AcceptorParty,
 		&deal.Terms, &deal.TermsHash, &deal.State, &deal.Waiting, &deal.Obligations, &deal.Bound, &deal.Parties, &deal.Tracking, &deal.UpdatedAt, &deal.CreatedAt,
+		&deal.RequestID, &deal.ExpiresAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPDeal{}, false, nil
