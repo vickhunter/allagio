@@ -1,6 +1,6 @@
 # Allagio handbook
 
-> **Version of 27 December 2026.** On 24 December the owner gave a general go-ahead to build from these rules. Only rules marked `Confirmed` were decided one by one.
+> **Version of 27 December 2026.** On 24 December the owner gave a general go-ahead to build from these rules, and on 27 December extended it to later recommendations. Only rules marked `Confirmed` were decided one by one.
 
 This folder says what Allagio does and why. When the code disagrees with a `Confirmed` or `Recommended` rule, change the code. The known differences are in [gaps](architecture/gaps.md).
 
@@ -11,10 +11,10 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 | Tag | Meaning | May code rely on it? |
 |---|---|---|
 | `Confirmed` | The owner decided this rule. It has a row in [decisions](decisions.md) | Yes |
-| `Recommended` | Written by the author of this handbook. Covered by the owner's general go-ahead of 24 December 2026, not confirmed one by one | Yes. The owner may still change it |
+| `Recommended` | Written by the author of this handbook. Covered by the owner's general go-ahead of 24 and 27 December 2026, not confirmed one by one | Yes. The owner may still change it |
 | `From code` | The code does this today, and no gap says otherwise | Yes. Keep the behaviour |
 | `From protocol` | The protocol specification requires it of any host | Yes |
-| `Proposal` | A new idea that came after the go-ahead | No |
+| `Proposal` | An idea that is not recommended yet, or that the go-ahead does not cover | No |
 
 ## What is here
 
