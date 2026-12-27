@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: approval links open the right page
+
+- The `waiting.url` of an offer or a space that waits for its owner now leads to that question in the owner's pages. Before, it answered "not found". The address keeps its `/orp/approve/` form and names the question.
+- Approving a deal in a browser opens the deal in the owner's pages. A refusal shows a short page with the reason. Callers that don't ask for HTML still get JSON.
+
 ## 2026-12-27: connecting an app works in Chrome
 
 - Chrome blocked the "Allow access" button when an app on another address asked for access, because the consent page only allowed forms to lead back to Allagio. The page no longer sets that limit. Its other protections stay.

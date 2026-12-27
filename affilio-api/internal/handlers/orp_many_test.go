@@ -914,6 +914,21 @@ func storedBound(t *testing.T, db *database.DB, dealID string) string {
 	return raw
 }
 
+func TestORP04WaitingListingLink(t *testing.T) {
+	_, _, r, cleanup := newORP04(t)
+	defer cleanup()
+	e := &orp04Env{t: t, r: r}
+	maker := joinDefault(t, r)
+	code, waiting := e.send(maker, "0.4", "offer", "", map[string]any{"terms": shareTerms04()})
+	if code != http.StatusOK {
+		t.Fatalf("offer %d %s", code, mustJSON(waiting))
+	}
+	offer := docBody(t, waiting)
+	wait, _ := offer["waiting"].(map[string]any)
+	offerID, _ := offer["id"].(string)
+	assertListingLink(t, r, wait, maker.party, offerID)
+}
+
 func assertAskWait(t *testing.T, db *database.DB, code int, opened map[string]any, offerer string) {
 	t.Helper()
 	if code != http.StatusOK || opened["orp"] != "0.4" {

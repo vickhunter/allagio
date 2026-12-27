@@ -36,6 +36,13 @@ var ownerApprovePage = template.Must(template.New("owner-approve").Parse(`<!doct
 </form>
 `))
 
+var approveRefusedPage = template.Must(template.New("approve-refused").Parse(`<!doctype html>
+<meta charset="utf-8">
+<title>Not approved</title>
+<p>{{.}}</p>
+<p><a href="/owner/deals">Back to your deals</a></p>
+`))
+
 // ProofObligation is one obligation line on the public proof page.
 // Receipt and URL are empty until a receipt is stored.
 type ProofObligation struct {
@@ -102,6 +109,13 @@ func OwnerApprovePage(title, label, action, csrf, termsHash, terms string) strin
 	_ = ownerApprovePage.Execute(&b, map[string]string{
 		"Title": title, "Label": label, "Action": action, "CSRF": csrf, "TermsHash": termsHash, "Terms": terms,
 	})
+	return b.String()
+}
+
+// ApproveRefusedPage tells the owner why an approval was not recorded.
+func ApproveRefusedPage(message string) string {
+	var b strings.Builder
+	_ = approveRefusedPage.Execute(&b, message)
 	return b.String()
 }
 
