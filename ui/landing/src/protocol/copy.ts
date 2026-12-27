@@ -37,7 +37,7 @@ export const dealKinds = {
   title: 'Any deal, from the same few promises',
   lead: 'In the protocol, a kind of deal isn’t a special feature. It is two promises side by side. This is how far Allagio has got with each.',
   rows: [
-    { one: 'Pays a fixed price', other: 'Mentions an app', today: 'Works in test mode', works: true },
+    { one: 'Pays a fixed price', other: 'Mentions an app', today: 'Works. They pay each other directly', works: true },
     { one: 'Shows a card in their app', other: 'Mentions the app', today: 'Works between two people', works: true },
     { one: 'Mentions an app', other: 'Mentions them back', today: 'Can be agreed. Deadlines don’t act yet', works: false },
     { one: 'Pays for each sale', other: 'Places a link', today: 'Can be agreed. Payment isn’t built', works: false },

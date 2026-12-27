@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: the site says how money moves
+
+- The public pages no longer say that Allagio is in test mode and that no money moves. In a deal with a fixed price the two sides pay each other directly, and Allagio records it (PF02, PF04).
+- Shares of sales are still a test: a maker can only connect Stripe in test mode, and `/publishers/` says so. `/try` stays a simulation. The terms page is unchanged.
+
 ## 2026-12-27: listings pause when an app loses its access
 
 - `pause_on_disconnect: true` on `POST` or `PATCH /v1/maker/offers` ties the offer to the access of the OAuth app that sends it. When the owner disconnects the app, or a used refresh token ends the access, the listing pauses at once. When the access runs out, the daily `affilio outcomes` pass pauses it.

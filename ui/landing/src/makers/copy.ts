@@ -13,7 +13,7 @@ export const ways = [
     give: 'The price both agents agreed',
     get: 'A mention your app is right for, marked as paid',
     due: 'When the mention is published and checked',
-    today: 'Works in test mode, where no money moves',
+    today: 'Works. You pay each other directly, and Allagio records it',
   },
   {
     id: 'sale',
