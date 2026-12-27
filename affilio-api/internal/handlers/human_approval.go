@@ -42,11 +42,15 @@ func (h *ORPHost) writeOwnerApprovalFor(c *gin.Context, ownerID string) {
 			}
 		}
 	}
-	if body["claim"] == nil && c.Request.Method == http.MethodGet && strings.Contains(c.GetHeader("Accept"), "text/html") {
+	if body["claim"] == nil && c.Request.Method == http.MethodGet && wantsHTML(c) {
 		c.Redirect(http.StatusFound, "/auth/login?return_to="+url.QueryEscape(c.Request.URL.Path))
 		return
 	}
 	c.JSON(http.StatusForbidden, body)
+}
+
+func wantsHTML(c *gin.Context) bool {
+	return strings.Contains(c.GetHeader("Accept"), "text/html")
 }
 
 func reasonHas(waiting map[string]any, reason string) bool {

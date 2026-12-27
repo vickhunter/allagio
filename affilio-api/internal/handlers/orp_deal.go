@@ -446,9 +446,14 @@ func (h *ORPHost) Activate(c *gin.Context) {
 // The signed-in waiting owner sees the terms and a form, including a 0.3 deal
 // whose parties column is null, and a proposal their agent wants to send.
 // An agent bearer, a prefetch, and a signed-out visit are refused.
-// Submitting the form is ApprovePost.
+// Submitting the form is ApprovePost. The link of a listing has no deal to
+// show, so it leads to the question in the owner's pages.
 func (h *ORPHost) Approve(c *gin.Context) {
 	setApproveFrameHeaders(c)
+	if ask := c.Query("ask"); ask != "" {
+		c.Redirect(http.StatusFound, orp.OwnerAskPath(c.Query("owner"), ask))
+		return
+	}
 	deal, found, err := h.Entry.DB.GetORPDealByEscalation(c.Request.Context(), c.Param("id"))
 	if err == nil && !found {
 		h.approveHeldPage(c)
@@ -931,7 +936,7 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 	listed := mode == database.ModeAuto
 	if !listed {
 		origin, _ := h.origin(c)
-		body["waiting"] = waitingOn(msg.From, "list", []any{"step_ask", "claims_unchecked"}, origin, now)
+		body["waiting"] = waitingOnListing(msg.From, ownerID, offerID, []any{"step_ask", "claims_unchecked"}, origin, now)
 	}
 	doc := orp.ListedOffer(dns, msg.From, msg.ID, body, now)
 	termsRaw, err := json.Marshal(terms)
@@ -1999,6 +2004,13 @@ func waitingOn(party, step string, reasons []any, origin string, now time.Time) 
 		"reasons":    reasons,
 		"url":        orp.ApproveURL(origin, esc),
 	}
+}
+
+func waitingOnListing(party, ownerID, id string, reasons []any, origin string, now time.Time) map[string]any {
+	waiting := waitingOn(party, "list", reasons, origin, now)
+	escalation, _ := waiting["escalation"].(string)
+	waiting["url"] = orp.ListingApproveURL(origin, escalation, ownerID, id)
+	return waiting
 }
 
 func mandate(party string, at time.Time) map[string]any {

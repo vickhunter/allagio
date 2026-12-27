@@ -61,7 +61,7 @@ func (h *ORPHost) offerFresh(c *gin.Context, dns string, msg orp.Message, hash, 
 	listed := mode == database.ModeAuto
 	if !listed {
 		origin := h.publicOrigin(dns)
-		body["waiting"] = waitingOn(msg.From, "list", []any{"step_ask", "claims_unchecked"}, origin, now)
+		body["waiting"] = waitingOnListing(msg.From, ownerID, offerID, []any{"step_ask", "claims_unchecked"}, origin, now)
 	}
 	doc := orp.ListedOffer(dns, msg.From, msg.ID, body, now)
 	doc["orp"] = orp.Version04
@@ -474,6 +474,10 @@ func (h *ORPHost) ApprovePost(c *gin.Context) {
 		return
 	}
 	if strings.TrimSpace(c.GetHeader("Authorization")) == "" {
+		if wantsHTML(c) {
+			h.approveInBrowser(c)
+			return
+		}
 		h.approveOwnerPost(c)
 		return
 	}
