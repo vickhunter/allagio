@@ -43,7 +43,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "find_partners",
-		Description: "Search the network for counterparties: listed spaces (blogs, newsletters, social profiles, app slots), standing offers, and catalog programs, ranked by how much of the text they fit. Short words such as AI count, and a kind of place such as blog matches. Offers and spaces show up only once their owner has listed them. A listed space shows neither its address nor its audience. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. A catalog program without a fixed price also comes back as a product card: apply on its website, because propose_deal cannot reach it. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
+		Description: "Search the network for counterparties: listed spaces (blogs, newsletters, social profiles, app slots), standing offers, and catalog programs, ranked by how much of the text they fit. Short words such as AI count, and a kind of place such as blog matches. Offers and spaces show up only once their owner has listed them. A space there shows neither its address nor its audience. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. A catalog program without a fixed price also comes back as a product card: apply on its website, because propose_deal cannot reach it. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to. requests lists what others are looking for, when something matches. A request is not an offer: nobody can accept it, and you answer it with answer_request.",
 		InputSchema: schema([]string{"text"}, map[string]interface{}{
 			"text":  str("What you are looking for, in plain words"),
 			"limit": num("Max pitches to return, 1 to 5 (default 3)"),
@@ -54,7 +54,7 @@ var ORPTools = []Tool{
 			if _, err := pathArg(args, "text"); err != nil {
 				return nil, err
 			}
-			return c.Do(http.MethodPost, "/orp/suggest", args)
+			return findPartners(c, args)
 		},
 	},
 	{
@@ -146,6 +146,65 @@ var ORPTools = []Tool{
 			return postORPAction(c, "/orp/offers/"+url.PathEscape(offer)+"/proposals", map[string]interface{}{
 				"changes": args["changes"],
 			})
+		},
+	},
+	{
+		Name:        "create_request",
+		Description: "List what your owner is looking for, such as a blog about cooking to mention an app, so that others answer with proposals and your side chooses. It commits nobody, and nobody can accept it. Use a standing offer (propose_deal without `to`) when the terms are fixed and the first to accept may have it. Listing starts on ask, so the request waits until the owner says yes. It is shown for 30 days, or until you close it, under the random party id. Leave out names, contact details, web addresses and the owner's limits. An account has at most 3 open requests.",
+		InputSchema: schema([]string{"title", "looking_for", "gives"}, map[string]interface{}{
+			"title":       str("Short title, at most 120 characters"),
+			"looking_for": str("What the owner is looking for, at most 1000 characters"),
+			"gives":       str("What the owner gives in return, with or without money, at most 280 characters"),
+			"space_kinds": strList("Optional kinds of space, up to 5, such as web.article or newsletter.issue"),
+			"topics":      strList("Optional subjects, up to 5, such as software.ai"),
+			"price":       map[string]interface{}{"type": "object", "description": "Optional price the owner is ready to discuss, never the highest they would pay: {amount_minor, currency}"},
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return postORPAction(c, "/v1/requests", args)
+		},
+	},
+	{
+		Name:        "my_requests",
+		Description: "Read your requests that are not closed, each with its status (waiting, listed or expired) and the proposals it received. Read a proposal with check_deals and its deal id, then counter, accept or decline it. Compare them before accepting.",
+		InputSchema: schema(nil, map[string]interface{}{}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return c.Do(http.MethodGet, "/v1/requests/mine", nil)
+		},
+	},
+	{
+		Name:        "renew_request",
+		Description: "Show one of your requests for 30 days from today. It starts on ask like listing. A request that is still listed stays up while the owner decides.",
+		InputSchema: schema([]string{"request"}, map[string]interface{}{
+			"request": str("Request id from create_request or my_requests"),
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return requestAction(c, args, "renew", nil)
+		},
+	},
+	{
+		Name:        "close_request",
+		Description: "Take one of your requests down at once. Proposals you already received stay open.",
+		InputSchema: schema([]string{"request"}, map[string]interface{}{
+			"request": str("Request id from create_request or my_requests"),
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return requestAction(c, args, "close", nil)
+		},
+	},
+	{
+		Name:        "answer_request",
+		Description: "Answer a request from find_partners with a proposal. You are the offerer in terms, and the party that asked is the acceptor. It opens a proposed deal that they can compare, counter, accept or decline. You can have one open answer per request. Change it with counter_offer.",
+		InputSchema: schema([]string{"request", "terms"}, map[string]interface{}{
+			"request": str("Request id from find_partners"),
+			"terms":   map[string]interface{}{"type": "object", "description": "Closed ORP 0.3 deal terms: title, kind, obligations, disclosure"},
+			"note":    str("Optional note shown with the proposal"),
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			payload := map[string]interface{}{"terms": args["terms"]}
+			if note, present := args["note"]; present {
+				payload["note"] = note
+			}
+			return requestAction(c, args, "answers", payload)
 		},
 	},
 	{
@@ -269,6 +328,33 @@ var ORPTools = []Tool{
 			})
 		},
 	},
+}
+
+func requestAction(c *Client, args map[string]interface{}, action string, payload map[string]interface{}) (map[string]interface{}, error) {
+	id, err := pathArg(args, "request")
+	if err != nil {
+		return nil, err
+	}
+	return postORPAction(c, "/v1/requests/"+url.PathEscape(id)+"/"+action, payload)
+}
+
+// findPartners adds what others are looking for to the search. Requests are
+// Allagio's own and stay outside the protocol's results.
+func findPartners(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+	out, err := c.Do(http.MethodPost, "/orp/suggest", args)
+	if err != nil {
+		return out, err
+	}
+	text, _ := args["text"].(string)
+	found, err := c.Do(http.MethodGet, "/v1/requests?"+url.Values{"text": {text}}.Encode(), nil)
+	if err != nil {
+		out["requests_unavailable"] = true
+		return out, nil
+	}
+	if requests, _ := found["requests"].([]interface{}); len(requests) > 0 {
+		out["requests"] = requests
+	}
+	return out, nil
 }
 
 func postORPAction(c *Client, path string, payload map[string]interface{}) (map[string]interface{}, error) {

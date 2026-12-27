@@ -1,36 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { countLine, listDirectory, wantsFixtures } from '@/directory/client.mjs'
+import { listDirectory, wantsFixtures } from '@/directory/client.mjs'
 import type { DirectoryCard, DirectoryKind } from '@/directory/types'
 import { useSource, withSource } from '@/lib/source'
-import { categories, categoryLabelOf } from '@/marketplace/categories.mjs'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import page from '@/overnight/page.module.css'
 import { routes } from '@/overnight/routes'
 import styles from './Directory.module.css'
+import { categorySlugs, commonLanguages, EntryLine, groupLabel, groupsOf, languageLabel } from './EntryLine'
 
 type View = 'loading' | 'empty' | 'nomatch' | 'results' | 'error'
 type Query = { q: string; group: string; lang: string }
 
 const kinds = {
-  maker: { people: 'makers', path: routes.getCustomers, connect: routes.connect, groupKey: 'category', groupName: 'Category', anyGroup: 'Every category' },
-  publisher: { people: 'publishers', path: routes.earn, connect: routes.startEarning, groupKey: 'topic', groupName: 'Subject', anyGroup: 'Every subject' },
+  maker: { people: 'makers', path: routes.getCustomers, groupKey: 'category', groupName: 'Category', anyGroup: 'Every category' },
+  publisher: { people: 'publishers', path: routes.earn, groupKey: 'topic', groupName: 'Subject', anyGroup: 'Every subject' },
 }
-
-const categorySlugs = categories.map(({ slug }) => slug)
-const commonLanguages = ['de', 'en', 'es', 'fr', 'it', 'pt']
-
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'code' })
-
-function languageLabel(code: string) {
-  try {
-    return languageNames.of(code) ?? code
-  } catch {
-    return code
-  }
-}
-
-const groupLabel = (slug: string) => categoryLabelOf(slug) || slug
-const groupsOf = (item: DirectoryCard) => item.categories ?? item.topics ?? []
 
 function queryInAddress(kind: DirectoryKind): Query {
   const params = new URLSearchParams(location.search)
@@ -64,19 +48,13 @@ function Row({ item }: { item: DirectoryCard }) {
   const profile = kinds[item.kind].path + encodeURIComponent(item.slug) + (wantsFixtures() ? '?directoryFixtures=1' : '')
   return (
     <li data-member>
-      <a className={styles.row} href={withSource(profile, source)}>
-        <h3>{item.name}</h3>
-        {item.verified && <span className={styles.proved}>Domain proved</span>}
-        <span className={styles.summary}>{item.summary}</span>
-        <span className={styles.tags}>{[groupsOf(item).map(groupLabel), item.languages.map(languageLabel)].map((labels) => labels.join(', ')).join(' · ')}</span>
-        <span className={styles.count}>{countLine(item)}</span>
-      </a>
+      <a className={styles.row} href={withSource(profile, source)}><EntryLine item={item} /></a>
     </li>
   )
 }
 
 export function DirectorySection({ kind }: { kind: DirectoryKind }) {
-  const { people, connect, groupKey, groupName, anyGroup } = kinds[kind]
+  const { people, groupKey, groupName, anyGroup } = kinds[kind]
   const [query, setQuery] = useState(() => queryInAddress(kind))
   const [view, setView] = useState<View>('loading')
   const [items, setItems] = useState<DirectoryCard[]>([])
@@ -140,19 +118,19 @@ export function DirectorySection({ kind }: { kind: DirectoryKind }) {
       {view === 'empty' && (
         <div className={styles.state} role="status">
           <h3>No {people} are listed yet.</h3>
-          <p>Adding yourself isn’t possible yet. You can make deals without being listed.</p>
+          <p>Sign in to add yours. You see exactly what it will show before you turn it on.</p>
         </div>
       )}
       {view === 'nomatch' && <p className={styles.state} role="status">No {people} match this search.</p>}
       {view === 'results' && (
         <>
-          <ul>{items.map((item) => <Row key={item.id} item={item} />)}</ul>
+          <ul>{items.map((item) => <Row key={item.slug} item={item} />)}</ul>
           {cursor && <button type="button" onClick={() => load(applied.current, cursor)}>Load more</button>}
           {wantsFixtures() && <p className={styles.note}>TEST data</p>}
         </>
       )}
       <div id="add-yours" className={styles.add}>
-        <ButtonLink href={connect} track={`list_${people}`} tone="ink">Connect your agent</ButtonLink>
+        <ButtonLink href={`${routes.listing}?as=${kind}`} track={`list_${people}`} tone="ink">Add yours</ButtonLink>
       </div>
     </section>
   )

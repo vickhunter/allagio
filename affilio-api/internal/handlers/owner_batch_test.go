@@ -39,7 +39,7 @@ func TestOwnerPagesRenderCSRFMeta(t *testing.T) {
 	if err := h.LoadWorkspace(); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range append(pages, "/owner/deals", "/owner/deals/deal_any", "/owner/permissions") {
+	for _, path := range append(pages, "/owner/deals", "/owner/deals/deal_any", "/owner/permissions", "/owner/listing") {
 		assertCSRFMeta(path)
 	}
 }

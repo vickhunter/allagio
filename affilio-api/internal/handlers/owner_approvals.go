@@ -124,6 +124,20 @@ func (h *HostedHandler) memberApprovals(c *gin.Context, member database.Owner) (
 			})
 		}
 	}
+	requests, err := h.DB.RequestsByOwner(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, request := range requests {
+		if !request.Waiting {
+			continue
+		}
+		item, err := requestQuestion(request)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
 	steps, err := h.DB.ListOwnerStepApprovals(ctx, ownerID)
 	if err != nil {
 		return nil, err
@@ -293,6 +307,9 @@ func (h *HostedHandler) approveApproval(c *gin.Context) {
 	case "space":
 		listed, err := h.listSpace(ctx, ownerID, item.ID, body.TermsHash)
 		writeDecided(c, listed, err)
+	case "request":
+		listed, err := h.DB.ApproveRequest(ctx, ownerID, item.ID, h.Deals.now().UTC())
+		writeDecided(c, listed, err)
 	case "step":
 		h.approveStep(c, item.ID)
 	case "placement":
@@ -317,6 +334,9 @@ func (h *HostedHandler) declineApproval(c *gin.Context) {
 	case "space":
 		msg := orp.Message{ORP: orp.Version, Type: "space", ID: orp.NewMessageID(), From: orp.MemberParty(dns, ownerID), Body: map[string]any{"action": "withdraw", "id": item.ID}}
 		h.Deals.withdrawSpace(c, dns, msg, orp.ContentHash(msg.Body), ownerID)
+	case "request":
+		declined, err := h.DB.DeclineRequest(ctx, ownerID, item.ID, h.Deals.now().UTC())
+		writeDecided(c, declined, err)
 	case "step":
 		done, err := h.DB.AnswerStep(ctx, item.ID, false)
 		writeDecided(c, done, err)

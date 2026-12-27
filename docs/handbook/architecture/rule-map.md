@@ -33,10 +33,21 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
 | LM04 | `services/site_profiler.go` `RelevanceFloor` |
 | LM05 | `database/product_verification.go` `refreshOfferTrust` |
+| LM09 | `database/directory.go` `func (d *DB) Directory(` |
+| LM10 | `database/directory.go` `func (d *DB) ListInDirectory` |
+| LM11 | `handlers/directory.go` `type directoryView struct` |
+| LM12 | `database/directory.go` `func (d *DB) LeaveDirectory` |
+| LM13 | `database/directory.go` `func (d *DB) DirectoryProfile` |
 | LM06 | `orp/suggest.go` `func openPriceCard` |
+| LM14 | `handlers/requests.go` `func (h *ORPHost) answerRequest` |
+| LM15 | `handlers/requests.go` `func (b requestBody) problem` |
+| LM16 | `handlers/requests.go` `func (h *ORPHost) requestListing` |
+| LM17 | `database/requests.go` `MaxOpenRequests` |
+| LM18 | `orp/suggest.go` `func RequestListing` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |
+| DL05 | `database/proposal_expiry.go` `func (d *DB) ExpiredProposals` |
 | DL07 | `handlers/orp_trust.go` `UpdateState: "revoked"` |
 | DL08 | `handlers/orp_trust.go` `Work already verified stays verified` |
 | DL09 | `handlers/orp_trust.go` `Only the obligor may revoke this obligation` |

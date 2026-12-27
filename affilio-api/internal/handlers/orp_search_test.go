@@ -216,3 +216,18 @@ func TestGetOfferWithAnIDOfAnotherKind(t *testing.T) {
 		t.Fatalf("no pointer to the right tool: %v", body)
 	}
 }
+
+func TestSearchSentenceFindsASwap(t *testing.T) {
+	entry, r := trustHost(t)
+	listSearchOffer(t, entry.DB, r, "m_other_01", testTerms())
+	swap := swapProofTerms("Mention swap between two gardening newsletters")
+	swap["obligations"] = swap["obligations"].([]any)[:2]
+	offerID := listSearchOffer(t, entry.DB, r, "m_swap_01", swap)
+	items := suggestFor(t, r, map[string]any{"text": "We would like to swap one mention for one mention with a newsletter that writes about gardening and automation."})["items"].([]any)
+	if ids := searchCards(t, items, "offer"); len(ids) == 0 || ids[0] != offerID {
+		t.Fatalf("offers %v", ids)
+	}
+	if rec, body := postJSON(t, r, http.MethodPost, "/orp/suggest", map[string]any{"want": "a newsletter"}, nil); rec.Code != http.StatusBadRequest || !strings.Contains(mustJSON(body), "text is required") {
+		t.Fatalf("missing text %d %v", rec.Code, body)
+	}
+}

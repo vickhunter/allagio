@@ -168,8 +168,9 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	public.Any("/mcp", h.MCP)
 	// Directory is an API. It stays off the public page group so a miss is
 	// JSON, and a failed load is not the empty list.
-	r.GET("/v1/directory/makers", h.DirectoryMakers)
-	r.GET("/v1/directory/publishers", h.DirectoryPublishers)
+	r.GET("/v1/directory/makers", h.directoryList(database.DirectoryMaker))
+	r.GET("/v1/directory/publishers", h.directoryList(database.DirectoryPublisher))
+	r.GET("/v1/directory/:kind/:slug", h.directoryEntry)
 	// Gin redirects an extra trailing slash before group middleware, and it
 	// refuses a second /privacy/ route, so /privacy// never reaches headers().
 	// Serve a cleaned /privacy or /terms here. Other routes keep a one-slash redirect.
@@ -576,7 +577,7 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 		return u, false
 	}
 	switch u.Path {
-	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/deals", "/owner/permissions", "/owner/deal-performance", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
+	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/deals", "/owner/permissions", "/owner/listing", "/owner/deal-performance", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
 		"/you", "/you/", "/publishers/setup", "/publishers/setup/":
 		return u, true
 	}
@@ -1154,12 +1155,17 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 				c.Status(500)
 				return
 			}
+			requestsSection, err := h.requestsSection(c, o)
+			if err != nil {
+				c.Status(500)
+				return
+			}
 			payoutsSection, err := h.payoutsSection(c, o)
 			if err != nil {
 				c.Status(500)
 				return
 			}
-			pageBody = string(humanApprovalSection()) + string(modesSection) + string(notifySection) + string(spacesSection) + string(offersSection) + string(payoutsSection) + pageBody
+			pageBody = string(humanApprovalSection()) + string(modesSection) + string(notifySection) + string(spacesSection) + string(offersSection) + string(requestsSection) + string(payoutsSection) + pageBody
 		}
 		h.render(c, "Your Allagio workspace", "", template.HTML(pageBody))
 		return
@@ -1192,6 +1198,12 @@ func (h *HostedHandler) Dashboard(c *gin.Context) {
 			return
 		}
 		body.WriteString(string(offersSection))
+		requestsSection, err := h.requestsSection(c, o)
+		if err != nil {
+			c.Status(500)
+			return
+		}
+		body.WriteString(string(requestsSection))
 		payoutsSection, err := h.payoutsSection(c, o)
 		if err != nil {
 			c.Status(500)

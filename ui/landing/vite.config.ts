@@ -29,7 +29,7 @@ function feeModule() {
 
 const pagesByAddress: [RegExp, string][] = [
   [/^\/landing-v9\/marketplace\/[^/]+\/?$/, 'marketplace'],
-  [/^\/owner\/(deals(\/[^/]+)?|permissions)$/, 'owner'],
+  [/^\/owner\/(deals(\/[^/]+)?|permissions|listing)$/, 'owner'],
 ]
 
 function pagesWithManyAddresses() {

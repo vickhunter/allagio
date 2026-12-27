@@ -13,8 +13,9 @@ declare module '@/directory/client.mjs' {
   export function publishersUrl(query?: Query): string
   export function memberUrl(kind: string, slug: string): string
   export function httpsUrl(value: string | null | undefined): string | null
-  export function logoSrc(value: string | null | undefined): string | null
   export function memberRoute(pathname: string): { kind: DirectoryKind; slug: string } | null
+  export const audienceRanges: Map<string, string>
+  export function offersLine(item: DirectoryCard): string
   export function countLine(item: DirectoryCard): string
   export function listDirectory(kind: DirectoryKind, query?: Query, fetchImpl?: typeof fetch): Promise<DirectoryList>
   export function getMember(kind: DirectoryKind, slug: string, fetchImpl?: typeof fetch): Promise<DirectoryCard>

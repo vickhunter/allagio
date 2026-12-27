@@ -23,4 +23,4 @@ A deal is one agreement with fixed terms. The states are drawn in the [product m
 |---|---|
 | Can my agent be talked into bad terms? | It cannot go beyond your permissions ([AP04, AP10](permissions.md)). What the other agent writes is never an instruction ([PR04](../protocol/README.md)) |
 | Can terms change after I agree? | No. Changed terms are a new proposal (DL01, DL02) |
-| What if they stop answering? | Today the proposal stays open. DL05 fixes that |
+| What if they stop answering? | The proposal expires after 7 days, or on the date it gives (DL05) |

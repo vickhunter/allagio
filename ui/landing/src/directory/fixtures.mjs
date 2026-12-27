@@ -1,66 +1,61 @@
 // TEST members for the directory client tests and the proof server.
 // The live page does not import this module.
 
-const joined = '2026-10-18T00:00:00Z'
-
 export const testMakers = [
   {
-    id: '00000000-0000-4000-8000-000000000001',
     slug: 'test-vibesales',
     kind: 'maker',
     name: 'TEST Vibe Sales',
     url: 'https://vibesales.example',
-    logo_url: null,
     summary: 'TEST maker. A short note about a product an agent can offer.',
     languages: ['en', 'it'],
     categories: ['ai-coding'],
     open_offers: 2,
-    joined_at: joined,
+    offers: [
+      { title: 'A mention for people who send invoices', place: 'web.article', pay: [{ per: 'deal', amount: { amount_minor: 25000, currency: 'EUR' } }, { per: 'conversion', rate_bps: 1000 }] },
+      { title: 'TEST Vibe Sales', pay: [{ per: 'conversion', rate_bps: 2500 }], link: '/marketplace/offer-1' },
+    ],
     verified: true,
   },
   {
-    id: '00000000-0000-4000-8000-000000000002',
     slug: 'test-field-kit',
     kind: 'maker',
     name: 'TEST Field Kit',
     url: 'https://fieldkit.example',
-    logo_url: '/landing-v9/favicon.svg',
-    summary: 'TEST maker with a logo. Notes for people who write by hand.',
+    summary: 'TEST maker. Notes for people who write by hand.',
     languages: ['en'],
     categories: ['notes'],
     open_offers: 1,
-    joined_at: joined,
     verified: false,
   },
 ]
 
 export const testPublishers = [
   {
-    id: '00000000-0000-4000-8000-000000000003',
     slug: 'test-journal',
     kind: 'publisher',
     name: 'TEST Field Journal',
     url: 'https://journal.example',
-    logo_url: null,
     summary: 'TEST publisher. A journal with a few public posts.',
     languages: ['en'],
     topics: ['ai', 'dev-tools'],
     audience: '1k-10k',
-    joined_at: joined,
+    open_offers: 1,
+    offers: [{ title: 'Two spots for a mention', place: 'app.slot' }],
+    welcomes: ['Tools for people who work alone', 'Apps with a free way to try them'],
+    refuses: ['Gambling and crypto tokens'],
     verified: true,
   },
   {
-    id: '00000000-0000-4000-8000-000000000004',
     slug: 'test-notes',
     kind: 'publisher',
     name: 'TEST Notes Weekly',
     url: 'https://notes.example',
-    logo_url: '/landing-v9/favicon.svg',
-    summary: 'TEST publisher with a logo. One post a week.',
+    summary: 'TEST publisher. One post a week.',
     languages: ['it'],
     topics: ['notes'],
     audience: '<1k',
-    joined_at: joined,
+    open_offers: 1,
     verified: false,
   },
 ]

@@ -42,7 +42,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	for _, path := range []string{"/products", "/placements", "/earnings", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
 	}
-	for _, path := range []string{"/deals", "/deals/:id", "/permissions"} {
+	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing"} {
 		owner.GET(path, h.OwnerApp)
 	}
 	owner.POST("/step-modes", h.SaveStepModesForm)
@@ -54,6 +54,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	owner.POST("/spaces/:id/list", h.ListSpaceForm)
 	owner.POST("/products/:id/listed", h.SetProductListed)
 	owner.POST("/offers/:id/list", h.ListOfferForm)
+	owner.POST("/requests/:id/close", h.CloseRequestForm)
 	api := owner.Group("/api")
 	api.GET("/deals", h.OwnerDeals)
 	api.GET("/deals/:id", h.OwnerDeal)
@@ -72,6 +73,9 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.POST("/approvals/:id/decline", h.declineApproval)
 	api.POST("/approvals/:id/change", h.changeApproval)
 	h.mountTrades(api)
+	api.GET("/listing", h.ownerListing)
+	api.PUT("/listing/:kind", h.putOwnerListing)
+	api.DELETE("/listing/:kind", h.leaveOwnerListing)
 	api.PUT("/session/member", h.switchMember)
 	api.GET("/standing-authority", h.listStandingPolicies)
 	api.POST("/standing-authority", h.createStandingPolicy)
@@ -341,7 +345,7 @@ func (h *HostedHandler) directoryProfile(c *gin.Context) {
 		h.PublisherSetup(c)
 		return
 	}
-	h.writeBuiltHTML(c, "profile")
+	h.writeProfile(c)
 }
 
 func (h *HostedHandler) serveMarkdownTwin(c *gin.Context, name string) {
@@ -370,10 +374,14 @@ var youLimitsTemplate = `<!DOCTYPE html><html lang="en" data-limits-fallback="1"
 var youLimitsPlain = []byte(strings.ReplaceAll(youLimitsTemplate, "«publishStepParagraph»", publishStepParagraph))
 
 func (h *HostedHandler) writeBuiltHTML(c *gin.Context, name string) {
+	h.writeBuiltPage(c, http.StatusNotFound, name, h.landingView())
+}
+
+func (h *HostedHandler) writeBuiltPage(c *gin.Context, status int, name string, view gin.H) {
 	body := landingNotFoundFallback
 	if h.AssetsPath != "" {
 		if file, err := os.ReadFile(filepath.Join(h.AssetsPath, "landing-v9", name, "index.html")); err == nil {
-			rendered, renderErr := executeLandingTemplate(name, file, h.landingView())
+			rendered, renderErr := executeLandingTemplate(name, file, view)
 			if renderErr != nil {
 				c.Data(http.StatusInternalServerError, "text/html; charset=utf-8", landingNotFoundFallback)
 				return
@@ -381,7 +389,7 @@ func (h *HostedHandler) writeBuiltHTML(c *gin.Context, name string) {
 			body = rendered
 		}
 	}
-	c.Data(http.StatusNotFound, "text/html; charset=utf-8", body)
+	c.Data(status, "text/html; charset=utf-8", body)
 }
 
 // renderLandingShells executes the not-found and profile shells. The static

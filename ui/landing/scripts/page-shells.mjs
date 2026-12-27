@@ -4,6 +4,7 @@ import { compatibilityLine, mcpSnippet, noSignIn, staticSetupSteps, tokenNote, t
 import * as makers from '../src/makers/copy.ts'
 import * as protocol from '../src/protocol/copy.ts'
 import * as publishers from '../src/publishers/copy.ts'
+import * as setup from '../src/publishers/setup/copy.ts'
 
 export const protocolSite = 'https://orp.dailystarapp.workers.dev'
 const protocolRepo = 'https://github.com/vickhunter/orp'
@@ -55,6 +56,17 @@ export const publishersShell = shell(publishers.hero, [
   section(publishers.elsewhere.title, `<p>${publishers.elsewhere.lead}</p>`, list(publishers.elsewhere.points)),
   faq(publishers.questions),
   ...audienceLinks(publishers.invitation),
+])
+
+export const setupShell = shell(setup.hero, [
+  link('/downloads/allagio.zip', 'Download the plugin'),
+  `<p>${setup.hero.needs}</p>`,
+  section(setup.improve.title, `<p>${setup.improve.lead}</p>`, list(setup.improve.finds), `<p>${setup.improve.undo}</p>`),
+  section(setup.install.title, facts(setup.install.steps)),
+  link('/auth/login?return_to=%2Fowner%2Fpermissions', 'See the choices'),
+  ...setup.privacy.map(({ title, when, items }) => section(title, `<p>${when}</p>`, list(items))),
+  faq(setup.questions),
+  section(setup.elsewhere.title, `<p>${setup.elsewhere.line}</p>`, `<p>${setup.elsewhere.note}</p>`),
 ])
 
 export const agentsShell = shell(agents.hero, [

@@ -8,6 +8,7 @@ const refusals: Partial<Record<Approval['kind'], string>> = {
   deal: 'You said no. They only hear that the answer is no.',
   step: 'You said no. Nothing was changed.',
   placement: 'You said no. It will not be published.',
+  request: 'You said no. It was not listed.',
 }
 
 type DecisionProps = {

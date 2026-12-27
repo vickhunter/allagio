@@ -548,6 +548,7 @@ SELECT EXISTS(SELECT 1 FROM owners WHERE account_id=$1)
     OR EXISTS(SELECT 1 FROM orp_deals WHERE offerer_owner=$1 OR acceptor_owner=$1 OR strpos(parties::text, $1::text) > 0)
     OR EXISTS(SELECT 1 FROM orp_offers WHERE owner_id=$1)
     OR EXISTS(SELECT 1 FROM orp_spaces WHERE owner_id=$1)
+    OR EXISTS(SELECT 1 FROM requests WHERE owner_id=$1)
     OR EXISTS(SELECT 1 FROM agent_permissions WHERE owner_id=$1)
     OR EXISTS(SELECT 1 FROM oauth_grants WHERE owner_id=$1 AND revoked_at IS NULL)
     OR EXISTS(SELECT 1 FROM agent_join_tokens WHERE owner_id=$1 AND revoked_at IS NULL)
@@ -567,6 +568,9 @@ SELECT EXISTS(SELECT 1 FROM owners WHERE account_id=$1)
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE owner_sessions SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {
+		return err
+	}
+	if err := moveDirectoryEntries(ctx, tx, headID, agentID, agentID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE owner_identities SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {

@@ -119,6 +119,11 @@ function commission({ commission_type: type, commission_value_minor: value, curr
 export function askFacts(facts: AskFacts) {
   const { action, amount, currency, terms, expires_at: expires } = facts
   const all: [string, string | undefined][] = [
+    ['Looking for', facts.looking_for],
+    ['In return', facts.gives],
+    ['Price to discuss', facts.price && money(facts.price)],
+    ['Places', facts.space_kinds?.map(placeName).join(', ')],
+    ['Subjects', facts.topics?.join(', ')],
     ['What', action && (payoutActions[action] ?? action)],
     ['Amount', amount && currency ? new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount) : ''],
     ['Product', facts.product],

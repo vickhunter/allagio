@@ -18,6 +18,7 @@ type OutcomeStats struct {
 	Finals    int
 	Rechecked int
 	Trades    int
+	Expired   int
 }
 
 // SweepORPOutcomes runs one outcome pass (SPEC 14.1). Every active deal
@@ -57,7 +58,35 @@ func SweepORPOutcomes(ctx context.Context, db *database.DB, publicBaseURL string
 	}
 	stats.Rechecked = checked
 	stats.Trades, err = sweepTrades(ctx, db, publicBaseURL, dns, now)
+	if err != nil {
+		return stats, err
+	}
+	stats.Expired, err = sweepProposals(ctx, db, publicBaseURL, dns, now)
 	return stats, err
+}
+
+// sweepProposals ends the proposals nobody answered in time and tells both
+// parties (DL05).
+func sweepProposals(ctx context.Context, db *database.DB, baseURL, dns string, now time.Time) (int, error) {
+	host := &ORPHost{Entry: &AgentEntry{DB: db, BaseURL: baseURL}}
+	deals, err := db.ExpiredProposals(ctx, now, 500)
+	if err != nil {
+		return 0, err
+	}
+	ended := 0
+	for _, deal := range deals {
+		readAt := deal.UpdatedAt
+		deal.State, deal.Waiting, deal.UpdatedAt = "expired", nil, now.UTC()
+		done, err := db.ExpireProposal(ctx, deal.ID, readAt, deal.UpdatedAt, host.dealInbox(dns, "", deal, now))
+		if err != nil {
+			log.Printf("orp proposal %s: %v", deal.ID, err)
+			continue
+		}
+		if done {
+			ended++
+		}
+	}
+	return ended, nil
 }
 
 // sendOutcome builds one party's rows for the due period and commits them.

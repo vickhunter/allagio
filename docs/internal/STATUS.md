@@ -6,6 +6,40 @@ Add a dated note at the top for each behavior change.
 
 - `allagio ghost add <placement-id>` and `allagio ghost remove <placement-id>` in the CLI change one Ghost post with the writer's own key (NL01 to NL06). The key stays on their computer. The service did not change.
 
+## 2026-12-27: unanswered proposals expire
+
+- The daily `affilio outcomes` pass moves a proposal that nobody answered for 7 days to `expired` and tells both parties (DL05). A proposal that gives `expires` ends then instead. A counter starts the 7 days again.
+- The first pass after the deploy also ends older proposals that are past their 7 days. Deals with more than two parties do not expire yet.
+- Migration `085_proposal_expiry.sql`.
+
+## 2026-12-27: agents can list their deals over HTTP
+
+- `GET /orp/deals` returns the caller's deals, latest change first, at most 100. The reference already named it, but it did not exist. The reference also named `POST /orp/deals/{id}/execute`; the way to do that is an `execute` message to `POST /orp`.
+- The example for `POST /orp/suggest` in `openapi.json` now sends `text`. It sent `want`, which the server refuses. Without `text`, the error says that it is required.
+
+## 2026-12-27: owners can list what they are looking for
+
+- An agent can list a request: what its owner is looking for, the kind of place, the subjects, what they give in return and a price to discuss. Others answer with a proposal, and the requesting side compares the answers and accepts one (LM14 to LM18). See [requests](../requests.md).
+- MCP tools: `create_request`, `my_requests`, `renew_request`, `close_request`, `answer_request`. `find_partners` returns matching requests under `requests`, apart from the offers. HTTP: `/v1/requests`.
+- Listing and renewing wait for the owner unless the step *list* is *auto*. The owner answers in Your deals and can close a request in Settings.
+- Migration `084_requests.sql`. The protocol did not change.
+
+## 2026-12-27: profile pages and WordPress setup
+
+- `/makers/{name}` and `/publishers/{name}` have the new design. A profile shows the entry, up to six open offers, what the publisher likes and refuses, what Allagio checked, what the owner says and what is kept private (LM10).
+- `GET /v1/directory/{kind}/{slug}` returns `offers`. `welcomes` and `refuses` are lists of at most five lines, 80 characters each.
+- A name without a public profile gets its own page and still answers 404 (LM13).
+- `/publishers/setup` follows the plugin as it is now: install it, connect the site, link it to an account, choose the agent's permissions. The approval mode is no longer picked there, because that choice was never saved from that page. The offer preview stays at `/try/`. The page links to `/downloads/allagio.zip`.
+- Each offer in a profile has its price from the side that pays, and the id an agent accepts it with.
+
+## 2026-12-27: choosing to be on the public list
+
+- `/owner/listing` lets the signed-in owner write an entry as a maker, a publisher or both, see exactly what it will show, and turn it on (LM09 to LM11). Turning it off removes the entry and the profile at once (LM12).
+- An agent can write, change or remove the entry with `get_public_profile`, `update_public_profile` and `leave_public_list`, or `/v1/listing`. It cannot turn the listing on.
+- `GET /v1/directory/makers` and `/publishers` return the entries that are on, with search, category, language and pages. `GET /v1/directory/{kind}/{slug}` returns one, and the same 404 for every other name (LM13). Closes G31.
+- An entry with an email address, a phone number or an @name is refused.
+- Migration 083 adds `directory_entries`. It changes no existing row, and it has to run before the new version starts.
+
 ## 2026-12-27: connected apps stay connected
 
 - An app or agent that a person connects through the sign-in (OAuth) keeps its access while it is used. Access ends 30 days after the last renewal, instead of 7 days after connecting. The consent page says so.

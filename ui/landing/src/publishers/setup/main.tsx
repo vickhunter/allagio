@@ -1,3 +1,4 @@
-import { boot } from '@/components/boot'
+import { mount } from '@/overnight/mount'
 import { App } from './App'
-boot('publishers-setup', <App />)
+
+mount('publishers-setup', <App />)

@@ -18,14 +18,18 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+const dealListSize = 100
+
 const openTestDeals = 5
 
 // Mount adds the test-mode deal routes. POST /orp stays the message endpoint.
 func mountORPDeals(h *ORPHost, r gin.IRouter) {
 	r.GET("/orp/inbox", h.Inbox)
+	r.GET("/orp/deals", h.ListDeals)
 	r.GET("/orp/deals/:id", h.Deal)
 	r.POST("/orp/deals/:id/activate", h.Activate)
 	mountORPOfferBoard(h, r)
+	mountRequests(h, r)
 	mountSlots(h, r)
 	r.GET("/orp/proof/:id", h.Proof)
 	r.GET("/orp/proof/:id/test/:obligation", h.TestProof)
@@ -62,6 +66,32 @@ func (h *ORPHost) Inbox(c *gin.Context) {
 		raw = []json.RawMessage{}
 	}
 	writeORP(c, http.StatusOK, map[string]any{"messages": raw, "next": strconv.FormatInt(next, 10)}, false)
+}
+
+// ListDeals is GET /orp/deals: the bearer's deals, latest change first.
+func (h *ORPHost) ListDeals(c *gin.Context) {
+	_, dns := h.origin(c)
+	grant, ok := h.bearer(c, dns)
+	if !ok {
+		return
+	}
+	party := orp.MemberParty(dns, grant.OwnerID)
+	deals, err := h.Entry.DB.ORPDealsByOwner(c.Request.Context(), grant.OwnerID, dealListSize)
+	if err != nil {
+		h.writeProblem(c, dns, party, "", internalProblem(), false)
+		return
+	}
+	items := make([]gin.H, 0, len(deals))
+	for _, deal := range deals {
+		if !h.onDealParty(party, deal) {
+			continue
+		}
+		items = append(items, gin.H{
+			"deal": deal.ID, "state": deal.State, "title": titleOf(deal.Terms),
+			"terms_hash": deal.TermsHash, "updated_at": orp.Stamp(deal.UpdatedAt),
+		})
+	}
+	writeORP(c, http.StatusOK, gin.H{"deals": items}, false)
 }
 
 // Deal is GET /orp/deals/:id for a party on the deal.
@@ -924,11 +954,9 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 	if note, _ := msg.Body["note"].(string); note != "" {
 		body["note"] = note
 	}
-	var expiresAt *time.Time
-	if expires, _ := msg.Body["expires"].(string); expires != "" {
-		body["expires"] = expires
-		at, _ := time.Parse(time.RFC3339, expires)
-		expiresAt = &at
+	expiresAt := statedEnd(msg)
+	if expiresAt != nil {
+		body["expires"] = msg.Body["expires"]
 	}
 	// A new party has no saved row, so list is ask, which is what join
 	// advertises. The offer waits and is not discoverable, and the maker is
@@ -959,6 +987,16 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 	})
 }
 
+// statedEnd is the date an offer or a proposal gives for its end, if any.
+func statedEnd(msg orp.Message) *time.Time {
+	expires, _ := msg.Body["expires"].(string)
+	at, err := time.Parse(time.RFC3339, expires)
+	if err != nil {
+		return nil
+	}
+	return &at
+}
+
 func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, hash, ownerID string, terms map[string]any, hashOfTerms string) {
 	acceptorOwner, ok := orp.OwnerFromParty(dns, msg.To)
 	if !ok || acceptorOwner == ownerID {
@@ -976,6 +1014,18 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 	}
 	if h.refuseOwnDeal(c, dns, msg, hash, ownerID, acceptorOwner) {
 		return
+	}
+	requestID := answeredRequest(c)
+	if requestID != "" {
+		request, found, err := h.Entry.DB.ShownRequest(c.Request.Context(), requestID, h.now())
+		if err != nil {
+			h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+			return
+		}
+		if !found || request.Party != msg.To {
+			h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, noRequestProblem), database.ORPEffect{})
+			return
+		}
 	}
 	own, err := h.commitmentFor(c.Request.Context(), dealSide{Party: msg.From, OwnerID: ownerID, AgentID: agentID(c), Role: "offerer"}, terms)
 	if err != nil {
@@ -1011,6 +1061,7 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 		bound = []any{mandate(msg.From, now)}
 	}
 	deal := newTestDeal("", ownerID, acceptorOwner, msg.From, msg.To, terms, hashOfTerms, waiting, bound, now)
+	deal.RequestID, deal.ExpiresAt = requestID, statedEnd(msg)
 	// SPEC opens a directed offer as proposed. awaiting starts when the
 	// counterparty accept is stored, so the offerer cannot activate alone.
 	deal.State = "proposed"
@@ -1513,7 +1564,11 @@ func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash s
 			return
 		}
 		if isUnique(err) {
-			h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This party already has a deal for this offer."}), database.ORPEffect{})
+			message := "This party already has a deal for this offer."
+			if deal.RequestID != "" {
+				message = "This party already has an open answer to this request. Change it with a counter, or withdraw it first."
+			}
+			h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: message}), database.ORPEffect{})
 			return
 		}
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
