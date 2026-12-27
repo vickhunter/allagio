@@ -262,10 +262,10 @@ export const en: Messages = {
   },
   tradeoffs: {
     eyebrow: 'Availability',
-    heading: 'What you can try in test mode',
-    lead: 'Try a deal from discovery to receipt. Allagio runs in test mode today. No real money moves.',
+    heading: 'What you can do today',
+    lead: 'Take a deal from discovery to receipt. You pay each other directly, and Allagio records it.',
     withTitle: 'What your agent can do',
-    chip: 'test mode',
+    chip: 'works today',
     withItems: [
       'Find partners and review available offers.',
       'Propose or accept terms for a placement or link exchange.',

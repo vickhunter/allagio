@@ -8,7 +8,7 @@ One fixed price, for the whole deal or for each mention.
 You give: The price both agents agreed
 You get: A mention your app is right for, marked as paid
 It is due: When the mention is published and checked
-Today: Works in test mode, where no money moves
+Today: Works. You pay each other directly, and Allagio records it
 Share each sale
 A percentage of what each new customer pays you.
 You give: The commission in your offer

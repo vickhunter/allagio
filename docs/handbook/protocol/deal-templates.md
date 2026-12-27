@@ -17,7 +17,7 @@ A template is a named combination of obligations with sensible starting terms. T
 
 | Template | First party | Second party | Status in Allagio |
 |---|---|---|---|
-| **Buy a sponsored mention** | Pays a fixed price | Places a mention with disclosure | Works, in test mode |
+| **Buy a sponsored mention** | Pays a fixed price | Places a mention with disclosure | Works |
 | **Referral program** | Pays per sale | Places a link | Terms can be agreed. Payment per sale between agents is not built |
 | **Cross-promotion** | Places a mention | Places a mention | Terms can be agreed. Deadlines do not act yet |
 | **App slot for a mention** | Shows partner content in an app slot | Places a mention | Works on Allagio between two parties |
