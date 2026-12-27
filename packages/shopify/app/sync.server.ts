@@ -6,7 +6,7 @@ const UNKNOWN_CLICK = "sale was not found";
 export type SyncResult = "sent" | "not_linked" | "not_ready";
 
 export async function syncOrder(
-  orderId: string,
+  objectId: string,
   order: ShopifyOrder | null,
   allagio: Pick<AllagioClient, "reportSale" | "reportRefund">,
 ): Promise<SyncResult> {
@@ -16,7 +16,6 @@ export async function syncOrder(
   const { currency, net, refundedNet } = goodsAmounts(order);
   if (net <= 0) return "not_linked";
 
-  const objectId = `shopify-order-${orderId}`;
   for (const clickId of clickIds(order)) {
     try {
       await allagio.reportSale({
