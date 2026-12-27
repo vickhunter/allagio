@@ -1,3 +1,4 @@
-import { boot } from '@/components/boot'
-import { App } from './App'
-boot('protocol', <App />)
+import { routeFor } from '@/protocol/route.mjs'
+
+if (routeFor(location.pathname).name === 'overview') import('./protocol-about')
+else import('./protocol-docs')

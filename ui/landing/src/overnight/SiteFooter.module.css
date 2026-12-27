@@ -65,6 +65,20 @@
   letter-spacing: -0.03em;
 }
 
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-left: auto;
+}
+
+.pages a {
+  padding: 12px 0;
+  font-size: 17px;
+  font-weight: 600;
+  text-underline-offset: 5px;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -80,8 +94,8 @@
 
 @media (max-width: 820px) {
   .footer {
-    height: 1250px;
-    --water-height: 260px;
+    height: 1380px;
+    --water-height: 390px;
   }
 
   .columns {
@@ -107,6 +121,10 @@
     gap: 16px;
     bottom: 16px;
     padding: 0 20px;
+  }
+
+  .pages {
+    margin-left: 0;
   }
 
   .waterline p {

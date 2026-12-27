@@ -21,9 +21,12 @@
   --color-gold: #ffcb45;
   --color-delivered: #5fc98f;
   --color-stop: #b3261e;
+  --color-protocol-ground: #f4eef6;
+  --color-protocol-ink: #35103c;
   --radius-md: 10px;
   --radius-lg: 18px;
   --font-display: 'Bricolage Grotesque Variable', sans-serif;
   --font-body: 'Hanken Grotesk Variable', sans-serif;
+  --font-protocol: 'Schibsted Grotesk Variable', sans-serif;
   --gutter: max(5vw, 20px);
 }

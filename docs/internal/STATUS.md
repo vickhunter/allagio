@@ -2,6 +2,17 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: makers, publishers, agents and protocol pages
+
+- `/makers/`, `/publishers/`, `/agents` and `/protocol/` have the new design, in English only. The other pages under `/protocol/` and the profile pages are unchanged.
+- The Protocol links in the menus open `/protocol/`, which links to the protocol's own site. The footer links to the makers, publishers and agents pages.
+- `GET /v1/directory/makers` no longer lists every party with a listed offer. Only people who chose to be listed may appear (LM09). No such choice is stored yet, so it answers with an empty list, like `/publishers`.
+- The directory client takes a publisher's audience as one of the protocol's ranges, never as a number (PV03, PV08).
+- `/agents` shows the main tools and limits. The full list is in `/llms-full.txt`.
+- The text without JavaScript, and `makers.md`, `publishers.md`, `agents.md` and `protocol.md`, are now generated from the same text as the pages.
+- A space is refused when its `audience` is an exact number or a range the protocol does not have (closes G33).
+- `/start/?goal=earn` opens the start page on "Earn from my content".
+
 ## 2026-12-27: visitor addresses on Railway
 
 - `TRUSTED_PLATFORM=X-Real-IP` is the Railway setting for telling visitors apart. The startup warning no longer appears when it is set. `affilio-api/DEPLOYMENT.md` says why `TRUSTED_PROXIES` does not work there.

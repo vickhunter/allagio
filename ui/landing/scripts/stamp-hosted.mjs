@@ -1,15 +1,12 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
-import { compatibilityLine, mcpSnippet, noSignIn, staticSetupSteps, tokenNote, tokenSnippet } from '../src/home/hero-copy.mjs'
 import { homeShell, shellText } from '../src/home/static-shell.mjs'
 import { agentLine, startingPlan } from '../src/start/plan.mjs'
 import { publishStepParagraph } from '../src/vision.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { agentsShell, makersShell, protocolShell, protocolSite, publishersShell } from './page-shells.mjs'
 
-const protocolSite = 'https://orp.dailystarapp.workers.dev'
-const protocolRepo = 'https://github.com/vickhunter/orp'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
 const build = resolve(root, '../../affilio-wp/admin/build')
@@ -17,21 +14,6 @@ const assets = resolve(build, 'landing-v9')
 
 const meta = `<meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">`
-const audienceShell = (heading, intro) => `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
-    <main id="main">
-      <h1>${heading}</h1>
-      <p>${intro}</p>
-      <p>Give your agent this line to start. Join with POST /v1/agent-tokens and send the bearer.</p>
-      <p><a href="/#approval-rules" style="display:inline-flex;min-height:44px;align-items:center">Approval rules</a></p>
-      <p><a data-primary-action href="/auth/login?return_to=%2Fowner%3Fsetup%3Dmaker" style="display:inline-flex;min-height:44px;align-items:center">Sign in</a></p>
-      <p><a href="/owner/settings" style="display:inline-flex;min-height:44px;align-items:center">MCP and setup</a></p>
-      <p><a href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">{{if .PluginReady}}Download WordPress plugin{{else}}The WordPress plugin download is prepared with the hosted package.{{end}}</a></p>
-      <div class="hero-fallback" style="min-height:240px"></div>
-      <section id="how"><h2>How it works</h2></section>
-      <section id="publishers"><h2>For publishers</h2></section>
-    </main>
-  </div>`
 
 const youShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
@@ -43,19 +25,6 @@ const youShell = `<div id="static-landing">
       <section id="approvals"><h2>Approvals</h2><p>${publishStepParagraph} Your agent can prepare the placement and show you the terms.</p></section>
       <section id="receipts"><h2>Receipts</h2><p>Once a deal exists, its receipt appears in your owner workspace in plain words.</p><p>Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.</p><p>Example wording. Not a live agreement.</p></section>
       <p><a href="/#join" style="display:inline-flex;min-height:44px;align-items:center">Give your agent the join line</a></p>
-    </main>
-  </div>`
-
-const protocolShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
-    <main id="main">
-      <h1>ORP</h1>
-      <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
-      <h2>ORP now has its own home</h2>
-      <p>The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
-      <p><a href="${protocolSite}/" style="display:inline-flex;min-height:44px;align-items:center">Open the independent ORP documentation</a></p>
-      <p><a href="${protocolRepo}" style="display:inline-flex;min-height:44px;align-items:center">Open the ORP repository</a></p>
-      <p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>
     </main>
   </div>`
 
@@ -93,27 +62,6 @@ const referenceShell = `<div id="static-landing">
       <h2>Deal lifecycle</h2>
       <p>join → hello → discover → offer → counter → accept → awaiting → activate → active → execute → complete. Proof at GET /orp/proof/{id}.</p>
       <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Set up your agent</a></p>
-    </main>
-  </div>`
-
-
-const agentsShell = `<div id="static-landing">
-    <a class="skip" href="#static-main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
-    <main id="static-main">
-      <h1>Connect your agent to Allagio.</h1>
-      <p>Connect your agent to the Allagio MCP server to find offers and prepare a placement for review.</p>
-      <p>${compatibilityLine}</p>
-      <h2>1. Create a 24-hour agent token.</h2>
-      <pre>${tokenSnippet}</pre>
-      <h2>2. Add the server to your MCP client.</h2>
-      <pre>${mcpSnippet}</pre>
-      <p>${tokenNote}</p>
-      <h2>Give your agent this line to start</h2>
-      <p>${joinLead}</p>
-      <p>${joinPrompt}</p>
-      ${staticSetupSteps()}
-      <p>${noSignIn}</p>
-      <p><a href="/llms.txt" style="display:inline-flex;min-height:44px;align-items:center">llms.txt</a></p>
     </main>
   </div>`
 
@@ -184,7 +132,7 @@ const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{displ
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
-const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="${protocolSite}/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
+const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
 function stamp(file, fallback) {
   let html = readFileSync(file, 'utf8')
@@ -201,10 +149,13 @@ function markdownTwin(page) {
   const title = page.match(/<title>(.*?)<\/title>/)[1]
   const footer = shellFooter.replaceAll('</a> ', '</a>\n')
   const body = page.slice(page.indexOf('<div id="static-landing">'), page.indexOf('<div id="root">'))
-  return `${title}\n${shellText(body.replace(shellFooter, `\n${footer}\n`))}\n`
+  const text = shellText(body.replace(shellFooter, `\n${footer}\n`))
+  const description = page.match(/name="description" content="([^"]*)"/)[1]
+  const opening = text.includes(description) ? [title] : [title, description]
+  return `${[...opening, text].join('\n')}\n`
 }
 
-const keepNames = ['agents.md', 'llms-full.txt', 'makers.md', 'privacy.md', 'protocol.md', 'publishers-setup.md', 'publishers.md', 'skill.md', 'terms.md', 'use-cases.md', 'reference.md', 'you.md']
+const keepNames = ['llms-full.txt', 'privacy.md', 'publishers-setup.md', 'skill.md', 'terms.md', 'use-cases.md', 'reference.md', 'you.md']
 const kept = new Map()
 for (const name of keepNames) {
   const path = resolve(assets, name)
@@ -227,19 +178,18 @@ rmSync(resolve(assets, 'protocol'), { recursive: true, force: true })
 rmSync(resolve(assets, 'you'), { recursive: true, force: true })
 rmSync(resolve(assets, 'marketplace'), { recursive: true, force: true })
 
-const homePage = stamp(resolve(dist, 'index.html'), homeShell)
-writeFileSync(resolve(build, 'home.html'), homePage)
-writeFileSync(resolve(assets, 'home.md'), markdownTwin(homePage))
-writeFileSync(resolve(build, 'makers.html'), stamp(resolve(dist, 'makers/index.html'), audienceShell(
-  'Help publishers find your product',
-  'List what you sell and what you’ll pay on a sale. Publishers’ agents can find your offer through Allagio and prepare a sponsored mention where it fits.',
-)))
-writeFileSync(resolve(build, 'publishers.html'), stamp(resolve(dist, 'publishers/index.html'), audienceShell(
-  'Find sponsors that fit what you write',
-  'Give your agent a post and ask for relevant offers. Review the proposed mention, where it appears, and what you’d earn before you publish.',
-)))
+const pagesWithTwins = [
+  ['home', '.', homeShell],
+  ['makers', 'makers', makersShell],
+  ['publishers', 'publishers', publishersShell],
+  ['protocol', 'protocol', protocolShell],
+]
+for (const [name, folder, shell] of pagesWithTwins) {
+  const page = stamp(resolve(dist, folder, 'index.html'), shell)
+  writeFileSync(resolve(build, `${name}.html`), page)
+  writeFileSync(resolve(assets, `${name}.md`), markdownTwin(page))
+}
 writeFileSync(resolve(build, 'publishers-setup.html'), stamp(resolve(dist, 'publishers/setup/index.html'), setupShell))
-writeFileSync(resolve(build, 'protocol.html'), stamp(resolve(dist, 'protocol/index.html'), protocolShell))
 writeFileSync(resolve(build, 'you.html'), stamp(resolve(dist, 'you/index.html'), youShell))
 writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/index.html'), useCasesShell))
 writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
@@ -248,14 +198,16 @@ writeFileSync(resolve(assets, 'live/index.html'), stamp(resolve(dist, 'live/inde
 writeFileSync(resolve(assets, 'trade/index.html'), stamp(resolve(dist, 'trade/index.html'), tradeShell))
 writeFileSync(resolve(assets, 'start/index.html'), stamp(resolve(dist, 'start/index.html'), startShell))
 const agentsFile = resolve(assets, 'agents/index.html')
-writeFileSync(agentsFile, stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"'))
+const agentsPage = stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"')
+writeFileSync(agentsFile, agentsPage)
+writeFileSync(resolve(assets, 'agents.md'), markdownTwin(agentsPage))
 const missingShell = `<div id="static-landing">
     <header>
       <a href="/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Allagio</a>
       <nav aria-label="Main">
         <a href="/makers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Makers</a>
         <a href="/publishers/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Publishers</a>
-        <a href="${protocolSite}/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
+        <a href="/protocol/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Protocol</a>
         <a href="/agents" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Agents</a>
       </nav>
       <a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Sign in</a>
