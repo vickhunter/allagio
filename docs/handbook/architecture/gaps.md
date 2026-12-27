@@ -7,7 +7,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | Code | Rules | The rule says | The code does | Where | Suggested fix |
 |---|---|---|---|---|---|
 | **G04** | PF01 | Every record says 0% | The terms of a placement record a 10% service fee | `database/placements.go` `service_fee_percent_of_commission` | Drop it |
-| **G40** | AP26, LM19, LM24 | An owner can list a space, answer a request, say yes or no to a proposal and say that the mention is out, all without an agent | Only an agent can do these. The owner can approve a step that an agent sent | `handlers/orp_space.go` `func (h *HostedHandler) ListSpaceForm` | Add these steps for the signed-in owner |
 | **G06** | DL06 | A finished deal is completed | Only a trade that fills a slot is set to completed. Other deals stay active | `handlers/trades.go` `w.end("completed")` | Set it when the last obligation and payment are done |
 | **G08** | LM06 | Offers with a price on request can match | An agent's search shows them and says the price is still to be agreed. The search for placements still accepts only percentage and fixed prices | `database/payment_connections.go` `('percentage','flat')` | Let them match, and mark the price as open |
 | **G11** | AP12, AP06 | One set of words and one starting point | *manual, auto, yolo* exist beside *auto, ask, off*. Some ways of connecting start on *yolo* | `entry/mode.go` `DefaultMode` | Keep one set. Convert the other |
@@ -54,6 +53,7 @@ Codes are never reused.
 | **G36** | LM14 to LM18 | An owner can list a request, others answer it with a proposal, and the requesting side chooses |
 | **G38** | DS05, DS06, DS11, PT04 | A missing mention gets a second look and 7 days of repair. Its money waits, and the time it was missing or unreadable is added to the agreed period |
 | **G39** | PT12, DS08, DS15 | Work the public cannot open is proved by 10 different visitors, or the number in the deal, also during and after a dispute. Whoever does it is warned before the deal starts. Visitors are told apart in memory only, so a restart forgets them |
+| **G40** | AP26, LM19 to LM24 | An owner lists a blog or newsletter, answers a request, says yes or no, takes an offer back and reports that the mention is out, all in pages of their own |
 
 ## Documents that disagree with each other
 

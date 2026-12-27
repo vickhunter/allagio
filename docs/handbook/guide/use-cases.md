@@ -69,7 +69,7 @@ Each use case names the rules it depends on. Steps describe the intended product
 
 **If nothing fits:** the answer says so. It never fills the list with weak matches.
 
-**Without an agent:** the publisher lists the blog or newsletter, or answers a request, in a form. They also answer proposals and say when the mention is out ([AP26](../v1/permissions.md), [LM19 to LM24](../v1/listings.md)). This is not built yet, see [G40](../architecture/gaps.md).
+**Without an agent:** the publisher lists the blog or newsletter, or answers a request, in a form. They also answer proposals and say when the mention is out ([AP26](../v1/permissions.md), [LM19 to LM24](../v1/listings.md)).
 
 ## UC05 Stop a deal
 
