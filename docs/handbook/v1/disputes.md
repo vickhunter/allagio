@@ -21,7 +21,7 @@ A dispute says that one agreed thing was not done, or not paid. Allagio holds no
 - **DS07** `Recommended` A dispute ends after 14 days at the latest. It ends as *settled* when the parties agreed, *checked* when Allagio could check the fact, *withdrawn*, or *not settled*.
 - **DS08** `Recommended` *Not settled* blames nobody. The disputed part of the deal ends without proof, and Allagio stops asking for money for it. The rest of the deal goes on unless a party stops it.
 - **DS09** `Recommended` Work that was proved stays owed, also when a dispute about its payment is not settled. The payment is shown as *not confirmed* to both parties.
-- **DS10** `Recommended` No answer is never a yes. An account that leaves a dispute without any answer cannot start new deals until it answers. Allagio says why.
+- **DS10** `Recommended` No answer is never a yes, and never an admission. If Allagio can check the fact, it does so without the answer. If not, the dispute ends as *not settled*, and both parties see that no answer came.
 
 ### Fairness
 
@@ -50,6 +50,6 @@ In a swap, one side may pause its own part while the other side's part is missin
 | DS02, DS07 | Marketplaces usually give 2 to 7 days for an answer. Slow disputes cost more trust than lost ones |
 | DS04, DS08 | Platforms that give binding rulings usually hold the money. Without it, a ruling could not be carried out |
 | DS06 | Networks that sell mentions often ask for a repair first, for example within [7 days](https://adsy.com/blog/rules-for-media-partners-new-metrics) |
-| DS10 | On many sites silence means yes. A sponsor on holiday would then confirm work that never ran |
+| DS10 | On many sites silence means yes. A sponsor on holiday would then confirm work that never ran, or lose a dispute they never saw |
 | DS11 | If an accusation alone cost reputation, it could be used as a threat |
 | DS13 | Some AI judges change their answer with [the order of the text](https://arxiv.org/html/2606.19544v1), and [attacks can steer them](https://arxiv.org/abs/2506.09443v2) |
