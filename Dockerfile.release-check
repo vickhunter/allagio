@@ -1,5 +1,0 @@
-FROM golang:1.23
-WORKDIR /source
-COPY . .
-RUN cd affilio-api && ALLAGIO_CHECK_LIVE_OFFERS=1 go test ./internal/handlers -run '^TestPublicOfferLive$' -count=1 -v | tee /tmp/live.txt && grep -q -- '--- PASS: TestPublicOfferLive' /tmp/live.txt
-CMD ["sleep", "infinity"]
