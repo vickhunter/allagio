@@ -9,7 +9,7 @@ Status: first version, not in the Shopify App Store.
 - **Connect**: the merchant signs in to Allagio. The app gets access to list products and report sales, and nothing else.
 - **List a product**: the merchant picks each product and sets a commission and a refund window of up to 45 days. Allagio checks the product page. If something is missing, the app says what to fix.
 - **Count sales**: a paid order counts when Shopify saw the buyer arrive through a creator's link in the 30 days before. The last such link earns. The commission is on the goods after discounts, before tax and shipping. Test orders never count.
-- **Uninstall**: the listings are paused, and then the sign-in is deleted. If Allagio cannot be reached, the app keeps trying.
+- **Uninstall**: the listings are paused, and then the sign-in is deleted. If Allagio cannot be reached, the app keeps trying. If the merchant disconnected the app in Allagio first, Allagio has already paused them.
 
 ## Data
 
@@ -41,6 +41,6 @@ npm run typecheck
 
 - Shopify has to confirm that an app that connects merchants with creators is allowed. Its rules exclude some marketplaces.
 - Shopify has to approve access to order data.
-- The app keeps its Allagio sign-in alive. If the merchant ends it in Allagio, orders wait until they sign in again, and removing the app then cannot pause its listings.
+- The app keeps its Allagio sign-in alive. If the merchant ends it in Allagio, Allagio pauses the listings, and orders wait until they sign in again. The merchant then lists the products again by hand.
 - Shopify lets an app read an order for 60 days only, unless it approves more. That is why the refund window ends at 45 days.
 - The amounts were tested with made-up orders. Check a shipping refund with tax on a development store, because Shopify's documentation does not say whether the refunded shipping amount includes tax.

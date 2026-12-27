@@ -31,6 +31,7 @@ type offerPayload struct {
 	RefParam           *string  `json:"ref_param"`
 	Terms              *string  `json:"terms"`
 	Status             *string  `json:"status"`
+	PauseOnDisconnect  *bool    `json:"pause_on_disconnect"`
 }
 
 var validCommissionTypes = map[string]bool{
@@ -85,6 +86,13 @@ func (h *OffersHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "commission_value must be positive"})
 		return
 	}
+	if req.PauseOnDisconnect != nil {
+		grantID, ok := pauseGrant(c, *req.PauseOnDisconnect)
+		if !ok {
+			return
+		}
+		offer.PauseGrantID = grantID
+	}
 	id, err := h.DB.CreateOffer(c.Request.Context(), offer)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create offer"})
@@ -96,6 +104,20 @@ func (h *OffersHandler) Create(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, h.present(c, created))
+}
+
+// pauseGrant is the access an offer depends on. Only an app connected with
+// OAuth has one, because other keys are not disconnected by the owner.
+func pauseGrant(c *gin.Context, wanted bool) (string, bool) {
+	if !wanted {
+		return "", true
+	}
+	grantID := c.GetString("grant_id")
+	if grantID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "pause_on_disconnect needs an app connected with OAuth"})
+		return "", false
+	}
+	return grantID, true
 }
 
 func (h *OffersHandler) List(c *gin.Context) {
@@ -156,6 +178,14 @@ func (h *OffersHandler) Patch(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		return
 	}
+	pauseGrantID := ""
+	if req.PauseOnDisconnect != nil {
+		grantID, ok := pauseGrant(c, *req.PauseOnDisconnect)
+		if !ok {
+			return
+		}
+		pauseGrantID = grantID
+	}
 	if req.Status != nil {
 		next := strings.TrimSpace(strings.ToLower(*req.Status))
 		if !offerStatusTransitions[offer.Status][next] {
@@ -175,6 +205,12 @@ func (h *OffersHandler) Patch(c *gin.Context) {
 			return
 		}
 		if err := h.DB.UpdateOfferTerms(c.Request.Context(), offer); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update offer"})
+			return
+		}
+	}
+	if req.PauseOnDisconnect != nil {
+		if err := h.DB.SetOfferPauseGrant(c.Request.Context(), offer.ID, pauseGrantID); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update offer"})
 			return
 		}

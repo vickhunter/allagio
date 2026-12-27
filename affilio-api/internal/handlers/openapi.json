@@ -5282,6 +5282,10 @@
                   },
                   "terms": {
                     "type": "object"
+                  },
+                  "pause_on_disconnect": {
+                    "type": "boolean",
+                    "description": "Pause this listing when the app that sends this loses its access. Only for apps connected with OAuth. Each new connection must send it again."
                   }
                 },
                 "required": [
@@ -5380,7 +5384,13 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "pause_on_disconnect": {
+                    "type": "boolean",
+                    "description": "Pause this listing when the app that sends this loses its access. Only for apps connected with OAuth. Each new connection must send it again."
+                  }
+                }
               }
             }
           }

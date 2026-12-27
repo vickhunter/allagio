@@ -328,6 +328,9 @@ AND (g.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers WHERE id=g.maker_id AND s
 		if _, err = tx.Exec(ctx, `UPDATE oauth_grants SET revoked_at=NOW() WHERE id=$1`, grantID); err != nil {
 			return "", err
 		}
+		if err = pauseGrantOffers(ctx, tx, grantID); err != nil {
+			return "", err
+		}
 		if err = tx.Commit(ctx); err != nil {
 			return "", err
 		}
@@ -405,11 +408,16 @@ func (d *DB) OwnerGrants(ctx context.Context, ownerID string) ([]AgentGrant, err
 }
 
 func (d *DB) RevokeOwnerGrant(ctx context.Context, ownerID, grantID string) (bool, error) {
-	res, err := d.Pool.Exec(ctx, `UPDATE oauth_grants SET revoked_at=NOW() WHERE id=$2 AND owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND revoked_at IS NULL`, ownerID, grantID)
-	if err != nil {
-		return false, err
-	}
-	return res.RowsAffected() == 1, nil
+	revoked := false
+	err := pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		res, err := tx.Exec(ctx, `UPDATE oauth_grants SET revoked_at=NOW() WHERE id=$2 AND owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND revoked_at IS NULL`, ownerID, grantID)
+		if err != nil || res.RowsAffected() == 0 {
+			return err
+		}
+		revoked = true
+		return pauseGrantOffers(ctx, tx, grantID)
+	})
+	return revoked && err == nil, err
 }
 
 func (d *DB) ApproveOwnerPlacement(ctx context.Context, o *Owner, id string) (bool, error) {

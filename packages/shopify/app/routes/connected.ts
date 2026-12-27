@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { AllagioError } from "../allagio.server.ts";
 import { finishConnection } from "../connection.server.ts";
+import { tieListingsToConnection } from "../listings.server.ts";
 import { authenticate } from "../shopify.server.ts";
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -12,5 +13,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       throw error;
     },
   );
+  if (connected) {
+    await tieListingsToConnection(session.shop).catch((error) =>
+      console.error(`listings not tied to the new connection shop=${session.shop}`, error),
+    );
+  }
   return redirect(connected ? "/app" : "/app?connection=failed");
 }
