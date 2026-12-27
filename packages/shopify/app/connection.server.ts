@@ -70,26 +70,29 @@ export async function shopForState(state: string): Promise<string | undefined> {
 }
 
 export async function finishConnection(shop: string, state: string, code: string): Promise<boolean> {
-  const { rows } = await db.query(
-    `DELETE FROM allagio_connect_requests
-     WHERE state=$1 AND shop=$2 AND created_at > NOW() - INTERVAL '1 hour' RETURNING verifier`,
-    [state, shop],
-  );
-  if (!rows[0]) return false;
-  const tokens = await requestTokens(db, {
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: redirectUri,
-    code_verifier: rows[0].verifier,
+  const finished = await transaction(async (client) => {
+    const { rows } = await client.query(
+      `DELETE FROM allagio_connect_requests
+       WHERE state=$1 AND shop=$2 AND created_at > NOW() - INTERVAL '1 hour' RETURNING verifier`,
+      [state, shop],
+    );
+    if (!rows[0]) return false;
+    const tokens = await requestTokens(client, {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: rows[0].verifier,
+    });
+    await client.query(
+      `INSERT INTO allagio_connections (shop, access_token, refresh_token, expires_at) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (shop) DO UPDATE SET access_token=EXCLUDED.access_token, refresh_token=EXCLUDED.refresh_token,
+         expires_at=EXCLUDED.expires_at, needs_sign_in=FALSE, uninstalled=FALSE`,
+      [shop, ...sealed(shop, tokens)],
+    );
+    await client.query("UPDATE allagio_order_jobs SET next_attempt_at=NOW() WHERE shop=$1 AND problem IS NULL", [shop]);
+    return true;
   });
-  await db.query(
-    `INSERT INTO allagio_connections (shop, access_token, refresh_token, expires_at) VALUES ($1,$2,$3,$4)
-     ON CONFLICT (shop) DO UPDATE SET access_token=EXCLUDED.access_token, refresh_token=EXCLUDED.refresh_token,
-       expires_at=EXCLUDED.expires_at, needs_sign_in=FALSE, uninstalled=FALSE`,
-    [shop, ...sealed(shop, tokens)],
-  );
-  await db.query("UPDATE allagio_order_jobs SET next_attempt_at=NOW() WHERE shop=$1 AND problem IS NULL", [shop]);
-  return true;
+  return finished || (await connectionState(shop)) === "connected";
 }
 
 export async function allagioFor(shop: string, refused?: string): Promise<AllagioClient> {

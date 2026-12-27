@@ -180,8 +180,15 @@ test("connecting asks for maker access and returns to the shop that asked", asyn
 
   assert.equal(await finishConnection("other.myshopify.com", state, "c"), false);
   assert.equal(await finishConnection(SHOP, state, "c"), true);
-  assert.equal(await finishConnection(SHOP, state, "c"), false);
   assert.equal(await connectionState(SHOP), "connected");
+});
+
+test("opening the return page twice connects once and never looks failed", async () => {
+  const state = new URL(await startConnection(SHOP)).searchParams.get("state")!;
+  const twice = [finishConnection(SHOP, state, "c"), finishConnection(SHOP, state, "c")];
+  assert.deepEqual(await Promise.all(twice), [true, true]);
+  assert.equal(await finishConnection(SHOP, state, "c"), true);
+  assert.equal(allagio.issued, 1);
 });
 
 test("an unknown connection link goes nowhere", async () => {

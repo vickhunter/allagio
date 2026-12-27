@@ -118,11 +118,21 @@ func (h *OffersHandler) Listings(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"listings": out})
 }
 
+func offerNotFound(id string) gin.H {
+	if strings.HasPrefix(id, "ofr_") {
+		return gin.H{
+			"error":   "offer not found",
+			"message": "This is the id of a standing offer, not of a maker offer. Read standing offers with find_partners (POST /orp/suggest) or list_offer_board (GET /orp/offer-board).",
+		}
+	}
+	return gin.H{"error": "offer not found"}
+}
+
 func (h *OffersHandler) Get(c *gin.Context) {
 	offer, err := h.DB.GetOfferForMaker(c.Request.Context(), makerID(c), c.Param("id"))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "offer not found"})
+			c.JSON(http.StatusNotFound, offerNotFound(c.Param("id")))
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load offer"})

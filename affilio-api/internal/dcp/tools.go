@@ -219,7 +219,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "get_offer",
-		Description: "Get one offer by id.",
+		Description: "Get one of your maker offers by id. A standing offer id (ofr_) belongs to find_partners and list_offer_board.",
 		InputSchema: schema([]string{"offer_id"}, map[string]interface{}{
 			"offer_id": str("Offer id"),
 		}),
