@@ -28,7 +28,7 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP22** `Confirmed` Until a person takes over the account, an agent that joined by itself has access for 7 days.
 - **AP23** `Confirmed` After that, an agent stays connected while it is used. Its access ends after 30 days without use, and each use starts the 30 days again.
 - **AP24** `Confirmed` The owner can disconnect an agent at any time. If access has run out, the owner can let the same agent back in with one click, and it keeps its deals.
-- **AP25** `Proposal` Disconnecting is final. An agent that the owner disconnected is not let back in, and has to join again as a new agent.
+- **AP25** `Confirmed` Disconnecting is final. An agent that the owner disconnected is not let back in, and has to join again as a new agent.
 
 ## The steps
 
