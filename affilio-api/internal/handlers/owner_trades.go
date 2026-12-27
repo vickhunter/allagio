@@ -125,7 +125,7 @@ func (h *ORPHost) sideView(ctx context.Context, w *tradeWork, terms map[string]a
 		}
 		view.Placements = append(view.Placements, item)
 		if view.Name == "" {
-			spaces, err := h.Entry.DB.ListORPSpacesByOwner(ctx, ownerID)
+			spaces, err := h.Entry.DB.AllORPSpacesByOwner(ctx, ownerID)
 			if err != nil {
 				return view, err
 			}
@@ -290,7 +290,7 @@ func (h *HostedHandler) tradeAction(action string) gin.HandlerFunc {
 			if err := w.save(); err != nil {
 				return nil, err
 			}
-			return append(d.inbox, h.Deals.dealInbox(dns, "", *deal, now)...), nil
+			return append(d.inbox, causedBy(h.Deals.dealInbox(dns, "", *deal, now), orp.MemberParty(dns, ownerID), nil)...), nil
 		})
 		switch {
 		case errors.Is(err, database.ErrORPState):

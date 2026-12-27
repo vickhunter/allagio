@@ -988,7 +988,7 @@ func (h *ORPHost) dispute(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	inbox := append(h.dealInbox(dns, msg.ID, deal, w.now), h.forwardInbox(msg, deal)...)
+	inbox := append(causedBy(h.dealInbox(dns, msg.ID, deal, w.now), party, nil), h.forwardInbox(msg, deal)...)
 	inbox = append(inbox, h.ownCopy(msg, ownerID)...)
 	if h.finishDeal(c, dns, msg, hash, party, deal, w.now, database.ORPEffect{Change: &change, Inbox: append(inbox, w.inbox...)}) {
 		h.spread(w, h.notifyOwner)
@@ -1021,7 +1021,7 @@ func (h *ORPHost) repair(c *gin.Context, w *disputeWork, msg orp.Message, hash, 
 		h.writeProblem(c, w.dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	inbox := append(h.dealInbox(w.dns, msg.ID, *w.deal, w.now), w.inbox...)
+	inbox := append(causedBy(h.dealInbox(w.dns, msg.ID, *w.deal, w.now), party, nil), w.inbox...)
 	if h.finishDeal(c, w.dns, msg, hash, party, *w.deal, w.now, database.ORPEffect{Change: &change, Inbox: inbox}) {
 		h.spread(w, h.notifyOwner)
 	}

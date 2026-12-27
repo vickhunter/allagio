@@ -21,6 +21,8 @@ import (
 
 const (
 	requestExtension = "dev.allagio.request"
+	noteExtension    = "dev.allagio.note"
+	byExtension      = "dev.allagio.by"
 	requestResults   = 20
 	requestPrefix    = "req_"
 )
@@ -53,7 +55,7 @@ func (b requestBody) problem() (orp.Problem, bool) {
 		if strings.TrimSpace(field.text) == "" || utf8.RuneCountInString(field.text) > field.max {
 			return orp.Invalid(field.name+" is required, with at most "+strconv.Itoa(field.max)+" characters.", "/"+field.name), true
 		}
-		if requestAddress.MatchString(field.text) || services.StripDraftPII(field.text) != strings.Join(strings.Fields(field.text), " ") {
+		if showsContact(field.text) {
 			return orp.Invalid("A request shows no contact details or web addresses. Put them in the deal.", "/"+field.name), true
 		}
 	}
@@ -67,6 +69,11 @@ func (b requestBody) problem() (orp.Problem, bool) {
 		return orp.Invalid("price takes amount_minor above zero and a three-letter currency.", "/price"), true
 	}
 	return orp.Problem{}, false
+}
+
+// showsContact reports text that names a web address or how to reach a person.
+func showsContact(text string) bool {
+	return requestAddress.MatchString(text) || services.StripDraftPII(text) != strings.Join(strings.Fields(text), " ")
 }
 
 func mountRequests(h *ORPHost, r gin.IRouter) {
@@ -153,24 +160,30 @@ func (h *ORPHost) requestCaller(c *gin.Context, dns, signedType string, into any
 	if !ok {
 		return "", false
 	}
-	party := orp.MemberParty(dns, grant.OwnerID)
-	if !h.allowBoardAction(c, dns, party, grant.OwnerID, signedType) {
-		return "", false
+	return grant.OwnerID, h.callerMayAct(c, dns, grant.OwnerID, signedType, into)
+}
+
+// callerMayAct applies the message limits and reads the body into a value. It
+// answers when the call can't go on.
+func (h *ORPHost) callerMayAct(c *gin.Context, dns, ownerID, signedType string, into any) bool {
+	party := orp.MemberParty(dns, ownerID)
+	if !h.allowBoardAction(c, dns, party, ownerID, signedType) {
+		return false
 	}
 	if into == nil {
-		return grant.OwnerID, true
+		return true
 	}
 	obj, ok := h.boardActionObject(c, dns, party)
 	if !ok {
-		return "", false
+		return false
 	}
 	decoder := json.NewDecoder(bytes.NewReader(rawJSON(obj)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil {
 		h.writeProblem(c, dns, party, "", orp.Invalid("The request has a field that is unknown or has the wrong type.", ""), false)
-		return "", false
+		return false
 	}
-	return grant.OwnerID, true
+	return true
 }
 
 // requestListing reads the owner's choice for listing. The request waits when
@@ -188,12 +201,16 @@ func (h *ORPHost) requestListing(c *gin.Context, dns, ownerID string) (waiting, 
 	return mode != database.ModeAuto, true
 }
 
-func (h *ORPHost) writeRequestState(c *gin.Context, status int, id string, waiting bool) {
+func (h *ORPHost) writeRequestState(c *gin.Context, status int, ownerID, id string, waiting bool) {
 	reply := gin.H{"id": id, "status": "listed"}
 	if waiting {
-		origin, _ := h.origin(c)
-		reply["status"] = "waiting"
-		reply["waiting"] = gin.H{"step": database.StepList, "reasons": []string{"step_ask"}, "url": origin + "/owner/deals?ask=" + id}
+		question, err := h.waitingForOwner(c, ownerID, id)
+		if err != nil {
+			_, dns := h.origin(c)
+			h.writeRequestError(c, dns, err)
+			return
+		}
+		reply["status"], reply["waiting"] = "waiting", question
 	}
 	writeORP(c, status, reply, false)
 }
@@ -222,7 +239,7 @@ func (h *ORPHost) createRequest(c *gin.Context) {
 		h.writeRequestError(c, dns, err)
 		return
 	}
-	h.writeRequestState(c, http.StatusCreated, id, waiting)
+	h.writeRequestState(c, http.StatusCreated, ownerID, id, waiting)
 }
 
 func (h *ORPHost) renewRequest(c *gin.Context) {
@@ -245,7 +262,7 @@ func (h *ORPHost) renewRequest(c *gin.Context) {
 		h.writeNoRequest(c, dns)
 		return
 	}
-	h.writeRequestState(c, http.StatusOK, id, waiting)
+	h.writeRequestState(c, http.StatusOK, ownerID, id, waiting)
 }
 
 func (h *ORPHost) closeRequest(c *gin.Context) {
@@ -317,9 +334,13 @@ func (h *ORPHost) answerRequest(c *gin.Context) {
 		h.writeNoRequest(c, dns)
 		return
 	}
-	body := map[string]any{"terms": input.Terms}
-	if input.Note != "" {
-		body["note"] = input.Note
+	h.sendAnswer(c, dns, ownerID, request, input.Terms, input.Note)
+}
+
+func (h *ORPHost) sendAnswer(c *gin.Context, dns, ownerID string, request database.Request, terms map[string]any, note string) {
+	body := map[string]any{"terms": terms}
+	if note != "" {
+		body["note"] = note
 	}
 	party, id := orp.MemberParty(dns, ownerID), orp.NewMessageID()
 	envelope, err := decodeObject(rawJSON(map[string]any{

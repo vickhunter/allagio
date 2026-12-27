@@ -135,7 +135,7 @@ func beyondThreshold(limits database.PermissionLimits, pays, earns orp.PartyMone
 
 // dealSides evaluates both parties of a 0.3 deal, the acceptor first. An
 // owner's first slot trade always waits for the owner.
-func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms map[string]any, agents map[string]string, approved map[string]bool) ([]dealSide, error) {
+func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms map[string]any, agents, approved map[string]string) ([]dealSide, error) {
 	sides := []dealSide{
 		{Party: deal.AcceptorParty, OwnerID: deal.AcceptorOwner, Role: "acceptor"},
 		{Party: deal.OffererParty, OwnerID: deal.OffererOwner, Role: "offerer"},
@@ -147,7 +147,7 @@ func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms ma
 	for i := range sides {
 		side := &sides[i]
 		side.AgentID = agents[side.OwnerID]
-		side.Approved = side.OwnerID != "" && approved[side.OwnerID]
+		side.Approved = side.OwnerID != "" && approved[side.OwnerID] != ""
 		v, err := h.commitmentFor(ctx, *side, terms)
 		if err != nil {
 			return nil, err
@@ -162,6 +162,9 @@ func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms ma
 			}
 		}
 		if side.Approved {
+			// A yes to a standing offer leaves its deals to the agent. Any
+			// other yes is the owner's own decision on this deal.
+			v.Off = v.Off && approved[side.OwnerID] == database.StepList
 			v.Reasons = nil
 			if v.Spend != nil {
 				v.Spend.MonthCap = nil
@@ -195,6 +198,19 @@ func undecidedSides(sides []dealSide) []dealSide {
 		}
 	}
 	return out
+}
+
+// standingYes is what the maker of a standing offer approved in person.
+func standingYes(offer database.ORPOffer) map[string]string {
+	if !offer.OwnerApproved {
+		return map[string]string{}
+	}
+	return map[string]string{offer.OwnerID: database.StepList}
+}
+
+// sidesWithout leaves out the side whose own person has just decided.
+func sidesWithout(sides []dealSide, party string) []dealSide {
+	return slices.DeleteFunc(slices.Clone(sides), func(side dealSide) bool { return side.Party == party })
 }
 
 func sideOf(sides []dealSide, party string) dealSide {
@@ -248,7 +264,7 @@ func (h *ORPHost) undecided(c *gin.Context, dns, caller string, deal database.OR
 		origin, _ := h.origin(c)
 		now := h.now()
 		next := waitingOn(side.Party, "accept", holdReasons(side.Reasons), origin, now)
-		moved, err := h.passDeal(c, dns, &deal, "awaiting", next, nil, now)
+		moved, err := h.passDeal(c, dns, "", &deal, "awaiting", next, nil, now)
 		if err != nil {
 			h.writeProblem(c, dns, caller, "", internalProblem(), false)
 			return
@@ -268,14 +284,18 @@ func (h *ORPHost) undecided(c *gin.Context, dns, caller string, deal database.OR
 	spendingApproval(c, origin, waiting)
 }
 
-func (h *ORPHost) passDeal(c *gin.Context, dns string, deal *database.ORPDeal, state string, waiting map[string]any, approval *database.DealApproval, now time.Time, notes ...database.ORPInboxItem) (bool, error) {
+func (h *ORPHost) passDeal(c *gin.Context, dns, by string, deal *database.ORPDeal, state string, waiting map[string]any, approval *database.DealApproval, now time.Time, notes ...database.ORPInboxItem) (bool, error) {
 	expect := deal.Waiting
 	raw, err := json.Marshal(waiting)
 	if err != nil {
 		return false, err
 	}
 	deal.State, deal.Waiting, deal.UpdatedAt = state, raw, now.UTC()
-	moved, err := h.Entry.DB.PassORPDeal(c.Request.Context(), *deal, expect, approval, append(h.dealInbox(dns, "", *deal, now), notes...))
+	inbox := h.dealInbox(dns, "", *deal, now)
+	if by != "" {
+		inbox = causedBy(inbox, by, nil)
+	}
+	moved, err := h.Entry.DB.PassORPDeal(c.Request.Context(), *deal, expect, approval, append(inbox, notes...))
 	if moved {
 		h.notifyWaiting(c, database.ORPEffect{UpdateDealID: deal.ID, UpdateWaiting: raw})
 	}

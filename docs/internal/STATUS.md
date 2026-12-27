@@ -13,6 +13,24 @@ Add a dated note at the top for each behavior change.
 
 - The section on payments in `/terms` says that the two sides pay each other directly and that Allagio records what they report (PF02, PF04). Only the Stripe connection that counts sales works in test mode.
 
+## 2026-12-27: owners make a deal without an agent
+
+- `POST /owner/api/marketplace/requests/:id/answers` sends the signed-in owner's own answer to a request: where, which day, for what price or what in return (LM24). A place that isn't listed is kept for the deal and listed only if the owner says so.
+- `POST /owner/api/deals/:id/accept`, `/decline` and `/done` let the owner say yes, say no or take an offer back, and report that the mention is out (AP26). The choices made for agents don't bind the owner's own click. The other side's choices still apply. The pages follow separately.
+- The deal detail has `your_turn`, `request`, `answer_by` and `places`. A place shows its address to the other side only once the deal is agreed (LM20).
+- A note sent with a proposal or a report now reaches the other side, in the `dev.allagio.note` extension of the inbox message. Before, it was dropped. No migration.
+- Each event of the deal detail has `by`, the party that caused it, so an owner can tell a refusal from an offer that was taken back. It's missing when Allagio did it, and on older events.
+
+## 2026-12-27: agents and owners list a blog or newsletter
+
+- MCP tools: `create_space`, `my_spaces`, `change_space`, `verify_space`, `withdraw_space` and `invite_owner`. HTTP: `/v1/spaces`. Before, only a hand-written ORP `space` message did this. The listing is the same protocol space, and there is no migration. See [places](../spaces.md).
+- `get_started` with `goal` set to `content` guides an owner with a blog or newsletter: list it, take over the account, say yes, answer requests. Without a goal it stays the maker recipe.
+- `/owner/api/spaces` does the same for the signed-in owner, and their own click lists at once. The pages follow separately. A connected site, such as a WordPress blog, can use its site key on `/v1/spaces`; the listing waits for the owner like an agent's.
+- A withdrawn listing stays in the owner's list, so it can be listed again. `house_rules` is a field of Allagio's own and never enters a protocol message.
+- `find_partners` now shows the audience range of a listing, as `discover` already did. Only the address stays hidden.
+- A listing counts as proved through its domain only when that domain was proved, not when a site was only registered.
+- A listing or a request that waits says when a person has to take over the account first (`claim_first`).
+
 ## 2026-12-27: every dispute ends
 
 - A dispute is about one obligation and has time limits: 7 days to answer with a reminder, 14 days in all (DS01 to DS03, DS07 to DS10). The daily `affilio outcomes` pass ends it as agreed, checked, or not settled. *Not settled* blames nobody. Closes G05.
