@@ -1,8 +1,8 @@
 # Gaps
 
-Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, and G31 to G35 on 27 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
+Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, and G31 to G33 on 27 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
 
-Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `packages`. G18 to G35 were read, not tested.
+Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `packages`. G18 to G33 were read, not tested.
 
 | Code | Rules | The rule says | The code does | Where | Suggested fix |
 |---|---|---|---|---|---|
@@ -26,8 +26,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G30** | SH02 | Removing the Shopify app pauses its listings | If the merchant is signed out of Allagio when they remove the app, their listings stay up | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` | Make the sign-in last longer, or let Allagio pause the listings itself |
 | **G36** | LM14 to LM18 | An owner can list a request, and others answer it | A request goes to one named party only. Without a recipient, an owner can list only a firm offer that anyone may accept | `handlers/orp_space.go` `func (h *ORPHost) request` | Build requests in Allagio, outside the protocol messages |
 | **G32** | PT10, PT11 | The sponsor confirms a mention the public cannot open | An agent can send a confirmation if the terms allow it. By default they ask only for the tracked link, nobody is asked to confirm, and the owner's pages have no button for it | `handlers/orp_proof.go` `The obligation does not accept attestation.` | Allow it in the terms for such places, and ask the sponsor |
-| **G34** | SI01 | A person signs in with Google or a code by email | One sign-in service is set for the whole server, and there are no email codes | `services/owner_login.go` `func NewOIDCLogin` | Add codes by email beside the sign-in service |
-| **G35** | AP22 to AP24 | An agent has 7 days before a person takes over, and then stays connected while it is used | Access that an agent got by joining ends after 24 hours and cannot be renewed. Joining again makes a new identity without the earlier deals | `database/agent_join.go` `AgentJoinTTL = 24 * time.Hour` | Move the end date with each use, and let the owner restore access |
 
 ## Closed gaps
 
@@ -49,6 +47,8 @@ Codes are never reused.
 | **G29** | AP01, AP21 | Taking over another agent adds it to the owner's account. One sign-in covers all of them, and each agent keeps its own choices |
 | **G31** | LM09 to LM13 | Both lists read the owner's stored choice. Only the signed-in owner can turn it on, and the owner or their agent can change the entry or leave |
 | **G33** | PV03, PV08 | A space is refused unless its audience uses the protocol's ranges |
+| **G34** | SI01 | A person signs in with the sign-in service or a code by email. Codes are on once the server can send mail |
+| **G35** | AP22 to AP25 | An agent has 7 days, then 30 days from its last use. The owner can disconnect it, or let it back in |
 
 ## Documents that disagree with each other
 

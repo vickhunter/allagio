@@ -294,6 +294,7 @@ func migrationFiles() []string {
 		"079_slot_trades.sql",
 		"080_payout_confirmed_tx.sql",
 		"081_owner_accounts.sql",
+		"082_sign_in.sql",
 		"083_directory_entries.sql",
 	}
 }

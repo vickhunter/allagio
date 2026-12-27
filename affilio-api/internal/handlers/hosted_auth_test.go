@@ -31,6 +31,7 @@ type fakeOwnerLogin struct {
 	nonce, verifier string
 }
 
+func (f *fakeOwnerLogin) Name() string { return "Google" }
 func (f *fakeOwnerLogin) AuthorizationURL(state, nonce, verifier string) string {
 	f.nonce = nonce
 	f.verifier = verifier
@@ -79,7 +80,7 @@ func testOwnerSession(t *testing.T, h *HostedHandler, subject, email string) (*d
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = h.DB.StartOwnerSession(context.Background(), database.Owner{Issuer: "https://identity.example", Subject: subject, Email: email, Name: "Pilot owner"}, services.HashAPIKey(token), csrf); err != nil {
+	if _, err = h.DB.StartOwnerSession(context.Background(), database.Owner{Issuer: "https://identity.example", Subject: subject, Email: email, Name: "Pilot owner"}, services.HashAPIKey(token), csrf); err != nil {
 		t.Fatal(err)
 	}
 	o, err := h.DB.OwnerSession(context.Background(), services.HashAPIKey(token))

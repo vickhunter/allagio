@@ -63,7 +63,7 @@ def public_responses():
         "/.well-known/oauth-authorization-server": response(body=json.dumps(authorization).encode()),
         "/owner": response(302, Location="/auth/login?return_to=%2Fowner"),
         "/mcp": response(401, WWW_Authenticate='Bearer resource_metadata="' + origin + '/.well-known/oauth-protected-resource/mcp"'),
-        "/auth/login?return_to=/owner": response(302, Location="https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"redirect_uri": origin + "/auth/callback", "code_challenge_method": "S256"}), Set_Cookie="__Host-dtr_login=fixture; Path=/; Secure; HttpOnly; SameSite=Lax"),
+        "/auth/provider?return_to=/owner": response(302, Location="https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"redirect_uri": origin + "/auth/callback", "code_challenge_method": "S256"}), Set_Cookie="__Host-dtr_login=fixture; Path=/; Secure; HttpOnly; SameSite=Lax"),
         "/downloads/affilio.zip": response(),
         "/downloads/" + release.INSTALLER: response(),
     }
@@ -685,7 +685,7 @@ class ReleaseTests(unittest.TestCase):
         responses["/.well-known/oauth-protected-resource/mcp"] = response(body=json.dumps({"resource": origin + "/mcp", "authorization_servers": [origin], "scopes_supported": ["maker", "publisher"]}).encode())
         responses["/.well-known/oauth-authorization-server"] = response(body=json.dumps({"issuer": origin, "authorization_endpoint": origin + "/oauth/authorize", "token_endpoint": origin + "/oauth/token", "registration_endpoint": origin + "/oauth/register", "code_challenge_methods_supported": ["S256"]}).encode())
         responses["/mcp"] = response(401, WWW_Authenticate='Bearer resource_metadata="' + origin + '/.well-known/oauth-protected-resource/mcp"')
-        responses["/auth/login?return_to=/owner"] = response(302, Location="https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"redirect_uri": origin + "/auth/callback", "code_challenge_method": "S256"}), Set_Cookie="__Host-dtr_login=fixture; Path=/; Secure; HttpOnly; SameSite=Lax")
+        responses["/auth/provider?return_to=/owner"] = response(302, Location="https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"redirect_uri": origin + "/auth/callback", "code_challenge_method": "S256"}), Set_Cookie="__Host-dtr_login=fixture; Path=/; Secure; HttpOnly; SameSite=Lax")
         with patch.object(sys, "argv", ["mvp_release.py", "verify", "--base-url", origin]), patch.object(release, "fetch", side_effect=lambda path, *args: responses[path]), patch.object(release, "validate_plugin") as plugin, patch.object(release, "validate_installer"), patch("sys.stdout", io.StringIO()):
             self.assertEqual(release.main(), 0)
         plugin.assert_called_once_with(b"ok", origin)
@@ -698,7 +698,7 @@ class ReleaseTests(unittest.TestCase):
             "/.well-known/oauth-protected-resource/mcp": response(body=b'{"resource":"https://wrong.example/mcp"}'),
             "/owner": response(200),
             "/mcp": response(200),
-            "/auth/login?return_to=/owner": response(302, Location="https://wrong.example/login"),
+            "/auth/provider?return_to=/owner": response(302, Location="https://wrong.example/login"),
         }
         with patch.object(release, "validate_plugin") as plugin, patch.object(release, "validate_installer"), patch("sys.stdout", io.StringIO()):
             good = public_responses()

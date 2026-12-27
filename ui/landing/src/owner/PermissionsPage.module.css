@@ -38,6 +38,11 @@
   cursor: pointer;
 }
 
+.agents small {
+  display: block;
+  font-size: 14px;
+}
+
 .agents input {
   position: absolute;
   inset: 0;

@@ -74,7 +74,7 @@ export const agentsShell = shell(agents.hero, [
   section(agents.start.title, paragraphs(agents.start.paragraphs), facts(agents.start.steps.map(({ name, detail, asks }) => ({ name, detail: `${detail}. ${asks ? 'Asks you' : 'Alone'}` })))),
   section(agents.rules.title, facts(agents.rules.items)),
   section(agents.setup.title, `<p>${compatibilityLine}</p>`),
-  `<h3>1. Create a 24-hour agent token.</h3>\n      <pre>${tokenSnippet}</pre>`,
+  `<h3>1. Create a 7-day agent token.</h3>\n      <pre>${tokenSnippet}</pre>`,
   `<h3>2. Add the server to your MCP client.</h3>\n      <pre>${mcpSnippet}</pre>`,
   `<p>${tokenNote}</p>`,
   `<p>${agents.setup.dealsNeedKey}</p>`,

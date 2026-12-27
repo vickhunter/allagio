@@ -321,7 +321,7 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 	if err != nil {
 		foreign, handled := h.foreignGrant(c, dns, msg, value)
 		if !handled {
-			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "No credential or a bad credential."}, false)
+			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "No credential or a bad credential. If the bearer ran out, ask the person who owns the account to let you back in."}, false)
 			return
 		}
 		if foreign == nil {
@@ -523,7 +523,7 @@ func (h *ORPHost) joinParty(c *gin.Context, origin, dns string, req orp.JoinRequ
 				Status:  http.StatusBadRequest,
 				Code:    "join_bearer_unknown",
 				Field:   "Authorization",
-				Message: "The bearer does not name a party, so this join does not mint one. The bearer wins: omit Authorization to mint a new party.",
+				Message: "The bearer does not name a party, so this join does not mint one. The bearer wins: omit Authorization to mint a new party. If the bearer ran out, ask the person who owns the account to let you back in.",
 			}, false, false
 		}
 		if req.Key != nil {

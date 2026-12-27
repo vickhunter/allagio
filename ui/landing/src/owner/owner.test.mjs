@@ -288,6 +288,24 @@ test('permissions are saved step by step, amount by amount, and agents can be st
   ])
 })
 
+test('an agent can be disconnected, and let back in once its access ran out', { timeout: 60_000 }, async (t) => {
+  const joined = { ...permissions.agents[0], id: 'agent_2', name: 'Agent ajt_1', kind: 'joined' }
+  const open = await signIn(t, { permissions: { ...permissions, agents: [joined, { ...joined, id: 'agent_3', name: 'Agent ajt_2', expires_at: '2026-12-20T12:00:00Z' }] } })
+  const { page, sent, text } = await open('/owner/permissions', phone)
+  await page.getByRole('radio', { name: 'Agent ajt_1' }).check()
+  assert.match(await text(), /Agent ajt_1 has access until 14 January\s*The date moves on/)
+  await page.getByRole('button', { name: 'Disconnect' }).click()
+  assert.deepEqual(sent, [])
+  assert.ok(await sidewaysScroll(page) <= 0)
+  await page.getByRole('button', { name: 'Yes, disconnect it' }).click()
+  await page.getByRole('radio', { name: 'Agent ajt_2 Access ended' }).check()
+  assert.match(await text(), /access ended on 20 December/)
+  assert.deepEqual(await accessibilityProblems(page), [])
+  await page.getByRole('button', { name: 'Let it back in' }).click()
+  await page.waitForTimeout(100)
+  assert.deepEqual(sent.map(([method, name]) => [method, name]), [['POST', 'agents/agent_2/disconnect'], ['POST', 'agents/agent_3/reconnect']])
+})
+
 test('an amount that is not a number leaves the limit as it was', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t)
   const { page, sent } = await open('/owner/permissions')

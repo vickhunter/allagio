@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -181,6 +182,27 @@ func (h *HostedHandler) ownedAgent(c *gin.Context) (database.OwnerAgent, bool) {
 	}
 	c.JSON(http.StatusNotFound, gin.H{"error": "no such connected agent"})
 	return database.OwnerAgent{}, false
+}
+
+func (h *HostedHandler) disconnectAgent(c *gin.Context) { h.changeAgentAccess(c, h.DB.DisconnectAgent) }
+
+func (h *HostedHandler) reconnectAgent(c *gin.Context) { h.changeAgentAccess(c, h.DB.ReconnectAgent) }
+
+func (h *HostedHandler) changeAgentAccess(c *gin.Context, change func(context.Context, string, string) (bool, error)) {
+	if !uuidPattern.MatchString(c.Param("id")) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no such connected agent"})
+		return
+	}
+	done, err := change(c.Request.Context(), ownerFrom(c).ID, c.Param("id"))
+	if err != nil {
+		permissionsUnavailable(c)
+		return
+	}
+	if !done {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no such connected agent"})
+		return
+	}
+	h.getPermissions(c)
 }
 
 func (h *HostedHandler) writeAgentPermissions(c *gin.Context, agent database.OwnerAgent) {

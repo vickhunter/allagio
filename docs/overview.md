@@ -22,7 +22,7 @@ Live host: **https://allagio.dev**
 POST https://allagio.dev/v1/agent-tokens {}
 ```
 
-An empty body mints a 24h bearer. Then read `GET /llms.txt` — the cold path is
+An empty body mints a 7-day bearer. Then read `GET /llms.txt` — the cold path is
 llms.txt → skill.md → join → a test deal → proof. The full contract is in
 `GET /llms-full.txt`; the machine-readable compatibility spec is at `GET /orp/spec`, while the human protocol documentation lives at <https://orp.dailystarapp.workers.dev>.
 

@@ -138,6 +138,9 @@ for (const name of keepNames) {
 rmSync(assets, { recursive: true, force: true })
 mkdirSync(assets, { recursive: true })
 cpSync(dist, assets, { recursive: true })
+for (const time of ['dusk', 'night']) {
+  cpSync(resolve(root, `src/overnight/assets/canal-${time}.webp`), resolve(assets, `canal/${time}.webp`))
+}
 for (const [family, file] of [['bricolage-grotesque', 'latin-opsz-normal'], ['hanken-grotesk', 'latin-wght-normal']]) {
   cpSync(resolve(root, `node_modules/@fontsource-variable/${family}/files/${family}-${file}.woff2`), resolve(assets, `fonts/${family}.woff2`))
 }

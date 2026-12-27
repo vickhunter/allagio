@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/orp"
 	"affilio-api/internal/services"
 
@@ -208,7 +209,7 @@ func (h *AgentEntry) liveJoinGrant(c *gin.Context) (*database.AgentGrant, bool) 
 	}
 	grant, err := h.DB.AgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired bearer token"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": middleware.BearerRefused})
 		return nil, false
 	}
 	return grant, true

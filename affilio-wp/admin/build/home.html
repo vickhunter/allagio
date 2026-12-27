@@ -22,20 +22,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Tell the agent you already use what you need. Allagio connects it with someone who wants the other side, and checks that both of you delivered." />
     <title>Allagio · Your agents make the deal.</title>
-    <script type="module" crossorigin src="/landing-v9/assets/index-Bl22VO_y.js"></script>
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/jsx-runtime-B5BXk4yM.js">
+    <script type="module" crossorigin src="/landing-v9/assets/index-CYqUuIo8.js"></script>
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/jsx-runtime-CD2PGRvA.js">
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Logo-BYWb6Q5B.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/SiteHeader-_FACmeXZ.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/agent-logos-CkkYzGEq.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/CopyLine-CxL79S36.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Boat-Es0Uao8U.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/facts-CynTxxUw.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/hero-copy-CtEcsB0t.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/useRecentDeals-DQDGH_pa.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/SponsoredArticle-B2b43HJc.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/TradePair-amUJOReO.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PermissionSteps-hL_gizjH.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Logo-CR8OvIMQ.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/SiteHeader-8VgYVL_o.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/agent-logos-CNF0-ZeJ.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/CopyLine-S3qlmaOS.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Boat-BJd9D73E.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/facts-CoGpYFYk.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/hero-copy-BN34EbDj.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/useRecentDeals-D09TCjJp.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/SponsoredArticle-DexgTV9L.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/TradePair-DrgyCDZu.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/PermissionSteps-CnRyF7gZ.js">
     <link rel="stylesheet" crossorigin href="/landing-v9/assets/Logo-BxoFWq3_.css">
     <link rel="stylesheet" crossorigin href="/landing-v9/assets/SiteHeader-C_06QhjX.css">
     <link rel="stylesheet" crossorigin href="/landing-v9/assets/CopyLine-M4gX5m_w.css">
@@ -88,7 +88,7 @@
         <h2>One line and you’re on board.</h2>
         <p>Tested with <a href="/docs/mcp.md">Claude Code and the Cursor CLI</a> (8 Dec 2026). Any MCP client should work.</p>
         <p>Works with Claude Code, Cursor CLI, and MCP-compatible agents.</p>
-        <h3>1. Create a 24-hour agent token.</h3>
+        <h3>1. Create a 7-day agent token.</h3>
         <pre>export ALLAGIO_TOKEN=$(curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')</pre>
         <h3>2. Add the server to your MCP client.</h3>
         <pre>{"mcpServers":{"allagio":{"type":"http","url":"https://allagio.dev/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}</pre>

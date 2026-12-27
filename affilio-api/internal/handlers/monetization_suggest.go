@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"affilio-api/internal/database"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/orp"
 	"affilio-api/internal/services"
 
@@ -47,7 +48,7 @@ func (h *ORPHost) Monetize(c *gin.Context) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
 			return
 		}
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired bearer token"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": middleware.BearerRefused})
 		return
 	}
 	body, problem, ok := readORPBody(c)

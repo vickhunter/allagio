@@ -13,7 +13,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP05 | `entry/mode.go` `AgentMaySetMode` |
 | AP06 | `database/step_modes.go` `filled` |
 | AP07 | `database/step_modes.go` `A site row wins over an owner-wide row` |
-| AP08 | `database/agent_join.go` `AgentJoinTTL` |
+| AP08 | `handlers/agent_join.go` `func (h *AgentEntry) mintJoinToken` |
 | AP09 | `handlers/orp_claim.go` `24 * time.Hour` |
 | AP10 | `database/standing_authority.go` `StandingPolicy` |
 | AP11 | `database/permissions.go` `AskAboveMinor` |
@@ -24,6 +24,10 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP18 | `handlers/deal_permissions.go` `func (h *ORPHost) dealSides` |
 | AP19 | `database/permissions.go` `func (d *DB) LoadPermissions` |
 | AP21 | `database/accounts.go` `func joinAccount` |
+| AP22 | `database/agent_access.go` `AgentJoinTTL` |
+| AP23 | `database/agent_access.go` `func (d *DB) keepAgentConnected` |
+| AP24 | `database/agent_access.go` `func (d *DB) ReconnectAgent` |
+| AP25 | `database/agent_access.go` `func (d *DB) DisconnectAgent` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
 | LM02 | `services/readiness.go` `Assess` |
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
@@ -83,8 +87,13 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | WP13 | `affilio-wp/includes/class-affilio-changes.php` `PERMISSIONS_OPTION` |
 | WP14 | `affilio-wp/includes/class-affilio-changes.php` `public static function undo` |
 | WP15 | `affilio-wp/includes/class-affilio-portability.php` `release_links` |
+| SI01 | `handlers/sign_in.go` `func (h *HostedHandler) SendEmailCode` |
 | SI02 | `services/owner_login.go` `func NewOIDCLogin` |
 | SI03 | `services/owner_login.go` `a verified email is required` |
+| SI04 | `services/owner_login.go` `func googleProvesMailbox` |
+| SI05 | `database/sign_in.go` `func signInOwner` |
+| SI06 | `database/sign_in.go` `EmailCodeTries` |
+| SI07 | `handlers/sign_in.go` `func (h *HostedHandler) sendCode` |
 | SH02 | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` |
 | SH03 | `packages/shopify/app/order.ts` `COUNTED_STATUSES` |
 | SH04 | `packages/shopify/app/order.ts` `export function clickIds` |
