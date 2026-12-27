@@ -450,3 +450,50 @@ func TestDraftPlacementDealUSD500AndVariableCap(t *testing.T) {
 		t.Fatalf("recipientless draft must omit propose_deal_args: %+v", recipientless["propose_deal_args"])
 	}
 }
+
+func TestDealToolsBuildTheirMessage(t *testing.T) {
+	server, _, lastBody := stubAPI(t)
+	client := NewClient(server.URL, "agent-token")
+	base := map[string]interface{}{"party": "orp:allagio.dev/party-1", "deal": "deal_1", "obligation": "placement"}
+	for _, tc := range []struct {
+		tool, typ  string
+		args, want map[string]interface{}
+	}{
+		{"execute_obligation", "execute", nil, map[string]interface{}{"obligation": "placement"}},
+		{"confirm_obligation", "receipt", map[string]interface{}{"ran": true}, map[string]interface{}{"result": "verified", "method": "attestation"}},
+		{"confirm_obligation", "receipt", map[string]interface{}{"ran": false}, map[string]interface{}{"result": "failed", "method": "attestation"}},
+		{"open_dispute", "dispute", map[string]interface{}{"claim": "other", "statement": "They did not confirm it."}, map[string]interface{}{"action": "open", "claim": "other", "statement": "They did not confirm it."}},
+	} {
+		args := map[string]interface{}{}
+		for _, part := range []map[string]interface{}{base, tc.args} {
+			for key, value := range part {
+				args[key] = value
+			}
+		}
+		if _, err := CallTool(client, tc.tool, args); err != nil {
+			t.Fatalf("%s: %v", tc.tool, err)
+		}
+		var msg struct {
+			Type string                 `json:"type"`
+			Deal string                 `json:"deal"`
+			Body map[string]interface{} `json:"body"`
+		}
+		if err := json.Unmarshal(*lastBody, &msg); err != nil {
+			t.Fatal(err)
+		}
+		if msg.Type != tc.typ || msg.Deal != "deal_1" || msg.Body["obligation"] != "placement" {
+			t.Fatalf("%s sent %+v", tc.tool, msg)
+		}
+		if _, sent := msg.Body["proof_url"]; sent {
+			t.Fatalf("%s sent an empty proof_url", tc.tool)
+		}
+		for key, want := range tc.want {
+			if msg.Body[key] != want {
+				t.Fatalf("%s: %s is %v, want %v", tc.tool, key, msg.Body[key], want)
+			}
+		}
+	}
+	if _, err := CallTool(client, "confirm_obligation", base); err == nil {
+		t.Fatal("no answer was sent as one")
+	}
+}

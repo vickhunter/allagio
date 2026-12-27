@@ -371,6 +371,11 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 		}
 	} else {
 		verdict = h.runProof(ctx, h.proofFetch(), method, fetchURL, proofURL, obligation, terms, origin, deal)
+		// Platforms shorten links, so a missing link on them is no proof of
+		// absence while the sponsor can still be asked.
+		if verdict.result == "failed" && method == "platform_check" && orp.ProofAllows(obligation, "attestation") {
+			verdict.terminal = false
+		}
 	}
 	at := now.UTC().Format(time.RFC3339)
 	body := map[string]any{
@@ -454,7 +459,7 @@ func recheckSchedule(now, keepUntil time.Time, first bool) time.Time {
 
 // receiptInbox builds one receipt envelope per party owner on the deal, the
 // same delivery a link receipt uses.
-func receiptInbox(dns, re, dealID, version string, parties []outcomeParty, body map[string]any, receiptID string, now time.Time) []database.ORPInboxItem {
+func receiptInbox(dns, from, re, dealID, version string, parties []outcomeParty, body map[string]any, receiptID string, now time.Time) []database.ORPInboxItem {
 	out := make([]database.ORPInboxItem, 0, len(parties))
 	seen := map[string]bool{}
 	for _, target := range parties {
@@ -463,6 +468,7 @@ func receiptInbox(dns, re, dealID, version string, parties []outcomeParty, body 
 		}
 		seen[target.owner] = true
 		doc := orp.ReceiptMessage(dns, target.party, re, dealID, body, now)
+		doc["from"] = from
 		doc["id"] = receiptID
 		if version == orp.Version04 {
 			doc["orp"] = orp.Version04
@@ -507,78 +513,21 @@ func (h *ORPHost) receipt(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the host issues this receipt."}), database.ORPEffect{})
 		return
 	}
-	if deal.State != "active" {
-		h.stateConflict(c, dns, msg, hash)
-		return
-	}
-	terms, err := decodeObject(deal.Terms)
-	if err != nil {
-		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
-		return
-	}
 	obligationID, _ := msg.Body["obligation"].(string)
-	obligation := orp.ObligationMap(terms, obligationID)
-	if obligation == nil {
-		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such obligation for this sender."}), database.ORPEffect{})
-		return
-	}
-	role, _ := obligation["by"].(string)
-	var obligor string
-	if len(deal.Parties) > 0 {
-		obligor = obligorBy(deal, role)
-	} else if role == "offerer" {
-		obligor = deal.OffererParty
-	} else {
-		obligor = deal.AcceptorParty
-	}
-	if obligor == party {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A receipt from the obligor about its own obligation is refused."}), database.ORPEffect{})
-		return
-	}
-	if !orp.ProofAllows(obligation, "attestation") {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "The obligation does not accept attestation."}), database.ORPEffect{})
-		return
-	}
-	var rows []map[string]any
-	if err := json.Unmarshal(deal.Obligations, &rows); err != nil {
-		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
-		return
-	}
-	var current string
-	for _, row := range rows {
-		if row["id"] == obligationID {
-			current, _ = row["state"].(string)
-		}
-	}
-	// A pending or claimed obligation may be attested; a terminal one is a
-	// conflict.
-	if current != "pending" && current != "claimed" && current != "" {
-		h.stateConflict(c, dns, msg, hash)
-		return
-	}
 	result, _ := msg.Body["result"].(string)
-	now := h.now()
-	prior := deal.UpdatedAt
-	for _, row := range rows {
-		if row["id"] != obligationID {
-			continue
-		}
-		row["state"] = result
-		row["receipt"] = msg.ID
-		row["method"] = "attestation"
-		row["attester"] = party
-		row["at"] = now.UTC().Format(time.RFC3339)
-	}
-	obligations, err := json.Marshal(rows)
+	now, prior := h.now(), deal.UpdatedAt
+	problem, err := attest(&deal, obligationID, party, result, msg.ID, now)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	deal.Obligations = obligations
-	deal.UpdatedAt = now.UTC()
+	if problem != nil {
+		h.finish(c, msg, hash, problem.Status, h.errorDoc(dns, msg, *problem), database.ORPEffect{})
+		return
+	}
 	effect := database.ORPEffect{
 		UpdateDealID:      deal.ID,
-		UpdateObligations: obligations,
+		UpdateObligations: deal.Obligations,
 		ExpectUpdatedAt:   prior,
 		UpdatedAt:         now.UTC(),
 		Inbox:             h.dealInbox(dns, msg.ID, deal, now),
@@ -716,7 +665,7 @@ func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database
 			}
 			inbox = append(inbox, removedDispute(dns, deal, obligationID, now)...)
 		}
-		inbox = append(inbox, receiptInbox(dns, "", deal.ID, version, parties, body, receiptID, now)...)
+		inbox = append(inbox, receiptInbox(dns, orp.HostParty(dns), "", deal.ID, version, parties, body, receiptID, now)...)
 		changed = true
 	}
 	if !changed {

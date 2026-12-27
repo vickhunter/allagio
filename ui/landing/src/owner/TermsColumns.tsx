@@ -1,24 +1,19 @@
 import { partyName, type Sides } from './sides'
-import type { Obligation, ObligationProgress, Terms } from './types'
-import { promise } from './wording'
+import type { Confirmation, Obligation, ObligationProgress, Terms } from './types'
+import { progressNews, promise } from './wording'
 import styles from './TermsColumns.module.css'
 
-const progressNames: Record<string, string> = {
-  claimed: 'Reported, not checked yet',
-  verified: 'Checked and found',
-  failed: 'Checked and not found',
-  revoked: 'Called off',
-  waived: 'No longer needed',
-}
+type TermsColumnsProps = { terms?: Terms; sides: Sides; progress?: ObligationProgress[]; confirm?: Confirmation[] }
 
-type TermsColumnsProps = { terms?: Terms; sides: Sides; progress?: ObligationProgress[] }
+type PromisesProps = { obligations: Obligation[]; progress?: ObligationProgress[]; confirm?: Confirmation[]; label?: string; yours?: boolean; signed?: boolean }
 
-function Promises({ obligations, progress = [], label, signed = false }: { obligations: Obligation[]; progress?: ObligationProgress[]; label?: string; signed?: boolean }) {
+function Promises({ obligations, progress = [], confirm = [], label, yours = false, signed = false }: PromisesProps) {
   if (obligations.length === 0) return <p>Nothing in these terms.</p>
   return (
     <ul>
       {obligations.map((obligation) => {
-        const { state = '', url } = progress.find(({ id }) => id === obligation.id) ?? {}
+        const { state = '', method, url } = progress.find(({ id }) => id === obligation.id) ?? {}
+        const news = progressNews({ state, method }, yours, confirm.find((asked) => asked.obligation === obligation.id))
         const { brief, copy, must_include: mustInclude = [] } = obligation.content ?? {}
         return (
           <li key={obligation.id}>
@@ -28,7 +23,7 @@ function Promises({ obligations, progress = [], label, signed = false }: { oblig
             {brief && <small>{brief}</small>}
             {copy && <blockquote>{copy}</blockquote>}
             {mustInclude.length > 0 && <small>Must include {mustInclude.map((text) => `“${text}”`).join(', ')}</small>}
-            {progressNames[state] && <small className={styles.progress}>{progressNames[state]}{url && <> · <a href={url} rel="noreferrer">See it</a></>}</small>}
+            {news && <small className={styles.progress}>{news}{url && <> · <a href={url} rel="noreferrer">See it</a></>}</small>}
           </li>
         )
       })}
@@ -36,24 +31,25 @@ function Promises({ obligations, progress = [], label, signed = false }: { oblig
   )
 }
 
-export function TermsColumns({ terms, sides: { isYours, others }, progress }: TermsColumnsProps) {
+export function TermsColumns({ terms, sides: { isYours, others }, progress, confirm }: TermsColumnsProps) {
   const obligations = terms?.obligations ?? []
   const label = terms?.disclosure?.label
   const paid = obligations.some(({ action }) => action === 'pay')
+  const confirmed = obligations.some(({ action, proof }) => action !== 'pay' && proof?.includes('attestation'))
   return (
     <section className={styles.terms}>
       <div className={styles.yours}>
         <h2>You</h2>
-        <Promises obligations={obligations.filter(({ by }) => isYours(by))} progress={progress} label={label} />
+        <Promises obligations={obligations.filter(({ by }) => isYours(by))} progress={progress} confirm={confirm} label={label} yours />
       </div>
       <div className={styles.theirs}>
         <h2>They</h2>
         {others.length > 0 && <p className={styles.names}>{others.map(partyName).join(', ')}</p>}
-        <Promises obligations={obligations.filter(({ by }) => !isYours(by))} progress={progress} label={label} signed={others.length > 1} />
+        <Promises obligations={obligations.filter(({ by }) => !isYours(by))} progress={progress} confirm={confirm} label={label} signed={others.length > 1} />
       </div>
       <div className={styles.proof}>
         <h2>How you’ll know it happened</h2>
-        <p>Allagio checks the published link or page before it counts the work as done. {paid ? 'Money goes straight from one side to the other. Allagio never holds it.' : 'No money moves.'}</p>
+        <p>Allagio checks the published link or page before it counts the work as done. {confirmed && `Where the public can’t look, ${paid ? 'the side that pays' : 'the other side'} confirms it. `}{paid ? 'Money goes straight from one side to the other. Allagio never holds it.' : 'No money moves.'}</p>
         <details>
           <summary>Read the full terms</summary>
           <pre>{JSON.stringify(terms, null, 2)}</pre>

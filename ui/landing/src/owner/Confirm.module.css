@@ -1,0 +1,13 @@
+.unconfirmed {
+  display: grid;
+  gap: 24px;
+  max-width: calc(760px + 2 * var(--gutter));
+  padding: 48px var(--gutter) 56px;
+  font-size: 19px;
+}
+
+@media (max-width: 820px) {
+  .unconfirmed {
+    padding: 36px 20px 40px;
+  }
+}

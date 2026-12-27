@@ -23,7 +23,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G30** | SH02 | Removing the Shopify app pauses its listings | If the merchant has ended the app's access in Allagio before they remove the app, their listings stay up | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` | Let Allagio pause the listings when the access ends |
-| **G32** | PT10, PT11 | The sponsor confirms a mention the public cannot open | An agent can send a confirmation if the terms allow it. By default they ask only for the tracked link, nobody is asked to confirm, and the owner's pages have no button for it | `handlers/orp_proof.go` `The obligation does not accept attestation.` | Allow it in the terms for such places, and ask the sponsor |
 | **G37** | DL05 | Unanswered proposals expire | A proposal with more than two parties never expires | `database/proposal_expiry.go` `parties IS NULL` | Expire them in the same pass |
 
 ## Closed gaps
@@ -46,6 +45,7 @@ Codes are never reused.
 | **G28** | AP03 | Asks for joining, matching, publishing, changing a link and paying wait in the owner's own list, no longer with the operator |
 | **G29** | AP01, AP21 | Taking over another agent adds it to the owner's account. One sign-in covers all of them, and each agent keeps its own choices |
 | **G31** | LM09 to LM13 | Both lists read the owner's stored choice. Only the signed-in owner can turn it on, and the owner or their agent can change the entry or leave |
+| **G32** | PT10, PT11 | Drafts for newsletters and social posts let the sponsor confirm. When the publisher reports the mention, the sponsor is asked on the deal page and has 7 days |
 | **G33** | PV03, PV08 | A space is refused unless its audience uses the protocol's ranges |
 | **G34** | SI01 | A person signs in with the sign-in service or a code by email. Codes are on once the server can send mail |
 | **G35** | AP22 to AP25 | An agent has 7 days, then 30 days from its last use. The owner can disconnect it, or let it back in |

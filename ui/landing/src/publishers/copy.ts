@@ -66,7 +66,7 @@ export const elsewhere = {
   points: [
     'You paste it where you publish.',
     'You send your agent the address of the page.',
-    'Allagio checks any page the public can open. For the rest, the sponsor will confirm it. That part isn’t ready yet.',
+    'Allagio checks any page the public can open. For the rest, the sponsor has 7 days to confirm it. If they don’t answer, you can open a dispute.',
   ],
 }
 
