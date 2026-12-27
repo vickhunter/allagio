@@ -35,7 +35,7 @@ Makers list offers. Publishers see only those that fit what they publish. Both m
 
 A space is a blog, a newsletter or anywhere else a mention can go. The owner lists it, or their agent does. The rules are the same for both.
 
-- **LM19** `Recommended` To list a space, its kind and its name are enough. The subject, language, audience, what the owner is open to, the disclosure and house rules are optional. The owner sees what others will see before it is listed. When an agent lists it, the step *list* applies ([Permissions](permissions.md)).
+- **LM19** `Recommended` To list a space, its kind and its name are enough, and for a blog or another web page also its address, so that the sponsor learns after a deal where the mention goes and Allagio can check it there. A newsletter or another space without a public page needs no address. The subject, language, audience, what the owner is open to, the disclosure and house rules are optional. The owner sees what others will see before it is listed. When an agent lists it, the step *list* applies ([Permissions](permissions.md)).
 - **LM20** `Recommended` A listed space shows its name as the owner wrote it. The web address is shown only to a party that has a deal with the owner. The audience is a range and is marked as the owner's own count.
 - **LM21** `Recommended` A space is called *proved* only after Allagio found the owner's line on its page, or if the page is on a domain the owner already proved. Until then it can be found, marked as not proved yet.
 - **LM22** `Recommended` The owner can change a space or take it down at any time. Once it is down, nobody finds it. Proposals and deals go on as before.
