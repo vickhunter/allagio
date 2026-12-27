@@ -104,6 +104,9 @@ func PlanPayouts(obligations []map[string]any, states []ObligationState, offerer
 		per, _ := ob["per"].(string)
 		after, _ := ob["after"].(string)
 		id, _ := ob["id"].(string)
+		if stateOf[id].State == "revoked" {
+			continue
+		}
 		planned := PlannedPayout{
 			Obligation:  id,
 			PayerParty:  payer,

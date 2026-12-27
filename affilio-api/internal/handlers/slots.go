@@ -144,17 +144,24 @@ func (h *ORPHost) SlotSeen(c *gin.Context) {
 		return
 	}
 	_, dns := h.origin(c)
+	var d *disputeWork
 	err = h.Entry.DB.ChangeTrade(ctx, w.deal.ID, func(deal *database.ORPDeal, trade *database.Trade) ([]database.ORPInboxItem, error) {
 		locked, err := newTradeWork(deal, trade, now)
 		if err != nil || !locked.newlySeen(c.Param("card")) {
 			return nil, err
 		}
-		return locked.shown(dns, locked.current())
+		if d, err = locked.disputeWork(dns); err != nil {
+			return nil, err
+		}
+		return locked.shown(d, dns, locked.current())
 	})
 	if err != nil {
 		log.Printf("slot %s seen: %v", slot.ID, err)
 		c.Status(http.StatusServiceUnavailable)
 		return
+	}
+	if d != nil {
+		h.spread(d, h.notifyOwner)
 	}
 	c.Status(http.StatusNoContent)
 }
@@ -166,7 +173,7 @@ func (w *tradeWork) newlySeen(card string) bool {
 		return false
 	}
 	p := w.trade.Placements[i]
-	unproved := w.deal.State == "active" && w.row(p.Obligation)["state"] != "verified"
+	unproved := w.deal.State != "awaiting" && w.row(p.Obligation)["state"] != "verified"
 	return unproved || p.SeenAt == nil || p.SeenAt.Add(time.Hour).Before(w.now)
 }
 

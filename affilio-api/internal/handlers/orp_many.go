@@ -517,7 +517,9 @@ func (h *ORPHost) Go(c *gin.Context) {
 	clickID := orp.LocalID("clk_")
 	// HEAD is class preview. It redirects with the same headers and does not record.
 	record := !strings.EqualFold(c.Request.Method, http.MethodHead)
-	dest, param, alias, found, err := h.Entry.DB.RecordORPClick(c.Request.Context(), token, class, clickID, h.now(), record)
+	dest, param, alias, found, err := h.Entry.DB.RecordORPClick(c.Request.Context(), token, class, clickID, h.now(), record, func(round string) bool {
+		return h.visitors.first(token+round, h.clientIP(c))
+	})
 	if err != nil || !found {
 		c.Redirect(http.StatusFound, strings.TrimRight(origin, "/")+"/")
 		return
@@ -963,7 +965,7 @@ func (h *ORPHost) inboxMany(dns, party, owner, re string, deal database.ORPDeal,
 	if owner == "" {
 		return database.ORPInboxItem{}
 	}
-	doc, err := h.manySnapshot(dns, party, re, deal, now)
+	doc, err := h.dealMessage(dns, party, re, deal, now)
 	if err != nil {
 		return database.ORPInboxItem{}
 	}

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -181,8 +182,8 @@ func TestSilenceIsNotAConfirmation(t *testing.T) {
 	if code, body := f.send(f.publisher, "0.3", "dispute", id, map[string]any{"action": "open", "obligation": "placement", "claim": "other", "statement": "They did not confirm it."}); code != http.StatusOK {
 		t.Fatalf("dispute: %d %v", code, body)
 	}
-	if f.confirmation(f.payer, id) != nil {
-		t.Fatal("still asking during a dispute")
+	if f.confirmation(f.payer, id) == nil {
+		t.Fatal("the sponsor can no longer answer")
 	}
 }
 
@@ -228,6 +229,31 @@ func TestDraftsLetTheSponsorConfirmWhereThePublicCannotLook(t *testing.T) {
 	}
 }
 
+func TestAPublisherIsWarnedBeforeAcceptingWorkOnlyTheSponsorCanConfirm(t *testing.T) {
+	f := setupPermissions(t)
+	f.permit(f.publisher, map[string]any{"steps": map[string]any{"accept": "ask"}})
+	code, body := f.propose(newsletterTerms(t))
+	if code != http.StatusOK {
+		t.Fatalf("propose: %d %v", code, body)
+	}
+	if body["ext"] != nil {
+		t.Fatalf("the sponsor got the publisher's warning: %v", body["ext"])
+	}
+	id, _ := body["deal"].(string)
+	hash, _ := docBody(t, body)["terms_hash"].(string)
+	read := func() string {
+		_, doc := f.send(f.publisher, "0.3", "accept", id, map[string]any{"terms_hash": hash})
+		ext, _ := doc["ext"].(map[string]any)
+		return str(ext[warningExt])
+	}
+	if text := read(); !strings.Contains(text, "only the other side can confirm") || !strings.Contains(text, "10 visits by different people") {
+		t.Fatalf("warning %q", text)
+	}
+	if asked := f.approvals(f.publisher); len(asked) != 1 || !strings.Contains(str(asked[0]["warning"]), "within 7 days") {
+		t.Fatalf("approvals %v", asked)
+	}
+}
+
 func TestVisitsProveAMentionTheSponsorDenied(t *testing.T) {
 	f := setupPermissions(t)
 	id := f.runningDeal(newsletterTerms(t))
@@ -239,9 +265,25 @@ func TestVisitsProveAMentionTheSponsorDenied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	visit := httptest.NewRequest(http.MethodGet, "/go/"+trackingEntry(deal, "placement").Token, nil)
-	visit.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15")
-	f.r.ServeHTTP(httptest.NewRecorder(), visit)
+	clock := time.Now()
+	f.hosted.Deals.Now = func() time.Time { return clock }
+	visit := func(address string) {
+		clock = clock.Add(time.Minute)
+		req := httptest.NewRequest(http.MethodGet, "/go/"+trackingEntry(deal, "placement").Token, nil)
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15")
+		req.RemoteAddr = address + ":1234"
+		f.r.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	for i := range 12 {
+		visit(fmt.Sprintf("198.51.100.%d", i+1))
+	}
+	for i := range 8 {
+		visit(fmt.Sprintf("203.0.%d.1", i+1))
+	}
+	if row := obligationRow(t, f.db, id, "placement"); row["state"] != "failed" {
+		t.Fatalf("nine visitors were enough: %v", row)
+	}
+	visit("203.0.100.1")
 	if row := obligationRow(t, f.db, id, "placement"); row["state"] != "verified" || row["method"] != nil || row["attester"] != nil {
 		t.Fatalf("row %v", row)
 	}
