@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: connecting an app works in Chrome
+
+- Chrome blocked the "Allow access" button when an app on another address asked for access, because the consent page only allowed forms to lead back to Allagio. The page no longer sets that limit. Its other protections stay.
+- Shopify app: `npm run dev` takes the app's address from Shopify's tool. The README warns that `shopify app config link` removes the order events.
+
 ## 2026-12-25: first Shopify app
 
 - `packages/shopify`: a merchant connects Allagio, lists products with a commission, and sees sales. Paid orders and refunds are reported through `POST /v1/maker/sales` and `POST /v1/maker/refunds`. How it works, and what is missing before the App Store, is in `packages/shopify/README.md`.
