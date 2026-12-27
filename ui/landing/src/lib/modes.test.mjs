@@ -14,7 +14,6 @@ test('one approval-mode name set, with no retired mode label', () => {
   assert.deepEqual(approvalModes.map((mode) => mode.name), names)
   assert.equal(new Set(approvalModes.map((mode) => mode.id)).size, approvalModes.length)
   const files = [
-    'src/publishers/setup/App.tsx',
     'src/vision.mjs',
     'src/you/App.tsx',
     'src/legal/copy.ts',
@@ -25,9 +24,7 @@ test('one approval-mode name set, with no retired mode label', () => {
     const text = readFileSync(resolve(root, file), 'utf8')
     assert.equal(text.includes(retiredMode), false, `${file} still says the retired mode name`)
   }
-  const setup = readFileSync(resolve(root, 'src/publishers/setup/App.tsx'), 'utf8')
   const vision = readFileSync(resolve(root, 'src/vision.mjs'), 'utf8')
-  assert.match(setup, /approvalModes/)
   assert.match(vision, /approvalModes/)
   const facts = readFileSync(resolve(root, 'src/agents/facts.mjs'), 'utf8')
   assert.match(facts, /approvalModes/)

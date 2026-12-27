@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -30,6 +32,9 @@ const (
 	directoryWebsiteMax  = 200
 	directoryGroupsMax   = 3
 	directoryLanguageMax = 5
+	directoryWishesMax   = 5
+	directoryWishMax     = 80
+	directoryOffersShown = 6
 )
 
 var (
@@ -50,8 +55,17 @@ type directoryView struct {
 	Languages  []string `json:"languages"`
 	OpenOffers int      `json:"open_offers"`
 	Audience   string   `json:"audience,omitempty"`
-	Welcomes   string   `json:"welcomes,omitempty"`
-	Refuses    string   `json:"refuses,omitempty"`
+	Welcomes   []string `json:"welcomes,omitempty"`
+	Refuses    []string `json:"refuses,omitempty"`
+
+	Offers []directoryOffer `json:"offers,omitempty"`
+}
+
+type directoryOffer struct {
+	Title string         `json:"title"`
+	Place string         `json:"place,omitempty"`
+	Pay   map[string]any `json:"pay,omitempty"`
+	Link  string         `json:"link,omitempty"`
 }
 
 type directoryChoice struct {
@@ -70,6 +84,50 @@ func viewDirectoryEntry(e database.DirectoryEntry) directoryView {
 		view.Categories = e.Groups
 	} else {
 		view.Topics = e.Groups
+	}
+	return view
+}
+
+// viewDirectoryProfile also reads the open offers, which only the profile
+// shows.
+func viewDirectoryProfile(ctx context.Context, db *database.DB, e database.DirectoryEntry) (directoryView, error) {
+	view := viewDirectoryEntry(e)
+	offers, err := db.DirectoryOffers(ctx, e, directoryOffersShown)
+	for _, offer := range offers {
+		view.Offers = append(view.Offers, viewDirectoryOffer(offer))
+	}
+	return view, err
+}
+
+func viewDirectoryOffer(offer database.DirectoryOffer) directoryOffer {
+	if offer.Terms == nil {
+		pay := map[string]any{"per": "conversion"}
+		if offer.CommissionType == "percentage" {
+			pay["rate_bps"] = math.Round(offer.CommissionValue * 100)
+		} else {
+			pay["amount"] = map[string]any{"amount_minor": math.Round(offer.CommissionValue * 100), "currency": offer.Currency}
+		}
+		return directoryOffer{Title: offer.Title, Pay: pay, Link: "/marketplace/" + offer.ID}
+	}
+	terms, _ := decodeObject(offer.Terms)
+	view := directoryOffer{Title: orp.TermsTitle(terms)}
+	obligations, _ := terms["obligations"].([]any)
+	for _, raw := range obligations {
+		obligation, _ := raw.(map[string]any)
+		switch obligation["action"] {
+		case "pay":
+			view.Pay = map[string]any{}
+			for _, key := range []string{"per", "amount", "rate_bps"} {
+				if value, ok := obligation[key]; ok {
+					view.Pay[key] = value
+				}
+			}
+		case "place":
+			space, _ := obligation["space"].(map[string]any)
+			if kinds, _ := space["kinds"].([]any); len(kinds) > 0 {
+				view.Place, _ = kinds[0].(string)
+			}
+		}
 	}
 	return view
 }
@@ -156,7 +214,12 @@ func (h *HostedHandler) directoryEntry(c *gin.Context) {
 		directoryUnavailable(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, viewDirectoryEntry(entry))
+	view, err := viewDirectoryProfile(c.Request.Context(), h.DB, entry)
+	if err != nil {
+		directoryUnavailable(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, view)
 }
 
 // writeProfile sends the profile page. Its title and description name the
@@ -180,10 +243,10 @@ func directoryText(raw []byte, kind string) (database.DirectoryText, error) {
 	if json.Unmarshal(raw, &text) != nil {
 		return text, errors.New("invalid listing")
 	}
-	short := func(value *string, name string, limit int, required bool) error {
+	short := func(value *string, name string, limit int) error {
 		*value = strings.Join(strings.Fields(*value), " ")
 		switch {
-		case required && *value == "":
+		case *value == "":
 			return errors.New(name + " is required")
 		case utf8.RuneCountInString(*value) > limit:
 			return errors.New(name + " is too long, the limit is " + strconv.Itoa(limit) + " characters")
@@ -192,11 +255,23 @@ func directoryText(raw []byte, kind string) (database.DirectoryText, error) {
 		}
 		return nil
 	}
+	wishes := func(values *[]string, name string) error {
+		if len(*values) > directoryWishesMax {
+			return errors.New(name + " has five lines at most")
+		}
+		*values = append([]string{}, *values...)
+		for i := range *values {
+			if err := short(&(*values)[i], name, directoryWishMax); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	if err := errors.Join(
-		short(&text.Name, "name", directoryNameMax, true),
-		short(&text.Summary, "summary", directorySummaryMax, true),
-		short(&text.Welcomes, "welcomes", directorySummaryMax, false),
-		short(&text.Refuses, "refuses", directorySummaryMax, false),
+		short(&text.Name, "name", directoryNameMax),
+		short(&text.Summary, "summary", directorySummaryMax),
+		wishes(&text.Welcomes, "welcomes"),
+		wishes(&text.Refuses, "refuses"),
 	); err != nil {
 		return text, err
 	}
@@ -227,7 +302,7 @@ func directoryText(raw []byte, kind string) (database.DirectoryText, error) {
 		}
 		return text, nil
 	}
-	if text.Audience != "" || text.Welcomes != "" || text.Refuses != "" {
+	if text.Audience != "" || len(text.Welcomes)+len(text.Refuses) > 0 {
 		return text, errors.New("audience, welcomes and refuses are only for a publisher")
 	}
 	return text, nil
@@ -250,9 +325,12 @@ func writeListing(c *gin.Context, db *database.DB, ownerID string) {
 	}
 	choices := make([]directoryChoice, 0, len(entries))
 	for _, entry := range entries {
-		choices = append(choices, directoryChoice{
-			Kind: entry.Kind, Listed: entry.ListedAt != nil, Text: entry.DirectoryText, Shown: viewDirectoryEntry(entry),
-		})
+		shown, err := viewDirectoryProfile(c.Request.Context(), db, entry)
+		if err != nil {
+			directoryUnavailable(c, err)
+			return
+		}
+		choices = append(choices, directoryChoice{Kind: entry.Kind, Listed: entry.ListedAt != nil, Text: entry.DirectoryText, Shown: shown})
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"entries": choices})

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -118,7 +119,7 @@ func makerText(name string) map[string]any {
 
 func publisherText() map[string]any {
 	text := makerText("Weekly Notes")
-	text["audience"], text["welcomes"], text["refuses"] = "1k-10k", "Tools I use", "Gambling"
+	text["audience"], text["welcomes"], text["refuses"] = "1k-10k", []string{"Tools I use"}, []string{"Gambling"}
 	return text
 }
 
@@ -209,6 +210,8 @@ func TestDirectoryEntryRefusals(t *testing.T) {
 		{"script address", "maker", map[string]any{"website": "javascript:alert(1)"}},
 		{"unknown category", "maker", map[string]any{"groups": []string{"casino"}}},
 		{"no language", "maker", map[string]any{"languages": []string{}}},
+		{"phone among the wishes", "publisher", map[string]any{"welcomes": []string{"Tools", "+393334445555"}}},
+		{"six wishes", "publisher", map[string]any{"refuses": []string{"a", "b", "c", "d", "e", "f"}}},
 		{"no name", "maker", map[string]any{"name": " "}},
 		{"another kind", "agency", nil},
 	}
@@ -328,13 +331,13 @@ func TestProfilePageNamesOnlyAListedEntry(t *testing.T) {
 		f.owners.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/makers/acme-b-co-b", nil))
 		return rec.Code, rec.Body.String()
 	}
-	if code, body := page(); code != http.StatusNotFound || !strings.Contains(body, "<title>Allagio · Page not found</title>") {
+	if code, body := page(); code != http.StatusNotFound || !strings.Contains(body, "<title>No public profile on Allagio</title>") {
 		t.Fatalf("not listed: %d %s", code, body)
 	}
 	f.list(f.payer, "maker", text)
 	code, body := page()
 	if code != http.StatusOK || !strings.Contains(body, "<title>Acme &amp; &lt;b&gt;Co&lt;/b&gt; on Allagio</title>") ||
-		!strings.Contains(body, `name="description" content="Invoices for freelancers."`) || strings.Contains(body, "Page not found") {
+		!strings.Contains(body, `name="description" content="Invoices for freelancers."`) || strings.Contains(body, "No public profile") {
 		t.Fatalf("listed: %d %s", code, body)
 	}
 }
@@ -379,14 +382,38 @@ UPDATE owners SET site_id=(SELECT id FROM s) WHERE id=$1`, f.payer.owner); err !
 	for id, by := range map[string]string{"off_pays": "offerer", "off_paid": "acceptor"} {
 		if _, err := f.db.Pool.Exec(ctx, `
 INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed)
-VALUES($1, $2::uuid, $3, jsonb_build_object('obligations', jsonb_build_array(jsonb_build_object('action','pay','by',$4::text))), 'sha256-x', 3, NOW(), true)`,
+VALUES($1, $2::uuid, $3, jsonb_build_object('title','A mention','obligations', jsonb_build_array(jsonb_build_object('action','pay','by',$4::text,'per','deal','amount',jsonb_build_object('amount_minor',25000,'currency','EUR')), jsonb_build_object('action','place','space',jsonb_build_object('kinds',jsonb_build_array('web.article'))))), 'sha256-x', 3, NOW(), true)`,
 			id, f.payer.owner, f.payer.party, by); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, path := range []string{"maker/acme", "publisher/weekly-notes"} {
-		if _, body := readDirectory(t, f, path); body["open_offers"] != float64(1) || body["verified"] != true {
+		_, body := readDirectory(t, f, path)
+		if body["open_offers"] != float64(1) || body["verified"] != true {
 			t.Fatalf("%s: %v", path, body)
 		}
+		got, _ := json.Marshal(body["offers"])
+		if want := `[{"pay":{"amount":{"amount_minor":25000,"currency":"EUR"},"per":"deal"},"place":"web.article","title":"A mention"}]`; string(got) != want {
+			t.Fatalf("%s shows %s", path, got)
+		}
+	}
+	if _, err := f.db.Pool.Exec(ctx, `
+WITH m AS (INSERT INTO makers(email,api_key_hash,api_key_prefix) VALUES('program@example.com','directory-maker','or_dir') RETURNING id),
+o AS (UPDATE owners SET maker_id=(SELECT id FROM m) WHERE id=$1),
+p AS (INSERT INTO products(maker_id,name,website_url,product_type) SELECT id,'Acme','https://acme.example','saas' FROM m RETURNING id)
+INSERT INTO offers(id,product_id,status,commission_type,commission_value,landing_url) SELECT '00000000-0000-4000-8000-000000000001',id,'listed','percentage',12.5,'https://acme.example' FROM p`, f.payer.owner); err != nil {
+		t.Fatal(err)
+	}
+	_, body := readDirectory(t, f, "maker/acme")
+	offers := body["offers"].([]any)
+	if len(offers) != 2 || body["open_offers"] != float64(2) {
+		t.Fatalf("offers: %v", body)
+	}
+	if !slices.ContainsFunc(offers, func(raw any) bool {
+		offer := raw.(map[string]any)
+		pay := offer["pay"].(map[string]any)
+		return offer["link"] == "/marketplace/00000000-0000-4000-8000-000000000001" && pay["rate_bps"] == float64(1250) && pay["per"] == "conversion"
+	}) {
+		t.Fatalf("no referral program: %v", offers)
 	}
 }

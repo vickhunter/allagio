@@ -27,19 +27,31 @@ type DirectoryText struct {
 	Groups    []string `json:"groups"`
 	Languages []string `json:"languages"`
 	Audience  string   `json:"audience,omitempty"`
-	Welcomes  string   `json:"welcomes,omitempty"`
-	Refuses   string   `json:"refuses,omitempty"`
+	Welcomes  []string `json:"welcomes,omitempty"`
+	Refuses   []string `json:"refuses,omitempty"`
 }
 
 // DirectoryEntry is one side of an account in the public list. ListedAt is nil
 // until the owner chooses to be listed.
 type DirectoryEntry struct {
 	DirectoryText
+	AccountID  string
 	Kind       string
 	Slug       string
 	ListedAt   *time.Time
 	OpenOffers int
 	Verified   bool
+}
+
+// DirectoryOffer is an open offer of a listed account. Terms is set for an
+// offer between agents, and the other fields for a referral program.
+type DirectoryOffer struct {
+	ID              string
+	Terms           []byte
+	Title           string
+	CommissionType  string
+	CommissionValue float64
+	Currency        string
 }
 
 type DirectoryQuery struct {
@@ -55,16 +67,21 @@ type DirectoryQuery struct {
 // directoryColumns reads an entry e. Open offers and the proved domain come
 // from every owner row of the account.
 var directoryColumns = `
-e.kind, e.slug, e.name, e.summary, e.website, e.groups, e.languages, e.audience, e.welcomes, e.refuses, e.listed_at,
-(SELECT COUNT(*) FROM orp_offers s JOIN owners o ON o.id=s.owner_id
- WHERE COALESCE(o.account_id,o.id)=e.account_id AND s.listed AND (s.expires_at IS NULL OR s.expires_at>NOW())
-   AND (s.terms->'obligations' @> '[{"action":"pay","by":"offerer"}]') = (e.kind='maker'))
-+ (SELECT COUNT(*) FROM offers f JOIN products p ON p.id=f.product_id JOIN owners o ON o.maker_id=p.maker_id
-   WHERE e.kind='maker' AND COALESCE(o.account_id,o.id)=e.account_id AND f.status='listed'),
+e.account_id::text, e.kind, e.slug, e.name, e.summary, e.website, e.groups, e.languages, e.audience, e.welcomes, e.refuses, e.listed_at,
+(SELECT COUNT(*) ` + directoryDeals + `) + (SELECT COUNT(*) ` + directoryPrograms + `),
 EXISTS(SELECT 1 FROM owners o JOIN sites s ON s.id=o.site_id
   WHERE COALESCE(o.account_id,o.id)=e.account_id AND s.verified_at IS NOT NULL AND ` + directoryHost("s.domain") + `=` + directoryHost("e.website") + `)
 OR EXISTS(SELECT 1 FROM owners o JOIN products p ON p.maker_id=o.maker_id
   WHERE COALESCE(o.account_id,o.id)=e.account_id AND p.verified_at IS NOT NULL AND ` + directoryHost("p.website_url") + `=` + directoryHost("e.website") + `)`
+
+// An offer that pays belongs to the maker side, and any other to the publisher
+// side.
+const directoryDeals = `FROM orp_offers s JOIN owners o ON o.id=s.owner_id
+ WHERE COALESCE(o.account_id,o.id)=e.account_id AND s.listed AND (s.expires_at IS NULL OR s.expires_at>NOW())
+   AND (s.terms->'obligations' @> '[{"action":"pay","by":"offerer"}]') = (e.kind='maker')`
+
+const directoryPrograms = `FROM offers f JOIN products p ON p.id=f.product_id JOIN owners o ON o.maker_id=p.maker_id
+ WHERE e.kind='maker' AND COALESCE(o.account_id,o.id)=e.account_id AND f.status='listed'`
 
 func directoryHost(column string) string {
 	return `regexp_replace(lower(` + column + `), '^(https?://)?(www\.)?([^/:?#]+).*$', '\3')`
@@ -74,7 +91,7 @@ const accountHead = `(SELECT COALESCE(account_id,id) FROM owners WHERE id=$1::uu
 
 func scanDirectoryEntry(row pgx.CollectableRow) (DirectoryEntry, error) {
 	var e DirectoryEntry
-	err := row.Scan(&e.Kind, &e.Slug, &e.Name, &e.Summary, &e.Website, &e.Groups, &e.Languages, &e.Audience,
+	err := row.Scan(&e.AccountID, &e.Kind, &e.Slug, &e.Name, &e.Summary, &e.Website, &e.Groups, &e.Languages, &e.Audience,
 		&e.Welcomes, &e.Refuses, &e.ListedAt, &e.OpenOffers, &e.Verified)
 	return e, err
 }
@@ -99,6 +116,22 @@ WHERE e.kind=$1 AND e.slug=$2 AND e.listed_at IS NOT NULL`, kind, slug)
 		return DirectoryEntry{}, err
 	}
 	return pgx.CollectExactlyOneRow(rows, scanDirectoryEntry)
+}
+
+// DirectoryOffers returns the newest open offers that the entry counts.
+func (d *DB) DirectoryOffers(ctx context.Context, e DirectoryEntry, limit int) ([]DirectoryOffer, error) {
+	rows, err := d.Pool.Query(ctx, `
+WITH e AS (SELECT * FROM directory_entries WHERE account_id=$1::uuid AND kind=$2)
+SELECT id, terms, title, kind, value, currency FROM (
+  SELECT s.id, s.terms::text::bytea AS terms, '' AS title, '' AS kind, 0::float8 AS value, '' AS currency, s.created_at FROM e, LATERAL (SELECT s.* `+directoryDeals+`) s
+  UNION ALL
+  SELECT f.id, NULL, f.name, f.commission_type, f.commission_value, f.commission_currency, f.created_at FROM e,
+    LATERAL (SELECT f.id::text, p.name, f.commission_type, f.commission_value::float8, COALESCE(f.commission_currency,'') AS commission_currency, f.created_at::timestamptz `+directoryPrograms+`) f
+) open ORDER BY created_at DESC, id LIMIT $3`, e.AccountID, e.Kind, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[DirectoryOffer])
 }
 
 // Directory returns one page of the listed entries, newest first, and how many

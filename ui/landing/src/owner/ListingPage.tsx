@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { offersLine } from '@/directory/client.mjs'
+import { offerLabel, offerPrice, openOffersTitle } from '@/directory/offers'
 import entry from '@/directory/Directory.module.css'
 import { EntryLine } from '@/directory/EntryLine'
 import type { DirectoryCard, DirectoryKind } from '@/directory/types'
@@ -26,9 +26,10 @@ function Preview({ item }: { item: DirectoryCard }) {
       <h3>Your page also shows</h3>
       <ul>
         <li>{item.url}</li>
-        {item.kind === 'publisher' && <li>{offersLine(item)}</li>}
-        {item.welcomes && <li>Welcomes: {item.welcomes}</li>}
-        {item.refuses && <li>Refuses: {item.refuses}</li>}
+        {item.welcomes && <li>Good to ask: {item.welcomes.join('; ')}</li>}
+        {item.refuses && <li>You will say no to: {item.refuses.join('; ')}</li>}
+        <li>{openOffersTitle(item.open_offers)}</li>
+        {item.offers?.map((offer, index) => <li key={index}>{offerLabel(offer)}: {offer.title}, {offerPrice(offer)}</li>)}
       </ul>
     </div>
   )

@@ -26,8 +26,8 @@ var publicProfileTools = []Tool{
 			"groups":    strList("One to three marketplace categories, such as dev-tools or design"),
 			"languages": strList("One to five language codes, such as en"),
 			"audience":  str("Publisher only, required: readers a month as a range, one of <1k, 1k-10k, 10k-100k, 100k-1m, >1m"),
-			"welcomes":  str("Publisher only: what they like to mention (<= 200 chars)"),
-			"refuses":   str("Publisher only: what they never mention (<= 200 chars)"),
+			"welcomes":  strList("Publisher only: up to five lines on what they like to mention (<= 80 chars each)"),
+			"refuses":   strList("Publisher only: up to five lines on what they never mention (<= 80 chars each)"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			kind, err := pathArg(args, "kind")

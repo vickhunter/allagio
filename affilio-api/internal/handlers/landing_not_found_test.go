@@ -121,7 +121,7 @@ func TestLandingStaticShellsRenderTemplates(t *testing.T) {
 		if strings.Contains(body, "{{") || strings.Contains(body, "InstallerReady") {
 			t.Fatalf("%s still serves template source, status %d", path, rec.Code)
 		}
-		if !strings.Contains(body, `name="or-plugin" content="0"`) || !strings.Contains(body, "That page is not on Allagio.") {
+		if !strings.Contains(body, `name="or-plugin" content="0"`) || !strings.Contains(body, wantedHeading(path)) {
 			t.Fatalf("%s missing rendered not-found page, status %d", path, rec.Code)
 		}
 		if path == "/landing-v9" || path == "/landing-v9/" || path == "/landing-v9/index.html" {
@@ -148,4 +148,11 @@ func TestBuiltPagesRenderTemplates(t *testing.T) {
 			t.Fatalf("%s: status %d, %d bytes, or it still serves template source", path, rec.Code, len(body))
 		}
 	}
+}
+
+func wantedHeading(path string) string {
+	if strings.HasPrefix(path, "/landing-v9/profile") {
+		return "No boat at this berth."
+	}
+	return "That page is not on Allagio."
 }

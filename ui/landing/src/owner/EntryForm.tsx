@@ -13,11 +13,12 @@ type FormProps = {
   children: ReactNode
 }
 
-type TextKey = 'name' | 'summary' | 'website' | 'welcomes' | 'refuses'
+type TextKey = 'name' | 'summary' | 'website'
 
-const publisherFields: { key: TextKey; label: string }[] = [
-  { key: 'welcomes', label: 'What you like to mention (optional)' },
-  { key: 'refuses', label: 'What you never mention (optional)' },
+const mostWishes = 5
+const wishFields: { key: 'welcomes' | 'refuses'; label: string }[] = [
+  { key: 'welcomes', label: 'What you like to mention, one per line (optional)' },
+  { key: 'refuses', label: 'What you never mention, one per line (optional)' },
 ]
 
 type ChoicesProps = {
@@ -75,7 +76,12 @@ export function EntryForm({ kind, text, onChange, onSubmit, children }: FormProp
               {[...audienceRanges].map(([size, range]) => <option key={size} value={size}>{range}</option>)}
             </select>
           </label>
-          {publisherFields.map(({ key, label }) => field(key, label, { maxLength: 200 }))}
+          {wishFields.map(({ key, label }) => (
+            <label key={key} className={styles.field}>
+              <span>{label}</span>
+              <textarea rows={3} value={(text[key] ?? []).join('\n')} onChange={({ target }) => onChange({ [key]: target.value.split('\n').slice(0, mostWishes) })} />
+            </label>
+          ))}
         </>
       )}
       {children}

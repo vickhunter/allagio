@@ -107,8 +107,8 @@ func TestPublicPagesIgnoreBadReturnTo(t *testing.T) {
 	}{
 		{path: "/you", marker: "Approval rules"},
 		{path: "/you/", marker: "Approval rules"},
-		{path: "/publishers/setup", marker: "Publisher setup"},
-		{path: "/publishers/setup/", marker: "Publisher setup"},
+		{path: "/publishers/setup", marker: "Set up WordPress"},
+		{path: "/publishers/setup/", marker: "Set up WordPress"},
 	}
 	for _, page := range pages {
 		for _, query := range queries {

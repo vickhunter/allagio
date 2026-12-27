@@ -2,10 +2,11 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { homeShell, shellText } from '../src/home/static-shell.mjs'
 import { agentLine, startingPlan } from '../src/start/plan.mjs'
 import { publishStepParagraph } from '../src/vision.mjs'
+import { missing } from '../src/directory/copy.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agentsShell, makersShell, protocolShell, protocolSite, publishersShell } from './page-shells.mjs'
+import { agentsShell, makersShell, protocolShell, protocolSite, publishersShell, setupShell } from './page-shells.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
@@ -62,35 +63,6 @@ const referenceShell = `<div id="static-landing">
       <h2>Deal lifecycle</h2>
       <p>join → hello → discover → offer → counter → accept → awaiting → activate → active → execute → complete. Proof at GET /orp/proof/{id}.</p>
       <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Set up your agent</a></p>
-    </main>
-  </div>`
-
-const setupShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
-    <main id="main">
-      <h1>Set up your site.</h1>
-      <ol>
-        <li>
-          <h2>Install the plugin</h2>
-          <p>To do</p>
-          <p><a data-step-action href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">Download the plugin</a></p>
-        </li>
-        <li>
-          <h2>Connect your site</h2>
-          <p>To do</p>
-          <p>Sign in securely. Then open the plugin’s Distribution screen in WordPress; it creates the one-time secure link that connects the site.</p>
-          <p><a data-step-action href="/auth/login?return_to=%2Fowner%2Fconnect-site" style="display:inline-flex;min-height:44px;align-items:center">Connect your site</a></p>
-        </li>
-        <li>
-          <h2>Choose the approval mode</h2>
-          <p>To do</p>
-          <p>A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.</p>
-          <p>I'm not on WordPress. Agent only for now. This page does not mint a link.</p>
-          <h2>Optional: preview what an offer would look like</h2>
-          <p>Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.</p>
-          <p><a data-step-action href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Save this mode</a></p>
-        </li>
-      </ol>
     </main>
   </div>`
 
@@ -222,13 +194,19 @@ const missingShell = `<div id="static-landing">
     </main>
   </div>`
 writeFileSync(resolve(assets, 'not-found/index.html'), stamp(resolve(dist, 'not-found/index.html'), missingShell))
-const whenListed = (listed, missing) => `{{with .Listed}}${listed}{{else}}${missing}{{end}}`
-const missingTitle = 'Allagio · Page not found'
-const missingHeading = 'That page is not on Allagio.'
-const missingText = 'The address does not match a page on this site.'
-writeFileSync(resolve(assets, 'profile/index.html'), stamp(resolve(dist, 'profile/index.html'), missingShell)
-  .replaceAll(missingTitle, whenListed('{{.Name}} on Allagio', missingTitle))
-  .replace(`<h1>${missingHeading}</h1>`, `<h1>${whenListed('{{.Name}}', missingHeading)}</h1>`)
-  .replaceAll(`content="${missingHeading}"`, `content="${whenListed('{{.Summary}}', missingHeading)}"`)
-  .replace(missingText, whenListed('{{.Summary}}', missingText)))
+const whenListed = (listed, unlisted) => `{{with .Listed}}${listed}{{else}}${unlisted}{{end}}`
+const unlistedTitle = 'No public profile on Allagio'
+const profileShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      <h1>${whenListed('{{.Name}}', missing.title)}</h1>
+      <p>${whenListed('{{.Summary}}', missing.detail)}</p>
+      <p><a href="/makers/" style="display:inline-flex;min-height:44px;align-items:center">See makers</a></p>
+      <p><a href="/publishers/" style="display:inline-flex;min-height:44px;align-items:center">See publishers</a></p>
+    </main>
+  </div>`
+const profilePage = stamp(resolve(dist, 'profile/index.html'), profileShell)
+  .replaceAll(unlistedTitle, whenListed('{{.Name}} on Allagio', unlistedTitle))
+  .replaceAll(`content="${missing.detail}"`, `content="${whenListed('{{.Summary}}', missing.detail)}"`)
+writeFileSync(resolve(assets, 'profile/index.html'), profilePage)
 console.log('stamped landing v9 into affilio-wp/admin/build')

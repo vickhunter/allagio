@@ -11,6 +11,7 @@ export const routes = {
   startEarning: '/start/?goal=earn',
   setup: '/agents',
   wordpressSetup: '/publishers/setup',
+  wordpressPlugin: '/downloads/allagio.zip',
   getCustomers: '/makers/',
   earn: '/publishers/',
   privacy: '/privacy',

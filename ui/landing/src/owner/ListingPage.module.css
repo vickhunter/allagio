@@ -72,6 +72,16 @@
   font-weight: 600;
 }
 
+.field textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: 500 18px/1.4 var(--font-body);
+}
+
 .field input,
 .field select {
   width: 100%;

@@ -3,7 +3,14 @@
   grid-template-columns: 1fr 1.6fr;
   gap: 5vw;
   padding: 96px var(--gutter);
+}
+
+.gold {
   background: var(--color-gold);
+}
+
+.dusk {
+  background: var(--color-dusk);
 }
 
 .band h2 {

@@ -7,8 +7,8 @@ export type EntryText = {
   groups: string[]
   languages: string[]
   audience?: string
-  welcomes?: string
-  refuses?: string
+  welcomes?: string[]
+  refuses?: string[]
 }
 
 export type ListingEntry = { kind: DirectoryKind; listed: boolean; text: EntryText; shown: DirectoryCard }
@@ -16,7 +16,8 @@ export type ListingEntry = { kind: DirectoryKind; listed: boolean; text: EntryTe
 export const emptyText: EntryText = { name: '', summary: '', website: '', groups: [], languages: [] }
 
 export function forKind(kind: DirectoryKind, text: EntryText): EntryText {
-  if (kind === 'publisher') return text
+  const written = (lines: string[] = []) => lines.filter((line) => line.trim())
+  if (kind === 'publisher') return { ...text, welcomes: written(text.welcomes), refuses: written(text.refuses) }
   const { name, summary, website, groups, languages } = text
   return { name, summary, website, groups, languages }
 }

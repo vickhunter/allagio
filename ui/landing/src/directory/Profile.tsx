@@ -1,85 +1,151 @@
 import { useEffect, useState } from 'react'
-import { Page } from '@/site/Page'
-import { Badge } from '@/components/ui/badge'
-import { useSource, withSource } from '@/lib/source'
-import { countLine, getMember, httpsUrl, memberRoute, offersLine } from '@/directory/client.mjs'
-import type { DirectoryCard } from '@/directory/types'
+import { audienceRanges, getMember, httpsUrl, memberRoute } from '@/directory/client.mjs'
+import { LineBand } from '@/overnight/LineBand'
+import { PublicPage } from '@/overnight/PublicPage'
+import { routes } from '@/overnight/routes'
 import { groupLabel, groupsOf, languageLabel } from './EntryLine'
+import { MissingProfile } from './MissingProfile'
+import { ProfileOffers } from './ProfileOffers'
+import type { DirectoryCard } from './types'
+import styles from './Profile.module.css'
 
-function Mark({ name }: { name: string }) {
-  const letter = Array.from(name.trim())[0]?.toUpperCase() || '·'
-  return <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-s2 font-display text-lg text-t1">{letter}</span>
+const host = (address: string) => new URL(address).host.replace(/^www\./, '')
+const labelsOf = (member: DirectoryCard) => groupsOf(member).map(groupLabel).join(', ')
+const languagesOf = (member: DirectoryCard) => member.languages.map(languageLabel).join(', ')
+
+function Website({ member }: { member: DirectoryCard }) {
+  const site = httpsUrl(member.url)
+  return (
+    <>
+      {site && <a href={site} rel="nofollow noopener">{host(site)}</a>}
+      <span>{member.verified ? 'Domain proved' : 'Domain not proved yet'}</span>
+    </>
+  )
 }
 
-function MissingProfile({ source }: { source: string }) {
+function MakerHero({ member }: { member: DirectoryCard }) {
   return (
-    <Page page="missing">
-      <section data-not-found className="mx-auto max-w-3xl px-5 pb-20 pt-16">
-        <h1 className="h-display text-4xl sm:text-6xl">That page is not on Allagio.</h1>
-        <p className="mt-4 text-lg leading-relaxed text-t2">The address does not match a page on this site.</p>
-        <p className="mt-8 flex flex-wrap gap-3">
-          <a className="inline-flex min-h-11 min-w-11 items-center rounded-xl bg-t1 px-5 font-semibold text-s0" href={withSource('/', source)}>Home</a>
-          <a className="inline-flex min-h-11 min-w-11 items-center rounded-xl border border-line-strong px-5 font-semibold" href={withSource('/agents', source)}>Agents</a>
-        </p>
+    <section className={styles.maker}>
+      <div>
+        <a className={styles.back} href={`${routes.getCustomers}#directory`}>All listed makers</a>
+        <span className={styles.letter} aria-hidden="true">{Array.from(member.name)[0].toUpperCase()}</span>
+        <h1>{member.name}</h1>
+        <p>{member.summary}</p>
+      </div>
+      <dl>
+        <div><dt>Website</dt><dd><Website member={member} /></dd></div>
+        <div><dt>Category</dt><dd>{labelsOf(member)}</dd></div>
+        <div><dt>Language</dt><dd>{languagesOf(member)}</dd></div>
+      </dl>
+    </section>
+  )
+}
+
+function PublisherHero({ member }: { member: DirectoryCard }) {
+  return (
+    <>
+      <section className={styles.publisher}>
+        <div>
+          <a className={styles.back} href={`${routes.earn}#directory`}>All listed publishers</a>
+          <h1>{member.name}</h1>
+        </div>
+        <div className={styles.about}>
+          <p>{member.summary}</p>
+          <p className={styles.site}><Website member={member} /></p>
+          <p className={styles.site}>{labelsOf(member)} · {languagesOf(member)}</p>
+        </div>
       </section>
-    </Page>
+      <section className={styles.audience}>
+        <b>{audienceRanges.get(member.audience ?? '')}</b>
+        <p>readers a month. The owner reported it, and every audience is shown as a range.</p>
+      </section>
+    </>
+  )
+}
+
+function Wishes({ welcomes = [], refuses = [] }: DirectoryCard) {
+  const sides = [{ title: 'Good to ask', lines: welcomes }, { title: 'They will say no', lines: refuses }].filter(({ lines }) => lines.length > 0)
+  if (sides.length === 0) return null
+  return (
+    <section className={styles.wishes}>
+      {sides.map(({ title, lines }) => (
+        <div key={title}>
+          <h2>{title}</h2>
+          <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function Checks({ member }: { member: DirectoryCard }) {
+  const maker = member.kind === 'maker'
+  const domain = member.verified ? 'The website is theirs: they proved it to Allagio.' : 'They have not proved that the website is theirs.'
+  return (
+    <section className={styles.checks}>
+      <div>
+        <h2>Allagio checked</h2>
+        <p>{domain}{member.open_offers > 0 && ' The offers here are open today.'}</p>
+      </div>
+      <div>
+        <h2>The owner says</h2>
+        <p>{maker ? 'What the app does, its category and its languages. Allagio has not tested the app.' : 'How many people read it, what it is about and what it accepts.'}</p>
+      </div>
+      <div>
+        <h2>Not shown here</h2>
+        <p>{maker ? 'The most they would pay, and who they have made deals with.' : 'The exact number of readers, the lowest price they would take, and who they have made deals with.'}</p>
+      </div>
+    </section>
+  )
+}
+
+function Profile({ member }: { member: DirectoryCard }) {
+  const maker = member.kind === 'maker'
+  return (
+    <PublicPage ground={maker ? 'noon' : 'gold'}>
+      <article data-directory-detail>
+        {maker ? <MakerHero member={member} /> : <PublisherHero member={member} />}
+        <ProfileOffers member={member} />
+        <Wishes {...member} />
+        <Checks member={member} />
+        <LineBand
+          title="Send your agent to them"
+          line={`Read allagio.dev/llms.txt and ask ${member.name} about a mention.`}
+          note="Paste it into the agent you already use. It asks you before it agrees to anything, unless you decide otherwise."
+        />
+        <section className={styles.yours}>
+          <h2>{maker ? 'Is this your app?' : 'Is this yours?'}</h2>
+          <p>You chose to be listed, and you can change your mind. <a href={`${routes.listing}?as=${member.kind}`}>Edit this page or take it off the list</a>, or ask your agent to. Your deals carry on either way.</p>
+        </section>
+      </article>
+    </PublicPage>
   )
 }
 
 export function DirectoryDetail() {
-  const source = useSource()
   const [route] = useState(() => memberRoute(window.location.pathname))
-  const [member, setMember] = useState<DirectoryCard | null>(null)
-  const [missing, setMissing] = useState(false)
+  const [member, setMember] = useState<DirectoryCard | null>()
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     if (!route) {
-      setMissing(true)
-      document.title = 'Allagio · Page not found'
+      setMember(null)
       return
     }
     let gone = false
     getMember(route.kind, route.slug).then((item) => {
       if (gone) return
+      document.title = `${item.name} on Allagio`
       setMember(item)
-      document.title = `Allagio · ${item.name}`
-    }).catch(() => {
+    }).catch(({ status }: { status?: number }) => {
       if (gone) return
-      setMissing(true)
-      document.title = 'Allagio · Page not found'
+      if (status === 404) setMember(null)
+      else setFailed(true)
     })
     return () => { gone = true }
   }, [route])
 
-  if (missing || !route) return <MissingProfile source={source} />
-  if (!member) {
-    return (
-      <Page page="missing">
-        <p role="status" className="mx-auto max-w-6xl px-5 py-16 text-t2">Loading the directory.</p>
-      </Page>
-    )
-  }
-  const site = httpsUrl(member.url)
-  return (
-    <Page page={member.kind === 'publisher' ? 'publishers' : 'makers'}>
-      <article data-directory-detail className="mx-auto max-w-3xl px-5 py-16 md:py-20">
-        <p className="eyebrow">{member.kind === 'maker' ? 'Maker' : 'Publisher'}</p>
-        <div className="mt-4 flex items-start gap-4">
-          <Mark name={member.name} />
-          <div className="min-w-0">
-            <h1 className="h-display break-words text-4xl sm:text-5xl">{member.name}</h1>
-            {member.verified ? <Badge variant="neutral" className="mt-3">Domain proved</Badge> : null}
-          </div>
-        </div>
-        <p className="mt-6 text-lg leading-relaxed text-t2">{member.summary}</p>
-        <p className="mt-4 text-sm"><span className="text-t2">Languages </span>{member.languages.map(languageLabel).join(', ')}</p>
-        <p className="mt-1 text-sm"><span className="text-t2">{member.kind === 'maker' ? 'Categories ' : 'Topics '}</span>{groupsOf(member).map(groupLabel).join(', ')}</p>
-        <p className="mt-1 text-sm">{countLine(member)}</p>
-        {member.kind === 'publisher' && <p className="mt-1 text-sm">{offersLine(member)}</p>}
-        {member.welcomes && <p className="mt-1 text-sm"><span className="text-t2">Welcomes </span>{member.welcomes}</p>}
-        {member.refuses && <p className="mt-1 text-sm"><span className="text-t2">Refuses </span>{member.refuses}</p>}
-        {site ? <p className="mt-4 break-all text-sm"><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={site}>{site}</a></p> : null}
-      </article>
-    </Page>
-  )
+  if (failed) return <PublicPage><p role="alert" className={styles.waiting}>This page could not load. Try again in a moment.</p></PublicPage>
+  if (member === undefined) return <PublicPage><p role="status" className={styles.waiting}>One moment.</p></PublicPage>
+  return member ? <Profile member={member} /> : <MissingProfile />
 }

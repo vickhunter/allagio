@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { accessibilityProblems, desktop, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
-import { fixtureList } from './fixtures.mjs'
+import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
+import { fixtureList, fixtureMember } from './fixtures.mjs'
 
 async function openDirectory(t, address, answer, viewport = phone) {
   const visit = await openLanding(t)
@@ -42,5 +42,33 @@ test('a list shows audience as a range and narrows by subject', { timeout: 60_00
     await page.getByRole('searchbox', { name: 'Search' }).fill('nobody')
     await page.getByRole('searchbox', { name: 'Search' }).press('Enter')
     await page.getByText('No publishers match this search.').waitFor()
+  }
+})
+
+test('a profile shows what the owner approved, and a missing one says nothing more', { timeout: 120_000 }, async (t) => {
+  const visit = await openLanding(t)
+  const pages = {
+    'makers/test-vibesales': /Two open offers[\s\S]*In an article[\s\S]*€250[\s\S]*Referral program[\s\S]*25% of each sale[\s\S]*they proved it to Allagio/,
+    'makers/test-field-kit': /Domain not proved yet[\s\S]*They have not proved/,
+    'publishers/test-journal': /1,000 to 10,000[\s\S]*A spot in an app[\s\S]*A trade, no money[\s\S]*Good to ask[\s\S]*They will say no[\s\S]*Gambling/,
+    'makers/nobody': /No boat at this berth\.[\s\S]*There is no public profile at this address\./,
+  }
+  for (const [address, expected] of Object.entries(pages)) {
+    for (const viewport of everyScreen) {
+      const page = await visit('profile/', viewport)
+      await page.route('**/v1/directory/**', (route) => {
+        const [kind, slug] = new URL(route.request().url()).pathname.split('/').slice(-2)
+        const member = fixtureMember(kind, slug)
+        return route.fulfill(member ? { json: member } : { status: 404, json: { error: 'not found' } })
+      })
+      await page.route(`**/${address}`, async (route) => route.fulfill({ response: await route.fetch({ url: page.url() }) }))
+      await page.goto(new URL(`/${address}`, page.url()).href)
+      await page.locator('h1').waitFor()
+      assert.match(await page.locator('main').innerText(), expected, address)
+      assert.ok(await sidewaysScroll(page) <= 0, `${address} at ${viewport.width}`)
+      if (viewport === phone || viewport === desktop) assert.deepEqual(await accessibilityProblems(page), [], `${address} at ${viewport.width}`)
+      if (process.env.SHOTS && (viewport === phone || viewport === desktop)) await page.screenshot({ path: `${process.env.SHOTS}/${address.replace('/', '-')}-${viewport.width}.png`, fullPage: true })
+      await page.context().close()
+    }
   }
 })

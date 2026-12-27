@@ -331,7 +331,7 @@ test('nobody is listed before they have seen what it shows', { timeout: 60_000 }
   answers.listing.entries = [listingEntry]
   await page.getByRole('button', { name: 'See what it will show' }).click()
   await show.waitFor()
-  assert.match(await page.getByRole('region', { name: 'What everyone sees' }).innerText(), /Domain proved[\s\S]*1,000 to 10,000 readers a month[\s\S]*journal\.example[\s\S]*1 open offer[\s\S]*Refuses: Gambling/)
+  assert.match(await page.getByRole('region', { name: 'What everyone sees' }).innerText(), /Domain proved[\s\S]*1,000 to 10,000 readers a month[\s\S]*journal\.example[\s\S]*say no to: Gambling[\s\S]*One open offer[\s\S]*In an article: A mention in an article, €180/)
   await page.getByLabel('Public name').fill('Journal')
   assert.ok(await show.isDisabled())
   await page.getByRole('button', { name: 'See what it will show' }).click()

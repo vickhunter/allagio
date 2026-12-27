@@ -11,6 +11,10 @@ export const testMakers = [
     languages: ['en', 'it'],
     categories: ['ai-coding'],
     open_offers: 2,
+    offers: [
+      { title: 'A mention for people who send invoices', place: 'web.article', pay: { per: 'deal', amount: { amount_minor: 25000, currency: 'EUR' } } },
+      { title: 'TEST Vibe Sales', pay: { per: 'conversion', rate_bps: 2500 }, link: '/marketplace/offer-1' },
+    ],
     verified: true,
   },
   {
@@ -37,6 +41,9 @@ export const testPublishers = [
     topics: ['ai', 'dev-tools'],
     audience: '1k-10k',
     open_offers: 1,
+    offers: [{ title: 'Two spots for a mention', place: 'app.slot' }],
+    welcomes: ['Tools for people who work alone', 'Apps with a free way to try them'],
+    refuses: ['Gambling and crypto tokens'],
     verified: true,
   },
   {
