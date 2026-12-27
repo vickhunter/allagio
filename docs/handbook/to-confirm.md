@@ -41,6 +41,6 @@ These came after the go-ahead. Code that relies on them is not merged before the
 | **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other rules of the Shopify app are SH01 to SH03 and SH07 to SH09 |
 | **Q27** | Google and an email code for the same address open the same account, and accounts made with the earlier sign-in open the same way ([SI04, SI05](v1/sign-in.md)) |
 | **Q28** | A code has 6 digits, works once, lasts 10 minutes and allows 5 tries. Asking for one never shows who has an account ([SI06, SI07](v1/sign-in.md)) |
-| **Q29** | An agent keeps its access for longer than 24 hours, and the owner can disconnect it or let it back in ([AP22, AP23](v1/permissions.md)) |
+| **Q30** | Disconnecting an agent is final. Only an agent whose access ran out can be let back in ([AP25](v1/permissions.md)) |
 
-Questions 1, 11, 14, 19 to 21 and 23 to 26 were answered and are in [decisions](decisions.md). Codes are never reused.
+Questions 1, 11, 14, 19 to 21, 23 to 26 and 29 were answered and are in [decisions](decisions.md). Codes are never reused.

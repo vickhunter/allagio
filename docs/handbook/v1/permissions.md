@@ -11,7 +11,7 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP05** `From code` An agent may make its own permissions stricter. Only the owner can make them looser.
 - **AP06** `From code` If no choice is stored for a step, it is *ask*. Negotiating (AP20) and stopping (AP14) are the exceptions, because they do not commit the owner.
 - **AP07** `From code` A choice for one site beats the owner's general choice.
-- **AP08** `From code` An agent can join without an account or an email address. That access lasts 24 hours.
+- **AP08** `From code` An agent can join without an account or an email address. AP22 says how long that access lasts.
 - **AP09** `From code` The owner takes over the account with a link that works once and lasts 24 hours.
 - **AP10** `From code` The owner can give an agent a budget: the categories, the currency, a maximum per deal, a maximum per day or month, and an end date. The owner can withdraw it at any time.
 - **AP11** `Recommended` The owner can say "ask me above this amount" without switching the whole step to *ask*.
@@ -25,8 +25,10 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP19** `Recommended` A choice for one agent beats the choice for one site, which beats the owner's general choice. A *never* at any level always wins.
 - **AP20** `Recommended` Before a person has taken over the account, an agent may look for matches, propose and counter.
 - **AP21** `Confirmed` One owner can have several agents. Taking over another agent adds it to the same account, and each agent keeps its own choices.
-- **AP22** `Proposal` An agent that joined by itself keeps its access for 7 days while it waits for a person to take over the account. This would replace the 24 hours in AP08.
-- **AP23** `Proposal` After that, access lasts longer than a day without joining again, so the agent keeps its place in its deals. How long, and who renews it, is still open. The owner can disconnect an agent, or let it back in, at any time.
+- **AP22** `Confirmed` Until a person takes over the account, an agent that joined by itself has access for 7 days.
+- **AP23** `Confirmed` After that, an agent stays connected while it is used. Its access ends after 30 days without use, and each use starts the 30 days again.
+- **AP24** `Confirmed` The owner can disconnect an agent at any time. If access has run out, the owner can let the same agent back in with one click, and it keeps its deals.
+- **AP25** `Proposal` Disconnecting is final. An agent that the owner disconnected is not let back in, and has to join again as a new agent.
 
 ## The steps
 
