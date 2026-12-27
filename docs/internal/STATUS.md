@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: approved mentions in a Ghost post
+
+- `allagio ghost add <placement-id>` and `allagio ghost remove <placement-id>` in the CLI change one Ghost post with the writer's own key (NL01 to NL06). The key stays on their computer. The service did not change.
+
 ## 2026-12-27: search counts the topic, not words like software
 
 - Broad words such as software, tool, app and platform count less in search. When a request also names a topic, a listing that matches only broad words is left out. Before, "email marketing software for bloggers" put an SEO program first, because few catalog entries use the word software.

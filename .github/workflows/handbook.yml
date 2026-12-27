@@ -8,6 +8,7 @@ on:
       - "affilio-api/internal/**"
       - "affilio-wp/**"
       - "packages/shopify/**"
+      - "cli/**"
       - ".github/workflows/handbook.yml"
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - "affilio-api/internal/**"
       - "affilio-wp/**"
       - "packages/shopify/**"
+      - "cli/**"
       - ".github/workflows/handbook.yml"
 
 concurrency:

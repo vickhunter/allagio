@@ -20,6 +20,8 @@ A library-default User-Agent never reaches Allagio. The edge answers HTTP 403 wi
 
 `list`, `status`, `digest`, `undo`, and `kill` use that project key. `list` submits a draft offer and prints the status the server returns. It prints `listed` when the server lists the offer. It prints `in review` only when a check fails, then prints `check:` with the server's `review_reason`, the message, and the next step. The CLI does not set an approval mode. `list` and `digest` print `mode` and `mode_preselected` from the server. For a new site, `mode` is manual and `mode_preselected` is yolo. A new site waits for a person to approve each placement before it is published. That starting choice stays when claim checks are on. `kill` turns the kill switch on. When a digest is cut at the page size, `digest` prints `truncated: true`, the total, and that the list was cut. While claims are not checked yet, `list`, `status`, and `digest` print `claims: not checked yet`.
 
+`ghost add <placement-id>` puts an approved mention into the Ghost post it was approved for, before the paywall if there is one. `ghost remove <placement-id>` takes it out and leaves the rest of the post alone. In Ghost, open Settings, Integrations, Add custom integration, and set `GHOST_API_URL` and `GHOST_ADMIN_API_KEY` from there. The key goes only to that Ghost site. Neither command publishes a post or sends an email. For a draft, publish it in Ghost and run `ghost add` again, so Allagio can check the page.
+
 These actions are not available here: loosen the approval mode, raise a cap or lower minimum relevance, turn the kill switch off, create an account-wide key, generate or rotate or revoke a plugin key, and restore a placement. The command prints a sign-in link to `/owner`.
 
 ## CLI
