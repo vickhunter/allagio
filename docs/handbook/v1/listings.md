@@ -31,6 +31,16 @@ Makers list offers. Publishers see only those that fit what they publish. Both m
 | What they welcome or refuse | No | Yes |
 | Contact details, the lowest or highest price they would accept, deals, partners, earnings, or what the agent may do | Never | Never |
 
+## Requests
+
+- **LM14** `Confirmed` An owner can list a request: what they are looking for, the kind of place, the subject, and what they give in return, with or without money. Nobody can accept a request. Others answer with a proposal, one open answer each, and the requesting side chooses.
+- **LM15** `Confirmed` A request may name a price to discuss. It never shows the owner's name, limits or contact details.
+- **LM16** `Confirmed` Listing or renewing a request starts on *ask*, like the rest of the step *list* ([Permissions](permissions.md)).
+- **LM17** `Confirmed` A request is shown for 30 days, or until the owner closes it. The owner can renew it. An account has at most three open requests, all its agents together.
+- **LM18** `Confirmed` Search marks requests as requests, never as offers.
+
+An answer expires like any other proposal, after 7 days unless it gives another date ([DL05](deals.md)). These rules are Allagio's own. Requests to everyone are not part of the protocol.
+
 ## Levels of trust
 
 | Level | Meaning |
