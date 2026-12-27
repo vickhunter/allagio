@@ -113,13 +113,12 @@ UNION ALL
 SELECT owner_id::text FROM owner_identities WHERE issuer=$1 AND subject=$2
 LIMIT 1`
 
-func (d *DB) KnownIdentity(ctx context.Context, id Identity) (bool, error) {
-	var ownerID string
-	err := d.Pool.QueryRow(ctx, identityOwner, id.Issuer, id.Subject).Scan(&ownerID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	return err == nil, err
+// ProvenIdentity reports whether this identity was added to an account by
+// someone who proved the mailbox.
+func (d *DB) ProvenIdentity(ctx context.Context, id Identity) (bool, error) {
+	var proven bool
+	err := d.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM owner_identities WHERE issuer=$1 AND subject=$2)`, id.Issuer, id.Subject).Scan(&proven)
+	return proven, err
 }
 
 // signInOwner finds or creates the owner row a person signs in to. A proven
@@ -136,8 +135,12 @@ WHERE lower(email)=$1 AND account_id IS NULL AND `+claimedOwner+`
   AND issuer NOT IN ('https://offer-rails.agent','orp-federated') AND issuer NOT LIKE 'claimed:%'
 ORDER BY (site_id IS NOT NULL OR maker_id IS NOT NULL) DESC, id
 LIMIT 1`, o.Email).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = tx.QueryRow(ctx, `SELECT id::text FROM owners o WHERE issuer=$1 AND subject=$2
+AND NOT EXISTS(SELECT 1 FROM owner_identities i WHERE i.owner_id=o.id)`, o.Link.Issuer, o.Link.Subject).Scan(&id)
+		}
 		if err == nil {
-			err = addIdentity(ctx, tx, id, Identity{Issuer: o.Issuer, Subject: o.Subject})
+			err = adoptAccount(ctx, tx, id, Identity{Issuer: o.Issuer, Subject: o.Subject})
 		}
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
@@ -146,7 +149,20 @@ LIMIT 1`, o.Email).Scan(&id)
 	err = tx.QueryRow(ctx, `INSERT INTO owners(issuer,subject,email,name) VALUES($1,$2,$3,COALESCE(NULLIF($4,''),split_part($3,'@',1)))
 ON CONFLICT(issuer,subject) DO UPDATE SET email=EXCLUDED.email
 RETURNING id::text, xmax=0`, o.Issuer, o.Subject, o.Email, o.Name).Scan(&id, &created)
+	if err == nil && o.MailboxProven {
+		err = addIdentity(ctx, tx, id, Identity{Issuer: o.Issuer, Subject: o.Subject})
+	}
 	return id, created, err
+}
+
+// adoptAccount adds the first proven identity and ends sessions that were
+// started without that proof.
+func adoptAccount(ctx context.Context, tx pgx.Tx, ownerID string, id Identity) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM owner_sessions WHERE owner_id=$1
+AND NOT EXISTS(SELECT 1 FROM owner_identities WHERE owner_id=$1)`, ownerID); err != nil {
+		return err
+	}
+	return addIdentity(ctx, tx, ownerID, id)
 }
 
 func addIdentity(ctx context.Context, tx pgx.Tx, ownerID string, id Identity) error {

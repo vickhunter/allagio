@@ -8,6 +8,8 @@ Add a dated note at the top for each behavior change.
 - An account opens with any sign-in that proves its address. If Google cannot vouch for an address, the person confirms it once with a code. Accounts from the old sign-in need no change.
 - A code has 6 digits, works once in the browser that asked for it, lasts 10 minutes and allows 5 tries.
 - `SMTP_USER` without `SMTP_PASSWORD` now turns mail off. The weekly digest tried and failed every hour.
+- Once codes are on, an earlier sign-in that Google does not vouch for confirms its address once.
+- A sign-in that fails shows a page instead of JSON. Signing out leads to the home page, because Chrome blocked the way to the provider.
 - Migration 082 runs before the new binary.
 
 ## 2026-12-27: agents stay connected

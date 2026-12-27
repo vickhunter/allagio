@@ -599,7 +599,7 @@ func (h *HostedHandler) Logout(c *gin.Context) {
 		return
 	}
 	h.cookie(c, h.cookieName(), "", -1)
-	c.Redirect(http.StatusSeeOther, "/auth/login")
+	c.Redirect(http.StatusSeeOther, "/")
 }
 
 func (h *HostedHandler) origin() string {

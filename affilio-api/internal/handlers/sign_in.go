@@ -105,12 +105,8 @@ func (h *HostedHandler) startProvider(c *gin.Context, returnTo string) {
 }
 
 // signInFailed answers a provider sign-in that cannot finish.
-func (h *HostedHandler) signInFailed(c *gin.Context, status int, returnTo, reason string) {
-	if h.codesOn() {
-		h.signInPage(c, status, signInView{ReturnTo: returnTo, Step: stepFailed})
-		return
-	}
-	c.JSON(status, gin.H{"error": reason})
+func (h *HostedHandler) signInFailed(c *gin.Context, status int, returnTo string, notice signInNotice) {
+	h.signInPage(c, status, signInView{ReturnTo: returnTo, Step: stepFailed, Notice: notice})
 }
 
 func (h *HostedHandler) LoginCallback(c *gin.Context) {
@@ -128,31 +124,31 @@ func (h *HostedHandler) LoginCallback(c *gin.Context) {
 	cookie, err := c.Cookie(h.loginCookieName())
 	h.cookie(c, h.loginCookieName(), "", -1)
 	if err != nil || state == "" || subtle.ConstantTimeCompare([]byte(state), []byte(cookie)) != 1 {
-		h.signInFailed(c, http.StatusBadRequest, "/owner", "sign-in state mismatch")
+		h.signInFailed(c, http.StatusBadRequest, "/owner", noticeCancelled)
 		return
 	}
 	attempt, err := h.DB.ConsumeLoginAttempt(ctx, services.HashAPIKey(state))
 	if err != nil {
-		h.signInFailed(c, http.StatusBadRequest, "/owner", "sign-in attempt expired")
+		h.signInFailed(c, http.StatusBadRequest, "/owner", noticeCancelled)
 		return
 	}
 	if c.Query("code") == "" {
-		h.signInFailed(c, http.StatusBadRequest, attempt.ReturnTo, "sign-in was cancelled")
+		h.signInFailed(c, http.StatusBadRequest, attempt.ReturnTo, noticeCancelled)
 		return
 	}
 	o, err := login.Verify(ctx, c.Query("code"), attempt.Nonce, attempt.Verifier)
 	if err != nil {
-		h.signInFailed(c, http.StatusUnauthorized, attempt.ReturnTo, "sign-in identity could not be verified")
+		h.signInFailed(c, http.StatusUnauthorized, attempt.ReturnTo, noticeUnverified)
 		return
 	}
 	if h.codesOn() && !o.MailboxProven {
 		identity := database.Identity{Issuer: o.Issuer, Subject: o.Subject}
-		known, err := h.DB.KnownIdentity(ctx, identity)
+		proven, err := h.DB.ProvenIdentity(ctx, identity)
 		if err != nil {
 			c.Status(http.StatusInternalServerError)
 			return
 		}
-		if !known {
+		if !proven {
 			h.sendCode(c, database.EmailCode{Email: o.Email, ReturnTo: attempt.ReturnTo, Link: identity, Name: o.Name}, "/auth/email")
 			return
 		}

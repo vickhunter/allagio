@@ -19,10 +19,10 @@ import (
 
 type codeMailer struct {
 	to, subject string
-	fail        bool
+	fail, off   bool
 }
 
-func (m *codeMailer) Enabled() bool { return true }
+func (m *codeMailer) Enabled() bool { return !m.off }
 func (m *codeMailer) Send(_ context.Context, to, subject, _ string) error {
 	if m.fail {
 		return errors.New("smtp down")
@@ -249,9 +249,39 @@ func TestAccountsFromTheOldSignInKeepWorking(t *testing.T) {
 		t.Fatalf("a code opened %s, not the old account %s", got.ID, old.ID)
 	}
 	b.signOut()
-	b.want(b.viaProvider(database.Owner{Issuer: "https://identity.example", Subject: "old-passkey", Email: "person@gmail.com"}), http.StatusFound, "/owner/deals")
+	b.laterThanAMinute()
+	b.want(b.viaProvider(database.Owner{Issuer: "https://identity.example", Subject: "old-passkey", Email: "person@gmail.com"}), http.StatusSeeOther, "/auth/email")
+	b.want(b.enter(b.code()), http.StatusFound, "/owner/deals")
 	if got := b.owner(); got.ID != old.ID {
 		t.Fatalf("the old sign-in opened %s, not %s", got.ID, old.ID)
+	}
+}
+
+func TestAnUnprovenAccountIsNotSharedWithTheMailboxOwner(t *testing.T) {
+	b := newSignInBrowser(t)
+	stranger := database.Owner{Issuer: "https://accounts.google.com", Subject: "stranger", Email: "person@company.example"}
+	b.mail.off = true
+	b.want(b.viaProvider(stranger), http.StatusFound, "/owner/deals")
+	session := b.cookies[b.h.cookieName()]
+	b.mail.off = false
+
+	b.signOut()
+	b.want(b.enter(b.askCode("person@company.example")), http.StatusFound, "/owner/deals")
+	if _, err := b.h.DB.OwnerSession(context.Background(), services.HashAPIKey(session)); err == nil {
+		t.Fatal("the stranger is still signed in")
+	}
+	b.signOut()
+	b.laterThanAMinute()
+	b.want(b.viaProvider(stranger), http.StatusSeeOther, "/auth/email")
+}
+
+func TestAnOldAccountFollowsItsNewAddress(t *testing.T) {
+	b := newSignInBrowser(t)
+	old, _ := testOwnerSession(t, b.h, "old-passkey", "old@company.example")
+	b.want(b.viaProvider(database.Owner{Issuer: "https://identity.example", Subject: "old-passkey", Email: "new@company.example"}), http.StatusSeeOther, "/auth/email")
+	b.want(b.enter(b.code()), http.StatusFound, "/owner/deals")
+	if got := b.owner(); got.ID != old.ID || got.Email != "new@company.example" {
+		t.Fatalf("opened %+v, not %s", got, old.ID)
 	}
 }
 

@@ -23,6 +23,9 @@ const (
 type signInNotice struct{ Title, Text, Tone string }
 
 var (
+	noticeCancelled  = signInNotice{Text: "Sign-in was cancelled, or it took too long. Nothing was changed."}
+	noticeUnverified = signInNotice{Text: "We couldn’t confirm your email address. Check that it is verified where you signed in, then try again."}
+
 	noticeSent    = signInNotice{"A new code is on its way.", "Use the one in the newest email.", "good"}
 	noticeWrong   = signInNotice{"That code isn’t right.", "Check the email and type it again.", "bad"}
 	noticeExpired = signInNotice{Title: "That code no longer works.", Text: "It ran out, or there were too many tries."}
@@ -141,7 +144,7 @@ h1.long{font-size:50px}
 <main>
 {{if eq .Step "failed"}}
 <h1 class="long">You’re not signed in yet</h1>
-<p class="lead">Sign-in was cancelled, or it took too long. Nothing was changed.</p>
+<p class="lead">{{.Notice.Text}}</p>
 <a class="go" href="/auth/login?return_to={{.ReturnTo}}">Try again</a>
 {{else if eq .Step "unsent"}}
 <h1>The email didn’t go out</h1>

@@ -27,7 +27,6 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP22 | `database/agent_access.go` `AgentJoinTTL` |
 | AP23 | `database/agent_access.go` `func (d *DB) keepAgentConnected` |
 | AP24 | `database/agent_access.go` `func (d *DB) ReconnectAgent` |
-| AP25 | `database/agent_access.go` `func (d *DB) DisconnectAgent` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
 | LM02 | `services/readiness.go` `Assess` |
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
