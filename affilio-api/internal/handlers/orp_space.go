@@ -214,13 +214,12 @@ func (h *ORPHost) request(c *gin.Context, dns string, msg orp.Message, hash, own
 // stripped, best fit first.
 func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, hash string) {
 	text, limit := orp.DiscoverHaystack(msg.Body)
-	items, err := h.spaceItems(c, text)
+	listings, err := h.spaceListings(c, orp.SuggestRequest{}, "locator")
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	orp.SortByFit(items)
-	items = items[:min(len(items), limit)]
+	items := orp.Rank(text, listings, limit)
 	empty := ""
 	if len(items) == 0 {
 		empty = "no_match"
@@ -232,7 +231,9 @@ func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, ha
 	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{})
 }
 
-func (h *ORPHost) spaceItems(c *gin.Context, text string) ([]any, error) {
+// spaceListings returns the listed spaces the request allows, without the
+// fields to hide.
+func (h *ORPHost) spaceListings(c *gin.Context, req orp.SuggestRequest, hide ...string) ([]orp.Listing, error) {
 	if h.Entry == nil || h.Entry.DB == nil {
 		return nil, errors.New("no database")
 	}
@@ -240,24 +241,18 @@ func (h *ORPHost) spaceItems(c *gin.Context, text string) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	items := []any{}
+	listings := []orp.Listing{}
 	for _, stored := range spaces {
 		space, err := decodeObject(stored.Space)
-		if err != nil {
+		if err != nil || !req.AllowsSpace(space) {
 			continue
 		}
-		score, reason, ok := orp.ScoreSpace(space, text)
-		if !ok {
-			continue
+		for _, field := range hide {
+			delete(space, field)
 		}
-		delete(space, "locator")
-		items = append(items, map[string]any{
-			"space": space,
-			"party": stored.Party,
-			"fit":   map[string]any{"score": score, "reasons": []any{reason}},
-		})
+		listings = append(listings, orp.SpaceListing(space, stored.Party))
 	}
-	return items, nil
+	return listings, nil
 }
 
 func spaceHash(raw json.RawMessage) string {

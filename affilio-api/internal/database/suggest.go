@@ -22,6 +22,7 @@ type SuggestCandidate struct {
 	Currency        string
 	CookieDays      int
 	OwnerID         string
+	CommissionText  string
 }
 
 // ListSuggestCandidates returns listed marketplace offers first, then active
@@ -80,10 +81,10 @@ func (d *DB) listSuggestOffers(ctx context.Context, limit int) ([]SuggestCandida
 	rows, err := d.Pool.Query(ctx, `
 SELECT o.id::text, p.name, '', COALESCE(p.tagline, ''),
        COALESCE(NULLIF(o.landing_url, ''), p.website_url, ''),
-       COALESCE(p.keywords, '{}'), COALESCE(p.primary_category, ''),
+       COALESCE(p.keywords, '{}'), COALESCE(NULLIF(p.primary_category, ''), o.category, ''),
        COALESCE(o.commission_unit, ''), COALESCE(o.commission_type, ''),
        o.commission_value, COALESCE(NULLIF(o.commission_currency, ''), 'USD'),
-       COALESCE(o.cookie_duration_days, 0)
+       COALESCE(o.cookie_duration_days, 0), COALESCE(o.commission_text, '')
 FROM offers o
 JOIN products p ON p.id = o.product_id
 WHERE o.status = 'listed'
@@ -103,7 +104,7 @@ SELECT id::text, name, COALESCE(company, ''), COALESCE(description, ''),
        COALESCE(keywords, '{}'), COALESCE(primary_category, ''),
        COALESCE(commission_unit, ''), COALESCE(commission_type, ''),
        COALESCE(commission_value, 0), COALESCE(NULLIF(commission_currency, ''), 'USD'),
-       COALESCE(cookie_duration_days, 0)
+       COALESCE(cookie_duration_days, 0), ''
 FROM affiliate_programs
 WHERE status = 'active'
 ORDER BY program_quality_score DESC, name
@@ -124,7 +125,7 @@ func scanSuggest(rows interface {
 	for rows.Next() {
 		var item SuggestCandidate
 		item.Source = source
-		if err := rows.Scan(&item.ID, &item.Name, &item.Company, &item.Blurb, &item.Website, &item.Keywords, &item.Category, &item.CommissionUnit, &item.CommissionType, &item.CommissionValue, &item.Currency, &item.CookieDays); err != nil {
+		if err := rows.Scan(&item.ID, &item.Name, &item.Company, &item.Blurb, &item.Website, &item.Keywords, &item.Category, &item.CommissionUnit, &item.CommissionType, &item.CommissionValue, &item.Currency, &item.CookieDays, &item.CommissionText); err != nil {
 			return nil, err
 		}
 		out = append(out, item)

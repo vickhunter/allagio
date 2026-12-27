@@ -18,9 +18,9 @@ func TestMatchExactProductRanksFirstAndHidesPrivate(t *testing.T) {
 		Blurb: "TEST Zqtesticle catalog", Website: "https://other.example",
 		CommissionUnit: "percent", CommissionType: "percent", CommissionValue: 20, Currency: "USD",
 	}
-	items, empty := Match("127.0.0.1:8080", SuggestRequest{Text: "TEST Zqtesticle", Haystack: "TEST Zqtesticle", Limit: 5}, []Candidate{program, product})
-	if empty != "" || len(items) < 2 {
-		t.Fatalf("items %d empty %q", len(items), empty)
+	items := Rank("TEST Zqtesticle", CatalogListings("127.0.0.1:8080", []Candidate{program, product}), 5)
+	if len(items) < 2 {
+		t.Fatalf("items %d", len(items))
 	}
 	first, _ := items[0].(map[string]any)
 	card, _ := first["product"].(map[string]any)
@@ -66,13 +66,30 @@ func TestMatchExactProductRanksFirstAndHidesPrivate(t *testing.T) {
 	}
 }
 
-func TestPromoteExactProductBeforeFreshPitches(t *testing.T) {
-	product := map[string]any{"product": map[string]any{"id": "p1", "name": "TEST Zqtesticle"}, "pitch": "Registered product: TEST Zqtesticle."}
-	offer := map[string]any{"offer": map[string]any{"id": "o1"}, "pitch": "A listed offer."}
-	items := PromoteExactProduct([]any{offer, product}, "TEST Zqtesticle")
-	first, _ := items[0].(map[string]any)
-	card, _ := first["product"].(map[string]any)
-	if card["name"] != "TEST Zqtesticle" {
-		t.Fatalf("exact product was not first: %#v", items)
+func TestOpenPriceProgramsAreShownWithoutTerms(t *testing.T) {
+	program := Candidate{
+		ID: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee", Source: "offer", Name: "Zqtunnel Program",
+		Website: "https://zqtunnel.example/affiliates", Category: "vpn-security",
+		CommissionType: "quoted", PublishedPrice: "Earn 40% of the first payment.",
+	}
+	items := Rank("vpn", CatalogListings("127.0.0.1:8080", []Candidate{program}), 5)
+	if len(items) != 1 {
+		t.Fatalf("items %v", items)
+	}
+	card := items[0].(map[string]any)
+	pitch, _ := card["pitch"].(string)
+	if card["offer"] != nil || !strings.Contains(pitch, "still to be agreed") || !strings.Contains(pitch, "Earn 40%") {
+		t.Fatalf("card %v", card)
+	}
+	if _, _, ok := CatalogTerms(program); ok {
+		t.Fatal("a program without a price got deal terms")
+	}
+}
+
+func TestFlatMakerOffersHaveTerms(t *testing.T) {
+	offer := Candidate{ID: "flat", Source: "offer", Name: "Zqflat", Website: "https://zqflat.example", CommissionType: "flat", CommissionValue: 25, Currency: "EUR"}
+	terms, _, ok := CatalogTerms(offer)
+	if !ok || TermsTitle(terms) != "Zqflat" {
+		t.Fatalf("terms %v %v", terms, ok)
 	}
 }
