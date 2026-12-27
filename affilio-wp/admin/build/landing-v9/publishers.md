@@ -26,7 +26,7 @@ Anywhere else
 Instagram, a newsletter, YouTube, or a site built with something else. Your agent gives you the finished text, the paid label and one link.
 You paste it where you publish.
 You send your agent the address of the page.
-Allagio checks any page the public can open. For the rest, the sponsor will confirm it. That part isn’t ready yet.
+Allagio checks any page the public can open. For the rest, the sponsor has 7 days to confirm it. If they don’t answer, you can open a dispute.
 Questions publishers ask
 Can my agent publish without asking me?
 Not at the start. You can allow it for a mention in a post that is already online, once you have proved the site is yours and the claims match the product’s page. A new post always waits for you.
