@@ -292,7 +292,7 @@ func (a *A2A) ownerID(c *gin.Context) string {
 	if a.Entry == nil {
 		return ""
 	}
-	grant, err := a.Entry.JoinGrant(c)
+	grant, err := a.Entry.DealGrant(c)
 	if err != nil || grant == nil {
 		return ""
 	}

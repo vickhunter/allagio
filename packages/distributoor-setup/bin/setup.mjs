@@ -37,7 +37,7 @@ try {
     } else if (client === 'codex') {
       const configuration = codexConfig(resource);
       console.log('Sign in once and allow maker access. Your existing Codex account powers the integration.');
-      await run('codex', [...configuration, 'mcp', 'login', mcpConnectionName, '--scopes', 'maker', '--oauth-client-registration', 'dcr', '--oauth-resource', resource], root);
+      await run('codex', [...configuration, 'mcp', 'login', mcpConnectionName, '--scopes', 'maker,deals', '--oauth-client-registration', 'dcr', '--oauth-resource', resource], root);
       await run('codex', [...configuration, 'Use allagio-onboard to set up this product. Continue through detection, registration, attribution wiring, tests and assessment; report any remaining owner action.'], root);
     } else if (client === 'claude' && await available('claude')) {
       await run('claude', ['Use allagio-onboard to set up this product. Connect the Allagio MCP server with maker access, then perform integration and verification.'], root);

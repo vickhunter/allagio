@@ -317,7 +317,11 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 	}
 	var grant *database.AgentGrant
 	local := false
-	grant, err := h.Entry.JoinGrant(c)
+	grant, err := h.Entry.DealGrant(c)
+	if errors.Is(err, database.ErrDealsScope) {
+		h.writeProblem(c, dns, msg.From, msg.ID, dealsNotAllowed, false)
+		return
+	}
 	if err != nil {
 		foreign, handled := h.foreignGrant(c, dns, msg, value)
 		if !handled {
@@ -357,7 +361,7 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 				return
 			}
 		} else if len(keys) > 0 {
-			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "This party registered a key, so " + msg.Type + " must carry sig."}, false)
+			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "This party registered a key, so " + msg.Type + " must carry sig. Only the agent that holds the key can send it."}, false)
 			return
 		}
 	}
@@ -509,8 +513,11 @@ func (h *ORPHost) productCandidates(c *gin.Context, text string) ([]orp.Candidat
 // name a party does not mint. The returned bool is reused.
 func (h *ORPHost) joinParty(c *gin.Context, origin, dns string, req orp.JoinRequest) (map[string]any, orp.Problem, bool, bool) {
 	if raw, _ := presentedBearer(c); h.Entry != nil && namesBearerScheme(c) {
-		grant, err := h.Entry.JoinGrant(c)
-		if err != nil || grant == nil || grant.OwnerID == "" || !grant.Join {
+		grant, err := h.Entry.DealGrant(c)
+		if errors.Is(err, database.ErrDealsScope) && req.Key == nil {
+			return nil, dealsNotAllowed, false, false
+		}
+		if err != nil || grant == nil || grant.OwnerID == "" || req.Key != nil && !grant.Join {
 			if req.Key != nil && h.nonJoinBearer(c) {
 				return nil, orp.Problem{
 					Status:  http.StatusForbidden,

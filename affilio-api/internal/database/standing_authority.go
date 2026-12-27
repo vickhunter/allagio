@@ -32,20 +32,37 @@ func scanStandingPolicy(row pgx.Row, p *StandingPolicy) error {
 		&p.PerDealMinor, &p.PeriodCapMinor, &p.Period, &p.ExpiresAt, &p.RevokedAt)
 }
 
+// lockAgentGrant returns when the access of a joined agent or of an app with
+// the deals scope ends. The lock keeps a revocation out until the caller ends.
+func lockAgentGrant(ctx context.Context, tx pgx.Tx, grantID, ownerID string) (time.Time, error) {
+	var expires time.Time
+	err := tx.QueryRow(ctx, `
+SELECT expires_at FROM agent_join_tokens
+WHERE id=$1::uuid AND owner_id=$2::uuid AND revoked_at IS NULL
+FOR UPDATE`, grantID, ownerID).Scan(&expires)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return expires, err
+	}
+	err = tx.QueryRow(ctx, `
+SELECT g.expires_at FROM oauth_grants g JOIN owners o ON o.id=g.owner_id
+WHERE g.id=$1::uuid AND g.owner_id=$2::uuid AND g.revoked_at IS NULL
+  AND $3=ANY(string_to_array(g.scope, ' ')) AND `+ownerMakerActive+`
+FOR UPDATE OF g`, grantID, ownerID, DealsScope).Scan(&expires)
+	return expires, err
+}
+
 func (d *DB) CreateStandingPolicy(ctx context.Context, owner string, p *StandingPolicy) error {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var grant string
-	err = tx.QueryRow(ctx, `
-SELECT id::text FROM agent_join_tokens
-WHERE id=$1::uuid AND owner_id=$2::uuid AND revoked_at IS NULL
-  AND expires_at >= $3 AND $3 > clock_timestamp()
-FOR UPDATE`, p.AgentGrantID, owner, p.ExpiresAt).Scan(&grant)
+	grantExpiry, err := lockAgentGrant(ctx, tx, p.AgentGrantID, owner)
 	if err != nil {
 		return err
+	}
+	if p.ExpiresAt.After(grantExpiry) || !p.ExpiresAt.After(time.Now()) {
+		return pgx.ErrNoRows
 	}
 	err = scanStandingPolicy(tx.QueryRow(ctx, `
 INSERT INTO standing_authority_policies
@@ -54,7 +71,7 @@ INSERT INTO standing_authority_policies
 VALUES (
 	(SELECT COALESCE(MAX(version), 0) + 1 FROM standing_authority_policies WHERE agent_grant_id=$1::uuid),
 	$1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9)
-RETURNING `+standingPolicyCols, grant, owner, p.Steps, p.Categories, p.Currency,
+RETURNING `+standingPolicyCols, p.AgentGrantID, owner, p.Steps, p.Categories, p.Currency,
 		p.PerDealMinor, p.PeriodCapMinor, p.Period, p.ExpiresAt), p)
 	if err != nil {
 		return err
@@ -127,11 +144,7 @@ FOR UPDATE`, dealID, a.TermsHash).Scan(&payer, &publisher)
 	if err != nil {
 		return err
 	}
-	var grantExpiry time.Time
-	err = tx.QueryRow(ctx, `
-SELECT expires_at FROM agent_join_tokens
-WHERE id=$1::uuid AND owner_id=$2::uuid AND revoked_at IS NULL
-FOR SHARE`, a.GrantID, payer).Scan(&grantExpiry)
+	grantExpiry, err := lockAgentGrant(ctx, tx, a.GrantID, payer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrStandingApprovalRequired
 	}

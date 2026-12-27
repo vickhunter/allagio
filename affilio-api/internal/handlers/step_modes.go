@@ -259,9 +259,13 @@ func (h *AgentEntry) stepActor(c *gin.Context) (ownerID, siteID string, ok bool)
 		if fields := strings.Fields(c.GetHeader("Authorization")); len(fields) == 2 && strings.EqualFold(fields[0], "Bearer") {
 			token := fields[1]
 			hash := services.HashAPIKey(token)
-			grant, err := h.DB.AgentJoinToken(c.Request.Context(), hash, h.mcpResource(c))
-			if err == nil && grant != nil && grant.Join {
-				c.Set("join_bearer", true)
+			grant, err := h.DB.DealBearer(c.Request.Context(), hash, h.mcpResource(c))
+			if errors.Is(err, database.ErrDealsScope) {
+				c.JSON(http.StatusForbidden, gin.H{"error": dealsNotAllowedMessage})
+				return "", "", false
+			}
+			if err == nil {
+				c.Set("deal_bearer", true)
 			}
 			if err != nil {
 				grant, err = h.DB.AgentAccountBearer(c.Request.Context(), hash, token, "")
@@ -360,7 +364,7 @@ func (h *AgentEntry) PutStepModes(c *gin.Context) {
 	// this read, or a database error, is not "not a join bearer".
 	// An agent may only make its owner's choices stricter. A site key may still
 	// set the older steps, but not what an agent may commit the owner to.
-	if _, err = h.joinBearer(c); err != nil {
+	if err = h.dealBearerLive(c); err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
 		return
 	}
@@ -379,30 +383,15 @@ func (h *AgentEntry) PutStepModes(c *gin.Context) {
 	h.GetStepModes(c)
 }
 
-func (h *AgentEntry) joinBearer(c *gin.Context) (bool, error) {
+// dealBearerLive refuses a write when the agent's access ended after stepActor
+// accepted it.
+func (h *AgentEntry) dealBearerLive(c *gin.Context) error {
 	raw, ok := presentedBearer(c)
-	if !ok {
-		return false, nil
+	if !ok || !c.GetBool("deal_bearer") {
+		return nil
 	}
-	if h.DB == nil {
-		return false, errors.New("join token lookup unavailable")
-	}
-	grant, err := h.DB.AgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
-	if err != nil {
-		// ErrNoRows is "not a join token" only when this request was not
-		// already accepted as one. A revoke between the two reads is an error.
-		if errors.Is(err, pgx.ErrNoRows) && !c.GetBool("join_bearer") {
-			return false, nil
-		}
-		return false, err
-	}
-	if grant == nil || !grant.Join {
-		if c.GetBool("join_bearer") {
-			return false, errors.New("join token lookup failed")
-		}
-		return false, nil
-	}
-	return true, nil
+	_, err := h.DB.DealBearer(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
+	return err
 }
 
 func (h *AgentEntry) GetStepApproval(c *gin.Context) {

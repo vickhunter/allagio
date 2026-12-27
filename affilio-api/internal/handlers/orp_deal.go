@@ -218,7 +218,7 @@ func (h *ORPHost) TestProof(c *gin.Context) {
 // the credential is valid and belongs to someone else.
 func (h *ORPHost) fixtureAccess(c *gin.Context, deal database.ORPDeal) int {
 	if h.Entry != nil {
-		grant, err := h.Entry.JoinGrant(c)
+		grant, err := h.Entry.DealGrant(c)
 		if err == nil && grant != nil && grant.OwnerID != "" {
 			if dealHasOwner(deal, grant.OwnerID) {
 				return http.StatusOK
@@ -1754,8 +1754,16 @@ func pendingOutcome(deal database.ORPDeal) (string, json.RawMessage, error) {
 	return "active", nil, nil
 }
 
+const dealsNotAllowedMessage = "This app may not make deals. Ask the person who owns the account to connect it again and allow deals."
+
+var dealsNotAllowed = orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: dealsNotAllowedMessage}
+
 func (h *ORPHost) bearer(c *gin.Context, dns string) (*database.AgentGrant, bool) {
-	grant, err := h.Entry.JoinGrant(c)
+	grant, err := h.Entry.DealGrant(c)
+	if errors.Is(err, database.ErrDealsScope) {
+		h.writeProblem(c, dns, "", "", dealsNotAllowed, false)
+		return nil, false
+	}
 	if err != nil {
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "No credential or a bad credential."}, false)
 		return nil, false

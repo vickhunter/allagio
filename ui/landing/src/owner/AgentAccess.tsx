@@ -31,7 +31,7 @@ export function AgentAccess({ agent, onChange }: { agent: AgentRules; onChange: 
       {ended ? (
         <p><b>{name}’s access ended on {day(ends)}</b>It can’t do anything for you now. What it may do is still as you set it.</p>
       ) : (
-        <p><b>{name} has access until {day(ends)}</b>{kind === 'joined' ? 'The date moves on each time it works for you.' : 'Then connect it again. What it may do stays as you set it.'}</p>
+        <p><b>{name} has access until {day(ends)}</b>{kind === 'joined' ? 'The date moves on each time it works for you.' : 'Then connect it again, and check what it may do.'}</p>
       )}
       {asking ? (
         <div className={styles.sure}>
