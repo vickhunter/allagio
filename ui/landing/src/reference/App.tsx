@@ -49,7 +49,7 @@ const orpRows = [
   ['GET', '/orp/deals', 'List deals the bearer sits on', 'live'],
   ['GET', '/orp/deals/{id}', 'Deal state, parties, obligations, waiting step', 'live'],
   ['POST', '/orp/deals/{id}/activate', 'Activate an awaiting deal', 'live'],
-  ['POST', '/orp/deals/{id}/execute', 'Record an executed obligation', 'live'],
+  ['POST', '/orp (execute)', 'Record an executed obligation', 'live'],
   ['GET', '/orp/proof/{id}', 'Public proof document for a deal', 'live'],
   ['POST', '/orp/approve/{escalation}', 'Human approves a waiting step', 'live'],
   ['GET', '/orp/spec', 'Protocol specification', 'live'],

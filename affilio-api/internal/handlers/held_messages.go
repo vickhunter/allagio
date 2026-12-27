@@ -71,6 +71,7 @@ func (h *ORPHost) sendHeld(c *gin.Context, dns string, held database.HeldMessage
 		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "This message can no longer be sent."})
 		return false
 	}
+	c.Set(envelopeKey, stored)
 	hash := orp.ContentHash(stored)
 	if h.seen(c, dns, msg, hash) {
 		return true

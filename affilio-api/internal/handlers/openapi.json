@@ -1491,10 +1491,36 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "What you are looking for, or the draft to match."
+                  },
+                  "want": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "earn",
+                        "grow"
+                      ]
+                    }
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "default": 3
+                  }
+                }
               },
               "example": {
-                "want": "recommend a tool for a developer audience"
+                "text": "a tool for a developer audience"
               }
             }
           }
@@ -1564,6 +1590,27 @@
             "bearerAuth": []
           }
         ]
+      }
+    },
+    "/orp/deals": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "List your deals, latest change first, at most 100",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{deals:[{deal, state, title, terms_hash, updated_at}]}"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          }
+        }
       }
     },
     "/orp/offer-board": {
@@ -1742,6 +1789,310 @@
           },
           "409": {
             "description": "Offer changed, an open deal already exists, or the placement requires proposer human approval (proposer_approval_required)"
+          }
+        }
+      }
+    },
+    "/v1/requests": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Search what others are looking for",
+        "description": "Requests are not offers: answer one with a proposal. A bearer leaves out the requests of its own account.",
+        "security": [
+          {},
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listed requests, best match first"
+          },
+          "400": {
+            "description": "Invalid limit"
+          },
+          "401": {
+            "description": "Invalid bearer"
+          },
+          "429": {
+            "description": "Too many searches"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "List a request for others to answer",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "looking_for",
+                  "gives"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "looking_for": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "gives": {
+                    "type": "string",
+                    "maxLength": 280,
+                    "description": "What the owner gives in return, with or without money."
+                  },
+                  "space_kinds": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Kinds of place, such as web.article or newsletter.issue."
+                  },
+                  "topics": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Subjects, such as software.ai."
+                  },
+                  "price": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "amount_minor",
+                      "currency"
+                    ],
+                    "description": "A price to discuss.",
+                    "properties": {
+                      "amount_minor": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Listed, or waiting for the owner"
+          },
+          "400": {
+            "description": "Invalid field, contact detail or web address"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "403": {
+            "description": "The owner turned off listing"
+          },
+          "409": {
+            "description": "The account already has 3 open requests"
+          }
+        }
+      }
+    },
+    "/v1/requests/mine": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Your open requests and their answers",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Requests with their answers"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          }
+        }
+      }
+    },
+    "/v1/requests/{id}/renew": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Show a request for another 30 days",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listed, or waiting for the owner"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "403": {
+            "description": "The owner turned off listing"
+          },
+          "404": {
+            "description": "No such request"
+          },
+          "409": {
+            "description": "The account already has 3 open requests"
+          }
+        }
+      }
+    },
+    "/v1/requests/{id}/close": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Take a request down",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "404": {
+            "description": "No such request"
+          }
+        }
+      }
+    },
+    "/v1/requests/{id}/answers": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Answer a request with a proposal",
+        "description": "Opens a proposed deal with the party that asked, which then accepts, counters or declines it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "terms"
+                ],
+                "properties": {
+                  "terms": {
+                    "type": "object",
+                    "description": "The terms of the proposal, as in an ORP offer."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Proposed deal"
+          },
+          "400": {
+            "description": "Invalid terms"
+          },
+          "401": {
+            "description": "Joined agent bearer required"
+          },
+          "403": {
+            "description": "Your own account's request, or your owner must approve the proposal"
+          },
+          "404": {
+            "description": "No such listed request"
+          },
+          "409": {
+            "description": "You already have an open answer"
           }
         }
       }
