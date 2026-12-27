@@ -33,6 +33,11 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
 | LM04 | `services/site_profiler.go` `RelevanceFloor` |
 | LM05 | `database/product_verification.go` `refreshOfferTrust` |
+| LM09 | `database/directory.go` `func (d *DB) Directory(` |
+| LM10 | `database/directory.go` `func (d *DB) ListInDirectory` |
+| LM11 | `handlers/directory.go` `type directoryView struct` |
+| LM12 | `database/directory.go` `func (d *DB) LeaveDirectory` |
+| LM13 | `database/directory.go` `func (d *DB) DirectoryProfile` |
 | LM06 | `orp/suggest.go` `func openPriceCard` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |

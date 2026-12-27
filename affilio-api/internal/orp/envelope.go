@@ -451,6 +451,9 @@ func checkSpaceAudience(value any) (Problem, bool) {
 	return Problem{}, false
 }
 
+// AudienceSize reports whether text is one of the protocol's audience ranges.
+func AudienceSize(text string) bool { return slices.Contains(audienceSizes, text) }
+
 func validAudienceRegions(value any) bool {
 	regions, ok := value.([]any)
 	if !ok || len(regions) > 5 {

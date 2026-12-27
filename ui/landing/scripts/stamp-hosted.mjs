@@ -2,10 +2,11 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { homeShell, shellText } from '../src/home/static-shell.mjs'
 import { agentLine, startingPlan } from '../src/start/plan.mjs'
 import { publishStepParagraph } from '../src/vision.mjs'
+import { missing } from '../src/directory/copy.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agentsShell, makersShell, protocolShell, protocolSite, publishersShell } from './page-shells.mjs'
+import { agentsShell, makersShell, protocolShell, protocolSite, publishersShell, setupShell } from './page-shells.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
@@ -65,35 +66,6 @@ const referenceShell = `<div id="static-landing">
     </main>
   </div>`
 
-const setupShell = `<div id="static-landing">
-    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
-    <main id="main">
-      <h1>Set up your site.</h1>
-      <ol>
-        <li>
-          <h2>Install the plugin</h2>
-          <p>To do</p>
-          <p><a data-step-action href="/downloads/offer-rails.zip" style="display:inline-flex;min-height:44px;align-items:center">Download the plugin</a></p>
-        </li>
-        <li>
-          <h2>Connect your site</h2>
-          <p>To do</p>
-          <p>Sign in securely. Then open the plugin’s Distribution screen in WordPress; it creates the one-time secure link that connects the site.</p>
-          <p><a data-step-action href="/auth/login?return_to=%2Fowner%2Fconnect-site" style="display:inline-flex;min-height:44px;align-items:center">Connect your site</a></p>
-        </li>
-        <li>
-          <h2>Choose the approval mode</h2>
-          <p>To do</p>
-          <p>A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.</p>
-          <p>I'm not on WordPress. Agent only for now. This page does not mint a link.</p>
-          <h2>Optional: preview what an offer would look like</h2>
-          <p>Ask me every time is selected. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.</p>
-          <p><a data-step-action href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Save this mode</a></p>
-        </li>
-      </ol>
-    </main>
-  </div>`
-
 const liveShell = `<div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
@@ -134,9 +106,9 @@ const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{displ
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
 const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
-function stamp(file, fallback) {
+function stamp(file, fallback, head = `${meta}\n    ${hideShellWhenJs}`) {
   let html = readFileSync(file, 'utf8')
-  if (!html.includes('name="or-install"')) html = html.replace('</head>', `    ${meta}\n    ${hideShellWhenJs}\n  </head>`)
+  if (!html.includes(head)) html = html.replace('</head>', `    ${head}\n  </head>`)
   if (!html.includes('id="static-landing"')) {
     const cut = fallback.lastIndexOf('</div>')
     const body = cut === -1 ? fallback : fallback.slice(0, cut) + shellFooter + '\n  ' + fallback.slice(cut)
@@ -144,6 +116,8 @@ function stamp(file, fallback) {
   }
   return html
 }
+
+const stampPlainFile = (file, fallback) => stamp(file, fallback, hideShellWhenJs)
 
 function markdownTwin(page) {
   const title = page.match(/<title>(.*?)<\/title>/)[1]
@@ -196,12 +170,12 @@ writeFileSync(resolve(build, 'publishers-setup.html'), stamp(resolve(dist, 'publ
 writeFileSync(resolve(build, 'you.html'), stamp(resolve(dist, 'you/index.html'), youShell))
 writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/index.html'), useCasesShell))
 writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
-writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
-writeFileSync(resolve(assets, 'live/index.html'), stamp(resolve(dist, 'live/index.html'), liveShell))
-writeFileSync(resolve(assets, 'trade/index.html'), stamp(resolve(dist, 'trade/index.html'), tradeShell))
-writeFileSync(resolve(assets, 'start/index.html'), stamp(resolve(dist, 'start/index.html'), startShell))
+writeFileSync(resolve(assets, 'reference/index.html'), stampPlainFile(resolve(dist, 'reference/index.html'), referenceShell))
+writeFileSync(resolve(assets, 'live/index.html'), stampPlainFile(resolve(dist, 'live/index.html'), liveShell))
+writeFileSync(resolve(assets, 'trade/index.html'), stampPlainFile(resolve(dist, 'trade/index.html'), tradeShell))
+writeFileSync(resolve(assets, 'start/index.html'), stampPlainFile(resolve(dist, 'start/index.html'), startShell))
 const agentsFile = resolve(assets, 'agents/index.html')
-const agentsPage = stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"')
+const agentsPage = stampPlainFile(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"')
 writeFileSync(agentsFile, agentsPage)
 writeFileSync(resolve(assets, 'agents.md'), markdownTwin(agentsPage))
 const missingShell = `<div id="static-landing">
@@ -223,5 +197,19 @@ const missingShell = `<div id="static-landing">
     </main>
   </div>`
 writeFileSync(resolve(assets, 'not-found/index.html'), stamp(resolve(dist, 'not-found/index.html'), missingShell))
-writeFileSync(resolve(assets, 'profile/index.html'), stamp(resolve(dist, 'profile/index.html'), missingShell))
+const whenListed = (listed, unlisted) => `{{with .Listed}}${listed}{{else}}${unlisted}{{end}}`
+const unlistedTitle = 'No public profile on Allagio'
+const profileShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      <h1>${whenListed('{{.Name}}', missing.title)}</h1>
+      <p>${whenListed('{{.Summary}}', missing.detail)}</p>
+      <p><a href="/makers/" style="display:inline-flex;min-height:44px;align-items:center">See makers</a></p>
+      <p><a href="/publishers/" style="display:inline-flex;min-height:44px;align-items:center">See publishers</a></p>
+    </main>
+  </div>`
+const profilePage = stamp(resolve(dist, 'profile/index.html'), profileShell)
+  .replaceAll(unlistedTitle, whenListed('{{.Name}} on Allagio', unlistedTitle))
+  .replaceAll(`content="${missing.detail}"`, `content="${whenListed('{{.Summary}}', missing.detail)}"`)
+writeFileSync(resolve(assets, 'profile/index.html'), profilePage)
 console.log('stamped landing v9 into affilio-wp/admin/build')

@@ -114,6 +114,11 @@
   opacity: 0.6;
 }
 
+.listing {
+  margin-top: 26px;
+  font-size: 19px;
+}
+
 .bottom {
   display: flex;
   align-items: center;

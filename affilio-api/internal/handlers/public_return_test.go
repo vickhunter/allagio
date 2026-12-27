@@ -12,7 +12,7 @@ import (
 )
 
 func TestLoginAcceptsPublicPageReturn(t *testing.T) {
-	for _, raw := range []string{"/you", "/you/", "/publishers/setup", "/publishers/setup/", "/publishers/setup?source=cursor", "/you/?source=panel", "/owner/deals", "/owner/deals/deal_a-B_9", "/owner/permissions"} {
+	for _, raw := range []string{"/you", "/you/", "/publishers/setup", "/publishers/setup/", "/publishers/setup?source=cursor", "/you/?source=panel", "/owner/deals", "/owner/deals/deal_a-B_9", "/owner/permissions", "/owner/listing", "/owner/listing?as=maker"} {
 		if _, ok := loginReturnPathAllowed(raw); !ok {
 			t.Fatalf("refused same-origin return %s", raw)
 		}
@@ -107,8 +107,8 @@ func TestPublicPagesIgnoreBadReturnTo(t *testing.T) {
 	}{
 		{path: "/you", marker: "Approval rules"},
 		{path: "/you/", marker: "Approval rules"},
-		{path: "/publishers/setup", marker: "Publisher setup"},
-		{path: "/publishers/setup/", marker: "Publisher setup"},
+		{path: "/publishers/setup", marker: "Set up WordPress"},
+		{path: "/publishers/setup/", marker: "Set up WordPress"},
 	}
 	for _, page := range pages {
 		for _, query := range queries {

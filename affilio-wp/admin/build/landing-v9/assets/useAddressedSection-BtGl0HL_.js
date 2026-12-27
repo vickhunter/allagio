@@ -1,0 +1,1 @@
+import{f as e,u as t}from"./jsx-runtime-CD2PGRvA.js";var n=e(t(),1);function r(){(0,n.useEffect)(()=>{if(!window.location.hash)return;let e=window.location.hash.slice(1);try{e=decodeURIComponent(e)}catch{}document.getElementById(e)?.scrollIntoView({block:`start`,behavior:`instant`})},[])}export{r as t};

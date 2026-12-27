@@ -5,10 +5,11 @@ import * as agents from '../agents/copy.ts'
 import * as makers from '../makers/copy.ts'
 import * as protocol from '../protocol/copy.ts'
 import * as publishers from '../publishers/copy.ts'
+import * as setup from '../publishers/setup/copy.ts'
 
-const pages = { makers, publishers, agents, protocol }
+const pages = { makers, publishers, 'publishers/setup': setup, agents, protocol }
 
-test('makers, publishers, agents and protocol fit every screen', { timeout: 180_000 }, async (t) => {
+test('the public pages fit every screen', { timeout: 180_000 }, async (t) => {
   const visit = await openLanding(t)
   for (const [name, { hero }] of Object.entries(pages)) {
     for (const viewport of everyScreen) {
