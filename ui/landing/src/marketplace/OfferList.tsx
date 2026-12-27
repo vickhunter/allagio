@@ -10,6 +10,7 @@ import {
   searchButton, searchLabel, showingLine, type ListingTrust,
 } from '@/marketplace/trust.mjs'
 import { OfferBoat } from './OfferBoat'
+import { RequestShelf } from './RequestShelf'
 import { isFiltering, readFilters, useOfferShelf, type RelatedOffer } from './useOfferShelf'
 import styles from './OfferList.module.css'
 
@@ -105,6 +106,7 @@ export function OfferList() {
   return (
     <>
       <Filters source={source} />
+      {!filters.category && !filters.trust && <RequestShelf text={filters.q} />}
       <section id="offers" className={styles.water} data-market aria-label="Offers">
         {view === 'loading' && <p role="status">{loadingLine}</p>}
         {view === 'error' && (

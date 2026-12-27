@@ -6,9 +6,11 @@ import { DealRow } from './DealRow'
 import { memberName, type Member } from './members'
 import { Notice, OwnerPage } from './OwnerPage'
 import type { OwnerPermissions } from './permissions'
+import { requestsNews, type OwnerRequest } from './requests'
 import type { Trade } from './trades'
 import type { Approval, Deal } from './types'
 import { money } from './wording'
+import row from './DealRow.module.css'
 import styles from './DayPage.module.css'
 
 type Side = NonNullable<Deal['side']>
@@ -19,15 +21,16 @@ const sides: { id: Side; name: string }[] = [
 ]
 
 async function loadDay() {
-  const [{ deals }, { approvals }, { general }, agents, { trades }, { members = [] }] = await Promise.all([
+  const [{ deals }, { approvals }, { general }, agents, { trades }, { requests }, { members = [] }] = await Promise.all([
     ownerApi<{ deals: Deal[] }>('/deals'),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
     ownerApi<OwnerPermissions>('/permissions'),
     ownerApi<{ grants?: unknown[] }>('/agents'),
     ownerApi<{ trades: Trade[] }>('/trades'),
+    ownerApi<{ requests: OwnerRequest[] }>('/requests'),
     ownerApi<{ members?: Member[] }>('/session'),
   ])
-  return { loadedAt: new Date(), deals, approvals, trades, members, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
+  return { loadedAt: new Date(), deals, approvals, trades, requests, members, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
 }
 
 export function DayPage() {
@@ -91,6 +94,7 @@ export function DayPage() {
           <h2>Under way</h2>
           <p>Nothing here needs you unless you want it to.</p>
           {underWay.map((deal) => <DealRow key={deal.id} deal={deal} agent={agentOf(deal.owner_id)} />)}
+          <a className={row.row} href="/owner/requests"><b>What you’re looking for</b><small>{requestsNews(data.requests)}</small></a>
         </div>
       </section>
       <section className={styles.below}>

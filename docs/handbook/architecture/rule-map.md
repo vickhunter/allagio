@@ -43,7 +43,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM15 | `handlers/requests.go` `func (b requestBody) problem` |
 | LM16 | `handlers/requests.go` `func (h *ORPHost) requestListing` |
 | LM17 | `database/requests.go` `MaxOpenRequests` |
-| LM18 | `orp/suggest.go` `func RequestListing` |
+| LM18 | `orp/suggest.go` `func RequestListing`, `handlers/marketplace_page.go` `func (h *HostedHandler) marketRequestBlock` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |

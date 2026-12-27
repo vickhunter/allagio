@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"affilio-api/internal/catalogtax"
 	"affilio-api/internal/database"
@@ -111,6 +113,9 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 }
 
 func (h *HostedHandler) marketOfferBlock(c *gin.Context, id string) (string, int) {
+	if strings.HasPrefix(id, requestPrefix) {
+		return h.marketRequestBlock(c, id)
+	}
 	if !validOfferID(id) {
 		return marketMissingHTML(), http.StatusNotFound
 	}
@@ -122,6 +127,25 @@ func (h *HostedHandler) marketOfferBlock(c *gin.Context, id string) (string, int
 		return "", http.StatusOK
 	}
 	return marketOfferHTML(offer), http.StatusOK
+}
+
+// marketRequestBlock shows a request to readers without scripts. It is only
+// up for a while, so search engines leave it out.
+func (h *HostedHandler) marketRequestBlock(c *gin.Context, id string) (string, int) {
+	c.Header("X-Robots-Tag", "noindex")
+	request, found, err := h.DB.ShownRequest(c.Request.Context(), id, time.Now())
+	if err != nil {
+		return "", http.StatusOK
+	}
+	if !found {
+		return `<div role="status"><p>This request is no longer listed.</p><p><a href="/marketplace/">Marketplace</a></p></div>`, http.StatusNotFound
+	}
+	var asks requestBody
+	if err := json.Unmarshal(request.Body, &asks); err != nil {
+		return "", http.StatusOK
+	}
+	return fmt.Sprintf(`<article data-offer-page="1"><p>Request, not an offer</p><h1>%s</h1><p>%s</p><h2>In return</h2><p>%s</p></article>`,
+		template.HTMLEscapeString(asks.Title), template.HTMLEscapeString(asks.LookingFor), template.HTMLEscapeString(asks.Gives)), http.StatusOK
 }
 
 func marketTrust(raw string) string {
