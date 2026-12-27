@@ -16,7 +16,7 @@ Copyright 2017 IBM Corp.
 
 Licensed under the SIL Open Font License, Version 1.1.
 
-The public site also serves two variable fonts from `landing-v9/assets`: Bricolage Grotesque for headings and Hanken Grotesk for text.
+The public site also serves three variable fonts from `landing-v9/assets`: Bricolage Grotesque for headings, Hanken Grotesk for text, and Schibsted Grotesk for the protocol.
 
 ## Bricolage Grotesque
 
@@ -27,6 +27,12 @@ Licensed under the SIL Open Font License, Version 1.1.
 ## Hanken Grotesk
 
 Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+
+Licensed under the SIL Open Font License, Version 1.1.
+
+## Schibsted Grotesk
+
+Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
 
 Licensed under the SIL Open Font License, Version 1.1.
 

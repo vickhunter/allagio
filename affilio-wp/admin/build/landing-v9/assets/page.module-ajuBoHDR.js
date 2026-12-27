@@ -1,0 +1,1 @@
+var e={title:`_title_12e5s_1`,lead:`_lead_12e5s_7`,actions:`_actions_12e5s_15`,band:`_band_12e5s_22`,heading:`_heading_12e5s_27`};export{e as t};
