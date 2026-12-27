@@ -96,6 +96,19 @@ function strings(value) {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
+const audienceRanges = new Map([
+  ['<1k', 'Under 1,000'],
+  ['1k-10k', '1,000 to 10,000'],
+  ['10k-100k', '10,000 to 100,000'],
+  ['100k-1m', '100,000 to 1 million'],
+  ['>1m', 'Over 1 million'],
+])
+
+export function countLine(item) {
+  if (item.kind === 'maker') return `${item.open_offers} open ${item.open_offers === 1 ? 'offer' : 'offers'}`
+  return `${audienceRanges.get(item.audience)} readers a month`
+}
+
 function requireString(item, key) {
   if (typeof item[key] !== 'string' || item[key].length === 0) throw new DirectoryFailure(502, key)
 }
@@ -115,7 +128,7 @@ export function parseItem(value, kind) {
     if (typeof item.open_offers !== 'number') throw new DirectoryFailure(502, 'open_offers')
   } else {
     if (!strings(item.topics)) throw new DirectoryFailure(502, 'topics')
-    if (typeof item.monthly_pages !== 'number') throw new DirectoryFailure(502, 'monthly_pages')
+    if (!audienceRanges.has(item.audience)) throw new DirectoryFailure(502, 'audience')
   }
   return item
 }

@@ -9,7 +9,10 @@ import { TradeStep } from './TradeStep'
 import { useStep } from './useStep'
 import styles from './App.module.css'
 
-const planInAddress = (): Plan => (new URLSearchParams(location.search).get('goal') === 'trade' ? { ...startingPlan, goal: 'trade' } : startingPlan)
+function planInAddress(): Plan {
+  const goal = new URLSearchParams(location.search).get('goal')
+  return goal === 'trade' || goal === 'earn' ? { ...startingPlan, goal } : startingPlan
+}
 
 export function App() {
   const [plan, setPlan] = useState<Plan>(planInAddress)

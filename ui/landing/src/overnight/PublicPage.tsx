@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react'
+import { useAddressedSection } from '@/lib/useAddressedSection'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
 import { SkipLink } from './SkipLink'
 import styles from './PublicPage.module.css'
 
 type PublicPageProps = {
-  ground?: 'noon' | 'dusk' | 'day' | 'water'
+  ground?: 'noon' | 'dusk' | 'day' | 'water' | 'sun' | 'gold' | 'morning' | 'night'
   children: ReactNode
 }
 
 export function PublicPage({ ground = 'noon', children }: PublicPageProps) {
+  useAddressedSection()
   return (
     <div className={styles[ground]}>
       <SkipLink />

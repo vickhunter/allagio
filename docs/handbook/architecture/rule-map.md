@@ -66,9 +66,11 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | PF08 | `database/attribution.go` `ClearConversionFlag` |
 | PF09 | `orp/payouts.go` `PlanPayouts` |
 | PF11 | `handlers/orp_deal.go` `newTestDeal` |
+| PV03 | `orp/envelope.go` `checkSpaceAudience` |
 | PV04 | `services/draft_pii.go` `StripDraftPII` |
 | PV05 | `handlers/stats.go` `PublicDeals` |
 | PV06 | `handlers/go_privacy.go` `PurgeClickSignals` |
+| PV08 | `orp/envelope.go` `audienceSizes` |
 | WP01 | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` |
 | WP02 | `affilio-wp/includes/class-affilio-writer.php` `WAITING_LIMIT` |
 | WP03 | `affilio-wp/includes/class-affilio-writer.php` `require_evidence` |

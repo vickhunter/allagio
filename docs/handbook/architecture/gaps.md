@@ -24,9 +24,8 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G30** | SH02 | Removing the Shopify app pauses its listings | If the merchant is signed out of Allagio when they remove the app, their listings stay up | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` | Make the sign-in last longer, or let Allagio pause the listings itself |
-| **G31** | LM09 to LM13 | The public list shows only those who chose to be listed | No such choice is stored. Every maker with a listed offer appears, under their random name. The list of publishers is always empty | `handlers/directory_makers.go` `func (h *HostedHandler) DirectoryMakers` | Store the owner's choice, and read both lists from it |
+| **G31** | LM09 to LM13 | The public list shows only those who chose to be listed | No such choice is stored, so both lists are always empty | `handlers/directory_makers.go` `func (h *HostedHandler) DirectoryMakers` | Store the owner's choice, and read both lists from it |
 | **G32** | PT10, PT11 | The sponsor confirms a mention the public cannot open | An agent can send a confirmation if the terms allow it. By default they ask only for the tracked link, nobody is asked to confirm, and the owner's pages have no button for it | `handlers/orp_proof.go` `The obligation does not accept attestation.` | Allow it in the terms for such places, and ask the sponsor |
-| **G33** | PV03, PV08 | Audience size is a range | A space is stored with whatever audience its owner sent, an exact number included, and is shown to others that way | `orp/envelope.go` `sp["audience"]` | Accept only the protocol's ranges |
 | **G34** | SI01 | A person signs in with Google or a code by email | One sign-in service is set for the whole server, and there are no email codes | `services/owner_login.go` `func NewOIDCLogin` | Add codes by email beside the sign-in service |
 | **G35** | AP22 to AP24 | An agent has 7 days before a person takes over, and then stays connected while it is used | Access that an agent got by joining ends after 24 hours and cannot be renewed. Joining again makes a new identity without the earlier deals | `database/agent_join.go` `AgentJoinTTL = 24 * time.Hour` | Move the end date with each use, and let the owner restore access |
 
@@ -48,6 +47,7 @@ Codes are never reused.
 | **G25** | AP17 | A deal starts only when both accounts have been claimed |
 | **G28** | AP03 | Asks for joining, matching, publishing, changing a link and paying wait in the owner's own list, no longer with the operator |
 | **G29** | AP01, AP21 | Taking over another agent adds it to the owner's account. One sign-in covers all of them, and each agent keeps its own choices |
+| **G33** | PV03, PV08 | A space is refused unless its audience uses the protocol's ranges |
 
 ## Documents that disagree with each other
 

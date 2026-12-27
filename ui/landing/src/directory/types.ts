@@ -12,7 +12,7 @@ export type DirectoryCard = {
   categories?: string[]
   topics?: string[]
   open_offers?: number
-  monthly_pages?: number
+  audience?: string
   joined_at: string
   verified: boolean
 }

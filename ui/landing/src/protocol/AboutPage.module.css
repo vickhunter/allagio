@@ -1,0 +1,275 @@
+.hero {
+  max-width: 1330px;
+  padding: 64px var(--gutter) 100px;
+}
+
+.title {
+  font-size: 92px;
+}
+
+.decisions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.decisions > section {
+  padding: 92px var(--gutter);
+}
+
+.decisions h2,
+.intro h2,
+.pair h2 {
+  font: 800 56px/1 var(--font-display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.decisions ul {
+  margin-top: 34px;
+}
+
+.decisions li {
+  padding: 17px 0;
+  border-top: 2px solid currentColor;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.protocol {
+  background: var(--color-protocol-ground);
+  color: var(--color-protocol-ink);
+  font-family: var(--font-protocol);
+}
+
+.protocol h2 {
+  font-family: var(--font-protocol);
+  letter-spacing: -0.05em;
+}
+
+.allagio {
+  background: var(--color-night);
+  color: var(--color-on-night);
+}
+
+.kinds {
+  background: var(--color-dusk);
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 5vw;
+  align-items: end;
+}
+
+.intro p {
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.kinds table {
+  width: 100%;
+  margin-top: 48px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+}
+
+.kinds th {
+  padding: 0 28px 12px 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.kinds td {
+  padding: 20px 28px 20px 0;
+  border-top: 2px solid var(--color-ink);
+  font: 700 25px/1.12 var(--font-display);
+  letter-spacing: -0.03em;
+  vertical-align: baseline;
+}
+
+.kinds td:last-child {
+  padding-right: 0;
+  font: 400 19px/1.35 var(--font-body);
+  letter-spacing: 0;
+}
+
+.kinds .works:last-child {
+  color: var(--color-water);
+  font-weight: 700;
+}
+
+.label {
+  display: none;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 5vw;
+  padding: 88px var(--gutter);
+}
+
+.everywhere {
+  background: var(--color-noon);
+}
+
+.everywhere ul {
+  display: grid;
+  gap: 16px;
+  font: 700 29px/1.15 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.missing {
+  background: var(--color-white);
+}
+
+.missing p {
+  max-width: 380px;
+  margin-top: 16px;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.missing dl > div,
+.builders li {
+  display: grid;
+  gap: 24px;
+  align-items: baseline;
+  padding: 20px 0;
+}
+
+.missing dl > div {
+  grid-template-columns: 1fr 1.5fr;
+  border-top: 2px solid var(--color-line);
+  font-size: 20px;
+}
+
+.missing dt,
+.builders a {
+  font: 700 25px/1.15 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.builders {
+  background: var(--color-gold);
+}
+
+.builders li {
+  grid-template-columns: 1.25fr 1.4fr;
+  border-top: 2px solid var(--color-ink);
+  font-size: 19px;
+}
+
+.builders a {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 1100px) {
+  .title {
+    font-size: 72px;
+  }
+}
+
+@media (max-width: 820px) {
+  .hero {
+    padding: 28px 20px 52px;
+  }
+
+  .title {
+    font-size: 52px;
+  }
+
+  .decisions {
+    grid-template-columns: 1fr;
+  }
+
+  .decisions > section {
+    padding: 52px 20px;
+  }
+
+  .decisions h2,
+  .intro h2,
+  .pair h2 {
+    font-size: 42px;
+  }
+
+  .decisions li {
+    padding: 15px 0;
+    font-size: 19px;
+  }
+
+  .intro,
+  .pair {
+    display: block;
+  }
+
+  .pair {
+    padding: 56px 20px;
+  }
+
+  .intro p,
+  .missing p {
+    margin-top: 14px;
+    font-size: 18px;
+  }
+
+  .kinds table {
+    display: block;
+    margin-top: 28px;
+  }
+
+  .kinds thead {
+    display: none;
+  }
+
+  .kinds tbody,
+  .kinds td {
+    display: block;
+  }
+
+  .kinds tr {
+    display: grid;
+    gap: 7px;
+    padding: 18px 0;
+    border-top: 2px solid var(--color-ink);
+  }
+
+  .kinds td {
+    padding: 0;
+    border: 0;
+    font-size: 23px;
+  }
+
+  .kinds td:last-child {
+    font-size: 18px;
+  }
+
+  .label {
+    display: block;
+    font: 500 16px/1.4 var(--font-body);
+    letter-spacing: 0;
+  }
+
+  .everywhere ul {
+    margin-top: 26px;
+    font-size: 24px;
+  }
+
+  .missing dl,
+  .builders ul {
+    margin-top: 26px;
+  }
+
+  .missing dl > div,
+  .builders li {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 18px 0;
+    font-size: 18px;
+  }
+}

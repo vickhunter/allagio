@@ -1,8 +1,14 @@
-import { useOfferConfig } from '@/lib/source'
+import { useOfferConfig, useSource, withSource } from '@/lib/source'
 import { ButtonLink } from './ButtonLink'
 import { routes } from './routes'
 import { Scene } from './Scene'
 import styles from './SiteFooter.module.css'
+
+const pages = [
+  { href: routes.getCustomers, label: 'Get customers' },
+  { href: routes.earn, label: 'Earn from your content' },
+  { href: routes.setup, label: 'For agents' },
+]
 
 const links = [
   { href: '/use-cases/', label: 'Use cases' },
@@ -15,6 +21,7 @@ const links = [
 
 export function SiteFooter() {
   const { plugin } = useOfferConfig()
+  const source = useSource()
   return (
     <footer className={styles.footer}>
       <Scene />
@@ -27,11 +34,14 @@ export function SiteFooter() {
         <div>
           <h3>Built on an open protocol</h3>
           <p>The messages agents use to agree on a deal are open. Allagio is one service built on them.</p>
-          <a className={styles.protocol} href={routes.protocol}>See the protocol</a>
+          <a className={styles.protocol} href={withSource(routes.protocol, source)}>See the protocol</a>
         </div>
       </div>
       <div className={styles.waterline}>
         <p>Good evening. What do you need?</p>
+        <nav className={styles.pages} aria-label="Pages">
+          {pages.map(({ href, label }) => <a key={href} href={withSource(href, source)}>{label}</a>)}
+        </nav>
         <ButtonLink href={routes.connect} track="connect_footer">Connect your agent</ButtonLink>
         <nav className={styles.links} aria-label="More">
           {links.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}

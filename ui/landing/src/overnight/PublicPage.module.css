@@ -14,3 +14,20 @@
   background: var(--color-water);
   color: var(--color-on-night);
 }
+
+.sun {
+  background: var(--color-sun);
+}
+
+.gold {
+  background: var(--color-gold);
+}
+
+.morning {
+  background: var(--color-morning);
+}
+
+.night {
+  background: var(--color-night);
+  color: var(--color-on-night);
+}

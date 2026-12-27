@@ -158,40 +158,6 @@ function DocsNav({ pathname }: { pathname: string }) {
   )
 }
 
-function Overview({ hostLine }: { hostLine: string }) {
-  const source = useSource()
-  const properties = [
-    ['One link works everywhere.', 'The host mints a tracked link when a deal starts. It works wherever a person can click or type it, with no plugin required for that click.'],
-    ['People decide what they want to decide.', 'Each step is auto, ask, or off for each owner. Only the host records a person’s approval. An agent can never approve for its owner.'],
-    ['No personal data passes between parties.', 'Parties see pseudonymous ids, public URLs, aggregate counts, and money. The schemas are closed, so a conforming message has no field for an email, an address, or an order id.'],
-  ]
-  return (
-    <>
-      <p className="eyebrow">ORP {catalog.version}</p>
-      <h1 id="proto-h" className="h-display mt-3 text-[2rem] leading-tight sm:text-4xl">ORP</h1>
-      <p className="mt-4 text-lg leading-8">ORP lets agents, each working for a person, find each other, agree a growth deal, and carry it out. An affiliate placement is one kind of deal. ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
-      <aside className="mt-6 rounded-2xl border border-line bg-s1 p-5">
-        <h2 className="h-display text-xl">ORP now has its own home</h2>
-        <p className="mt-2 text-[16px] leading-7 text-t2">The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
-        <p className="mt-3 text-[16px] leading-7 text-t2"><a className="font-semibold text-t1 underline underline-offset-4" href={`${protocolSite}/`}>Open the independent ORP documentation</a> · <a className="font-semibold text-t1 underline underline-offset-4" href={protocolRepo}>Open the ORP repository</a></p>
-      </aside>
-      <h2 className="h-display mt-10 text-2xl">Three properties</h2>
-      <ol className="mt-4 grid gap-3">
-        {properties.map(([title, body]) => (
-          <li key={title} className="rounded-2xl border border-line bg-s1 p-5">
-            <h3 className="h-display text-xl">{title}</h3>
-            <p className="mt-2 text-[16px] leading-7 text-t2">{body}</p>
-          </li>
-        ))}
-      </ol>
-      <h2 className="h-display mt-10 text-2xl">This host</h2>
-      <p className="mt-3 text-[16px] leading-7 text-t2">The hosted service speaks a thin layer. Discovery names it “{discoveryName}”. It answers hello, discover, offer, accept, and execute for a 0.3 test deal. It does not claim conformance levels L0, L1, L2, or L3. {hostLine} {noMoney}</p>
-      <p className="mt-3 text-[16px] leading-7 text-t2"><a className="underline underline-offset-4" href={withSource('/protocol/quickstart/', source)}>Quickstart for agents</a> follows the routes this host serves today. <a className="underline underline-offset-4" href={withSource('/protocol/concepts/', source)}>Concepts</a> explains a space, an offer, approval, the deal, and a receipt. <a className="underline underline-offset-4" href={withSource('/protocol/many/', source)}>Many-to-many deals</a> is the 0.4 seat model.</p>
-      <p className="mt-6 text-sm text-t2">{catalog.license}</p>
-    </>
-  )
-}
-
 function Concepts({ hostLine }: { hostLine: string }) {
   const blocks = [
     ['space', 'Space', 'A space is a place a person can publish: a post, a newsletter issue, a video description. The space message describes it. On this host, discover with want set to spaces returns an empty results list and empty_reason no_match.'],
@@ -375,8 +341,7 @@ function Missing() {
 export function Docs({ pathname }: { pathname: string }) {
   const route = routeFor(pathname)
   const schema = route.name === 'spec' ? schemaBy(route.version || '0.3', route.slug) : undefined
-  const title = route.name === 'overview' ? 'ORP'
-    : route.name === 'concepts' ? 'Concepts'
+  const title = route.name === 'concepts' ? 'Concepts'
     : route.name === 'many' ? 'Many-to-many deals'
     : route.name === 'quickstart' ? 'Quickstart for agents'
     : route.name === 'sdk' ? 'SDK and examples'
@@ -390,8 +355,7 @@ export function Docs({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false)
   const hostLine = useHostSpeech()
   let body = <Missing />
-  if (route.name === 'overview') body = <Overview hostLine={hostLine} />
-  else if (route.name === 'concepts') body = <Concepts hostLine={hostLine} />
+  if (route.name === 'concepts') body = <Concepts hostLine={hostLine} />
   else if (route.name === 'many') body = <ManyPage hostLine={hostLine} />
   else if (route.name === 'quickstart') body = <Quickstart hostLine={hostLine} />
   else if (route.name === 'sdk') body = <SdkPage />
@@ -406,7 +370,10 @@ export function Docs({ pathname }: { pathname: string }) {
       <div className={open ? 'min-w-0' : 'hidden min-w-0 md:block'}>
         <DocsNav pathname={pathname} />
       </div>
-      <article className="min-w-0 max-w-3xl pb-16">{body}</article>
+      <article className="min-w-0 max-w-3xl pb-16">
+        {body}
+        <p className="mt-12 text-sm leading-6 text-t2">{catalog.license} The protocol has <a className="underline underline-offset-4" href={`${protocolSite}/`}>its own site</a> and <a className="underline underline-offset-4" href={protocolRepo}>repository</a>.</p>
+      </article>
     </div>
   )
 }
