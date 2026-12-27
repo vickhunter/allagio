@@ -7,6 +7,8 @@ flowchart LR
   L[Listings and matching LM] --> D
   D --> W[Placements and proof PT]
   W --> M[Payments PF]
+  D --> DS[Disputes DS]
+  W --> DS
   D --> V[Privacy PV]
   W --> V
   X[Exchanges EX] --> D
@@ -23,7 +25,8 @@ flowchart LR
 | [Signing in](../v1/sign-in.md) | How a person gets into their account |
 | [Permissions](../v1/permissions.md) | What the agent may do alone, must ask for, or may never do |
 | [Listings and matching](../v1/listings.md) | What is on offer, and which offers fit a piece of content |
-| [Deals](../v1/deals.md) | From proposal to end, including stops and disputes |
+| [Deals](../v1/deals.md) | From proposal to end, including stops |
+| [Disputes](../v1/disputes.md) | What Allagio checks, what the parties settle, and when it ends |
 | [Placements and proof](../v1/proof.md) | The mention, its disclosure, its link, and the checks |
 | [Payments](../v1/payments.md) | What is owed, held, sent and confirmed |
 | [Exchanges](../v1/exchanges.md) | Deals where both sides give something other than money |
@@ -45,12 +48,12 @@ stateDiagram-v2
   Proposed --> Expired
   Awaiting --> Expired
   Active --> Disputed
-  Disputed --> Active: withdrawn or resolved
-  Disputed --> Stopped: resolved
+  Disputed --> Active: ended
+  Disputed --> Stopped: ended, nothing left to do
   Proposed --> Stopped
   Awaiting --> Stopped
   Active --> Stopped
   Active --> Completed
 ```
 
-**Scope:** a deal between two parties, as the protocol describes it. **Legend:** boxes are states, arrows are events. **In short:** Allagio today reaches *Completed* only for a trade that fills a slot, never reaches *Expired*, and cannot resolve a dispute. See [G05, G06 and G07](../architecture/gaps.md).
+**Scope:** a deal between two parties, as the protocol describes it. **Legend:** boxes are states, arrows are events. **In short:** Allagio today reaches *Completed* only for a trade that fills a slot, and leaves a dispute only when it is withdrawn. See [G05 and G06](../architecture/gaps.md).

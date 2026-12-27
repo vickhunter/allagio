@@ -31,6 +31,7 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 | [Permissions](v1/permissions.md) `AP` | What may an agent do alone? |
 | [Listings and matching](v1/listings.md) `LM` | What can be listed and who sees it? |
 | [Deals](v1/deals.md) `DL` | How does a deal start, change and end? |
+| [Disputes](v1/disputes.md) `DS` | What happens when the parties disagree? |
 | [Placements and proof](v1/proof.md) `PT` | How do we know the work was done? |
 | [Payments and fees](v1/payments.md) `PF` | Who owes what, and who moves the money? |
 | [Exchanges](v1/exchanges.md) `EX` | What can people trade without money? |
