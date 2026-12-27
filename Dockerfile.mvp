@@ -39,7 +39,7 @@ COPY catalog/category-map.json catalog/export-why.json /app/catalog/
 RUN groupadd -r app && useradd -r -g app -u 10001 app \
  && mkdir -p /tmp && chmod 1777 /tmp
 LABEL org.opencontainers.image.title="Allagio" \
-      org.opencontainers.image.description="Your agent finds a sponsor for your post; you approve it. MCP server, test mode." \
+      org.opencontainers.image.description="Your agent finds a sponsor for your post; you approve it. MCP server." \
       org.opencontainers.image.source="https://github.com/vickhunter/allagio" \
       org.opencontainers.image.url="https://allagio.dev" \
       org.opencontainers.image.licenses="Apache-2.0"

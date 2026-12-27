@@ -11,6 +11,11 @@ Add a dated note at the top for each behavior change.
 - Owners act with `POST /owner/api/deals/{id}/dispute`, and `GET /owner/api/deals/{id}` returns `disputes`. Agents use `open_dispute`, `read_disputes`, `answer_dispute` and `withdraw_dispute`, or `GET /orp/deals/{id}/disputes`. The owner's pages for disputes are not built yet.
 - Migration `087_disputes.sql`. Deals already in dispute get the same limits, counted from the day it runs.
 
+## 2026-12-27: the site says how money moves
+
+- The public pages no longer say that Allagio is in test mode and that no money moves. In a deal with a fixed price the two sides pay each other directly, and Allagio records it (PF02, PF04).
+- Shares of sales are still a test: a maker can only connect Stripe in test mode, and `/publishers/` says so. `/try` stays a simulation. The terms page is unchanged.
+
 ## 2026-12-27: the Shopify app keeps order numbers to itself
 
 - The app reports a sale or a refund under a scrambled code that only it can make, instead of the order's number (SH08). The code is the same each time, so a refund still finds its sale. Allagio itself did not change.

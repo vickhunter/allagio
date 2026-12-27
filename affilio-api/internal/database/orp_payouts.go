@@ -195,8 +195,8 @@ func (d *DB) GetORPPayout(ctx context.Context, id string) (ORPPayout, bool, erro
 	return p, err == nil, err
 }
 
-// SettleORPPayout moves a payable payout to sent. The rail is test-mode
-// manual: sent records that the host released it, not that money moved.
+// SettleORPPayout moves a payable payout to sent: the payer reported it, which
+// does not mean the money arrived.
 func (d *DB) SettleORPPayout(ctx context.Context, id string, now time.Time) (ORPPayout, bool, error) {
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET state='sent', sent_at=$2

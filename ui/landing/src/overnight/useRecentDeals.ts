@@ -7,7 +7,7 @@ const notes = {
   loading: 'Simulated, to show how it will look.',
   empty: 'Simulated, to show how it will look. There are no real deals to show right now.',
   unavailable: 'Simulated, to show how it will look. The real deals could not be loaded.',
-  live: 'The latest deals on Allagio. The service is in test mode and no money moves.',
+  live: 'The latest deals on Allagio. When there is a price, the two sides pay each other directly.',
 }
 
 export function useRecentDeals() {
