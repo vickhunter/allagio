@@ -21,7 +21,7 @@ The owner gave a general go-ahead on 24 December 2026, and extended it to later 
 | Code | We build on this |
 |---|---|
 | **Q04** | "Ask me above this amount" exists from the start ([AP11](v1/permissions.md)) |
-| **Q05** | The operator decides a dispute within 7 days ([DL10](v1/deals.md)) |
+| **Q05** | Allagio settles only what it can check. The parties settle the rest, and a dispute ends within 14 days ([DS01 to DS14](v1/disputes.md)) |
 | **Q06** | *Verified* promises control of the domain, and nothing more ([LM05](v1/listings.md)) |
 | **Q07** | Offers with a price on request take part in matching, clearly marked ([LM06](v1/listings.md)) |
 | **Q08** | Unanswered proposals expire after 7 days ([DL05](v1/deals.md)) |

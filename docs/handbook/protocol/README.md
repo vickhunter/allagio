@@ -29,7 +29,7 @@ The specification is [SPEC.md in vickhunter/orp](https://github.com/vickhunter/o
 | How is a payment described? | Yes | |
 | Which payment services work? | | Yes |
 | Which offers appear, and in what order? | | Yes |
-| Who decides a dispute? | Says that the host does | Names who, and how fast |
+| Who decides a dispute? | Says that the host does | Settles only what it can check, within 14 days ([disputes](../v1/disputes.md)) |
 | How does an owner sign in? | | Yes |
 | Fees, listings, catalog, website | | Yes |
 
