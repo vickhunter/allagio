@@ -1,17 +1,24 @@
 package orp
 
 import (
-	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
-const wholeWordRunes = 3
+const (
+	wholeWordRunes     = 3
+	wordStartStrength  = 0.8
+	insideWordStrength = 0.5
+)
 
-// shortFillers are words of up to three letters that carry no topic, in the
-// languages drafts are most often written in. Longer words always count.
-var shortFillers = wordSet(`
+// fillers are words that carry no topic. The short ones cover the languages
+// drafts are most often written in, because a short word matches so easily.
+var fillers = wordSet(`
+	about after also back because been before best both could does done each every from good have here into just keep
+	know like looking make many more most much need only other over really some someone such than that their them then
+	there these they thing things this those today very want wants week well were what when where which while will
+	with without would your
 	am an and any are as at be but by can did do etc few for get got had has he her him his how if in is it its let
 	may me my new no nor not now of off on one or our out own per she so the to too two up us was way we who why yes
 	yet you all don ll re ve
@@ -50,25 +57,35 @@ func newSearchText(parts ...string) searchText {
 func (s searchText) matching(words []string) []string {
 	var found []string
 	for _, word := range words {
-		if s.has(word) || s.has(singular(word)) {
+		if s.strength(word) > 0 {
 			found = append(found, word)
 		}
 	}
 	return found
 }
 
-// has finds a long word anywhere, and a short one only as a whole word, so
-// that "ai" does not match "email".
-func (s searchText) has(word string) bool {
-	if utf8.RuneCountInString(word) > wholeWordRunes {
-		return strings.Contains(s.text, word)
+// strength is 1 for a whole word, singular or plural, and less for a long word
+// that starts another one or sits inside it. A short word has to be whole, so that "ai" does not
+// match "email".
+func (s searchText) strength(word string) float64 {
+	one := singular(word)
+	if s.words[word] || s.words[word+"s"] || s.words[one] {
+		return 1
 	}
-	return s.words[word] || s.words[word+"s"]
+	if utf8.RuneCountInString(one) <= wholeWordRunes || !strings.Contains(s.text, one) {
+		return 0
+	}
+	for listed := range s.words {
+		if strings.HasPrefix(listed, one) {
+			return wordStartStrength
+		}
+	}
+	return insideWordStrength
 }
 
 func singular(word string) string {
 	short := strings.TrimSuffix(word, "s")
-	if utf8.RuneCountInString(short) < wholeWordRunes || shortFillers[short] {
+	if utf8.RuneCountInString(short) < wholeWordRunes || fillers[short] {
 		return word
 	}
 	return short
@@ -78,7 +95,7 @@ func matchWords(text string) []string {
 	seen := map[string]bool{}
 	out := []string{}
 	for _, word := range splitWords(strings.ToLower(text)) {
-		if seen[word] || shortFillers[word] || (utf8.RuneCountInString(word) < 2 && word != "x") {
+		if seen[word] || fillers[word] || (utf8.RuneCountInString(word) < 2 && word != "x") {
 			continue
 		}
 		seen[word] = true
@@ -101,20 +118,6 @@ func wordSet(text string) map[string]bool {
 	return set
 }
 
-// ScoreSpace compares a listed space with a request. An empty request matches
-// every space.
-func ScoreSpace(space map[string]any, text string) (score int, reason string, ok bool) {
-	if strings.TrimSpace(text) == "" {
-		return 60, "Listed space.", true
-	}
-	found := newSearchText(spaceText(space)).matching(matchWords(text))
-	if len(found) == 0 {
-		return 0, "", false
-	}
-	reason = "Space text matches: " + strings.Join(found, ", ") + "."
-	return min(60+len(found)*10, 90), clipRunes(reason, 200), true
-}
-
 func spaceText(space map[string]any) string {
 	kind, _ := space["kind"].(string)
 	title, _ := space["title"].(string)
@@ -132,18 +135,4 @@ func stringItems(value any) []string {
 		}
 	}
 	return out
-}
-
-// SortByFit puts the best fit first and keeps the given order between equals.
-func SortByFit(items []any) {
-	sort.SliceStable(items, func(i, j int) bool {
-		return fitScore(items[i]) > fitScore(items[j])
-	})
-}
-
-func fitScore(item any) int {
-	obj, _ := item.(map[string]any)
-	fit, _ := obj["fit"].(map[string]any)
-	score, _ := fit["score"].(int)
-	return score
 }

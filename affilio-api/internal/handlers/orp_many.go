@@ -970,58 +970,6 @@ func (h *ORPHost) inboxMany(dns, party, owner, re string, deal database.ORPDeal,
 	return database.ORPInboxItem{OwnerID: owner, Message: raw}
 }
 
-// listedPitches returns the listed standing offers and spaces that fit a
-// suggest request. The caller has no credential, so a space shows neither its
-// address nor its audience.
-func (h *ORPHost) listedPitches(c *gin.Context, req orp.SuggestRequest) ([]any, error) {
-	offers, err := h.standingItems(c, req.Text)
-	if err != nil {
-		return nil, err
-	}
-	spaces, err := h.spaceItems(c, req.Text)
-	if err != nil {
-		return nil, err
-	}
-	pitches := []any{}
-	for _, item := range offers {
-		offer := item.(map[string]any)
-		terms := offer["offer"].(map[string]any)["terms"].(map[string]any)
-		kind, _ := terms["kind"].(string)
-		if !req.Allows(kind) {
-			continue
-		}
-		offer["pitch"] = pitchText(offerPitchLead(kind), orp.TermsTitle(terms))
-		pitches = append(pitches, offer)
-	}
-	for _, item := range spaces {
-		card := item.(map[string]any)
-		space := card["space"].(map[string]any)
-		if !req.AllowsSpace(space) {
-			continue
-		}
-		delete(space, "audience")
-		title, _ := space["title"].(string)
-		if title == "" {
-			title, _ = space["kind"].(string)
-		}
-		card["pitch"] = pitchText("Open to deals: ", title)
-		pitches = append(pitches, card)
-	}
-	return pitches, nil
-}
-
-func offerPitchLead(kind string) string {
-	if kind == "affiliate" {
-		return "You can monetize this draft: "
-	}
-	return "Open offer: "
-}
-
-func pitchText(lead, title string) string {
-	text := []rune(lead + title + ".")
-	return string(text[:min(len(text), 280)])
-}
-
 func (h *ORPHost) publicOrigin(dns string) string {
 	base := ""
 	if h.Entry != nil {

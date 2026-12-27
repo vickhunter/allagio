@@ -4,7 +4,6 @@ import (
 	"math"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -72,6 +71,8 @@ type Candidate struct {
 	Currency        string
 	CookieDays      int
 	OwnerID         string
+	// PublishedPrice is what a program with an open price says it pays.
+	PublishedPrice string
 }
 
 // SuggestRequest is a credential-free suggest body.
@@ -237,51 +238,57 @@ func (r SuggestRequest) AllowsSpace(space map[string]any) bool {
 	return slices.ContainsFunc(accepts, func(kind string) bool { return slices.Contains(r.Kinds, kind) })
 }
 
-// Match builds suggest items from candidates. It does not write and it does
-// not keep the draft. empty is no_match or filtered when items is empty.
-func Match(dns string, req SuggestRequest, candidates []Candidate) ([]any, string) {
-	if !req.AllowsAffiliate() {
-		return []any{}, "filtered"
-	}
-	words := matchWords(req.Haystack)
-	type hit struct {
-		item  map[string]any
-		score int
-		name  string
-	}
-	var hits []hit
+// CatalogListings turns offers, programs and products into listings that can
+// be ranked. It does not write.
+func CatalogListings(dns string, candidates []Candidate) []Listing {
+	listings := make([]Listing, 0, len(candidates))
 	for _, candidate := range candidates {
-		item, score, ok := pitch(dns, candidate, req.Text, words)
-		if !ok {
-			continue
+		listing := Listing{
+			Text: strings.Join(append([]string{candidate.Name, candidate.Company, candidate.Blurb, candidate.Category}, candidate.Keywords...), " "),
+			Card: func() (map[string]any, bool) { return offerCard(dns, candidate) },
 		}
-		hits = append(hits, hit{item: item, score: score, name: candidate.Name})
-	}
-	sort.Slice(hits, func(i, j int) bool {
-		ie := exactProductName(hits[i].item, req.Text)
-		je := exactProductName(hits[j].item, req.Text)
-		if ie != je {
-			return ie
+		switch {
+		case candidate.Source == "product":
+			listing.Name = candidate.Name
+			listing.Card = func() (map[string]any, bool) { return productCard(dns, candidate) }
+		case candidate.priceOpen():
+			listing.Card = func() (map[string]any, bool) { return openPriceCard(dns, candidate) }
 		}
-		if hits[i].score != hits[j].score {
-			return hits[i].score > hits[j].score
-		}
-		return hits[i].name < hits[j].name
-	})
-	if req.Limit <= 0 {
-		req.Limit = 3
+		listings = append(listings, listing)
 	}
-	if len(hits) > req.Limit {
-		hits = hits[:req.Limit]
+	return listings
+}
+
+// OfferListing is a listed standing offer that can be ranked.
+func OfferListing(id, party, termsHash string, terms map[string]any) Listing {
+	lead := "Open offer: "
+	if kind, _ := terms["kind"].(string); kind == "affiliate" {
+		lead = "You can monetize this draft: "
 	}
-	items := make([]any, 0, len(hits))
-	for _, one := range hits {
-		items = append(items, one.item)
+	return Listing{Text: termsBlob(terms), Card: func() (map[string]any, bool) {
+		return map[string]any{
+			"offer":  map[string]any{"id": id, "terms": terms, "terms_hash": termsHash},
+			"party":  party,
+			"pool":   "test",
+			"checks": map[string]any{"claims": "not_checked"},
+			"pitch":  clipRunes(lead+TermsTitle(terms)+".", 280),
+		}, true
+	}}
+}
+
+// SpaceListing is a listed space that can be ranked.
+func SpaceListing(space map[string]any, party string) Listing {
+	title, _ := space["title"].(string)
+	if title == "" {
+		title, _ = space["kind"].(string)
 	}
-	if len(items) == 0 {
-		return items, "no_match"
-	}
-	return items, ""
+	return Listing{Text: spaceText(space), Card: func() (map[string]any, bool) {
+		return map[string]any{
+			"space": space,
+			"party": party,
+			"pitch": clipRunes("Open to deals: "+title+".", 280),
+		}, true
+	}}
 }
 
 // FitReason cites draft words that also appear in the offer terms.
@@ -293,12 +300,11 @@ func FitReason(draft string, terms ...string) string {
 	if len(cited) == 0 {
 		return NeutralFitReason
 	}
-	cited = cited[:min(len(cited), 4)]
-	reason := "The draft mentions " + joinCited(cited) + "."
-	if utf8.RuneCountInString(reason) > 200 {
-		return clipRunes(reason, 200)
-	}
-	return reason
+	return citeWords(cited)
+}
+
+func citeWords(words []string) string {
+	return clipRunes("The draft mentions "+joinCited(words[:min(len(words), citedWords)])+".", 200)
 }
 
 func joinCited(words []string) string {
@@ -312,99 +318,74 @@ func joinCited(words []string) string {
 	}
 }
 
-// PromoteExactProduct moves a product whose name equals the search text
-// ahead of every other pitch, whatever their fit.
-func PromoteExactProduct(items []any, text string) []any {
-	if len(items) < 2 || strings.TrimSpace(text) == "" {
-		return items
-	}
-	var first, rest []any
-	for _, item := range items {
-		obj, _ := item.(map[string]any)
-		if exactProductName(obj, text) {
-			first = append(first, item)
-			continue
-		}
-		rest = append(rest, item)
-	}
-	if len(first) == 0 {
-		return items
-	}
-	return append(first, rest...)
-}
-
-func exactProductName(item map[string]any, text string) bool {
-	product, _ := item["product"].(map[string]any)
-	if product == nil {
-		return false
-	}
-	name, _ := product["name"].(string)
-	want := strings.TrimSpace(text)
-	return want != "" && strings.EqualFold(strings.TrimSpace(name), want)
-}
-
-func pitch(dns string, candidate Candidate, draft string, words []string) (map[string]any, int, bool) {
-	if candidate.Source == "product" {
-		return pitchProduct(dns, candidate, draft, words)
-	}
-	hits := len(newSearchText(candidate.Name, candidate.Company, candidate.Blurb, candidate.Category, strings.Join(candidate.Keywords, " ")).matching(words))
-	if hits == 0 {
-		return nil, 0, false
-	}
+func offerCard(dns string, candidate Candidate) (map[string]any, bool) {
 	terms, payLabel, ok := termsOf(candidate)
 	if !ok {
-		return nil, 0, false
+		return nil, false
 	}
-	title, _ := terms["title"].(string)
-	if DirtyPointer(title) != "" || DirtyPointer(payLabel) != "" {
-		return nil, 0, false
+	title := TermsTitle(terms)
+	if DirtyPointer(payLabel) != "" {
+		return nil, false
 	}
-	score := 40 + hits*15
-	if score > 100 {
-		score = 100
-	}
-	text := "You can monetize this draft: " + title + " pays " + payLabel + ". You would add one link labelled Affiliate link."
-	if utf8.RuneCountInString(text) > 280 {
-		text = clipRunes(text, 280)
-	}
-	reason := FitReason(draft, candidate.Name, candidate.Company, candidate.Blurb, candidate.Category, strings.Join(candidate.Keywords, " "))
-	item := map[string]any{
+	return map[string]any{
 		"offer": map[string]any{
 			"id":         candidate.ID,
 			"terms":      terms,
 			"terms_hash": TermsHash(terms),
 		},
-		"party": CatalogParty(dns, candidate.Source, candidate.ID),
-		"fit": map[string]any{
-			"score":   score,
-			"reasons": []any{reason},
-		},
+		"party":  CatalogParty(dns, candidate.Source, candidate.ID),
 		"pool":   "catalog",
 		"checks": map[string]any{"claims": "not_checked"},
-		"pitch":  text,
-	}
-	return item, score, true
+		"pitch":  clipRunes("You can monetize this draft: "+title+" pays "+payLabel+". You would add one link labelled Affiliate link.", 280),
+	}, true
 }
 
-// pitchProduct is the default-on card for a registered product. It is not an
+// productCard is the default-on card for a registered product. It is not an
 // offer and not a space. Offers, spaces, the owner's email, and private
 // product fields stay off the card.
-func pitchProduct(dns string, candidate Candidate, draft string, words []string) (map[string]any, int, bool) {
-	name := strings.TrimSpace(candidate.Name)
-	if name == "" || utf8.RuneCountInString(name) > 255 || strings.Contains(name, "@") || DirtyPointer(name) != "" {
-		return nil, 0, false
-	}
-	if !localPattern.MatchString(candidate.ID) || candidate.OwnerID == "" {
-		return nil, 0, false
+func productCard(dns string, candidate Candidate) (map[string]any, bool) {
+	if candidate.OwnerID == "" {
+		return nil, false
 	}
 	party := MemberParty(dns, candidate.OwnerID)
 	if !partyPattern.MatchString(party) {
-		return nil, 0, false
+		return nil, false
 	}
-	exact := strings.EqualFold(name, strings.TrimSpace(draft))
-	hits := len(newSearchText(name, candidate.Blurb, candidate.Category, strings.Join(candidate.Keywords, " ")).matching(words))
-	if !exact && hits == 0 {
-		return nil, 0, false
+	product, ok := publicProduct(candidate)
+	if !ok {
+		return nil, false
+	}
+	pitch := "Registered product: " + strings.TrimSpace(candidate.Name) + "."
+	if tagline, _ := product["tagline"].(string); tagline != "" && utf8.RuneCountInString(pitch+" "+tagline) <= 280 {
+		pitch += " " + tagline
+	}
+	return map[string]any{"product": product, "party": party, "pool": "product", "pitch": clipRunes(pitch, 280)}, true
+}
+
+// openPriceCard shows a program whose price still has to be agreed. The
+// protocol's offers need a price, so this is a product card without terms.
+func openPriceCard(dns string, candidate Candidate) (map[string]any, bool) {
+	product, ok := publicProduct(candidate)
+	if !ok || product["website"] == nil {
+		return nil, false
+	}
+	pitch := strings.TrimSpace(candidate.Name) + ": the price is still to be agreed. Apply on the program's website."
+	if price := publicCardText(candidate.PublishedPrice, 400); price != "" {
+		pitch += " Published terms: " + price
+	}
+	return map[string]any{
+		"product": product,
+		"party":   CatalogParty(dns, candidate.Source, candidate.ID),
+		"pool":    "catalog",
+		"checks":  map[string]any{"claims": "not_checked"},
+		"pitch":   clipRunes(pitch, 280),
+	}, true
+}
+
+func publicProduct(candidate Candidate) (map[string]any, bool) {
+	name := publicCardText(candidate.Name, 255)
+	if name == "" || !localPattern.MatchString(candidate.ID) {
+		return nil, false
 	}
 	product := map[string]any{"id": candidate.ID, "name": name}
 	if tagline := publicCardText(candidate.Blurb, 512); tagline != "" {
@@ -416,39 +397,7 @@ func pitchProduct(dns string, candidate Candidate, draft string, words []string)
 	if category := categoryOf(candidate.Category); category != "" {
 		product["category"] = category
 	}
-	score := 40 + hits*15
-	if score > 99 {
-		score = 99
-	}
-	reason := "Registered product: " + name + "."
-	if exact {
-		score = 100
-		reason = "Exact name: " + name + "."
-	}
-	if utf8.RuneCountInString(reason) > 200 {
-		reason = clipRunes(reason, 200)
-	}
-	text := "Registered product: " + name + "."
-	if tagline, _ := product["tagline"].(string); tagline != "" {
-		next := text + " " + tagline
-		if utf8.RuneCountInString(next) <= 280 {
-			text = next
-		}
-	}
-	if utf8.RuneCountInString(text) > 280 {
-		text = clipRunes(text, 280)
-	}
-	item := map[string]any{
-		"product": product,
-		"party":   party,
-		"fit": map[string]any{
-			"score":   score,
-			"reasons": []any{reason},
-		},
-		"pool":  "product",
-		"pitch": text,
-	}
-	return item, score, true
+	return product, true
 }
 
 func publicCardText(value string, max int) string {
@@ -538,6 +487,16 @@ func payObligation(candidate Candidate) (map[string]any, string, bool) {
 	}
 }
 
+// priceOpen reports a program that publishes its price as text only.
+func (c Candidate) priceOpen() bool {
+	return strings.EqualFold(strings.TrimSpace(c.CommissionType), "quoted")
+}
+
+// HasPrice reports a candidate whose price can be written as deal terms.
+func (c Candidate) HasPrice() bool {
+	return payMode(c.CommissionUnit, c.CommissionType) != ""
+}
+
 func payMode(unit, typ string) string {
 	u := strings.ToLower(strings.TrimSpace(unit))
 	if u == "" {
@@ -546,7 +505,7 @@ func payMode(unit, typ string) string {
 	switch u {
 	case "percent", "percentage":
 		return "percent"
-	case "fixed":
+	case "fixed", "flat":
 		return "fixed"
 	default:
 		return ""
@@ -612,38 +571,6 @@ func JoinResponse(origin, dns, ownerID, token string) map[string]any {
 			"messages_per_minute": 30,
 		},
 	}
-}
-
-// OfferMatches reports whether a standing offer fits discover text.
-// An empty text matches every offer.
-func OfferMatches(terms map[string]any, text string) bool {
-	_, _, ok := ScoreOffer(terms, text)
-	return ok
-}
-
-// ScoreOffer is the one matcher suggest and discover share for standing
-// offers. It returns a 0–100 fit and a reason that quotes the matched
-// words (FitReason), or ok=false when no draft word overlaps the terms.
-// An empty text lists every offer at a neutral 55 with an honest
-// "no query" reason.
-func ScoreOffer(terms map[string]any, text string) (score int, reason string, ok bool) {
-	words := matchWords(text)
-	if strings.TrimSpace(text) == "" {
-		reason = "Standing offer: " + TermsTitle(terms) + "."
-		if utf8.RuneCountInString(reason) > 200 {
-			reason = clipRunes(reason, 200)
-		}
-		return 55, reason, true
-	}
-	hits := len(newSearchText(termsBlob(terms)).matching(words))
-	if hits == 0 {
-		return 0, "", false
-	}
-	score = 40 + hits*15
-	if score > 100 {
-		score = 100
-	}
-	return score, FitReason(text, termsBlob(terms)), true
 }
 
 func termsBlob(terms map[string]any) string {
