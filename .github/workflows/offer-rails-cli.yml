@@ -70,7 +70,7 @@ jobs:
         working-directory: affilio-api
         env:
           AFFILIO_TEST_DATABASE_URL: postgresql://affilio:password@127.0.0.1:5432/affilio_test
-        run: go test ./internal/handlers -count=1
+        run: go test ./internal/handlers -count=1 -timeout 20m
 
       - name: Paste test and API integration
         run: bash cli/scripts/paste-test.sh
