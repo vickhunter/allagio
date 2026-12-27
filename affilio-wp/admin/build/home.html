@@ -88,7 +88,7 @@
         <h2>One line and you’re on board.</h2>
         <p>Tested with <a href="/docs/mcp.md">Claude Code and the Cursor CLI</a> (8 Dec 2026). Any MCP client should work.</p>
         <p>Works with Claude Code, Cursor CLI, and MCP-compatible agents.</p>
-        <h3>1. Create a 24-hour agent token.</h3>
+        <h3>1. Create a 7-day agent token.</h3>
         <pre>export ALLAGIO_TOKEN=$(curl -fsS -X POST https://allagio.dev/v1/agent-tokens -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')</pre>
         <h3>2. Add the server to your MCP client.</h3>
         <pre>{"mcpServers":{"allagio":{"type":"http","url":"https://allagio.dev/mcp","headers":{"Authorization":"Bearer ${env:ALLAGIO_TOKEN}"}}}}</pre>

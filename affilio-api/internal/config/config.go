@@ -54,6 +54,7 @@ type Config struct {
 	SMTPPort     string
 	SMTPUser     string
 	SMTPPassword string
+	SignInFrom   string
 	DigestFrom   string
 
 	// Chain rail RPC for dev.allagio.settle-chain. Read-only JSON-RPC URLs
@@ -101,6 +102,7 @@ func Load() Config {
 			offlineAfter = parsed
 		}
 	}
+	digestFrom := getEnvValue("DIGEST_FROM", "Allagio <digest@allagio.dev>")
 	claims, claimsErr := ResolveClaimsCheck(os.Getenv("GIN_MODE"), os.Getenv("CLAIMS_CHECK"))
 	return Config{
 		Port:                   getEnvValue("PORT", "8080"),
@@ -141,7 +143,8 @@ func Load() Config {
 		SMTPPort:                  os.Getenv("SMTP_PORT"),
 		SMTPUser:                  os.Getenv("SMTP_USER"),
 		SMTPPassword:              os.Getenv("SMTP_PASSWORD"),
-		DigestFrom:                getEnvValue("DIGEST_FROM", "Allagio <digest@allagio.dev>"),
+		DigestFrom:                digestFrom,
+		SignInFrom:                getEnvValue("SIGN_IN_FROM", digestFrom),
 		TelegramBotToken:          os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramAPIBase:           os.Getenv("TELEGRAM_API_BASE"),
 		ClaimsCheck:               claims,

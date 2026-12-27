@@ -118,7 +118,7 @@ func TestSignInOpensTheWholeAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.Email, o.Name = "new-address@example.com", "Person"
-	if err := f.db.StartOwnerSession(ctx, o, "again", "csrf"); err != nil {
+	if _, err := f.db.StartOwnerSession(ctx, o, "again", "csrf"); err != nil {
 		t.Fatal(err)
 	}
 	signedIn, err := f.db.OwnerSession(ctx, "again")

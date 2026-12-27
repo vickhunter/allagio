@@ -4,7 +4,7 @@
 // Each string is one pasteable shell line. It mints a bearer with the existing
 // keyless POST /v1/agent-tokens and hands that bearer to the client's own MCP
 // add. There is no export command and no token value in the string.
-// The bearer expires after 24 hours. Paste the line again after that.
+// The bearer lasts 7 days, or 30 days from its last use once a person took over.
 
 const origin = 'https://allagio.dev'
 const join = `curl -fsS -X POST ${origin}/v1/agent-tokens -H 'Content-Type: application/json' -d '{}'`
@@ -16,7 +16,7 @@ const readToken = `python3 -c 'import json,sys; print(json.load(sys.stdin)["acce
 // servers. `--scope user` stores the server for every directory.
 // Adding the same name again fails: "MCP server <name> already exists in local config".
 // The documented fix is `claude mcp remove <name> --scope user` before add.
-// The stored bearer expires after 24 hours. Paste this line again after that.
+// The stored bearer lasts 7 days, or 30 days from its last use once a person took over.
 // `claude mcp list` prints Connected when tools/list succeeds. It does not print
 // the tool names, so the same line then requests tools/list and prints that JSON.
 export const claudeConnectLine = `set -o pipefail; token=$(${join} | ${readToken}) && { claude mcp remove allagio --scope user || true; } && claude mcp add --transport http allagio ${origin}/mcp --scope user --header "Authorization: Bearer $token" && claude mcp list && curl -fsS -X POST ${origin}/mcp -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'`
@@ -27,7 +27,7 @@ export const claudeConnectLine = `set -o pipefail; token=$(${join} | ${readToken
 // sessions: https://cursor.com/docs/context/mcp (Remote Server headers, Global
 // Configuration ~/.cursor/mcp.json). The line loads the file, updates only the
 // allagio server, and replaces the file atomically. Invalid JSON is not written.
-// The stored bearer expires after 24 hours. Paste this line again after that.
+// The stored bearer lasts 7 days, or 30 days from its last use once a person took over.
 const cursorMergeProgram = [
   'import json,os,sys,tempfile',
   'token=json.load(sys.stdin).get("access_token")',

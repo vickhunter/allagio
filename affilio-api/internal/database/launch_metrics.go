@@ -104,10 +104,3 @@ ORDER BY day, event, ref, caller_type`)
 	}
 	return out, refs.Err()
 }
-
-// OwnerSubjectExists reports whether this issuer and subject already have an owner row.
-func (d *DB) OwnerSubjectExists(ctx context.Context, issuer, subject string) (bool, error) {
-	var exists bool
-	err := d.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM owners WHERE issuer=$1 AND subject=$2)`, issuer, subject).Scan(&exists)
-	return exists, err
-}

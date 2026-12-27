@@ -9,6 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const BearerRefused = "invalid or expired bearer token. If it ran out, ask the person who owns the account to let you back in"
+
 func agentBearer(c *gin.Context, db *database.DB, resource string) (*database.AgentGrant, bool) {
 	fields := strings.Fields(c.GetHeader("Authorization"))
 	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
@@ -19,7 +21,7 @@ func agentBearer(c *gin.Context, db *database.DB, resource string) (*database.Ag
 	hash := services.HashAPIKey(token)
 	g, err := db.ResolveBearer(c.Request.Context(), hash, token, resource)
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired bearer token"})
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": BearerRefused})
 		return nil, false
 	}
 	if g.Join {
