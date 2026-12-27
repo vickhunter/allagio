@@ -36,6 +36,7 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 | [Exchanges](v1/exchanges.md) `EX` | What can people trade without money? |
 | [WordPress plugin](v1/wordpress.md) `WP` | What may the plugin write, insert and send? |
 | [Shopify app](v1/shopify.md) `SH` | What may the app list, count and learn? |
+| [Newsletters](v1/newsletters.md) `NL` | How does a mention get into a Ghost post? |
 | [Privacy](v1/privacy.md) `PV` | What does each side learn? |
 | [Architecture](architecture/README.md) | How is it built? |
 | [Rule map](architecture/rule-map.md) | Where is each rule in the code? |

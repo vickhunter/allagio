@@ -35,7 +35,7 @@ test("every rule code that is mentioned exists", () => {
     for (const [, id] of read(page).matchAll(/^(?:\| |## )\**([A-Z]{1,2}\d{2})\b/gm)) known.add(id);
   }
   const unknown = pages.flatMap((page) =>
-    [...read(page).matchAll(/\b(?:AP|LM|DL|PT|PF|PV|PR|EX|WP|SH|SI|QS|DT|G|Q)\d{2}\b/g)]
+    [...read(page).matchAll(/\b(?:AP|LM|DL|PT|PF|PV|PR|EX|WP|SH|NL|SI|QS|DT|G|Q)\d{2}\b/g)]
       .filter(([id]) => !known.has(id))
       .map(([id]) => `${page}: ${id}`),
   );

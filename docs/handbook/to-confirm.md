@@ -32,6 +32,7 @@ The owner gave a general go-ahead on 24 December 2026, and extended it to later 
 | **Q16** | Ambassador roles and free products are disclosed too ([WP09](v1/wordpress.md)) |
 | **Q17** | A new kind of partner content starts on *ask* ([EX07](v1/exchanges.md)) |
 | **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other recommended rules of the Shopify app are SH01 to SH03 and SH07 to SH09 |
+| **Q32** | An approved mention can be added to a Ghost post from the writer's own computer, and the key to the publication stays there ([NL01 to NL06](v1/newsletters.md)) |
 
 ## Still a proposal
 
