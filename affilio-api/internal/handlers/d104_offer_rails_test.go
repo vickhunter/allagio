@@ -123,6 +123,7 @@ func TestD104ListAskWaitsUntilApproved(t *testing.T) {
 	if offerID == "" || waiting["party"] != maker || waiting["step"] != "list" || !hasAll(stringList(waiting["reasons"]), "step_ask", "claims_unchecked") {
 		t.Fatalf("waiting %s", offerRec.Body.String())
 	}
+	assertListingLink(t, r, waiting, maker, offerID)
 	if _, ok := body["bound"]; ok || strings.Contains(offerRec.Body.String(), "mandate") {
 		t.Fatalf("maker bound %s", offerRec.Body.String())
 	}

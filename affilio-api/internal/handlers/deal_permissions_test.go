@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -420,6 +421,31 @@ func TestOwnerLinksLeadThroughSignIn(t *testing.T) {
 		if _, ok := loginReturnPathAllowed(refused); ok {
 			t.Fatalf("sign-in returns to %s", refused)
 		}
+	}
+}
+
+func TestOwnerApprovesInBrowser(t *testing.T) {
+	f := setupPermissions(t)
+	deal, _ := f.agreed(1500)
+	path := "/orp/approve/" + f.onlyApproval(f.payer)["id"].(string)
+	approve := func(csrf string) *httptest.ResponseRecorder {
+		return postOwnerApprove(t, f.r, path, f.cookies[f.payer.owner], csrf, f.hosted.BaseURL, map[string]string{"Accept": "text/html,*/*"})
+	}
+	refused := approve("not-the-token")
+	if refused.Code != http.StatusForbidden || !strings.HasPrefix(refused.Header().Get("Content-Type"), "text/html") || !strings.Contains(refused.Body.String(), "This form needs the owner&#39;s confirmation.") {
+		t.Fatalf("refused: %d %v %s", refused.Code, refused.Header(), refused.Body.String())
+	}
+	assertApproveHeaders(t, refused)
+	approved := approve(f.csrf[f.payer.owner])
+	if approved.Code != http.StatusSeeOther || approved.Header().Get("Location") != "/owner/deals/"+deal {
+		t.Fatalf("approved: %d %v %s", approved.Code, approved.Header(), approved.Body.String())
+	}
+	if left := f.approvals(f.payer); len(left) != 0 {
+		t.Fatalf("still waiting: %v", left)
+	}
+	repeated := approve(f.csrf[f.payer.owner])
+	if repeated.Code != http.StatusNotFound || !strings.Contains(repeated.Body.String(), "Back to your deals") {
+		t.Fatalf("repeated: %d %s", repeated.Code, repeated.Body.String())
 	}
 }
 
