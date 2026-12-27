@@ -28,4 +28,9 @@ The [permissions](permissions.md), [proof](proof.md) and [privacy](privacy.md) r
 - **WP14** `Recommended` Every insertion can be removed in one step, and the post returns to its earlier text.
 - **WP15** `Recommended` If the plugin is removed, or Allagio is offline, posts stay readable and their links still work.
 
+## Being found by sponsors
+
+- **WP16** `Recommended` Once the blog is connected to the owner's account, the plugin offers to list it, so that sponsors can find it. This is off at the start, and the plugin does not list the blog by itself. Before asking for the listing, the owner sees what others will see, and what only a partner in a deal will see. The step *list* still applies ([Permissions](permissions.md)), so the owner gives the final yes in Allagio unless they let this step run alone.
+- **WP17** `Recommended` The owner can change the listing or take it down on the same screen. Turning off or deleting the plugin does not take it down, and the plugin says so. The owner can also take it down in Allagio.
+
 WP01 is an exception to [AP01](permissions.md), which lets the owner decide. The reason is that search engines treat [many pages made without added value](https://developers.google.com/search/docs/essentials/spam-policies) as spam, which would harm the blogger. WP02 has the same reason, and is on the list of [answers to check](../to-confirm.md).

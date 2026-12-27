@@ -35,6 +35,7 @@ The owner gave a general go-ahead on 24 December 2026, and extended it to later 
 | **Q32** | An approved mention can be added to a Ghost post from the writer's own computer, and the key to the publication stays there ([NL01 to NL06](v1/newsletters.md)) |
 | **Q33** | Where the public cannot open a mention, 10 visits by different visitors prove it without the sponsor ([PT12](v1/proof.md)) |
 | **Q34** | An owner can list a space, answer a request, say yes or no to a proposal and say that the mention is out, all without an agent. Their own click is the decision ([AP26](v1/permissions.md), [LM19 to LM24](v1/listings.md)) |
+| **Q35** | The WordPress plugin offers to list the blog and never does it by itself. Deleting the plugin leaves the listing up ([WP16, WP17](v1/wordpress.md)) |
 
 ## Still a proposal
 
