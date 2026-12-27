@@ -34,6 +34,15 @@ async function signIn(t, answers = {}) {
   }
 }
 
+test('a publisher is warned before a yes that only the other side can confirm', async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [{ ...approval, warning: 'Only the other side can confirm it.' }] } })
+  for (const size of [desktop, phone]) {
+    const { page, text } = await open('/owner/deals/deal_waiting', size)
+    assert.match(await text(), /Only the other side can confirm it\./)
+    assert.equal(await sidewaysScroll(page), 0)
+  }
+})
+
 test('terms read as plain promises', () => {
   assert.equal(
     promise({ id: 'a', by: 'acceptor', action: 'place', space: { kinds: ['newsletter.issue'] }, destination: 'https://www.app.example/x', due: 'P7D', keep: 'P1M' }),

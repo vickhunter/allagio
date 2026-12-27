@@ -13,9 +13,8 @@
 }
 
 .warning {
-  flex-basis: 100%;
   max-width: 60ch;
-  order: -1;
+  margin-top: 16px;
 }
 
 .answers {

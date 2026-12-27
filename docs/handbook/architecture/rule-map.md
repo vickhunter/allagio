@@ -66,6 +66,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | DS11 | `handlers/orp_trust.go` `func (h *ORPHost) repEvents` |
 | DS12 | `handlers/check_reviews.go` `func (h *HostedHandler) askReview` |
 | DS15 | `orp/hidden_work.go` `func ConfirmWarning` |
+| DS16 | `handlers/disputes.go` `func (w *disputeWork) extendRepair` |
+| DS17 | `handlers/disputes.go` `func (w *disputeWork) renewed` |
 | PT01 | `handlers/placements.go` `disclosure` |
 | PT02 | `database/placements.go` `placementTermsSQL` |
 | PT03 | `handlers/step_modes.go` `choosePublish` |
