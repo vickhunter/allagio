@@ -8,6 +8,7 @@ Add a dated note at the top for each behavior change.
 - `POST /owner/api/deals/:id/accept`, `/decline` and `/done` let the owner say yes, say no or take an offer back, and report that the mention is out (AP26). The choices made for agents don't bind the owner's own click. The other side's choices still apply. The pages follow separately.
 - The deal detail has `your_turn`, `request`, `answer_by` and `places`. A place shows its address to the other side only once the deal is agreed (LM20).
 - A note sent with a proposal or a report now reaches the other side, in the `dev.allagio.note` extension of the inbox message. Before, it was dropped. No migration.
+- Each event of the deal detail has `by`, the party that caused it, so an owner can tell a refusal from an offer that was taken back. It's missing when Allagio did it, and on older events.
 
 ## 2026-12-27: agents and owners list a blog or newsletter
 
