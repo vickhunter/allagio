@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the terms say how money moves
+
+- The section on payments in `/terms` says that the two sides pay each other directly and that Allagio records what they report (PF02, PF04). Only the Stripe connection that counts sales works in test mode.
+
 ## 2026-12-27: connected apps can make deals
 
 - An app that a person connects through the sign-in (OAuth) can use `/orp`, `/orp/monetize`, `/v1/step-modes` and `/a2a` for its owner, when its scope has `deals`. The owner's permissions, limits, approvals and standing authority apply to it as to a joined agent. Disconnecting it ends its access at once.
