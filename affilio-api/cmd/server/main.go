@@ -171,8 +171,8 @@ func main() {
 	if err := middleware.ConfigureTrustedProxies(r, cfg.TrustedProxies); err != nil {
 		log.Fatalf("failed to set trusted proxies: %v", err)
 	}
-	if cfg.PublicBaseURL != "" && len(cfg.TrustedProxies) == 0 {
-		log.Print("warning: TRUSTED_PROXIES is empty on a hosted service; every request will share the edge IP, collapsing per-IP rate limits into one global bucket")
+	if cfg.PublicBaseURL != "" && cfg.TrustedProxies == "" && cfg.TrustedPlatform == "" {
+		log.Print("warning: TRUSTED_PROXIES and TRUSTED_PLATFORM are empty on a hosted service; every request will share the edge IP, collapsing per-IP rate limits into one global bucket")
 	}
 	r.Use(middleware.CORS(cfg.AllowedOrigins))
 

@@ -1,1 +1,0 @@
-import{r as e}from"./protocol-DyOzLr_w.js";import{c as t}from"./Page-C_geDLti.js";import{t as n}from"./Directory-CGIg1Q8D.js";var r=e();t(`profile`,(0,r.jsx)(n,{}));

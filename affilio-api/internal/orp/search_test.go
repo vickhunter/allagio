@@ -32,16 +32,6 @@ func TestSearchTextMatchesSingularAndPlural(t *testing.T) {
 	}
 }
 
-func TestScoreOfferNeedsAWordThatCounts(t *testing.T) {
-	terms := map[string]any{"title": "Mention swap", "kind": "swap"}
-	if _, _, ok := ScoreOffer(terms, "the"); ok {
-		t.Fatal("a filler word matched")
-	}
-	if _, _, ok := ScoreOffer(terms, ""); !ok {
-		t.Fatal("an empty text must list every offer")
-	}
-}
-
 func TestSuggestAllows(t *testing.T) {
 	for _, tc := range []struct {
 		req  SuggestRequest

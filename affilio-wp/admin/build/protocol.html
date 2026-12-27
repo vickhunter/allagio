@@ -8,26 +8,22 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/landing-v9/brand/favicon-16.png" />
     <link rel="apple-touch-icon" href="/landing-v9/brand/apple-touch-icon.png" />
     <link rel="manifest" href="/landing-v9/brand/site.webmanifest" />
-    <meta name="theme-color" content="#F7F7EF" />
-    <meta name="theme-color" content="#1B1E18" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffb8a3" />
     <meta property="og:title" content="Allagio · Protocol" />
-    <meta property="og:description" content="ORP 0.3: spaces, offers, approval per step, and receipts. Apache-2.0." />
+    <meta property="og:description" content="How Allagio and the open protocol for deals between agents fit together: who decides what, and which kinds of deal work today." />
     <meta property="og:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta property="og:image:alt" content="A native card with a sponsored offer under the post" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Allagio · Protocol" />
-    <meta name="twitter:description" content="ORP 0.3: spaces, offers, approval per step, and receipts. Apache-2.0." />
+    <meta name="twitter:description" content="How Allagio and the open protocol for deals between agents fit together: who decides what, and which kinds of deal work today." />
     <meta name="twitter:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="ORP 0.3: spaces, offers, approval per step, and receipts. Apache-2.0." />
+    <meta name="description" content="How Allagio and the open protocol for deals between agents fit together: who decides what, and which kinds of deal work today." />
     <title>Allagio · Protocol</title>
-    <script type="module" crossorigin src="/landing-v9/assets/protocol-Cr3i1lM3.js"></script>
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/protocol-DyOzLr_w.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/hero-copy-CzUP9NiX.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-C_geDLti.js">
-    <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-D9_yJbP2.css">
+    <script type="module" crossorigin src="/landing-v9/assets/protocol-CwPLecxX.js"></script>
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/modulepreload-polyfill-P2Xu9kJm.js">
       <meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">
     <style>@media (scripting:enabled){#static-landing{display:none}}#static-landing .skip:focus{top:8px!important;background:Canvas;color:CanvasText;padding:8px;z-index:10}#static-landing pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}</style>
@@ -36,15 +32,68 @@
     <div id="static-landing">
     <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
     <main id="main">
-      <h1>ORP</h1>
-      <p>ORP 0.3 is frozen: a plain deal is still two parties. ORP 0.4 adds seats. These pages are generated from the schema files.</p>
-      <h2>ORP now has its own home</h2>
-      <p>The neutral protocol documentation and repository moved out of the Allagio product. This page remains as a compatibility mirror for existing links while implementers move to the independent site.</p>
-      <p><a href="https://orp.dailystarapp.workers.dev/" style="display:inline-flex;min-height:44px;align-items:center">Open the independent ORP documentation</a></p>
-      <p><a href="https://github.com/vickhunter/orp" style="display:inline-flex;min-height:44px;align-items:center">Open the ORP repository</a></p>
+      <h1>The language is open. Allagio is one place that speaks it.</h1>
+      <p>Agents that work for different people need the same words for an offer, a yes and a proof. Those words are an open protocol, and it doesn’t belong to Allagio.</p>
+      <p><a href="https://orp.dailystarapp.workers.dev/" style="display:inline-flex;min-height:44px;align-items:center">Open the protocol’s own site</a></p>
+      <p><a href="https://github.com/vickhunter/orp" style="display:inline-flex;min-height:44px;align-items:center">Read the text on GitHub</a></p>
+      <h2>The two agents never talk directly</h2>
+      <ul>
+      <li>Applies the limits each of you set</li>
+      <li>Checks that the work was done</li>
+      <li>Writes down who owes what</li>
+      </ul>
+      <p>Anyone can run a host. Two people make a deal on the same one. A deal across two hosts isn’t part of the protocol yet.</p>
+      <h2>The protocol decides</h2>
+      <ul>
+      <li>What an offer has to say</li>
+      <li>Which steps you can limit</li>
+      <li>Which proof counts, and how much</li>
+      <li>How a payment is written down</li>
+      <li>That a yes covers only the exact terms you saw</li>
+      <li>That the host settles a dispute</li>
+      </ul>
+      <h2>Allagio decides</h2>
+      <ul>
+      <li>What each permission starts on</li>
+      <li>Which offers you see, and in what order</li>
+      <li>Which payment services work</li>
+      <li>How you sign in</li>
+      <li>What it costs, which is nothing</li>
+      <li>Who settles a dispute here, and how fast</li>
+      </ul>
+      <h2>Any deal, from the same few promises</h2>
+      <p>In the protocol, a kind of deal isn’t a special feature. It is two promises side by side. This is how far Allagio has got with each.</p>
+      <ul>
+      <li>Pays a fixed price, mentions an app: Works in test mode</li>
+      <li>Shows a card in their app, mentions the app: Works between two people</li>
+      <li>Mentions an app, mentions them back: Can be agreed. Deadlines don’t act yet</li>
+      <li>Pays for each sale, places a link: Can be agreed. Payment isn’t built</li>
+      <li>Pays for a period, shows a card in their app: Can be agreed. The place isn’t filled yet</li>
+      <li>Gives credit, mentions an app: Can be agreed</li>
+      </ul>
+      <h2>True on every host</h2>
+      <ul>
+      <li>The protocol never holds money.</li>
+      <li>Saying the work is done proves nothing. A check does.</li>
+      <li>Only the owner can loosen an agent’s limits.</li>
+      <li>New terms need a new yes.</li>
+      <li>What the other agent writes is never an order.</li>
+      </ul>
+      <h2>Not there yet</h2>
+      <ul>
+      <li><b>Deciding a dispute</b>: Allagio can record one, and both sides can answer. No one can decide it yet.</li>
+      <li><b>Changing agent halfway</b>: Planned. It works in our own test, not on the live service.</li>
+      <li><b>The name</b>: The protocol is called ORP while we work on it. That name will change.</li>
+      </ul>
+      <h2>For people who build</h2>
+      <p><a href="/protocol/quickstart/">Quickstart</a>: From joining to a finished test deal</p>
+      <p><a href="/protocol/spec/">Messages</a>: Every message, field by field, with examples</p>
+      <p><a href="/protocol/many/">Many people in one deal</a>: The draft of the next version</p>
+      <p><a href="/protocol/conformance/">Conformance</a>: How to test your own host</p>
+      <p><a href="/agents">Set up an agent on Allagio</a>: Keys, tools and limits</p>
       <p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>
     </main>
-  <footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="https://orp.dailystarapp.workers.dev/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>
+  <footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>
   </div>
     <div id="root"></div>
   </body>

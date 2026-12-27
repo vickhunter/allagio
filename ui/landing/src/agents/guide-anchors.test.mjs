@@ -38,14 +38,14 @@ test('the agent guide keeps its headings clear of the header on every screen', {
           && bottom < innerHeight
           && heading.contains(document.elementFromPoint(left + 5, top + 5))
       }
-      await page.goto(`${base}agents/#steps`)
-      await page.waitForFunction(headingIsClear, 'steps-h')
+      await page.goto(`${base}agents/#tools`)
+      await page.waitForFunction(headingIsClear, 'tools-h')
       const contents = page.getByRole('navigation', { name: 'On this page' })
       if (viewport.width < 768) {
         const box = await contents.boundingBox()
         assert.ok(box && box.y + box.height < 0, 'mobile contents should scroll offscreen')
       }
-      await contents.getByRole('link', { name: 'Install', exact: true }).click()
+      await contents.getByRole('link', { name: 'Connect a client', exact: true }).click()
       await page.waitForFunction(headingIsClear, 'install-h')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `guide overflows at ${viewport.width}px`)
       await context.close()

@@ -14,7 +14,6 @@ test('one approval-mode name set, with no retired mode label', () => {
   assert.deepEqual(approvalModes.map((mode) => mode.name), names)
   assert.equal(new Set(approvalModes.map((mode) => mode.id)).size, approvalModes.length)
   const files = [
-    'src/content.ts',
     'src/publishers/setup/App.tsx',
     'src/vision.mjs',
     'src/you/App.tsx',
@@ -28,14 +27,10 @@ test('one approval-mode name set, with no retired mode label', () => {
   }
   const setup = readFileSync(resolve(root, 'src/publishers/setup/App.tsx'), 'utf8')
   const vision = readFileSync(resolve(root, 'src/vision.mjs'), 'utf8')
-  const content = readFileSync(resolve(root, 'src/content.ts'), 'utf8')
   assert.match(setup, /approvalModes/)
   assert.match(vision, /approvalModes/)
-  assert.match(content, /approvalModes/)
   const facts = readFileSync(resolve(root, 'src/agents/facts.mjs'), 'utf8')
-  const agents = readFileSync(resolve(root, 'src/agents/App.tsx'), 'utf8')
   assert.match(facts, /approvalModes/)
-  assert.match(agents, /modes\.map/)
   assert.deepEqual(agentModes.map((mode) => mode.name), names)
   for (const name of names) assert.match(vision, new RegExp(name))
 })

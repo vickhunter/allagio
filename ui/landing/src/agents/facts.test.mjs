@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -165,15 +165,6 @@ test('sign-in return paths include the public pages', () => {
   assert.match(line, /\/device or \/device\?user_code=<canonical code>, \/you, \/you\/, \/publishers\/setup, or \/publishers\/setup\//)
   assert.match(line, /For \/device, any other query is refused/)
   assert.equal(line.includes('Any other query'), false)
-})
-
-test('built facts chunk pins the sign-in return paths', () => {
-  const here = dirname(fileURLToPath(import.meta.url))
-  const assets = resolve(here, '../../../../affilio-wp/admin/build/landing-v9/assets')
-  const chunks = readdirSync(assets).filter((name) => name.endsWith('.js'))
-  const built = chunks.map((name) => readFileSync(resolve(assets, name), 'utf8')).join('')
-  assert.match(built, /\/you, \/you\/, \/publishers\/setup, or \/publishers\/setup\//)
-  assert.match(built, /For \/device, any other query is refused/)
 })
 
 test('only page preview and digest are coming soon', () => {

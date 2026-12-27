@@ -10,7 +10,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G05** | DL10 | The operator can decide a dispute | Every attempt to resolve is refused, and there is no operator action | `handlers/orp_trust.go` `resolver resolves a dispute` | Build the operator action |
 | **G06** | DL06 | A finished deal is completed | Only a trade that fills a slot is set to completed. Other deals stay active | `handlers/trades.go` `w.end("completed")` | Set it when the last obligation and payment are done |
 | **G07** | DL05 | Unanswered proposals expire | The state is read but never set | `database/orp_outcomes.go` `'expired'` | Expire on a daily pass |
-| **G08** | LM06 | Offers with a price on request can match | Only percentage and fixed prices are eligible | `database/payment_connections.go` `('percentage','flat')` | Let them match, and mark the price as open |
+| **G08** | LM06 | Offers with a price on request can match | An agent's search shows them and says the price is still to be agreed. The search for placements still accepts only percentage and fixed prices | `database/payment_connections.go` `('percentage','flat')` | Let them match, and mark the price as open |
 | **G11** | AP12, AP06 | One set of words and one starting point | *manual, auto, yolo* exist beside *auto, ask, off*. Some ways of connecting start on *yolo* | `entry/mode.go` `DefaultMode` | Keep one set. Convert the other |
 | **G14** | PF10 | Terms that cannot be settled are refused | Prices per click or per sale are accepted, and no payment is ever planned | `orp/payouts.go` `PlanPayouts` | Refuse them when they are proposed |
 | **G15** | PV02 | Party names are random and not derived from anything | The name contains the account's internal identifier | `orp/snapshot.go` `OwnerFromParty` | Check with the protocol whether this is allowed |
@@ -24,9 +24,8 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G30** | SH02 | Removing the Shopify app pauses its listings | If the merchant is signed out of Allagio when they remove the app, their listings stay up | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` | Make the sign-in last longer, or let Allagio pause the listings itself |
-| **G31** | LM09 to LM13 | The public list shows only those who chose to be listed | No such choice is stored. Every maker with a listed offer appears, under their random name. The list of publishers is always empty | `handlers/directory_makers.go` `func (h *HostedHandler) DirectoryMakers` | Store the owner's choice, and read both lists from it |
+| **G31** | LM09 to LM13 | The public list shows only those who chose to be listed | No such choice is stored, so both lists are always empty | `handlers/directory_makers.go` `func (h *HostedHandler) DirectoryMakers` | Store the owner's choice, and read both lists from it |
 | **G32** | PT10, PT11 | The sponsor confirms a mention the public cannot open | An agent can send a confirmation if the terms allow it. By default they ask only for the tracked link, nobody is asked to confirm, and the owner's pages have no button for it | `handlers/orp_proof.go` `The obligation does not accept attestation.` | Allow it in the terms for such places, and ask the sponsor |
-| **G33** | PV03, PV08 | Audience size is a range | A space is stored with whatever audience its owner sent, an exact number included, and is shown to others that way | `orp/envelope.go` `sp["audience"]` | Accept only the protocol's ranges |
 
 ## Closed gaps
 
@@ -46,8 +45,9 @@ Codes are never reused.
 | **G25** | AP17 | A deal starts only when both accounts have been claimed |
 | **G28** | AP03 | Asks for joining, matching, publishing, changing a link and paying wait in the owner's own list, no longer with the operator |
 | **G29** | AP01, AP21 | Taking over another agent adds it to the owner's account. One sign-in covers all of them, and each agent keeps its own choices |
+| **G33** | PV03, PV08 | A space is refused unless its audience uses the protocol's ranges |
 | **G34** | SI01 | A person signs in with the sign-in service or a code by email. Codes are on once the server can send mail |
-| **G35** | AP22 to AP24 | An agent has 7 days, then 30 days from its last use. The owner can disconnect it, or let it back in |
+| **G35** | AP22 to AP25 | An agent has 7 days, then 30 days from its last use. The owner can disconnect it, or let it back in |
 
 ## Documents that disagree with each other
 

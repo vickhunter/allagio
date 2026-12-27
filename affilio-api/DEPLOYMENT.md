@@ -23,6 +23,7 @@ This guide covers production deployment for `affilio-api` and required integrati
 - `CLAUDE_API_VERSION` (defaults to `2023-06-01`)
 - `ALLOWED_ORIGINS` (if CORS restrictions are required)
 - `TRUSTED_PROXIES` (comma-separated proxy IPs or CIDRs; empty ignores forwarded client IP headers). On Render, trust the Cloudflare ranges in front of the load balancer and add the observed Render proxy range if the client IP never changes. See [HOSTING.md](../docs/HOSTING.md). Do not set `0.0.0.0/0`.
+- `TRUSTED_PLATFORM` (the header the host fills with the visitor's address). On Railway set `X-Real-IP` and leave `TRUSTED_PROXIES` empty. Railway replaces any `X-Real-IP` a visitor sends. The last `X-Forwarded-For` address on Railway is its own and changes between requests, so trusting the proxy range would let a visitor avoid the rate limits. Set it only where the host replaces the header.
 - `CLAIMS_CHECK` (optional). Leave unset. Hosted is `GIN_MODE=release`, the same signal as the production startup guard, and that default is `stub`: an untrusted offer stays in review with the message "Claims are not checked yet." `off-local` keeps the four listing checks and is refused when `GIN_MODE=release`. `real` is allowed in release and compares the listing card with the merchant page, including meta, Open Graph, and JSON-LD on a client-rendered page. Leave it unset until that flip is approved. Do not set `off-local` on a hosted server.
 
 ## Database Migration Order

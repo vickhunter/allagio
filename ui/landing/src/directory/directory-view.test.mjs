@@ -1,69 +1,46 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-import { createServer } from 'vite'
-import { chromium } from 'playwright-core'
 import test from 'node:test'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { accessibilityProblems, desktop, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
+import { fixtureList } from './fixtures.mjs'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const chrome = [process.env.CHROME_BIN, '/usr/local/bin/google-chrome', '/usr/bin/google-chrome'].find((path) => path && existsSync(path))
-const emptyText = 'No makers listed yet. Yours can be first. Add your product below. That step needs an MCP client.'
-const errorText = 'The list could not load.'
-
-test('a failed directory load is an error, and an empty list stays empty', { timeout: 60_000 }, async () => {
-  assert.ok(chrome, 'chrome is required to render the directory')
-  const server = await createServer({
-    root,
-    configFile: resolve(root, 'vite.config.ts'),
-    server: { host: '127.0.0.1', port: 0 },
-    logLevel: 'error',
+async function openDirectory(t, address, answer, viewport = phone) {
+  const visit = await openLanding(t)
+  const page = await visit('not-found/', viewport)
+  await page.route('**/v1/directory/**', (route) => {
+    const url = new URL(route.request().url())
+    return route.fulfill(answer(url.pathname.endsWith('/makers') ? 'maker' : 'publisher', Object.fromEntries(url.searchParams)))
   })
-  await server.listen()
-  const address = server.httpServer?.address()
-  assert.ok(address && typeof address === 'object')
-  const base = `http://127.0.0.1:${address.port}/landing-v9/makers/`
-  const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--no-sandbox', '--disable-gpu'] })
-  let calls = 0
+  await page.goto(new URL(address, page.url().replace('not-found/', '')).href)
+  return page
+}
+
+test('a failed list is an error, and an empty list says that nobody can join it yet', { timeout: 60_000 }, async (t) => {
   let fail = true
-  try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
-    const page = await context.newPage()
-    await page.route('**/v1/directory/makers**', async (route) => {
-      calls += 1
-      if (fail) {
-        await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' })
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: [], next_cursor: null, total: 0 }),
-      })
-    })
-    await page.goto(base, { waitUntil: 'networkidle' })
-    const alert = page.getByRole('alert')
-    await alert.waitFor()
-    assert.equal(await alert.innerText(), errorText)
-    assert.equal(await page.getByText(emptyText).count(), 0)
-    const opened = calls
-    assert.ok(opened >= 1)
-    const retried = page.waitForResponse((res) => res.url().includes('/v1/directory/makers') && res.status() === 503)
-    await page.getByRole('button', { name: 'Retry' }).click()
-    await retried
-    await page.getByRole('alert').waitFor()
-    assert.equal(calls, opened + 1)
-    assert.equal(await page.getByText(emptyText).count(), 0)
-    fail = false
-    const emptied = page.waitForResponse((res) => res.url().includes('/v1/directory/makers') && res.status() === 200)
-    await page.getByRole('button', { name: 'Retry' }).click()
-    await emptied
-    await page.getByText(emptyText).waitFor()
-    assert.equal(calls, opened + 2)
-    assert.equal(await page.getByRole('alert').count(), 0)
-    await context.close()
-  } finally {
-    await browser.close()
-    await server.close()
+  const page = await openDirectory(t, 'makers/', () => (fail ? { status: 503, json: { error: 'unavailable' } } : { json: { items: [], next_cursor: null, total: 0 } }))
+  const empty = page.getByRole('heading', { name: 'No makers are listed yet.' })
+  await page.getByRole('alert').getByText('The list could not load.').waitFor()
+  assert.equal(await empty.count(), 0)
+  fail = false
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await empty.waitFor()
+  assert.equal(await page.getByRole('alert').count(), 0)
+  assert.equal(await page.getByRole('searchbox', { name: 'Search' }).count(), 0)
+  assert.match(await page.locator('#directory').getByRole('link', { name: 'Connect your agent' }).getAttribute('href'), /^\/start\//)
+})
+
+test('a list shows audience as a range and narrows by subject', { timeout: 60_000 }, async (t) => {
+  for (const viewport of [phone, desktop]) {
+    const page = await openDirectory(t, 'publishers/', (kind, query) => ({ json: fixtureList(kind, { ...query, limit: 24 }) }), viewport)
+    const rows = page.locator('[data-member]')
+    await rows.nth(1).waitFor()
+    assert.match(await rows.first().innerText(), /1,000 to 10,000 readers a month/)
+    assert.deepEqual(await accessibilityProblems(page), [])
+    assert.ok(await sidewaysScroll(page) <= 0)
+    await page.getByRole('combobox', { name: 'Subject' }).selectOption('notes')
+    await page.waitForFunction(() => document.querySelectorAll('[data-member]').length === 1)
+    assert.match(await rows.innerText(), /TEST Notes Weekly/)
+    await page.getByRole('searchbox', { name: 'Search' }).fill('nobody')
+    await page.getByRole('searchbox', { name: 'Search' }).press('Enter')
+    await page.getByText('No publishers match this search.').waitFor()
   }
 })
