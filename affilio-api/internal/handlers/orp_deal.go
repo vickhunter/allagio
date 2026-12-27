@@ -787,7 +787,7 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 			return
 		}
-		approved[record.OwnerID] = true
+		approved[record.OwnerID] = step
 		sides, err := h.dealSides(c.Request.Context(), deal, terms, agents, approved)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
@@ -1125,9 +1125,9 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 	}
 	deal := newTestDeal(offerID, offererOwner, ownerID, offererParty, msg.From, terms, termsHash, nil, nil, h.now())
 	agents := map[string]string{ownerID: agentID(c)}
-	approved := map[string]bool{}
+	approved := map[string]string{}
 	if offererOwner != "" {
-		agents[offererOwner], approved[offererOwner] = offer.AgentID, offer.OwnerApproved
+		agents[offererOwner], approved = offer.AgentID, standingYes(offer)
 	}
 	sides, err := h.dealSides(c.Request.Context(), deal, terms, agents, approved)
 	if err != nil {
@@ -1155,7 +1155,7 @@ func (h *ORPHost) accept(c *gin.Context, dns string, msg orp.Message, hash, owne
 		deal.Bound = rawJSON([]any{mandate(offererParty, offeredAt)})
 	}
 	effect := database.ORPEffect{Agents: append(dealAgent(c, ownerID), database.ORPDealAgent{OwnerID: offererOwner, AgentID: offer.AgentID})}
-	if approved[offererOwner] {
+	if approved[offererOwner] != "" {
 		effect.Approvals = []database.DealApproval{{OwnerID: offererOwner, Party: offererParty, Step: "list", By: "owner", TermsHash: termsHash}}
 	}
 	h.commitDeal(c, dns, msg, hash, deal, now, effect)

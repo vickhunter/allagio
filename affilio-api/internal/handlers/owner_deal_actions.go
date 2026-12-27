@@ -35,34 +35,56 @@ func answerBy(deal database.ORPDeal) *time.Time {
 	return &by
 }
 
+func waitingOf(deal database.ORPDeal) (map[string]any, error) {
+	if len(deal.Waiting) == 0 {
+		return nil, nil
+	}
+	return decodeObject(deal.Waiting)
+}
+
 // canAccept reports whether a yes from this party would count now.
 func canAccept(deal database.ORPDeal, party string) bool {
+	waiting, err := waitingOf(deal)
+	if err != nil {
+		return false
+	}
+	asked, step := waiting["party"], waiting["step"]
 	if len(deal.Parties) > 0 {
+		if asked == party && step != database.StepAccept && step != database.StepList {
+			return false
+		}
 		seat, found := findSeat(mustMany(deal).Seats, party)
 		return found && !seat.Signed && slices.Contains([]string{"pending", "awaiting", "active"}, deal.State)
 	}
 	if deal.State != "proposed" && deal.State != "awaiting" {
 		return false
 	}
-	waiting, err := decodeObject(deal.Waiting)
-	if err != nil {
-		return false
-	}
-	if waiting["party"] == nil {
+	if asked == nil {
 		return deal.State == "proposed" && deal.AcceptorParty == party
 	}
-	return waiting["party"] == party && waiting["step"] == "accept"
+	return asked == party && step == database.StepAccept
 }
 
-// dealPlaces names the places in the terms. A place that its owner neither
-// listed nor offered here stays unnamed until the deal is agreed.
+// agreed reports whether a party is bound to the deal, which may start before
+// every seat of it has signed.
+func agreed(deal database.ORPDeal, party string) bool {
+	return slices.Contains(agreedStates, deal.State) && (len(deal.Parties) == 0 || seatSigned(mustMany(deal).Seats, party))
+}
+
+// dealPlaces names the places in the terms. The terms may come from the other
+// side, so a place that isn't listed stays unnamed until its owner has said yes
+// to them.
 func (h *HostedHandler) dealPlaces(ctx context.Context, deal database.ORPDeal, viewer string) ([]dealPlace, error) {
 	terms, err := decodeObject(deal.Terms)
 	if err != nil {
 		return nil, err
 	}
+	approved, err := h.DB.OwnersWhoApproved(ctx, deal.ID, deal.TermsHash)
+	if err != nil {
+		return nil, err
+	}
 	var places []dealPlace
-	agreed := slices.Contains(agreedStates, deal.State)
+	viewerAgreed := agreed(deal, orp.MemberParty(h.host(), viewer))
 	obligations, _ := terms["obligations"].([]any)
 	for _, item := range obligations {
 		obligation, _ := item.(map[string]any)
@@ -77,7 +99,8 @@ func (h *HostedHandler) dealPlaces(ctx context.Context, deal database.ORPDeal, v
 			return nil, err
 		}
 		space, found := spaceWithID(spaces, str(named["id"]))
-		if !found || !(agreed || space.Listed || ownerID == viewer || ownerID == deal.OffererOwner) {
+		shared := ownerID == viewer || (viewerAgreed && agreed(deal, obligor))
+		if !found || !(shared || space.Listed || approved[ownerID] != "") {
 			continue
 		}
 		card, err := cardOf(space)
@@ -85,7 +108,7 @@ func (h *HostedHandler) dealPlaces(ctx context.Context, deal database.ORPDeal, v
 			return nil, err
 		}
 		place := dealPlace{Obligation: str(obligation["id"]), Title: card.Title, Kind: card.Kind}
-		if agreed || ownerID == viewer {
+		if shared {
 			place.URL = card.URL
 		}
 		places = append(places, place)
@@ -101,8 +124,9 @@ func (h *HostedHandler) dealOfAccount(c *gin.Context) (database.ORPDeal, bool) {
 		c.Status(http.StatusInternalServerError)
 		return database.ORPDeal{}, false
 	}
+	asked := c.Query("owner")
 	return deal, h.actForMember(c, func(ownerID string) (bool, error) {
-		return found && dealHasOwner(deal, ownerID), nil
+		return found && dealHasOwner(deal, ownerID) && (asked == "" || asked == ownerID), nil
 	})
 }
 
@@ -191,7 +215,7 @@ func (h *HostedHandler) answerOwnerDeal(c *gin.Context, act gin.HandlerFunc) {
 func (h *ORPHost) acceptAsOwner(c *gin.Context, deal database.ORPDeal, ownerID string) {
 	_, dns := h.origin(c)
 	party := orp.MemberParty(dns, ownerID)
-	waiting, err := decodeObject(deal.Waiting)
+	waiting, err := waitingOf(deal)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
@@ -209,7 +233,7 @@ func (h *ORPHost) acceptAsOwner(c *gin.Context, deal database.ORPDeal, ownerID s
 			return
 		}
 		if deal, _, err = h.Entry.DB.GetORPDeal(c.Request.Context(), deal.ID); err == nil {
-			waiting, err = decodeObject(deal.Waiting)
+			waiting, err = waitingOf(deal)
 		}
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})

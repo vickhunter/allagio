@@ -135,7 +135,7 @@ func beyondThreshold(limits database.PermissionLimits, pays, earns orp.PartyMone
 
 // dealSides evaluates both parties of a 0.3 deal, the acceptor first. An
 // owner's first slot trade always waits for the owner.
-func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms map[string]any, agents map[string]string, approved map[string]bool) ([]dealSide, error) {
+func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms map[string]any, agents, approved map[string]string) ([]dealSide, error) {
 	sides := []dealSide{
 		{Party: deal.AcceptorParty, OwnerID: deal.AcceptorOwner, Role: "acceptor"},
 		{Party: deal.OffererParty, OwnerID: deal.OffererOwner, Role: "offerer"},
@@ -147,7 +147,7 @@ func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms ma
 	for i := range sides {
 		side := &sides[i]
 		side.AgentID = agents[side.OwnerID]
-		side.Approved = side.OwnerID != "" && approved[side.OwnerID]
+		side.Approved = side.OwnerID != "" && approved[side.OwnerID] != ""
 		v, err := h.commitmentFor(ctx, *side, terms)
 		if err != nil {
 			return nil, err
@@ -162,9 +162,9 @@ func (h *ORPHost) dealSides(ctx context.Context, deal database.ORPDeal, terms ma
 			}
 		}
 		if side.Approved {
-			// A yes to a private proposal is the owner's own. A yes to a
-			// standing offer leaves its deals to the agent.
-			v.Off = v.Off && deal.OfferID != ""
+			// A yes to a standing offer leaves its deals to the agent. Any
+			// other yes is the owner's own decision on this deal.
+			v.Off = v.Off && approved[side.OwnerID] == database.StepList
 			v.Reasons = nil
 			if v.Spend != nil {
 				v.Spend.MonthCap = nil
@@ -198,6 +198,14 @@ func undecidedSides(sides []dealSide) []dealSide {
 		}
 	}
 	return out
+}
+
+// standingYes is what the maker of a standing offer approved in person.
+func standingYes(offer database.ORPOffer) map[string]string {
+	if !offer.OwnerApproved {
+		return map[string]string{}
+	}
+	return map[string]string{offer.OwnerID: database.StepList}
 }
 
 // sidesWithout leaves out the side whose own person has just decided.

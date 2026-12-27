@@ -248,7 +248,7 @@ func (h *ORPHost) acceptFresh(c *gin.Context, dns string, msg orp.Message, hash,
 	}
 	pair := newTestDeal(offer.ID, offer.OwnerID, ownerID, offer.Party, msg.From, terms, offer.TermsHash, nil, nil, h.now())
 	sides, err := h.dealSides(c.Request.Context(), pair, terms,
-		map[string]string{ownerID: agentID(c), offer.OwnerID: offer.AgentID}, map[string]bool{offer.OwnerID: offer.OwnerApproved})
+		map[string]string{ownerID: agentID(c), offer.OwnerID: offer.AgentID}, standingYes(offer))
 	if err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
 		return

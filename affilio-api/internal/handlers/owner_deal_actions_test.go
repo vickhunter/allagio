@@ -78,12 +78,17 @@ func TestTwoOwnersFinishADealByHand(t *testing.T) {
 	}
 	f.do(f.payer, http.MethodPost, "/deals/"+id+"/accept", yes, http.StatusConflict)
 	f.do(f.payer, http.MethodPost, "/deals/"+id+"/decline", nil, http.StatusConflict)
+	f.do(f.payer, http.MethodPost, "/deals/"+id+"/decline?owner="+f.publisher.owner, nil, http.StatusNotFound)
 
 	done := map[string]any{"obligation": "placement", "url": "https://working.example/post"}
 	f.do(f.payer, http.MethodPost, "/deals/"+id+"/done", done, http.StatusForbidden)
 	f.do(f.publisher, http.MethodPost, "/deals/"+id+"/done", done, http.StatusOK)
-	if confirm := f.deal(f.payer, id)["confirm"].([]any)[0].(map[string]any); confirm["yours"] != true || confirm["obligation"] != "placement" {
+	seen := f.deal(f.payer, id)
+	if confirm := seen["confirm"].([]any)[0].(map[string]any); confirm["yours"] != true || confirm["obligation"] != "placement" {
 		t.Fatalf("the sponsor is not asked: %v", confirm)
+	}
+	if reported := seen["obligations"].([]any)[0].(map[string]any); reported["url"] != done["url"] {
+		t.Fatalf("the sponsor can't open the post: %v", reported)
 	}
 }
 
@@ -98,7 +103,7 @@ func TestOwnerTakesAnAnswerBack(t *testing.T) {
 		t.Fatalf("the owner asked to list it: %v", space)
 	}
 	back := f.do(f.publisher, http.MethodPost, "/deals/"+id+"/decline", nil, http.StatusOK)["deal"].(map[string]any)
-	if back["state"] != "declined" || back["answer_by"] != nil {
+	if back["state"] != "declined" || back["request"] != request || back["answer_by"] != nil {
 		t.Fatalf("taken back %v", back)
 	}
 	swap := handAnswer(f, map[string]any{"place": nil, "price": nil, "space": space["id"], "return": "A line about my blog in your newsletter"})
@@ -145,4 +150,76 @@ func TestOwnerAnswerNamesTheWrongField(t *testing.T) {
 	}
 	f.do(f.payer, http.MethodPost, path, handAnswer(f, nil), http.StatusForbidden)
 	f.do(f.publisher, http.MethodPost, "/marketplace/requests/req_gone/answers", handAnswer(f, nil), http.StatusNotFound)
+}
+
+func TestPlaceStaysHiddenFromTermsItsOwnerNeverAgreed(t *testing.T) {
+	f := setupPermissions(t)
+	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) { return "", false }
+	id := f.spaces(f.publisher, http.MethodPost, "", blog(), http.StatusCreated)["space"].(map[string]any)["id"].(string)
+	f.spaces(f.publisher, http.MethodPost, "/"+id+"/withdraw", nil, http.StatusOK)
+	f.permit(f.payer, map[string]any{"steps": map[string]any{"accept": "auto", "publish": "auto"}})
+	terms := testTerms()
+	place := terms["obligations"].([]any)[0].(map[string]any)
+	place["by"], place["space"] = f.publisher.party, map[string]any{"id": id}
+	code, sent := f.send(f.payer, "0.4", "offer", "", map[string]any{"terms": terms, "parties": []any{
+		map[string]any{"id": f.payer.party, "role": "offerer", "required": true},
+		map[string]any{"id": f.publisher.party, "role": "acceptor", "required": false},
+	}})
+	if code != http.StatusOK {
+		t.Fatalf("offer %d %v", code, sent)
+	}
+	deal := sent["deal"].(string)
+	if seen := f.deal(f.payer, deal); seen["state"] != "active" || seen["places"] != nil {
+		t.Fatalf("the place shows without its owner's yes: %v", seen)
+	}
+	yes := map[string]any{"terms_hash": f.deal(f.publisher, deal)["terms_hash"]}
+	f.do(f.publisher, http.MethodPost, "/deals/"+deal+"/accept", yes, http.StatusOK)
+	if places, _ := f.deal(f.payer, deal)["places"].([]any); len(places) != 1 || places[0].(map[string]any)["url"] == nil {
+		t.Fatalf("agreed, but no address: %v", places)
+	}
+}
+
+func TestOwnersYesAnswersOnlyTheTerms(t *testing.T) {
+	f := setupPermissions(t)
+	f.permit(f.payer, map[string]any{"steps": map[string]any{"publish": "auto"}})
+	f.permit(f.publisher, map[string]any{"steps": map[string]any{"accept": "ask", "stop": "ask"}})
+	code, sent := f.send(f.payer, "0.4", "offer", "", map[string]any{"terms": testTerms(), "parties": percentParties([]party04{f.payer, f.publisher})})
+	if code != http.StatusOK {
+		t.Fatalf("offer %d %v", code, sent)
+	}
+	id := sent["deal"].(string)
+	acceptSeat(f.orp04Env, f.publisher, sent)
+	if code, body := f.send(f.publisher, "0.4", "revoke", id, map[string]any{"scope": "deal", "reason": "owner_request"}); code != http.StatusOK {
+		t.Fatalf("revoke %d %v", code, body)
+	}
+	seen := f.deal(f.publisher, id)
+	if seen["waiting_step"] != "revoke" || seen["your_turn"] != false {
+		t.Fatalf("a question about stopping is not one about the terms: %v", seen)
+	}
+	f.do(f.publisher, http.MethodPost, "/deals/"+id+"/accept", map[string]any{"terms_hash": seen["terms_hash"]}, http.StatusConflict)
+}
+
+func TestRunningDealIsNotDeclined(t *testing.T) {
+	f := setupPermissions(t)
+	claimOwner(t, f.db, f.publisher.owner)
+	id := f.runningDeal(paidMention(1500))
+	f.permit(f.publisher, map[string]any{"steps": map[string]any{"stop": "ask"}})
+	if code, body := f.send(f.publisher, "0.3", "revoke", id, map[string]any{"scope": "deal", "reason": "owner_request"}); code != http.StatusOK || dealState(t, f.db, id) != "awaiting" {
+		t.Fatalf("revoke %d %v", code, body)
+	}
+	f.do(f.payer, http.MethodPost, "/deals/"+id+"/decline", nil, http.StatusConflict)
+}
+
+func TestListingAnAnswersPlaceShowsOnlyTheOwnersWords(t *testing.T) {
+	f := setupPermissions(t)
+	request := f.listed(f.payer, "Blog mention for a recipe app")
+	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) { return "", false }
+	f.permit(f.publisher, map[string]any{"steps": map[string]any{"list": "ask"}})
+	f.spaces(f.publisher, http.MethodPost, "", with(with(blog(), "url", "https://working.example"), "house_rules", "Written by an agent."), http.StatusCreated)
+	f.do(f.publisher, http.MethodPost, "/marketplace/requests/"+request+"/answers", handAnswer(f, map[string]any{"list": true}), http.StatusCreated)
+	spaces := f.do(f.publisher, http.MethodGet, "/spaces", nil, http.StatusOK)["spaces"].([]any)
+	listed := spaces[0].(map[string]any)
+	if len(spaces) != 1 || listed["status"] != "listed" || listed["title"] != "Working for yourself" || listed["house_rules"] != nil {
+		t.Fatalf("listed %v", spaces)
+	}
 }

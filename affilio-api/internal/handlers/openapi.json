@@ -7363,6 +7363,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "description": "owner_id of the deal, as the detail reads it",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -7421,6 +7430,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "description": "owner_id of the deal, as the detail reads it",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7452,6 +7470,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "description": "owner_id of the deal, as the detail reads it",
             "schema": {
               "type": "string"
             }

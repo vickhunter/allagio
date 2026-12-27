@@ -186,7 +186,8 @@ func (h *HostedHandler) sendOwnerAnswer(c *gin.Context, request database.Request
 
 // answerSpace is the place the answer names. A place that isn't listed is
 // saved unlisted, so that the sponsor learns its address after a deal. The
-// same place is not saved twice.
+// same place is not saved twice. A listing shows only what the owner sent now,
+// not what an agent wrote earlier.
 func (h *HostedHandler) answerSpace(c *gin.Context, answer ownerAnswer) (space database.ORPSpace, saved bool, problem *orp.Problem, err error) {
 	if answer.Place == nil {
 		space, problem, err := h.accountSpace(c, answer.Space, answer.OwnerID)
@@ -213,10 +214,15 @@ func (h *HostedHandler) answerSpace(c *gin.Context, answer ownerAnswer) (space d
 		if !card.samePlace(form) {
 			continue
 		}
-		if space.WithdrawnAt == nil {
+		if space.Listed || (space.WithdrawnAt == nil && !answer.List) {
 			return space, false, nil, nil
 		}
 		place = space
+		if !answer.List {
+			card.Title, card.Label = form.Title, cmp.Or(form.Label, card.Label)
+			form = card.spaceForm
+			break
+		}
 	}
 	place, problem, err = h.Deals.saveSpace(c, place, form, false)
 	if problem != nil && problem.Field != "" {
