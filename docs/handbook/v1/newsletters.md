@@ -6,12 +6,12 @@ The [proof](proof.md), [permissions](permissions.md) and [privacy](privacy.md) r
 
 ## Rules
 
-- **NL01** `Proposal` Only a mention that was approved in Allagio is added, with its exact text and disclosure.
-- **NL02** `Proposal` Allagio adds the mention to a post that exists. It never publishes a post or sends an email.
-- **NL03** `Proposal` The key to the writer's publication stays on their computer. Allagio never receives it.
-- **NL04** `Proposal` The mention goes where every reader can see it, before the part that only paying members can read.
-- **NL05** `Proposal` Removing a mention leaves the rest of the post as it is, including later edits.
-- **NL06** `Proposal` A mention counts as published only once the post is public. In a draft it does not count yet.
+- **NL01** `Recommended` Only a mention that was approved in Allagio is added, with its exact text and disclosure.
+- **NL02** `Recommended` Allagio adds the mention to a post that exists. It never publishes a post or sends an email.
+- **NL03** `Recommended` The key to the writer's publication stays on their computer. Allagio never receives it.
+- **NL04** `Recommended` The mention goes where every reader can see it, before the part that only paying members can read.
+- **NL05** `Recommended` Removing a mention leaves the rest of the post as it is, including later edits.
+- **NL06** `Recommended` A mention counts as published only once the post is public. In a draft it does not count yet.
 
 ## Why these limits
 

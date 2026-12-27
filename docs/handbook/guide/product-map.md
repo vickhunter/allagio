@@ -28,8 +28,8 @@ flowchart LR
 | [Payments](../v1/payments.md) | What is owed, held, sent and confirmed |
 | [Exchanges](../v1/exchanges.md) | Deals where both sides give something other than money |
 | [WordPress plugin](../v1/wordpress.md) | Writing help, suggestions and insertions on a blog |
-| [Newsletters](../v1/newsletters.md) | Approved mentions in a Ghost post. Proposed |
-| [Shopify app](../v1/shopify.md) | Offers from a shop, and the sales that creators bring. Proposed |
+| [Newsletters](../v1/newsletters.md) | Approved mentions in a Ghost post |
+| [Shopify app](../v1/shopify.md) | Offers from a shop, and the sales that creators bring |
 | [Privacy](../v1/privacy.md) | What the other side and the public can see |
 
 ## Life of a deal
