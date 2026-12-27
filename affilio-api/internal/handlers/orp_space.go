@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -210,37 +211,16 @@ func (h *ORPHost) request(c *gin.Context, dns string, msg orp.Message, hash, own
 }
 
 // discoverSpaces serves discover want:"spaces": listed spaces with locator
-// stripped, scored on topic/text overlap like standing offers.
+// stripped, best fit first.
 func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, hash string) {
-	spaces, err := h.Entry.DB.ListORPSpaces(c.Request.Context(), 50)
+	text, limit := orp.DiscoverHaystack(msg.Body)
+	items, err := h.spaceItems(c, text)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	text, limit := orp.DiscoverHaystack(msg.Body)
-	items := []any{}
-	for _, stored := range spaces {
-		var space map[string]any
-		if json.Unmarshal(stored.Space, &space) != nil {
-			continue
-		}
-		delete(space, "locator")
-		title, _ := space["title"].(string)
-		topics, _ := space["topics"].([]any)
-		haystack := title + " " + joinAny(topics) + " " + joinAny(spaceStringKeys(space, "platform", "kind"))
-		score, reason := spaceFit(text, haystack)
-		if text != "" && score == 0 {
-			continue
-		}
-		items = append(items, map[string]any{
-			"space": space,
-			"party": stored.Party,
-			"fit":   map[string]any{"score": score, "reasons": []any{reason}},
-		})
-		if len(items) >= limit {
-			break
-		}
-	}
+	orp.SortByFit(items)
+	items = items[:min(len(items), limit)]
 	empty := ""
 	if len(items) == 0 {
 		empty = "no_match"
@@ -252,45 +232,32 @@ func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, ha
 	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{})
 }
 
-func joinAny(list []any) string {
-	parts := make([]string, 0, len(list))
-	for _, item := range list {
-		if text, ok := item.(string); ok {
-			parts = append(parts, text)
+func (h *ORPHost) spaceItems(c *gin.Context, text string) ([]any, error) {
+	if h.Entry == nil || h.Entry.DB == nil {
+		return nil, errors.New("no database")
+	}
+	spaces, err := h.Entry.DB.ListORPSpaces(c.Request.Context(), searchPoolSize)
+	if err != nil {
+		return nil, err
+	}
+	items := []any{}
+	for _, stored := range spaces {
+		space, err := decodeObject(stored.Space)
+		if err != nil {
+			continue
 		}
-	}
-	return strings.Join(parts, " ")
-}
-
-func spaceStringKeys(obj map[string]any, keys ...string) []any {
-	out := []any{}
-	for _, key := range keys {
-		if text, ok := obj[key].(string); ok {
-			out = append(out, text)
+		score, reason, ok := orp.ScoreSpace(space, text)
+		if !ok {
+			continue
 		}
+		delete(space, "locator")
+		items = append(items, map[string]any{
+			"space": space,
+			"party": stored.Party,
+			"fit":   map[string]any{"score": score, "reasons": []any{reason}},
+		})
 	}
-	return out
-}
-
-func spaceFit(query, haystack string) (int, string) {
-	hay := " " + strings.ToLower(haystack) + " "
-	if strings.TrimSpace(query) == "" {
-		return 60, "Listed space."
-	}
-	matched := []string{}
-	for _, token := range strings.Fields(strings.ToLower(query)) {
-		if len(token) > 2 && strings.Contains(hay, " "+token) {
-			matched = append(matched, token)
-		}
-	}
-	if len(matched) == 0 {
-		return 0, ""
-	}
-	score := 60 + len(matched)*10
-	if score > 90 {
-		score = 90
-	}
-	return score, "Space text matches: " + strings.Join(matched, ", ") + "."
+	return items, nil
 }
 
 func spaceHash(raw json.RawMessage) string {

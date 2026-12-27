@@ -279,6 +279,13 @@ func presentedBearer(c *gin.Context) (string, bool) {
 	return fields[1], true
 }
 
+// namesBearerScheme reports an Authorization header that names the bearer
+// scheme, whether or not one token follows it.
+func namesBearerScheme(c *gin.Context) bool {
+	fields := strings.Fields(c.GetHeader("Authorization"))
+	return len(fields) > 0 && strings.EqualFold(fields[0], "Bearer")
+}
+
 func newAgentJoinSecret() (string, error) {
 	raw, err := randomToken()
 	if err != nil {

@@ -43,10 +43,12 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "find_partners",
-		Description: "Search the network for counterparties. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. Offers and spaces stay list ask until the owner opts in. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
+		Description: "Search the network for counterparties: listed spaces (blogs, newsletters, social profiles, app slots), standing offers, and catalog programs, ranked by how well they fit the text. Short words such as AI count, and a kind of place such as blog matches. Offers and spaces show up only once their owner has listed them. A listed space shows neither its address nor its audience. A registered product is returned when the text is its exact name, ranked first, while the owner leaves listing at its default. The product card does not include offers, spaces, or the owner's email. No credential needed. Returns ranked pitches; each pitch names the party to send a directed propose_deal to.",
 		InputSchema: schema([]string{"text"}, map[string]interface{}{
 			"text":  str("What you are looking for, in plain words"),
-			"limit": num("Max pitches to return (default 3)"),
+			"limit": num("Max pitches to return, 1 to 5 (default 3)"),
+			"want":  strList("Optional: earn for offers that pay you, grow for places and swaps that bring you readers or customers"),
+			"kinds": strList("Optional deal kinds, such as affiliate, sponsored, swap or cross_sell"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			if _, err := pathArg(args, "text"); err != nil {
