@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/orp"
@@ -971,38 +970,56 @@ func (h *ORPHost) inboxMany(dns, party, owner, re string, deal database.ORPDeal,
 	return database.ORPInboxItem{OwnerID: owner, Message: raw}
 }
 
-func (h *ORPHost) freshPitches(c *gin.Context, text string) ([]any, error) {
-	if h.Entry == nil || h.Entry.DB == nil {
-		return nil, nil
-	}
-	offers, err := h.Entry.DB.ListORPOffers(c.Request.Context(), 50)
+// listedPitches returns the listed standing offers and spaces that fit a
+// suggest request. The caller has no credential, so a space shows neither its
+// address nor its audience.
+func (h *ORPHost) listedPitches(c *gin.Context, req orp.SuggestRequest) ([]any, error) {
+	offers, err := h.standingItems(c, req.Text)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]any, 0)
-	for _, offer := range offers {
-		terms, err := decodeObject(offer.Terms)
-		if err != nil || !orp.HasCheckedAt(terms) || orp.OfferExpired(terms, h.now()) {
-			continue
-		}
-		score, reason, ok := orp.ScoreOffer(terms, text)
-		if !ok {
-			continue
-		}
-		pitch := "You can monetize this draft: " + orp.TermsTitle(terms) + "."
-		if utf8.RuneCountInString(pitch) > 280 {
-			pitch = string([]rune(pitch)[:280])
-		}
-		items = append(items, map[string]any{
-			"offer":  map[string]any{"id": offer.ID, "terms": terms, "terms_hash": offer.TermsHash},
-			"party":  offer.Party,
-			"fit":    map[string]any{"score": score, "reasons": []any{reason}},
-			"pool":   "test",
-			"checks": map[string]any{"claims": "not_checked"},
-			"pitch":  pitch,
-		})
+	spaces, err := h.spaceItems(c, req.Text)
+	if err != nil {
+		return nil, err
 	}
-	return items, nil
+	pitches := []any{}
+	for _, item := range offers {
+		offer := item.(map[string]any)
+		terms := offer["offer"].(map[string]any)["terms"].(map[string]any)
+		kind, _ := terms["kind"].(string)
+		if !req.Allows(kind) {
+			continue
+		}
+		offer["pitch"] = pitchText(offerPitchLead(kind), orp.TermsTitle(terms))
+		pitches = append(pitches, offer)
+	}
+	for _, item := range spaces {
+		card := item.(map[string]any)
+		space := card["space"].(map[string]any)
+		if !req.AllowsSpace(space) {
+			continue
+		}
+		delete(space, "audience")
+		title, _ := space["title"].(string)
+		if title == "" {
+			title, _ = space["kind"].(string)
+		}
+		card["pitch"] = pitchText("Open to deals: ", title)
+		pitches = append(pitches, card)
+	}
+	return pitches, nil
+}
+
+func offerPitchLead(kind string) string {
+	if kind == "affiliate" {
+		return "You can monetize this draft: "
+	}
+	return "Open offer: "
+}
+
+func pitchText(lead, title string) string {
+	text := []rune(lead + title + ".")
+	return string(text[:min(len(text), 280)])
 }
 
 func (h *ORPHost) publicOrigin(dns string) string {
