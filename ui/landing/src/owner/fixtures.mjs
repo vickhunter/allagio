@@ -23,8 +23,10 @@ const newsletterTerms = {
 const reported = (yours, by) => ({ title: newsletterTerms.title, terms: newsletterTerms, confirm: [{ obligation: 'place', by, yours }], ...(yours ? {} : { role: 'acceptor', side: 'earning' }) })
 const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
+const payout = (state, pays) => ({ id: 'payout_1', state, amount: pay.amount, pays })
+
 export const toConfirm = deal('deal_confirm', 'active', reported(true, nextWeek))
-export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined })]
+export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_accepted', 'active', { ...reported(true, lastWeek), confirm: undefined, payouts: [payout('payable', true)] }), deal('deal_sent', 'active', { ...reported(false, lastWeek), confirm: undefined, payouts: [payout('sent', false)] }), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined })]
 
 export const waitingDeal = deal('deal_waiting', 'awaiting', { waiting_on_you: true, waiting_step: 'accept' })
 export const deals = [
@@ -38,12 +40,14 @@ export const deals = [
 
 const progress = {
   deal_agreed: [{ id: 'place', state: 'verified', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
-  deal_confirm: [{ id: 'place', state: 'claimed' }],
-  deal_reported: [{ id: 'place', state: 'claimed' }],
-  deal_silent: [{ id: 'place', state: 'claimed' }],
-  deal_denied: [{ id: 'place', state: 'failed', method: 'attestation' }],
-  deal_mixed: [{ id: 'place', state: 'claimed' }, { id: 'extra', state: 'failed', method: 'attestation' }],
-  deal_contested: [{ id: 'place', state: 'failed', method: 'attestation' }],
+  deal_confirm: [{ id: 'place', state: 'claimed', reported_at: lately }],
+  deal_reported: [{ id: 'place', state: 'claimed', reported_at: lately }],
+  deal_silent: [{ id: 'place', state: 'claimed', reported_at: lately }],
+  deal_denied: [{ id: 'place', state: 'failed', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
+  deal_accepted: [{ id: 'place', state: 'verified', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
+  deal_sent: [{ id: 'place', state: 'verified', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
+  deal_mixed: [{ id: 'place', state: 'claimed', reported_at: lately }, { id: 'extra', state: 'failed', method: 'attestation' }],
+  deal_contested: [{ id: 'place', state: 'failed', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
   deal_missing: [{ id: 'place', state: 'failed', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
 }
 
@@ -52,10 +56,11 @@ export const events = [
   { type: 'counter', from: 'orp:allagio.example/them', ts: lately },
   { type: 'deal', from: 'orp:allagio.example/host', ts: lately, state: 'awaiting' },
 ]
+const signed = { type: 'deal', from: 'orp:allagio.example/host', ts: lastWeek, state: 'active' }
 
 export const dealAnswer = (id) => {
   const found = [...deals, ...reportedDeals].find((candidate) => candidate.id === id)
-  return found && { deal: { terms, ...found, terms_hash: 'sha256:abc', obligations: progress[id] }, events }
+  return found && { deal: { terms, ...found, terms_hash: 'sha256:abc', obligations: progress[id] }, events: reportedDeals.includes(found) ? [...events, signed] : events }
 }
 
 const euros = (amount) => ({ amount_minor: amount * 100, currency: 'EUR' })

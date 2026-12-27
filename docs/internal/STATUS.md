@@ -10,6 +10,13 @@ Add a dated note at the top for each behavior change.
 
 - Broad words such as software, tool, app and platform count less in search. When a request also names a topic, a listing that matches only broad words is left out. Before, "email marketing software for bloggers" put an SEO program first, because few catalog entries use the word software.
 
+## 2026-12-27: the pages around the sponsor's answer follow the design
+
+- The deal page has its own view for each moment: the question, a yes, a no, the wait and no answer (PT10, PT11). It shows the dated record, and what each answer means before it is given.
+- The payer can say "I've paid" and the payee whether the money arrived, on the deal page: `POST /owner/api/deals/:id/payouts/:payout` with `sent`, `confirm` or `not_received`. Payments that need a transaction still use the settings page.
+- `GET /owner/api/deals/:id` returns `payouts`, and `reported_at` and `answered_at` for each obligation. A yes creates the payment at once, not at the next activity.
+- The pages don't say that Allagio decides a dispute, because it can't yet (G05).
+
 ## 2026-12-27: the sponsor confirms what the public can't open
 
 - `draft_placement_deal` lets the sponsor confirm a mention in a newsletter (`link`, `proof_url`, `attestation`) or a social post (`link`, `platform_check`, `attestation`). Other places keep `link`, and terms already agreed don't change (PT10).

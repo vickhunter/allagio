@@ -275,3 +275,61 @@ func TestDealsToConfirmComeFirst(t *testing.T) {
 		t.Fatalf("read a deal as someone else: %d", code)
 	}
 }
+
+func (f *permissionFixture) payment(p party04, id string) map[string]any {
+	f.t.Helper()
+	code, body := f.owner(p, http.MethodGet, "/deals/"+id, nil)
+	if code != http.StatusOK {
+		f.t.Fatalf("deal: %d %v", code, body)
+	}
+	payouts, _ := body["deal"].(map[string]any)["payouts"].([]any)
+	if len(payouts) != 1 {
+		f.t.Fatalf("payouts %v", payouts)
+	}
+	return payouts[0].(map[string]any)
+}
+
+func TestBothSidesFollowThePaymentOnTheDeal(t *testing.T) {
+	f := setupPermissions(t)
+	id := f.runningDeal(newsletterTerms(t))
+	f.report(id, map[string]any{})
+	code, body := f.owner(f.payer, http.MethodPost, "/deals/"+id+"/confirm", map[string]any{"obligation": "placement", "ran": true})
+	if code != http.StatusOK {
+		t.Fatalf("confirm: %d %v", code, body)
+	}
+	row := body["deal"].(map[string]any)["obligations"].([]any)[0].(map[string]any)
+	if row["reported_at"] == nil || row["answered_at"] == nil {
+		t.Fatalf("the record has no dates: %v", row)
+	}
+	due := f.payment(f.payer, id)
+	if due["state"] != "payable" || due["pays"] != true || due["amount"].(map[string]any)["amount_minor"] != float64(1500) {
+		t.Fatalf("payment %v", due)
+	}
+	path := "/deals/" + id + "/payouts/" + due["id"].(string)
+	for _, step := range []struct {
+		name   string
+		by     party04
+		path   string
+		answer string
+		code   int
+		state  string
+	}{
+		{"it arrived before it was sent", f.publisher, path, "confirm", http.StatusConflict, "payable"},
+		{"the payee says it was sent", f.publisher, path, "sent", http.StatusNotFound, "payable"},
+		{"no such answer", f.payer, path, "paid", http.StatusBadRequest, "payable"},
+		{"a payment of another deal", f.payer, "/deals/deal_other/payouts/" + due["id"].(string), "sent", http.StatusNotFound, "payable"},
+		{"the payer sent it", f.payer, path, "sent", http.StatusOK, "sent"},
+		{"sent twice", f.payer, path, "sent", http.StatusConflict, "sent"},
+		{"the payer says it arrived", f.payer, path, "confirm", http.StatusNotFound, "sent"},
+		{"not here yet", f.publisher, path, "not_received", http.StatusOK, "sent"},
+		{"it arrived", f.publisher, path, "confirm", http.StatusOK, "paid"},
+	} {
+		if code, body := f.owner(step.by, http.MethodPost, step.path, map[string]any{"answer": step.answer}); code != step.code {
+			t.Fatalf("%s: %d %v", step.name, code, body)
+		}
+		payment := f.payment(f.publisher, id)
+		if payment["state"] != step.state || payment["pays"] != false || (payment["not_arrived"] == true) != (step.answer == "not_received") {
+			t.Fatalf("%s: %v", step.name, payment)
+		}
+	}
+}

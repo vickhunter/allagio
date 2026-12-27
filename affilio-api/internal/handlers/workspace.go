@@ -60,6 +60,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.GET("/deals/:id", h.OwnerDeal)
 	if h.Deals != nil {
 		api.POST("/deals/:id/confirm", h.confirmObligation)
+		api.POST("/deals/:id/payouts/:payout", h.answerDealPayout)
 	}
 	api.GET("/deal-performance", h.ownerDealPerformance)
 	api.GET("/human-approval", h.GetHumanApproval)

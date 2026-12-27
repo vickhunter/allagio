@@ -63,6 +63,11 @@
   letter-spacing: -0.03em;
 }
 
+.payments {
+  padding: 60px var(--gutter);
+  background: var(--color-white);
+}
+
 .missing,
 .trade {
   padding: 26px var(--gutter) 60px;
@@ -110,6 +115,10 @@
 
   .facts > p > b {
     font-size: 54px;
+  }
+
+  .payments {
+    padding: 42px 20px;
   }
 
   .missing,

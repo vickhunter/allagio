@@ -156,7 +156,7 @@ test('the sponsor says whether a newsletter mention ran', { timeout: 60_000 }, a
   assert.match(await text(), /One thing needs you/)
   await page.getByRole('link', { name: 'Read it and decide' }).click()
   await page.getByRole('button', { name: 'Yes, it’s done' }).waitFor()
-  assert.match(await text(), /They say they did this: Publish a mention in a newsletter issue/)
+  assert.match(await text(), /They reported it on .*\. Allagio can’t look inside a newsletter issue[\s\S]*What they promised[\s\S]*Publish a mention in a newsletter issue[\s\S]*Marked “Sponsored”[\s\S]*You owe €260 by Sunday,? 10 January, straight to them[\s\S]*Please answer by/)
   await page.getByRole('button', { name: 'Yes, it’s done' }).click()
   await page.waitForFunction(() => !document.querySelector('button[disabled]'))
   assert.deepEqual(sent, [['POST', 'deals/deal_confirm/confirm', '{"obligation":"place","ran":true}']])
@@ -170,9 +170,30 @@ test('an answer that is still open, or a dispute, comes before an earlier no', {
 
 test('the publisher sees where a reported mention stands', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t, { approvals: { approvals: [] } })
-  assert.match(await (await open('/owner/deals/deal_reported')).text(), /They can confirm it until/)
-  assert.match(await (await open('/owner/deals/deal_silent')).text(), /They didn’t confirm it\.[\s\S]*open a dispute on deal deal_silent/)
-  assert.match(await (await open('/owner/deals/deal_denied', phone)).text(), /They say it didn’t happen\.[\s\S]*open a dispute/)
+  const waiting = await open('/owner/deals/deal_reported')
+  assert.match(await waiting.text(), /Your part is done\. Now they confirm it\.[\s\S]*Both sides agreed to €260[\s\S]*Last day for their answer[\s\S]*€260 is due by[\s\S]*Visits through your tracked link/)
+  assert.deepEqual(await accessibilityProblems(waiting.page), [])
+  assert.match(await (await open('/owner/deals/deal_silent')).text(), /They never answered\.[\s\S]*No answer from them[\s\S]*open a dispute on deal deal_silent/)
+  const denied = await open('/owner/deals/deal_denied', phone)
+  assert.match(await denied.text(), /They say it didn’t happen\.[\s\S]*They said it didn’t happen[\s\S]*open a dispute/)
+  assert.equal(await sidewaysScroll(denied.page), 0)
+})
+
+test('after a yes, the sponsor pays and the publisher says it arrived', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [] } })
+  const sponsor = await open('/owner/deals/deal_accepted')
+  assert.match(await sponsor.text(), /You confirmed it\. €260 is due\.[\s\S]*not as something Allagio checked[\s\S]*Pay €260 by/)
+  assert.deepEqual(await accessibilityProblems(sponsor.page), [])
+  await sponsor.page.getByRole('button', { name: 'I’ve paid' }).click()
+  await sponsor.page.getByRole('button', { name: 'I’ve paid' }).and(sponsor.page.locator(':enabled')).waitFor()
+  assert.deepEqual(sponsor.sent, [['POST', 'deals/deal_accepted/payouts/payout_1', '{"answer":"sent"}']])
+
+  const publisher = await open('/owner/deals/deal_sent', phone)
+  assert.match(await publisher.text(), /They confirmed it\.[\s\S]*Has it arrived\?/)
+  assert.equal(await sidewaysScroll(publisher.page), 0)
+  await publisher.page.getByRole('button', { name: 'It isn’t here yet' }).click()
+  await publisher.page.getByRole('button', { name: 'Yes, €260 arrived' }).and(publisher.page.locator(':enabled')).waitFor()
+  assert.deepEqual(publisher.sent, [['POST', 'deals/deal_sent/payouts/payout_1', '{"answer":"not_received"}']])
 })
 
 test('the owner can also ask for a change or say no', { timeout: 60_000 }, async (t) => {
