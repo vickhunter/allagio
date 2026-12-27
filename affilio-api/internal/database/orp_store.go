@@ -1603,8 +1603,7 @@ func (d *DB) ListOwnerORPDeals(ctx context.Context, ownerID string, limit int) (
 		limit = 50
 	}
 	rows, err := d.Pool.Query(ctx, `
-SELECT id, offer_id, offerer_owner::text, acceptor_owner::text, offerer_party, acceptor_party,
-       terms, terms_hash, state, waiting, obligations, bound, parties, tracking, updated_at, created_at
+SELECT `+ownerDealCols+`
 FROM orp_deals
 WHERE
     (parties IS NULL AND (offerer_owner=$1::uuid OR acceptor_owner=$1::uuid))
@@ -1614,26 +1613,28 @@ LIMIT $2`, ownerID, limit)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []ORPDeal{}
-	for rows.Next() {
-		var deal ORPDeal
-		var offerID, offererOwner *string
-		if err = rows.Scan(
-			&deal.ID, &offerID, &offererOwner, &deal.AcceptorOwner, &deal.OffererParty, &deal.AcceptorParty,
-			&deal.Terms, &deal.TermsHash, &deal.State, &deal.Waiting, &deal.Obligations, &deal.Bound, &deal.Parties, &deal.Tracking, &deal.UpdatedAt, &deal.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		if offerID != nil {
-			deal.OfferID = *offerID
-		}
-		if offererOwner != nil {
-			deal.OffererOwner = *offererOwner
-		}
-		out = append(out, deal)
+	return pgx.CollectRows(rows, scanOwnerDeal)
+}
+
+// ListRequestDeals returns the proposals made for a request, oldest first.
+func (d *DB) ListRequestDeals(ctx context.Context, requestID string) ([]ORPDeal, error) {
+	rows, err := d.Pool.Query(ctx, `SELECT `+ownerDealCols+` FROM orp_deals WHERE request_id=$1 ORDER BY created_at, id`, requestID)
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	return pgx.CollectRows(rows, scanOwnerDeal)
+}
+
+const ownerDealCols = `id, COALESCE(offer_id,''), COALESCE(offerer_owner::text,''), acceptor_owner::text, offerer_party, acceptor_party,
+       terms, terms_hash, state, waiting, obligations, bound, parties, tracking, updated_at, created_at`
+
+func scanOwnerDeal(row pgx.CollectableRow) (ORPDeal, error) {
+	var deal ORPDeal
+	err := row.Scan(
+		&deal.ID, &deal.OfferID, &deal.OffererOwner, &deal.AcceptorOwner, &deal.OffererParty, &deal.AcceptorParty,
+		&deal.Terms, &deal.TermsHash, &deal.State, &deal.Waiting, &deal.Obligations, &deal.Bound, &deal.Parties, &deal.Tracking, &deal.UpdatedAt, &deal.CreatedAt,
+	)
+	return deal, err
 }
 
 // ListORPDealsForParty lists deals where the party id sits, oldest first.
