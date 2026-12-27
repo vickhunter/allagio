@@ -2,6 +2,14 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: the sponsor confirms what the public can't open
+
+- `draft_placement_deal` lets the sponsor confirm a mention in a newsletter (`link`, `proof_url`, `attestation`) or a social post (`link`, `attestation`). Other places keep `link`, and terms already agreed don't change (PT10).
+- When the publisher reports such work and Allagio can't check it, the sponsor sees "Did they do it?" in their deals and gets a `deal.confirm` webhook and a Telegram message. `POST /owner/api/deals/{id}/confirm` stores the answer. A page that Allagio can open still decides by itself.
+- The sponsor has 7 days. No answer is not a confirmation: the work stays reported, and the publisher is told that a dispute can be opened (PT11). A visit through the tracked link still proves the mention.
+- A confirmation releases only what the sponsor owes, never counts for reputation, and is never shown as checked by Allagio, on the proof page too.
+- New agent tools: `confirm_obligation` and `open_dispute`. `execute_obligation` no longer requires `proof_url`. Closes G32.
+
 ## 2026-12-27: profile pages and WordPress setup
 
 - `/makers/{name}` and `/publishers/{name}` have the new design. A profile shows the entry, up to six open offers, what the publisher likes and refuses, what Allagio checked, what the owner says and what is kept private (LM10).

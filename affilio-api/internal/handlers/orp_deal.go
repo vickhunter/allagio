@@ -244,6 +244,7 @@ func stripPrivateObligationFields(value any) {
 			delete(row, "test_fixture")
 			delete(row, "slot")
 			delete(row, "gone_since")
+			delete(row, "confirm_by")
 			delete(row, "verified_at")
 			delete(row, "verified_by")
 		}
@@ -257,7 +258,7 @@ func linkObligationVerified(raw json.RawMessage) bool {
 	}
 	for _, row := range rows {
 		receipt, _ := row["receipt"].(string)
-		if row["state"] == "verified" && receipt != "" {
+		if row["state"] == "verified" && receipt != "" && row["method"] != "attestation" {
 			return true
 		}
 	}
@@ -1458,9 +1459,13 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 			if next != nil {
 				obligations = next
 				parties, version := dealProofParties(deal)
-				receipts = receiptInbox(dns, msg.ID, deal.ID, version, parties, body, receiptID, now)
+				receipts = receiptInbox(dns, orp.HostParty(dns), msg.ID, deal.ID, version, parties, body, receiptID, now)
 			}
 		}
+	}
+	asked := false
+	if trade == nil {
+		obligations, asked = startConfirmation(obligations, obligation, now)
 	}
 	prior := deal.UpdatedAt
 	deal.Obligations = obligations
@@ -1475,13 +1480,16 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	h.finishRaw(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
+	saved := h.finishRaw(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
 		UpdateDealID:      deal.ID,
 		UpdateObligations: obligations,
 		ExpectUpdatedAt:   prior,
 		UpdatedAt:         now.UTC(),
 		Inbox:             append(h.dealInbox(dns, msg.ID, deal, now), receipts...),
 	})
+	if saved && asked {
+		h.askConfirmers(c.Request.Context(), deal, obligationID)
+	}
 	if trade != nil {
 		if err := h.settleTrade(c.Request.Context(), deal.ID); err != nil {
 			log.Printf("orp trade %s: %v", deal.ID, err)
@@ -1728,42 +1736,43 @@ func (h *ORPHost) finish(c *gin.Context, msg orp.Message, hash string, status in
 	h.finishRaw(c, msg, hash, status, raw, effect)
 }
 
-func (h *ORPHost) finishRaw(c *gin.Context, msg orp.Message, hash string, status int, raw []byte, effect database.ORPEffect) {
+func (h *ORPHost) finishRaw(c *gin.Context, msg orp.Message, hash string, status int, raw []byte, effect database.ORPEffect) bool {
 	saved, err := h.store(c, msg, hash, status, raw, effect)
 	if err != nil {
 		_, dns := h.origin(c)
 		if errors.Is(err, database.ErrORPReplay) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "replay", Message: "This message id was already used with different content."}, false)
-			return
+			return false
 		}
 		if errors.Is(err, database.ErrORPState) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}, false)
-			return
+			return false
 		}
 		if errors.Is(err, database.ErrORPOfferFull) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This offer has opened all its deals."}, false)
-			return
+			return false
 		}
 		if errors.Is(err, database.ErrORPNotOpener) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the opener may withdraw."}, false)
-			return
+			return false
 		}
 		if errors.Is(err, database.ErrORPOpenerUnknown) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The host cannot tell who opened this dispute."}, false)
-			return
+			return false
 		}
 		if errors.Is(err, database.ErrORPNotObligor) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the obligor may revoke this obligation."}, false)
-			return
+			return false
 		}
 		if errors.Is(err, database.ErrORPMsgChain) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "chain_broken", Message: "prev is not the hash of the sender's previous message in the deal."}, false)
-			return
+			return false
 		}
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
-		return
+		return false
 	}
 	writeORPBytes(c, saved.Status, saved.Reply)
+	return true
 }
 
 func (h *ORPHost) store(c *gin.Context, msg orp.Message, hash string, status int, raw []byte, effect database.ORPEffect) (database.ORPSaved, error) {

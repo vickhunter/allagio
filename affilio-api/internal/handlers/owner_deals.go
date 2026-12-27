@@ -29,10 +29,12 @@ type ownerDeal struct {
 	TermsHash    string           `json:"terms_hash,omitempty"`
 	Obligations  []map[string]any `json:"obligations,omitempty"`
 	WaitingOnYou bool             `json:"waiting_on_you"`
-	WaitingStep  string           `json:"waiting_step,omitempty"`
-	ApproveURL   string           `json:"approve_url,omitempty"`
-	UpdatedAt    time.Time        `json:"updated_at"`
-	CreatedAt    time.Time        `json:"created_at"`
+	// Confirm lists reported work that only a counterparty can vouch for.
+	Confirm     []ownerConfirmation `json:"confirm,omitempty"`
+	WaitingStep string              `json:"waiting_step,omitempty"`
+	ApproveURL  string              `json:"approve_url,omitempty"`
+	UpdatedAt   time.Time           `json:"updated_at"`
+	CreatedAt   time.Time           `json:"created_at"`
 }
 
 type ownerDealParty struct {
@@ -60,7 +62,9 @@ func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 			return
 		}
 		for _, deal := range deals {
-			out = append(out, ownerDealView(deal, member.ID, dns))
+			view := ownerDealView(deal, member.ID, dns)
+			view.Confirm = h.Deals.ownerConfirmations(deal, member.ID)
+			out = append(out, view)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b ownerDeal) int {
@@ -105,7 +109,7 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 			"ts":   doc["ts"],
 		}
 		if body, ok := doc["body"].(map[string]any); ok {
-			for _, key := range []string{"state", "result"} {
+			for _, key := range []string{"state", "result", "method"} {
 				if value, _ := body[key].(string); value != "" {
 					event[key] = value
 				}
@@ -119,6 +123,7 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		view.TermsHash = deal.TermsHash
 	}
 	view.Obligations = ownerDealObligations(deal.Obligations)
+	view.Confirm = h.Deals.ownerConfirmations(deal, o.ID)
 	c.JSON(200, gin.H{"deal": view, "events": events})
 }
 
@@ -236,7 +241,7 @@ func ownerDealObligations(raw json.RawMessage) []map[string]any {
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, pickKeys(row, "id", "state", "url", "verified_at", "test_fixture"))
+		out = append(out, pickKeys(row, "id", "state", "method", "url", "verified_at", "test_fixture"))
 	}
 	return out
 }

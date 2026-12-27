@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
-import { askedDeals, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, listingEntry, members, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
+import { askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, listingEntry, members, permissions, reportedDeals, slots, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
-import { askHeadline, eventLine, money, price, promise, speaker } from './wording.ts'
+import { askHeadline, eventLine, money, price, progressNews, promise, speaker } from './wording.ts'
 
 const agents = { grants: [{ client_name: 'Claude' }] }
 
@@ -75,7 +75,7 @@ test('history says who did what', () => {
 })
 
 test('the day puts each deal in one place', () => {
-  const { recent, underWay } = splitDay(deals, askedDeals([approval], []), Date.now())
+  const { recent, underWay } = splitDay(deals, askedDeals(deals, [approval], [], Date.now()), Date.now())
   assert.deepEqual(recent.map(({ id }) => id), ['deal_talking'])
   assert.deepEqual(underWay.map(({ id }) => id), ['deal_agreed', 'deal_missing', 'deal_disputed'])
   assert.deepEqual(openAsks(deals, [approval, heldOffer]).map(({ href }) => href), ['/owner/deals/deal_waiting', '/owner/deals?ask=ask_2'])
@@ -87,7 +87,24 @@ test('a trade whose other side is missing needs its owner, and only then', () =>
   assert.deepEqual(tradeAsks(all).map(({ href, headline }) => [href, headline]), [['/owner/deals/trade_missing', 'You kept your side. They haven’t yet.']])
   const pausedByThem = { ...trades.trade_missing, state: 'paused', you: { ...trades.trade_missing.you, missing: 'late' } }
   assert.equal(tradeAsks([pausedByThem])[0].headline, 'They paused their side.')
-  assert.deepEqual(askedDeals([approval], all), ['deal_waiting', 'trade_missing'])
+  assert.deepEqual(askedDeals(deals, [approval], all, Date.now()), ['deal_waiting', 'trade_missing'])
+})
+
+test('only the sponsor is asked, and the publisher hears when nobody answered', () => {
+  const asks = confirmAsks(reportedDeals, Date.now())
+  assert.deepEqual(asks.map(({ href, headline }) => [href, headline]), [['/owner/deals/deal_confirm', 'Did they do it?'], ['/owner/deals/deal_silent', 'They didn’t confirm your work.']])
+  assert.deepEqual(askedDeals(reportedDeals, [], [], Date.now()), ['deal_confirm', 'deal_silent'])
+})
+
+test('a confirmed promise never reads as checked by Allagio', () => {
+  const attested = { state: 'verified', method: 'attestation' }
+  assert.equal(progressNews(attested, true), 'They confirmed it')
+  assert.equal(progressNews(attested, false), 'Confirmed, without a check by Allagio')
+  assert.equal(progressNews({ state: 'verified' }, true), 'Checked and found')
+  const confirm = { obligation: 'place', by: '2027-01-03T12:00:00Z', yours: false }
+  assert.match(progressNews({ state: 'claimed' }, true, confirm, Date.parse('2027-01-01')), /^Reported\. They can confirm it until Sunday,? 3 January$/)
+  assert.equal(progressNews({ state: 'claimed' }, true, confirm, Date.parse('2027-01-04')), 'Reported. They didn’t confirm it')
+  assert.equal(eventLine({ type: 'receipt', result: 'verified', method: 'attestation' }), 'Confirmed that the work was done.')
 })
 
 test('a trade says who gives what, and where each side stands', () => {
@@ -131,6 +148,25 @@ test('the owner reads the terms and says yes to exactly those', { timeout: 60_00
   await page.getByRole('button', { name: 'Yes, make the deal' }).click()
   await page.getByRole('heading', { name: /You said yes/ }).waitFor()
   assert.deepEqual(sent, [['POST', 'approvals/ask_1/approve', '{"terms_hash":"sha256:abc"}']])
+})
+
+test('the sponsor says whether a newsletter mention ran', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { deals: { deals: [toConfirm] }, approvals: { approvals: [] } })
+  const { page, sent, text } = await open('/owner/deals')
+  assert.match(await text(), /One thing needs you/)
+  await page.getByRole('link', { name: 'Read it and decide' }).click()
+  await page.getByRole('button', { name: 'Yes, it’s done' }).waitFor()
+  assert.match(await text(), /They say they did this: Publish a mention in a newsletter issue/)
+  await page.getByRole('button', { name: 'Yes, it’s done' }).click()
+  await page.waitForFunction(() => !document.querySelector('button[disabled]'))
+  assert.deepEqual(sent, [['POST', 'deals/deal_confirm/confirm', '{"obligation":"place","ran":true}']])
+})
+
+test('the publisher sees where a reported mention stands', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [] } })
+  assert.match(await (await open('/owner/deals/deal_reported')).text(), /They can confirm it until/)
+  assert.match(await (await open('/owner/deals/deal_silent')).text(), /They didn’t confirm it\.[\s\S]*open a dispute on deal deal_silent/)
+  assert.match(await (await open('/owner/deals/deal_denied', phone)).text(), /They say it didn’t happen\.[\s\S]*open a dispute/)
 })
 
 test('the owner can also ask for a change or say no', { timeout: 60_000 }, async (t) => {
@@ -323,7 +359,7 @@ test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t
 
 test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
   const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval] } })
-  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/permissions', '/owner/listing?as=publisher']) {
+  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher']) {
     for (const viewport of everyScreen) {
       const { page } = await open(path, viewport)
       assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)

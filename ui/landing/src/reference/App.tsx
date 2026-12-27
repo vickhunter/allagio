@@ -65,6 +65,9 @@ const mcpRows = [
   ['respond_to_offer', 'POST /orp (accept/decline/counter)', 'Accept requires terms_hash.'],
   ['check_deals', 'GET /orp/inbox + /orp/deals', 'Inbox + deal states.'],
   ['approve_deal', 'POST /orp/deals/{id}/activate', 'Activate an awaiting deal.'],
+  ['execute_obligation', 'POST /orp (execute)', 'Report work as done, with the page that shows it.'],
+  ['confirm_obligation', 'POST /orp (receipt)', 'The sponsor says whether work the public cannot open was done.'],
+  ['open_dispute', 'POST /orp (dispute)', 'Open a dispute about one obligation on an active deal.'],
 ]
 
 const resourceRows = [

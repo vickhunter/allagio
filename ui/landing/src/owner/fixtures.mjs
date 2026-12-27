@@ -15,6 +15,17 @@ const deal = (id, state, changes = {}) => ({
   id, state, role: 'offerer', side: 'customers', pay, title: terms.title, counterparty: 'orp:allagio.example/them', waiting_on_you: false, updated_at: lastWeek, ...changes,
 })
 
+const newsletterTerms = {
+  ...terms,
+  title: 'A mention in the January issue',
+  obligations: [{ ...terms.obligations[0], space: { kinds: ['newsletter.issue'] }, proof: ['link', 'proof_url', 'attestation'] }, terms.obligations[1]],
+}
+const reported = (yours, by) => ({ title: newsletterTerms.title, terms: newsletterTerms, confirm: [{ obligation: 'place', by, yours }], ...(yours ? {} : { role: 'acceptor', side: 'earning' }) })
+const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+
+export const toConfirm = deal('deal_confirm', 'active', reported(true, nextWeek))
+export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined })]
+
 export const waitingDeal = deal('deal_waiting', 'awaiting', { waiting_on_you: true, waiting_step: 'accept' })
 export const deals = [
   waitingDeal,
@@ -27,6 +38,10 @@ export const deals = [
 
 const progress = {
   deal_agreed: [{ id: 'place', state: 'verified', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
+  deal_confirm: [{ id: 'place', state: 'claimed' }],
+  deal_reported: [{ id: 'place', state: 'claimed' }],
+  deal_silent: [{ id: 'place', state: 'claimed' }],
+  deal_denied: [{ id: 'place', state: 'failed', method: 'attestation' }],
   deal_missing: [{ id: 'place', state: 'failed', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
 }
 
@@ -37,8 +52,8 @@ export const events = [
 ]
 
 export const dealAnswer = (id) => {
-  const found = deals.find((candidate) => candidate.id === id)
-  return found && { deal: { ...found, terms, terms_hash: 'sha256:abc', obligations: progress[id] }, events }
+  const found = [...deals, ...reportedDeals].find((candidate) => candidate.id === id)
+  return found && { deal: { terms, ...found, terms_hash: 'sha256:abc', obligations: progress[id] }, events }
 }
 
 const euros = (amount) => ({ amount_minor: amount * 100, currency: 'EUR' })

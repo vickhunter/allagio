@@ -55,6 +55,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | PT07 | `handlers/orp_many.go` `func (h *ORPHost) Go` |
 | PT08 | `orp/reputation.go` `platform_check` |
 | PT09 | `orp/reputation.go` `repHalfLifeDays` |
+| PT10 | `handlers/orp_confirm.go` `func startConfirmation` |
+| PT11 | `handlers/orp_confirm.go` `confirmWindow` |
 | EX01 | `orp/trade.go` `func TradePlaces` |
 | EX02 | `orp/trade.go` `func SlotLabel` |
 | EX04 | `handlers/trades.go` `func (w *tradeWork) pause` |

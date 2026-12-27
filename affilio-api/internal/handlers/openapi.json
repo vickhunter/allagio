@@ -6199,6 +6199,69 @@
         ]
       }
     },
+    "/owner/api/deals/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say whether reported work that the public cannot open was done",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "obligation",
+                  "ran"
+                ],
+                "properties": {
+                  "obligation": {
+                    "type": "string"
+                  },
+                  "ran": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The deal with the answer in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such deal, or the answer is not this owner's to give"
+          },
+          "409": {
+            "description": "The work was already checked, or the deal is not active"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/owner/api/deals/{id}": {
       "get": {
         "tags": [

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { ownerApi, useOwnerData } from './api'
-import { askedDeals, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
+import { askedDeals, confirmAsks, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
 import { DealRow } from './DealRow'
 import { memberName, type Member } from './members'
 import { Notice, OwnerPage } from './OwnerPage'
@@ -38,11 +38,11 @@ export function DayPage() {
   if (!data) return <OwnerPage title="Your deals" ground="day"><Notice>One moment.</Notice></OwnerPage>
 
   const now = data.loadedAt
-  const asks = [...openAsks(data.deals, data.approvals), ...tradeAsks(data.trades)]
+  const asks = [...openAsks(data.deals, data.approvals), ...tradeAsks(data.trades), ...confirmAsks(data.deals, now.getTime())]
   const [first, ...rest] = asks
   const agentOf = (ownerId?: string) => memberName(data.members, ownerId)
   const deals = data.deals.filter((deal) => !side || !deal.side || deal.side === side)
-  const asked = askedDeals(data.approvals, data.trades)
+  const asked = askedDeals(data.deals, data.approvals, data.trades, now.getTime())
   const { recent, underWay } = splitDay(deals, asked, now.getTime())
   const bothSides = sides.every(({ id }) => data.deals.some((deal) => deal.side === id))
 

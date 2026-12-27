@@ -1,4 +1,4 @@
-import type { AskFacts, Deal, DealEvent, Money, Obligation, Pay } from './types'
+import type { AskFacts, Confirmation, Deal, DealEvent, Money, Obligation, ObligationProgress, Pay } from './types'
 
 const placeNames: Record<string, string> = {
   'web.article': 'an article',
@@ -165,8 +165,27 @@ const stateNews: Record<string, string> = {
   revoked: 'Called off',
 }
 
-export function dealNews({ state, waiting_on_you: agentsTurn }: Pick<Deal, 'state' | 'waiting_on_you'>, asked = false) {
+export const isOverdue = ({ by }: Confirmation, now = Date.now()) => Date.parse(by) < now
+
+const progressNames: Record<string, string> = {
+  claimed: 'Reported, not checked yet',
+  verified: 'Checked and found',
+  failed: 'Checked and not found',
+  revoked: 'Called off',
+  waived: 'No longer needed',
+}
+
+export function progressNews({ state, method }: Pick<ObligationProgress, 'state' | 'method'>, isYours: boolean, confirm?: Confirmation, now = Date.now()) {
+  if (method === 'attestation' && state === 'verified') return isYours ? 'They confirmed it' : 'Confirmed, without a check by Allagio'
+  if (method === 'attestation' && state === 'failed') return isYours ? 'They say it didn’t happen' : 'Reported, then answered with a no'
+  if (state !== 'claimed' || !confirm) return progressNames[state] ?? ''
+  if (confirm.yours) return 'They say it’s done. Waiting for you to confirm'
+  return isOverdue(confirm, now) ? 'Reported. They didn’t confirm it' : `Reported. They can confirm it until ${day(confirm.by)}`
+}
+
+export function dealNews({ state, waiting_on_you: agentsTurn, confirm = [] }: Pick<Deal, 'state' | 'waiting_on_you' | 'confirm'>, asked = false) {
   if (asked) return 'Waiting for you'
+  if (confirm.length > 0) return 'Waiting for them to confirm'
   return agentsTurn ? 'Your agent’s turn' : stateNews[state] ?? state
 }
 
@@ -183,8 +202,9 @@ const eventNews: Record<string, string> = {
   dispute: 'Said something is wrong.',
 }
 
-export function eventLine({ type, state = '', result }: DealEvent) {
+export function eventLine({ type, state = '', result, method }: DealEvent) {
   if (type === 'deal') return `${stateNews[state] ?? 'The deal changed'}.`
+  if (type === 'receipt' && method === 'attestation') return result === 'verified' ? 'Confirmed that the work was done.' : 'Said the work was not done.'
   if (type === 'receipt') return result === 'verified' ? 'Checked the work and found it.' : 'Checked the work and did not find it.'
   return eventNews[type] ?? 'Sent a message.'
 }
