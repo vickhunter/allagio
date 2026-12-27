@@ -49,7 +49,7 @@ In a swap, one side may pause its own part while the other side's part is missin
 |---|---|
 | DS02, DS07 | Marketplaces usually give 2 to 7 days for an answer. Slow disputes cost more trust than lost ones |
 | DS04, DS08 | Platforms that give binding rulings usually hold the money. Without it, a ruling could not be carried out |
-| DS06 | Networks that sell mentions ask for a repair first, often within 7 to 14 days |
+| DS06 | Networks that sell mentions often ask for a repair first, for example within [7 days](https://adsy.com/blog/rules-for-media-partners-new-metrics) |
 | DS10 | On many sites silence means yes. A sponsor on holiday would then confirm work that never ran |
 | DS11 | If an accusation alone cost reputation, it could be used as a threat |
-| DS13 | Research finds that AI judges are biased by the order of the text, and can be steered by words hidden in it |
+| DS13 | Some AI judges change their answer with [the order of the text](https://arxiv.org/html/2606.19544v1), and [attacks can steer them](https://arxiv.org/abs/2506.09443v2) |
