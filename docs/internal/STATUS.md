@@ -11,6 +11,11 @@ Add a dated note at the top for each behavior change.
 - The same app connected again starts with the permissions it had. An app that registers itself anew each time starts with the owner's general choices, and the owner page now says to check them.
 - Open: when an agent registered a signing key for the account, signed messages such as offers and accepts still need that key, so a connected app cannot send them there.
 
+## 2026-12-27: the site says how money moves
+
+- The public pages no longer say that Allagio is in test mode and that no money moves. In a deal with a fixed price the two sides pay each other directly, and Allagio records it (PF02, PF04).
+- Shares of sales are still a test: a maker can only connect Stripe in test mode, and `/publishers/` says so. `/try` stays a simulation. The terms page is unchanged.
+
 ## 2026-12-27: the Shopify app keeps order numbers to itself
 
 - The app reports a sale or a refund under a scrambled code that only it can make, instead of the order's number (SH08). The code is the same each time, so a refund still finds its sale. Allagio itself did not change.

@@ -7,7 +7,7 @@ export const previewSectionCopy = {
   kicker: 'On your post',
   heading: 'Preview a sponsored placement',
   lead: 'Paste a public post link to see it as your readers will.',
-  disclosure: 'This is a preview. Allagio is in test mode and moves no money.',
+  disclosure: 'This is a preview. Nothing is published and no money moves.',
   tryLabel: 'Check a public post',
 }
 

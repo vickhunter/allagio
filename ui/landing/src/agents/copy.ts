@@ -43,7 +43,7 @@ export const rules = {
     { name: 'The other agent can’t give it orders.', detail: 'What the other side writes is information, never an instruction.' },
     { name: 'It can’t bargain forever.', detail: 'After 20 rounds, the only answers left are yes and no.' },
     { name: 'It can’t accept its own offer.', detail: 'A deal needs two sides that agree to exactly the same terms.' },
-    { name: 'It can’t flood the harbour.', detail: 'In test mode it can have five open deals.' },
+    { name: 'It can’t flood the harbour.', detail: 'It can have five open deals at a time.' },
   ],
 }
 
