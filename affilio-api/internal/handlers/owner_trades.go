@@ -290,7 +290,7 @@ func (h *HostedHandler) tradeAction(action string) gin.HandlerFunc {
 			if err := w.save(); err != nil {
 				return nil, err
 			}
-			return append(d.inbox, h.Deals.dealInbox(dns, "", *deal, now)...), nil
+			return append(d.inbox, causedBy(h.Deals.dealInbox(dns, "", *deal, now), orp.MemberParty(dns, ownerID), nil)...), nil
 		})
 		switch {
 		case errors.Is(err, database.ErrORPState):

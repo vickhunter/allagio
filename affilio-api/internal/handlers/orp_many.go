@@ -248,7 +248,7 @@ func (h *ORPHost) acceptFresh(c *gin.Context, dns string, msg orp.Message, hash,
 	}
 	pair := newTestDeal(offer.ID, offer.OwnerID, ownerID, offer.Party, msg.From, terms, offer.TermsHash, nil, nil, h.now())
 	sides, err := h.dealSides(c.Request.Context(), pair, terms,
-		map[string]string{ownerID: agentID(c), offer.OwnerID: offer.AgentID}, map[string]bool{offer.OwnerID: offer.OwnerApproved})
+		map[string]string{ownerID: agentID(c), offer.OwnerID: offer.AgentID}, standingYes(offer))
 	if err != nil {
 		h.failOpen(c, dns, msg, internalProblem())
 		return
@@ -334,14 +334,17 @@ func (h *ORPHost) acceptMany(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.failOpen(c, dns, msg, internalProblem())
 		return
 	}
-	if own.Off {
+	if own.Off && !personSent(c) {
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("accept", "The owner has turned off this kind of deal, so this agent cannot accept it.")), database.ORPEffect{})
 		return
 	}
-	if own.needsPerson() {
+	if own.needsPerson() && !personSent(c) {
 		h.holdMany(&deal, msg.From, "accept", holdReasons(own.Reasons), now)
 		h.publishMany(c, dns, msg, hash, deal, expectHash, expectAt)
 		return
+	}
+	if personSent(c) {
+		h.noteApproval(&deal, msg.From, "accept", "owner")
 	}
 	h.signSeat(&deal, msg.From, now)
 	h.refreshMany(&deal, terms, now)
@@ -788,7 +791,7 @@ func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash s
 		return
 	}
 	effect.Deal, effect.DealID = &deal, deal.ID
-	effect.Inbox = h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), now)
+	effect.Inbox = causedBy(h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), now), msg.From, msg.Body["note"])
 	saved, err := h.store(c, msg, hash, http.StatusOK, raw, effect)
 	if err != nil {
 		if errors.Is(err, database.ErrORPOfferFull) {
@@ -822,7 +825,7 @@ func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash 
 		ManyExpectAt:   expectAt,
 		DealID:         deal.ID,
 		Spend:          spend,
-		Inbox:          h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), h.now()),
+		Inbox:          causedBy(h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), h.now()), msg.From, msg.Body["note"]),
 	})
 }
 
