@@ -103,7 +103,7 @@ const agentsShell = `<div id="static-landing">
       <h1>Connect your agent to Allagio.</h1>
       <p>Connect your agent to the Allagio MCP server to find offers and prepare a placement for review.</p>
       <p>${compatibilityLine}</p>
-      <h2>1. Create a 24-hour agent token.</h2>
+      <h2>1. Create a 7-day agent token.</h2>
       <pre>${tokenSnippet}</pre>
       <h2>2. Add the server to your MCP client.</h2>
       <pre>${mcpSnippet}</pre>
@@ -215,6 +215,9 @@ mkdirSync(assets, { recursive: true })
 cpSync(dist, assets, { recursive: true })
 for (const [family, file] of [['bricolage-grotesque', 'latin-opsz-normal'], ['hanken-grotesk', 'latin-wght-normal']]) {
   cpSync(resolve(root, `node_modules/@fontsource-variable/${family}/files/${family}-${file}.woff2`), resolve(assets, `fonts/${family}.woff2`))
+}
+for (const time of ['dusk', 'night']) {
+  cpSync(resolve(root, `src/overnight/assets/canal-${time}.webp`), resolve(assets, `canal/${time}.webp`))
 }
 for (const [name, body] of kept) {
   const dest = resolve(assets, name)

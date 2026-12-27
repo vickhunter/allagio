@@ -52,7 +52,7 @@ function InstallTabs() {
   const current = installs.find((item) => item.id === active) ?? installs[0]
   return (
     <div className="mt-4">
-      <p className="text-[15px] font-semibold text-t1">1. Mint a 24-hour agent token.</p>
+      <p className="text-[15px] font-semibold text-t1">1. Mint a 7-day agent token.</p>
       <pre className="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap wrap-anywhere rounded-2xl border border-line bg-s1 p-4 font-mono text-[13px] leading-relaxed text-t1">{joinCommand}</pre>
       <CopyButton value={joinCommand} label="Copy token command" statusName="token" />
       <p className="mt-6 text-[15px] font-semibold text-t1">2. Add the server to your client.</p>

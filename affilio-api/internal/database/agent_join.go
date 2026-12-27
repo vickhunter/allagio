@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	// AgentJoinTTL is how long a self-serve join token stays valid.
-	AgentJoinTTL = 24 * time.Hour
 	// AgentJoinDailyCap is the number of join tokens one address hash can
 	// create in 24 hours. Revoked tokens still count.
 	AgentJoinDailyCap = 30
@@ -216,7 +214,7 @@ AND (o.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers m WHERE m.id = o.maker_id
 		return nil, err
 	}
 	g.Join = true
-	return &g, nil
+	return &g, d.keepAgentConnected(ctx, &g)
 }
 
 // ResolveBearer checks an OAuth access token, then a join token, then an

@@ -513,7 +513,7 @@ func otherOwnerCookie(t *testing.T, db *database.DB, baseURL string) *http.Cooki
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = db.StartOwnerSession(context.Background(), database.Owner{
+	if _, err = db.StartOwnerSession(context.Background(), database.Owner{
 		Issuer: "https://identity.example", Subject: "wrong-account", Email: "wrong@example.com", Name: "Wrong account",
 	}, services.HashAPIKey(token), csrf); err != nil {
 		t.Fatal(err)

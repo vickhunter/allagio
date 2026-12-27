@@ -9,6 +9,7 @@ import (
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/entry"
+	"affilio-api/internal/middleware"
 	"affilio-api/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -266,7 +267,7 @@ func (h *AgentEntry) stepActor(c *gin.Context) (ownerID, siteID string, ok bool)
 				grant, err = h.DB.AgentAccountBearer(c.Request.Context(), hash, token, "")
 			}
 			if err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired bearer token"})
+				c.JSON(http.StatusUnauthorized, gin.H{"error": middleware.BearerRefused})
 				return "", "", false
 			}
 			if grant.OwnerID != "" {

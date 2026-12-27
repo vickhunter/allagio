@@ -88,6 +88,8 @@ Notes:
 - `043_demo_test_clicks.sql` adds `sites.demo` (default false) and allows `clicks.click_class` `test`. Apply it by hand before a binary that records demo go links. Existing sites stay non-demo. Existing clicks keep their class. It is safe to run more than once. Leave `AUTO_MIGRATE` off in production.
 - `078_deal_permissions.sql` must run before the new binary, which reads the new columns on every deal and step. It adds the deal steps to `agent_step_modes`, and the tables for limits, monthly spend and held messages. Stored choices are kept, and `accept` starts on `ask`. It is safe to run more than once.
 
+- `082_sign_in.sql` must run before the new binary, which reads both new tables on every sign-in.
+
 ## Build and Release
 1. Build image:
    - `docker build -t affilio-api:<tag> .`
@@ -144,17 +146,29 @@ If rollback requires DB rollback:
 - Prefer forward-fix migration over destructive schema rollback.
 - Snapshot database before any manual rollback actions.
 
-## Owner Sign-In (Pocket ID OIDC)
+## Owner Sign-In
 
-`/owner/*` authenticates through an external OIDC provider. We use **Pocket ID** — open source, single binary + SQLite, ~$1-2/mo on Railway, passkey-first.
+People sign in at `/auth/login` with Google, or with a six-digit code sent by email. Either one can be left out.
 
-Setup:
-1. Railway project → New Service → deploy `ghcr.io/pocket-id/pocket-id` (or the Pocket ID Railway template). Attach a volume for `/app/data`, set `APP_URL=https://id.allagio.<tld>` (or a Railway domain), generate a domain.
-2. In Pocket ID admin → OIDC Clients → create client "Allagio", callback `https://allagio.dev/auth/callback`.
-3. Set on the API service: `OIDC_ISSUER=https://<pocket-id-domain>`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` from that client.
-4. Redeploy; `GET /health` stays `ok` and `/owner` hands off to Pocket ID.
+**Google**
+1. In Google Cloud, create an OAuth client of type "Web application". Its redirect URI is `https://<your domain>/auth/callback`. Publish the consent screen, or only listed test users can sign in. Allagio asks for name and email only.
+2. Set `OIDC_ISSUER=https://accounts.google.com`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` on the API service.
 
-Every verified OIDC identity becomes its own owner workspace — no allowlist is enforced; keep the Pocket ID user directory to the people who should have workspaces.
+Any other OpenID Connect service works the same way with its own issuer. It has to report a verified email.
+
+**Email codes**
+1. Pick a mail service that speaks SMTP and verify your domain there. Port 465 uses TLS from the start, other ports use STARTTLS.
+2. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SIGN_IN_FROM`, for example `Allagio <signin@example.com>`. Without `SIGN_IN_FROM`, codes come from `DIGEST_FROM`.
+
+For Cloudflare: host `smtp.mx.cloudflare.net`, port `465`, user `api_token`, and an API token with "Email Sending: Edit" as the password. Mail to people outside your account needs the Workers Paid plan.
+
+Codes are off while `SMTP_HOST` is empty, or while `SMTP_USER` is set without a password. `/auth/login` then goes straight to the provider. At most 1,000 codes are sent in 24 hours, and one visitor can ask for 20 in an hour.
+
+**Changing the sign-in service**
+
+An account opens with any sign-in that proves its email address: a code, a Gmail address, or a Google Workspace address. For another address behind a Google account, Allagio asks for a code once. So turn email codes on before you change `OIDC_ISSUER`, and nobody loses their account.
+
+Apply `082_sign_in.sql` before the new binary. It adds two tables and changes no existing row.
 
 ## ORP Outcome Worker (Railway cron)
 

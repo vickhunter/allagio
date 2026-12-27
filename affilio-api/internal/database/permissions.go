@@ -265,8 +265,9 @@ ON CONFLICT (scope_key) DO UPDATE SET paused=EXCLUDED.paused, updated_at=NOW()`,
 	return err
 }
 
-// OwnerAgents lists the live agents of an owner's account: connected apps and
-// joined agents. The ids are the ones permissions are stored for.
+// OwnerAgents lists the agents of an owner's account: connected apps, and
+// joined agents also after their access ran out. The ids are the ones
+// permissions are stored for.
 func (d *DB) OwnerAgents(ctx context.Context, ownerID string) ([]OwnerAgent, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT g.id::text, g.owner_id::text, c.name, 'connected', g.expires_at
@@ -275,7 +276,7 @@ WHERE g.owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND g.revoked_at
 UNION ALL
 SELECT id::text, owner_id::text, 'Agent ' || token_prefix, 'joined', expires_at
 FROM agent_join_tokens
-WHERE owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND revoked_at IS NULL AND expires_at>NOW()
+WHERE owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND revoked_at IS NULL
 ORDER BY 5 DESC, 1
 LIMIT 50`, ownerID)
 	if err != nil {

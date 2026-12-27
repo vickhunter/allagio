@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"fmt"
 	"net"
@@ -12,8 +13,8 @@ import (
 )
 
 // Mailer sends plain-text email over SMTP. It is disabled unless Host and
-// From are set; Port defaults to 587 (STARTTLS is negotiated by the smtp
-// client). Configure with SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and
+// From are set, and Password too when there is a User; Port defaults to 587
+// (STARTTLS is negotiated by the smtp client). Configure with SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and
 // DIGEST_FROM.
 type Mailer struct {
 	Host     string
@@ -31,7 +32,7 @@ type MailSender interface {
 }
 
 func (m *Mailer) Enabled() bool {
-	return m != nil && m.Host != "" && m.From != ""
+	return m != nil && m.Host != "" && m.From != "" && (m.User == "" || m.Password != "")
 }
 
 // Send delivers a plain-text message. Delivery is blocking with a 10s dial
@@ -93,6 +94,12 @@ func (m *Mailer) Send(_ context.Context, to, subject, body string) error {
 		return err
 	}
 	var msg strings.Builder
+	_, domain, _ := strings.Cut(envelope, "@")
+	id := make([]byte, 16)
+	if _, err = rand.Read(id); err != nil {
+		return err
+	}
+	fmt.Fprintf(&msg, "Date: %s\r\nMessage-ID: <%x@%s>\r\n", time.Now().UTC().Format(time.RFC1123Z), id, domain)
 	fmt.Fprintf(&msg, "From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n%s", m.From, to, subject, body)
 	if _, err = w.Write([]byte(msg.String())); err != nil {
 		return err
