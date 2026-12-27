@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
+import { answerOf, answerProblem, emptyAnswer, offerLine } from './answers.ts'
 import { isSettled, whatIsDue } from './confirmed.ts'
 import { askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, members, newsletter, permissions, reportedDeals, requests, slots, spaces, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, marketRequest, members, newsletter, permissions, reportedDeals, requests, slots, spaces, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
@@ -30,6 +31,7 @@ async function signIn(t, answers = {}) {
       const answer = known[name] ?? dealAnswer(name.replace('deals/', ''))
       return answer ? route.fulfill({ json: answer }) : route.fulfill({ status: 404, json: { reason: 'not_found' } })
     })
+    await page.route('**/v1/requests/*', (route) => (route.request().url().endsWith(marketRequest.id) ? route.fulfill({ json: { request: marketRequest } }) : route.fulfill({ status: 404, json: {} })))
     await page.goto(new URL(path, page.url()).href, { waitUntil: 'networkidle' })
     return { page, sent, text: () => page.locator('main').innerText() }
   }
@@ -420,7 +422,7 @@ test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t
 
 test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
   const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval, heldRequest] }, requests: { requests: [...requests, waitingRequest] }, spaces: { spaces } })
-  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher', '/owner/requests', '/owner/deals?ask=req_waiting', '/owner/spaces', '/owner/spaces/new', ...spaces.map(({ id }) => `/owner/spaces/${id}`)]) {
+  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher', '/owner/requests', '/owner/deals?ask=req_waiting', '/owner/answer/req_open', '/owner/answer/req_gone', '/owner/spaces', '/owner/spaces/new', ...spaces.map(({ id }) => `/owner/spaces/${id}`)]) {
     for (const viewport of everyScreen) {
       const { page } = await open(path, viewport)
       assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)
@@ -526,10 +528,12 @@ test('an owner lists a newsletter without an agent', { timeout: 60_000 }, async 
   await page.getByRole('radio', { name: 'Newsletter' }).check()
   await page.getByLabel('Its name').fill('The Self-Employed Letter')
   await page.getByLabel('Readers a month').selectOption('1k-10k')
+  await page.getByLabel('Web address').fill('letter')
   await list.click()
-  await page.getByText('Pick at least one subject').waitFor()
-  assert.equal(await page.evaluate(() => document.activeElement.name), 'topics')
+  await page.getByText('That isn’t a full web address').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'url')
   assert.deepEqual(await accessibilityProblems(page), [])
+  await page.getByLabel('Web address').fill('')
   await page.getByRole('button', { name: 'Something else' }).click()
   await page.getByLabel('Another subject').fill('Freelancing')
   await page.getByLabel('Another subject').press('Enter')
@@ -576,4 +580,35 @@ test('an owner proves a page, takes a listing down and lists it again', { timeou
   await page.getByRole('button', { name: 'List it again' }).click()
   assert.equal(await page.getByLabel('Its name').inputValue(), 'Working for yourself')
   assert.deepEqual(sent.map(([method, path]) => [method, path]), [['POST', 'spaces/sp_unproved/verify'], ['POST', 'spaces/sp_unproved/verify'], ['POST', 'spaces/sp_unproved/withdraw']])
+})
+
+test('an offer says where, when and for how much, and leaves out what does not apply', () => {
+  const listed = { ...emptyAnswer(marketRequest, [newsletter]), day: '2027-01-15', price: '300' }
+  assert.match(offerLine(listed, [newsletter]), /^One mention in The Self-Employed Letter on Friday,? 15 January, marked “Sponsored”, for £300\.$/)
+  assert.deepEqual(answerOf(listed, marketRequest, [newsletter]), { space: 'sp_letter', price: { amount_minor: 30000, currency: 'GBP' }, publish_on: '2027-01-15', label: 'Sponsored' })
+  const swap = { ...emptyAnswer(marketRequest, []), title: 'Working for yourself', url: 'yourself.example', day: '2027-01-15', paid: false, list: true }
+  assert.deepEqual(answerOf(swap, marketRequest, []), { place: { kind: 'web.article', title: 'Working for yourself', url: 'https://yourself.example' }, list: true, return: 'A free year of the app.', publish_on: '2027-01-15', keep: 'P3M', label: 'Sponsored' })
+  assert.equal(answerProblem(swap), undefined)
+  assert.equal(answerProblem({ ...swap, paid: true, price: '0' }).field, 'price')
+  assert.equal(answerProblem({ ...swap, paid: true, price: '1,000' }).field, 'price')
+})
+
+test('an owner answers a request without an agent, unless it closed meanwhile', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { spaces: { spaces } })
+  const { page, sent, text } = await open('/owner/answer/req_open')
+  assert.match(await text(), /Only the sponsor can confirm this one/)
+  await page.getByRole('radio', { name: 'Somewhere else' }).check()
+  assert.doesNotMatch(await text(), /Only the sponsor can confirm this one/)
+  assert.equal(await page.getByRole('checkbox', { name: 'List my blog too' }).isChecked(), false)
+  await page.getByRole('radio', { name: 'The Self-Employed Letter' }).check()
+  await page.getByLabel('The day it goes out').fill('2099-01-15')
+  await page.getByLabel('Your price').fill('free')
+  await page.getByRole('button', { name: 'Send my offer' }).click()
+  await page.getByText('Type your price as a number').waitFor()
+  await page.getByLabel('Your price').fill('300')
+  await page.route('**/owner/api/marketplace/requests/req_open/answers', (route) => { sent.push(JSON.parse(route.request().postData())); return route.fulfill({ status: 404, json: { error: 'gone' } }) })
+  await page.getByRole('button', { name: 'Send my offer' }).click()
+  await page.getByRole('heading', { name: 'This request is gone.' }).waitFor()
+  assert.match(await text(), /What you wanted to offer[\s\S]*One mention in The Self-Employed Letter[\s\S]*£300[\s\S]*Somebody else may want it/)
+  assert.deepEqual(sent, [{ space: 'sp_letter', price: { amount_minor: 30000, currency: 'GBP' }, publish_on: '2099-01-15', label: 'Sponsored' }])
 })

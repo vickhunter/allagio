@@ -104,22 +104,6 @@
   line-height: 1.45;
 }
 
-.panel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-  padding: 32px;
-  border-radius: var(--radius-lg);
-  background: var(--color-day);
-  font-size: 19px;
-  line-height: 1.45;
-}
-
-.panel p {
-  margin-top: 10px;
-}
-
 .others {
   display: flex;
   flex-wrap: wrap;
@@ -149,22 +133,13 @@
 }
 
 @media (max-width: 820px) {
-  .card,
-  .panel {
+  .card {
     padding: 22px;
   }
 
   .card h2,
   .title {
     font-size: 30px;
-  }
-
-  .panel {
-    display: block;
-  }
-
-  .panel button {
-    margin-top: 20px;
   }
 
   .others {

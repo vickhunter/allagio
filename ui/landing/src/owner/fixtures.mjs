@@ -144,3 +144,5 @@ export const spaces = [
   { ...newsletter, id: 'sp_down', title: 'Old notes', status: 'withdrawn', withdrawn_at: '2026-12-21T09:00:00Z' },
   { id: 'sp_waiting', owner_id: 'owner_app', status: 'waiting', title: 'Studio tips', kind: 'video.description', url: 'https://tips.example' },
 ]
+
+export const marketRequest = { id: 'req_open', asks: { title: 'Invoicing app for freelancers', looking_for: 'A mention in a blog article or a newsletter.', gives: 'A free year of the app.', space_kinds: ['web.article', 'newsletter.issue'], price: { amount_minor: 30000, currency: 'GBP' } }, expires_at: soon }

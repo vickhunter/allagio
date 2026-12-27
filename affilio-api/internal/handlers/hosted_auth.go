@@ -561,8 +561,8 @@ func (h *HostedHandler) ownerLogin() services.OwnerLogin {
 }
 
 var (
-	ownerDealPathPattern  = regexp.MustCompile(`^/owner/deals/deal_[A-Za-z0-9_-]{1,64}$`)
-	ownerSpacePathPattern = regexp.MustCompile(`^/owner/spaces/[A-Za-z0-9_-]{1,64}$`)
+	ownerDealPathPattern = regexp.MustCompile(`^/owner/deals/deal_[A-Za-z0-9_-]{1,64}$`)
+	ownerFormPathPattern = regexp.MustCompile(`^/owner/(spaces|answer)/[A-Za-z0-9_-]{1,64}$`)
 )
 
 // ownerLinkPattern matches the links an agent sends its owner: taking over the
@@ -590,7 +590,7 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 	if strings.HasPrefix(u.Path, "/owner/placements/") && uuidPattern.MatchString(strings.TrimPrefix(u.Path, "/owner/placements/")) {
 		return u, true
 	}
-	if ownerDealPathPattern.MatchString(u.Path) || ownerSpacePathPattern.MatchString(u.Path) {
+	if ownerDealPathPattern.MatchString(u.Path) || ownerFormPathPattern.MatchString(u.Path) {
 		return u, true
 	}
 	return u, false

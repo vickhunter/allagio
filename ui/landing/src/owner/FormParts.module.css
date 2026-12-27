@@ -85,6 +85,45 @@
   outline: 4px solid var(--color-sun);
 }
 
+.half {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 16px;
+}
+
+.tick {
+  display: flex;
+  gap: 16px;
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  background: var(--color-day);
+  font-size: 18px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.tick input {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+
+.tick b,
+.warning b {
+  display: block;
+  font-size: 19px;
+}
+
+.warning {
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  background: var(--color-dusk);
+  font-size: 18px;
+  line-height: 1.45;
+}
+
 .field > label,
 .chips legend {
   display: block;

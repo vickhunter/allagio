@@ -72,7 +72,7 @@ function Preview({ text }: { text: SpaceText }) {
       <Facts facts={[
         ['Readers a month', readers && `${readers}, by their own count`],
         ['Open to', openToLine(text.welcomes)],
-        ['Marks mentions as', text.label.trim()],
+        ['Marks mentions as', text.label.trim() || emptySpace.label],
         ['House rules', text.house_rules.trim()],
       ]} />
       <h3>What they don’t see</h3>
@@ -141,14 +141,14 @@ export function SpaceForm({ space, onSaved }: { space?: OwnerSpace; onSaved: (sp
           <Languages text={text} change={change} problem={problem} />
           <Field name="audience" label="Readers a month" hint="A range is enough. Sponsors read that it’s your own count." problem={problem}>
             {(described) => (
-              <select {...described} required value={text.audience} onChange={({ target }) => change({ audience: target.value })}>
-                <option value="" disabled>Choose a range</option>
+              <select {...described} value={text.audience} onChange={({ target }) => change({ audience: target.value })}>
+                <option value="">I’d rather not say</option>
                 {[...audienceRanges].map(([size, range]) => <option key={size} value={size}>{range}</option>)}
               </select>
             )}
           </Field>
           <Chips name="welcomes" legend="What you’re open to" values={openTo} chosen={text.welcomes} label={dealName} problem={problem} onChange={(welcomes) => change({ welcomes })} />
-          <TextField name="label" label="How you mark a paid mention" hint="Readers see this word next to every mention." problem={problem} required minLength={2} maxLength={80} value={text.label} onChange={(label) => change({ label })} />
+          <TextField name="label" label="How you mark a paid mention" hint="Readers see this word next to every mention." problem={problem} minLength={2} maxLength={80} value={text.label} onChange={(label) => change({ label })} />
           <Field name="house_rules" label="House rules, if you have any" hint="Sponsors read them before they make an offer." problem={problem}>
             {(described) => <textarea {...described} rows={3} maxLength={500} value={text.house_rules} onChange={({ target }) => change({ house_rules: target.value })} />}
           </Field>

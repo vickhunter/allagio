@@ -1,3 +1,4 @@
+import { AnswerPage } from './AnswerPage'
 import { AskPage } from './AskPage'
 import { DayPage } from './DayPage'
 import { DealPage } from './DealPage'
@@ -14,6 +15,7 @@ export function App() {
   if (page === 'permissions') return <PermissionsPage />
   if (page === 'listing') return <ListingPage />
   if (page === 'requests') return <RequestsPage />
+  if (page === 'answer') return <AnswerPage id={decodeURIComponent(id ?? '')} />
   if (page === 'spaces') return <SpacesPage id={id && decodeURIComponent(id)} />
   if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} />
   if (ask) return <AskPage id={ask} ownerId={ownerId} />

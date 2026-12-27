@@ -3,7 +3,7 @@ import { ButtonLink } from '@/overnight/ButtonLink'
 import { CopyLine } from '@/overnight/CopyLine'
 import { ownerApi, useOwnerData } from './api'
 import { memberName, type Member } from './members'
-import { Moment } from './Moment'
+import { Moment, Panel } from './Moment'
 import { Notice, OwnerPage, type Ground } from './OwnerPage'
 import { SpaceForm } from './SpaceForm'
 import { aboutLine, noun, spaceNews, spaceState, type OwnerSpace, type SpaceState } from './spaces'
@@ -89,13 +89,9 @@ function Unproved({ space, busy, problem, onChange, onWithdraw, onVerify }: Stat
 function Withdrawn({ space, onChange }: StateProps) {
   return (
     <Moment headline="It’s down. Nobody finds it now." text="Deals and offers you already have go on as before." aside={<SeenCard space={space}>Taken down{space.withdrawn_at && ` on ${day(space.withdrawn_at)}`}</SeenCard>}>
-      <div className={styles.panel}>
-        <div>
-          <h2 className={styles.title}>Changed your mind?</h2>
-          <p>Look through the form once more, and sponsors find you again.</p>
-        </div>
+      <Panel headline="Changed your mind?" text="Look through the form once more, and sponsors find you again.">
         <button type="button" className={styles.main} onClick={onChange}>List it again</button>
-      </div>
+      </Panel>
     </Moment>
   )
 }

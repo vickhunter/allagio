@@ -69,7 +69,7 @@ export function textOf(space: OwnerSpace): SpaceText {
 
 export function readyToSend(text: SpaceText): SpaceText {
   const url = text.url.trim()
-  return { ...text, title: text.title.trim(), url: url && !/^[a-z]+:\/\//i.test(url) ? `https://${url}` : url, label: text.label.trim(), house_rules: text.house_rules.trim() }
+  return { ...text, title: text.title.trim(), url: url && !/^[a-z]+:\/\//i.test(url) ? `https://${url}` : url, label: text.label.trim() || emptySpace.label, house_rules: text.house_rules.trim() }
 }
 
 function isAddress(url: string) {
@@ -78,12 +78,8 @@ function isAddress(url: string) {
   return protocol === 'https:' && hostname.includes('.') && !username
 }
 
-export function formProblem({ url, topics, languages, welcomes }: SpaceText) {
-  if (url && !isAddress(url)) return { field: 'url', message: 'That isn’t a full web address. It looks like https://your-blog.com.' }
-  if (topics.length === 0) return { field: 'topics', message: 'Pick at least one subject, so the right sponsors find you.' }
-  if (languages.length === 0) return { field: 'languages', message: 'Pick the language you write in.' }
-  if (welcomes.length === 0) return { field: 'welcomes', message: 'Pick at least one.' }
-  return undefined
+export function formProblem({ url }: SpaceText) {
+  return url && !isAddress(url) ? { field: 'url', message: 'That isn’t a full web address. It looks like https://your-blog.com.' } : undefined
 }
 
 export type SpaceState = 'waiting' | 'withdrawn' | 'unproved' | 'listed'
