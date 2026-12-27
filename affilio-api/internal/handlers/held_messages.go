@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/orp"
@@ -22,7 +24,12 @@ func (h *ORPHost) approveHeldPage(c *gin.Context) {
 		return
 	}
 	shown := rawJSON(map[string]any{"with": held.Counterparty, "terms": terms})
-	h.writeApprovalForm(c, held.OwnerID, terms, held.TermsHash, string(shown))
+	warning, err := heldWarning(c.Request.Context(), h.Entry.DB, held)
+	if err != nil {
+		writeHTML(c, http.StatusInternalServerError, "unavailable")
+		return
+	}
+	h.writeApprovalForm(c, held.OwnerID, terms, held.TermsHash, string(shown), warning)
 }
 
 // approveHeld sends a proposal or a counter its owner said yes to. The message
@@ -92,4 +99,25 @@ func (h *ORPHost) ownerNote(dns, ownerID, re, message string) []database.ORPInbo
 		return nil
 	}
 	return []database.ORPInboxItem{{OwnerID: ownerID, Message: raw}}
+}
+
+// heldWarning is what an owner should know about their own part before a
+// proposal or a counter goes out (DS15).
+func heldWarning(ctx context.Context, db *database.DB, held database.HeldMessage) (string, error) {
+	terms, err := decodeObject(held.Terms)
+	if err != nil {
+		return "", err
+	}
+	role := "offerer"
+	if strings.HasPrefix(held.MessageID, "board:") {
+		role = "acceptor"
+	}
+	if held.DealID != "" {
+		deal, found, err := db.GetORPDeal(ctx, held.DealID)
+		if err != nil || !found {
+			return "", err
+		}
+		return orp.ConfirmWarning(terms, func(by string) bool { return performs(deal, by, held.Party) }), nil
+	}
+	return orp.ConfirmWarning(terms, func(by string) bool { return by == role || by == held.Party }), nil
 }

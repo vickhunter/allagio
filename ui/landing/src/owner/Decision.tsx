@@ -65,6 +65,7 @@ export function Decision({ approval, trade = false, onAnswered }: DecisionProps)
       <div>
         <p className={styles.reason}>{approval.kind === 'request' ? 'It asked because you decide what gets listed.' : whyItAsks(approval.reasons)}</p>
         {approval.kind === 'request' ? <p>You can change that in <a href="/owner/settings#step-modes">Settings</a>.</p> : <p>Nothing happens until you answer.</p>}
+        {approval.warning && <p className={styles.warning}>{approval.warning}</p>}
       </div>
       <div className={styles.answers}>
         <button type="button" className={styles.yes} disabled={busy} onClick={approve}>{trade ? 'Yes, trade' : yesWords(approval)}</button>

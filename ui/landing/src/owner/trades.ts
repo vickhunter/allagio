@@ -5,7 +5,7 @@ export type TradePlacement = {
   title: string
   text: string
   url: string
-  state: 'planned' | 'late' | 'done' | 'live' | 'removed' | 'stopped'
+  state: 'planned' | 'late' | 'done' | 'live' | 'removed' | 'not_settled' | 'stopped'
   due_at: string
   started_at: string | null
   ends_at: string | null
@@ -93,6 +93,7 @@ export function placementNews({ state, due_at: due, started_at: started, ends_at
   if (state === 'live') return `Up and checked${period && `. ${period}`}`
   if (state === 'late') return `Was due by ${shortDay(due)}`
   if (state === 'removed') return 'Taken down'
+  if (state === 'not_settled') return 'Not settled'
   if (state === 'stopped') return 'Stopped with the trade'
   return `Due by ${shortDay(due)}`
 }

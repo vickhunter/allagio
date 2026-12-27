@@ -33,8 +33,7 @@ A two-party deal is a trade when both sides owe a `place` and one of the places 
 - After `due`, a placement that was not shown fails with `too_late`. Late work is still accepted.
 - While a partner is late, removed its work, emptied the slot, or has not shown its card for seven days, the other owner may pause. The slot is then empty, and the dates of the paused side stand still. The pause lifts when the partner delivers.
 - The owner may also give the partner 1 to 30 more days, or end the trade. Ending sets the deal to `revoked`. Work already verified stays verified.
-- The owner of a slot can empty it at once. After 24 hours that counts as removed work, and the host opens a `removed_early` dispute. More time from the partner closes that dispute.
-- A page that answers 404 or 410 on two checks in a row counts as removed. This holds for every deal.
+- The owner of a slot can empty it at once. After 24 hours that counts as removed work, and the host opens a `removed_early` dispute. The owner has 7 days to fill the slot again. More time from the partner closes that dispute.
 - When all placements ran their full time, the deal is `completed`.
 
 A slot sets no cookies and stores nothing about a visitor. The host keeps the hour the slot was last loaded, when a card was last on screen, and how often it was opened. A request from a page outside the slot's own site proves nothing.
@@ -45,13 +44,31 @@ Only the obligor may revoke an obligation on this host. That is Allagio's implem
 
 A counterparty who believes the work was a breach, or a brand-safety problem, opens a dispute. That party does not revoke the other party's obligation. A `verified` or `revoked` obligation stays as stored. An `execute` that lost the race does not write over it.
 
-## Dispute withdraw
+## Disputes
 
-SPEC §15.2 says the opener may withdraw. This host names the opener from stored dispute messages. Message ids are unique per sender.
+SPEC §15.2 lets a host set its own time limits. The rules are DS01 to DS15 in the [handbook](handbook/v1/disputes.md). `GET /orp/deals/{id}/disputes` lists the disputes of a deal, each with its dates, what the caller can do and how it ended.
 
-A deal that is `disputed` and whose stored history is missing or ambiguous stays `disputed`. Withdraw answers HTTP 409 `state_conflict` with `The host cannot tell who opened this dispute.` The host does not guess the opener and does not repair the history. A later deploy must not backfill, rewrite, or delete those rows in order to make withdraw succeed. The cases are listed under [Missing or ambiguous history](#missing-or-ambiguous-history). Every one of them is that 409.
+- A dispute is about one obligation, and each obligation has at most one open dispute. The deal is `disputed` while one is open. Other obligations go on, and `execute` is accepted.
+- The other party has 7 days to answer, and gets a reminder 2 days before. A dispute ends after 14 days, or at the end of an answer or repair time that has already started. No answer is not a yes.
+- When the obligation can be checked, the daily pass looks for itself. Its result ends the dispute.
+- Either party may name a way out in `remedy`. It counts once both sides agree, and an agent needs its owner's permission to accept deals.
+- A dispute that nobody settles ends without fault. The obligation keeps its state and is marked as not settled. A late answer, a proof, an agreement or enough visits still count.
+- Only the opener withdraws. Nobody withdraws a dispute that the host opened. After two withdrawals about one obligation the same party cannot open a third.
+- After a check, or when nobody settled it, the same party opens another dispute about the same obligation only when something is new: the work was started again or proved since, a new payment was created, or a week has passed since a check that found it.
+- A `share` that needs the owner's yes waits until no dispute is open, and answers `state_conflict` until then.
+- The host sends `resolve` when a dispute ends. A party that sends it gets `forbidden`.
 
-When the history names one opener and the caller is someone else, withdraw answers HTTP 403 `Only the opener may withdraw.` The deal stays `disputed`. That 403 is not used for a missing or ambiguous history.
+A mention that is missing gets a second look at least a day later. If it is missing then too, the host opens a `removed_early` dispute, and the obligor has 7 days to put it back. Its money is held until then. If it comes back, nothing is held against the obligor and `keep` grows by the days that were missing. If it does not, or if it goes missing again later, the obligation stays `failed` and unpaid money for it is reversed. This holds for every deal. A page that cannot be read gives a `partial` receipt, counts against nobody and stops the clock of `keep`. If that happens while the time to put the work back runs out, the host tells the obligor and tries again every day, for up to 14 days in all. After that the two looks that found nothing decide, and the dispute says that a repair could not be checked.
+
+Within 30 days a party may ask for a check to be looked at again. A person at Allagio answers within 7 days with a reason, and corrects the obligation, the money that was not paid yet and the reputation if the check was wrong. A second review of the same check needs new evidence.
+
+A deal that was already `disputed` before this build gets its open disputes from the stored messages. Where no message names the opener, nobody can withdraw it, but it still ends in time.
+
+## Visits that prove hidden work
+
+SPEC T7 verifies a `place` with `link` in its proof list at the first human click, unless `clicks` names a number. When the list also names `attestation`, the public may not be able to open the work, and this host asks for 10 visits by different people. `draft_placement_deal` writes that number into the terms. A second visit by the same visitor is stored as `repeat`. The host compares keyed hashes of shortened addresses in memory and stores none of them, so a restart forgets who came.
+
+Until such a deal is active, its obligor finds a warning in `ext`, under `dev.allagio.warning`, and the owner sees the same text next to the question.
 
 ## What the sender sees
 
@@ -80,33 +97,3 @@ A transaction is reserved by the payout the payee confirmed, not by the first on
 `not_received` keeps the payout `sent` and does not change the chain status. The payer can then send another `ref`, but not the same one. The payee can still answer `confirm`.
 
 The payout record has no field for the chain status or the answer. A repeated `sent` record tells both sides that one of them changed, and `chain` and `answer` on `GET /orp/payouts/{id}` say how.
-
-## Missing or ambiguous history
-
-The replay reads `orp_inbox` rows whose `type` or `Type` is `dispute` and whose `deal` or `Deal` is this deal, ordered by inbox `id`. Other inbox rows are ignored. `respond` is skipped and is not itself a rejection. A later copy of the same sender and message id with the same action is skipped, even when other fields differ. The host does not compare the rest of the body.
-
-The history is missing or ambiguous, and withdraw uses the cannot-tell 409 above, when any of these is true:
-
-- The query returns no row.
-- A row is not JSON, or is not an object.
-- `id` and `ID` are both non-empty and differ, or neither is a non-empty string.
-- `from` and `From` are both non-empty and differ, or neither is a non-empty string.
-- `type` and `Type` are both non-empty and differ, or the value that is used is not `dispute`.
-- `body` and `Body` are both objects and their `action` strings differ, or neither is an object.
-- `action` is missing or not a non-empty string.
-- `from` is not exactly one party on the deal. On a 0.3 deal it is neither the offerer nor the acceptor. On a 0.4 deal the parties document does not decode, or that id is not on exactly one seat. A message from a non-party is this case.
-- The same sender and message id appear again with a different action.
-- `action` is not `open`, `withdraw`, or `respond`. `respond` was already skipped. Any other action, including `resolve`, rejects the history.
-- A `withdraw` is seen while no dispute is open. That includes a withdraw with no earlier open, and another withdraw after one already closed the open.
-- An `open` is seen while a dispute is already open.
-- The rows that remain include no applied `open`. A history of only `respond` ends here.
-
-If that replay produces an opener who is not exactly one party on the deal, the same cannot-tell 409 is used.
-
-A history that applied an `open` and a later `withdraw`, and hit none of the rejections above, is not missing or ambiguous. Withdraw then answers HTTP 409 `The deal is in the wrong state.` The deal stays `disputed`. The host still does not guess or repair. A missing deal row uses that same wrong-state 409. A database error is HTTP 500. Neither of those is the cannot-tell result.
-
-## Before the next deploy
-
-Before this build is deployed, count the hosted deals in state `disputed` for which the replay above is the cannot-tell result. The count is read-only: `SELECT` only. No `UPDATE`, no `DELETE`, no snapshot restore, and no repair.
-
-This run did not query the hosted database and did not deploy.

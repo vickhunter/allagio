@@ -101,11 +101,15 @@ func runOutcomes(cfg config.Config) {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	defer db.Close()
-	stats, err := handlers.SweepORPOutcomes(ctx, db, cfg.PublicBaseURL, time.Now())
+	host := &handlers.ORPHost{Entry: &handlers.AgentEntry{
+		DB: db, BaseURL: cfg.PublicBaseURL,
+		Telegram: &services.TelegramClient{Token: cfg.TelegramBotToken, API: cfg.TelegramAPIBase},
+	}}
+	stats, err := host.SweepOutcomes(ctx, time.Now())
 	if err != nil {
 		log.Fatalf("outcome sweep: %v", err)
 	}
-	log.Printf("outcome sweep done: deals=%d sent=%d finals=%d trades=%d expired=%d paused=%d", stats.Deals, stats.Sent, stats.Finals, stats.Trades, stats.Expired, stats.Paused)
+	log.Printf("outcome sweep done: deals=%d sent=%d finals=%d rechecked=%d trades=%d expired=%d paused=%d", stats.Deals, stats.Sent, stats.Finals, stats.Rechecked, stats.Trades, stats.Expired, stats.Paused)
 	verified, err := handlers.SweepORPChainPayouts(ctx, db, cfg.PublicBaseURL, chainVerifier(cfg), time.Now())
 	if err != nil {
 		log.Fatalf("chain payout sweep: %v", err)
@@ -542,6 +546,13 @@ func main() {
 		offerAdmin.POST("/makers/:id/trust", offerReview.SetMakerTrust)
 		offerAdmin.GET("/flagged-conversions", offerReview.FlaggedConversions)
 		offerAdmin.POST("/conversions/:id/clear-flag", offerReview.ClearConversionFlag)
+	}
+
+	checkAdmin := v1.Group("/check-reviews")
+	checkAdmin.Use(middleware.AdminKeyAuth(cfg.AdminAPIKey, audit))
+	{
+		checkAdmin.GET("/queue", deals.CheckReviews)
+		checkAdmin.POST("/:id/answer", deals.AnswerCheckReview)
 	}
 
 	payoutAdmin := v1.Group("/payout-batches")
