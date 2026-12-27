@@ -2,6 +2,7 @@ import { AllagioError } from "./allagio.server.ts";
 import { renewIdleConnections, SignInNeeded, withAllagio } from "./connection.server.ts";
 import { db } from "./db.server.ts";
 import type { ShopifyOrder } from "./order.ts";
+import { orderCode } from "./secrets.server.ts";
 import { closeUninstalledShops } from "./shop-data.server.ts";
 import { syncOrder } from "./sync.server.ts";
 
@@ -56,7 +57,7 @@ export async function processDueOrders(fetchOrder: FetchOrder): Promise<number> 
 async function processOrder(job: Job, fetchOrder: FetchOrder): Promise<void> {
   try {
     const order = await fetchOrder(job.shop, job.order_id);
-    const result = await withAllagio(job.shop, (allagio) => syncOrder(job.order_id, order, allagio));
+    const result = await withAllagio(job.shop, (allagio) => syncOrder(orderCode(job.shop, job.order_id), order, allagio));
     await (result === "not_ready" ? retryLater(job) : finish(job));
   } catch (error) {
     if (error instanceof SignInNeeded) return;
