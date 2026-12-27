@@ -13,7 +13,10 @@ import (
 	"golang.org/x/oauth2"
 )
 
+const googleIssuer = "https://accounts.google.com"
+
 type OwnerLogin interface {
+	Name() string
 	AuthorizationURL(state, nonce, verifier string) string
 	Verify(context.Context, string, string, string) (database.Owner, error)
 }
@@ -40,7 +43,25 @@ func NewOIDCLogin(ctx context.Context, issuer, clientID, clientSecret, callbackU
 }
 
 func (l *OIDCLogin) AuthorizationURL(state, nonce, verifier string) string {
-	return l.config.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier))
+	options := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
+	if l.issuer == googleIssuer {
+		options = append(options, oauth2.SetAuthURLParam("prompt", "select_account"))
+	}
+	return l.config.AuthCodeURL(state, options...)
+}
+
+func (l *OIDCLogin) Name() string {
+	if l.issuer == googleIssuer {
+		return "Google"
+	}
+	return "your sign-in service"
+}
+
+// googleProvesMailbox follows Google's rule for when it speaks for an address:
+// a Gmail address, or a Workspace account. Any other address may have changed
+// hands since Google checked it.
+func googleProvesMailbox(email, workspace string) bool {
+	return workspace != "" || strings.HasSuffix(strings.ToLower(email), "@gmail.com")
 }
 
 func (l *OIDCLogin) Verify(ctx context.Context, code, nonce, verifier string) (database.Owner, error) {
@@ -61,9 +82,13 @@ func (l *OIDCLogin) Verify(ctx context.Context, code, nonce, verifier string) (d
 		Email         string `json:"email"`
 		EmailVerified bool   `json:"email_verified"`
 		Name          string `json:"name"`
+		Workspace     string `json:"hd"`
 	}
 	if err = id.Claims(&claims); err != nil || !claims.EmailVerified || len(claims.Email) > 255 || !strings.Contains(claims.Email, "@") || len(claims.Name) > 255 {
 		return database.Owner{}, errors.New("a verified email is required")
 	}
-	return database.Owner{Issuer: l.issuer, Subject: id.Subject, Email: strings.ToLower(claims.Email), Name: claims.Name}, nil
+	return database.Owner{
+		Issuer: l.issuer, Subject: id.Subject, Email: strings.ToLower(claims.Email), Name: claims.Name,
+		MailboxProven: l.issuer == googleIssuer && googleProvesMailbox(claims.Email, claims.Workspace),
+	}, nil
 }

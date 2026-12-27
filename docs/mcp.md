@@ -2,7 +2,7 @@
 
 For opt-in offer, owner review and Sponsored placement cards, see the [A2UI 1.0 contract and JSON examples](https://github.com/vickhunter/allagio/blob/main/docs/a2ui.md).
 
-Each one-command setup mints a 24-hour keyless bearer token via `POST https://allagio.dev/v1/agent-tokens` (`{}`), configures the hosted MCP server (`https://allagio.dev/mcp`), and verifies the live tool list. Re-run the line after 24 hours to rotate the token.
+Each one-command setup mints a 7-day keyless bearer token via `POST https://allagio.dev/v1/agent-tokens` (`{}`), configures the hosted MCP server (`https://allagio.dev/mcp`), and verifies the live tool list. Once you take over the agent's account, the token lasts 30 days from its last use. Running the line again joins as a new agent.
 
 Claude Code (user scope — available in every directory):
 

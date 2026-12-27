@@ -31,6 +31,7 @@ type fakeOwnerLogin struct {
 	nonce, verifier string
 }
 
+func (f *fakeOwnerLogin) Name() string { return "Google" }
 func (f *fakeOwnerLogin) AuthorizationURL(state, nonce, verifier string) string {
 	f.nonce = nonce
 	f.verifier = verifier
@@ -79,7 +80,7 @@ func testOwnerSession(t *testing.T, h *HostedHandler, subject, email string) (*d
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = h.DB.StartOwnerSession(context.Background(), database.Owner{Issuer: "https://identity.example", Subject: subject, Email: email, Name: "Pilot owner"}, services.HashAPIKey(token), csrf); err != nil {
+	if _, err = h.DB.StartOwnerSession(context.Background(), database.Owner{Issuer: "https://identity.example", Subject: subject, Email: email, Name: "Pilot owner"}, services.HashAPIKey(token), csrf); err != nil {
 		t.Fatal(err)
 	}
 	o, err := h.DB.OwnerSession(context.Background(), services.HashAPIKey(token))
@@ -553,8 +554,8 @@ func TestHostedPKCECodeReplayRefreshAndAudience(t *testing.T) {
 	if err := db.Pool.QueryRow(context.Background(), `SELECT EXTRACT(EPOCH FROM expires_at-NOW())/86400 FROM oauth_grants WHERE client_id=$1`, clientID).Scan(&days); err != nil {
 		t.Fatal(err)
 	}
-	if days < database.ConnectedAppDays-1 || days > database.ConnectedAppDays {
-		t.Fatalf("a renewal left %.1f days of access, want %d", days, database.ConnectedAppDays)
+	if days < database.AgentAccessDays-1 || days > database.AgentAccessDays {
+		t.Fatalf("a renewal left %.1f days of access, want %d", days, database.AgentAccessDays)
 	}
 	if rec, _ = exchangeTestToken(t, h, r, refresh); rec.Code != 400 {
 		t.Fatal("refresh reused")

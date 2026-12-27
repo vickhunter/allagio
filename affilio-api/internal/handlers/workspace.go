@@ -65,6 +65,8 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.PUT("/permissions/paused", h.putAgentsPaused)
 	api.GET("/agents/:id/permissions", h.getAgentPermissions)
 	api.PUT("/agents/:id/permissions", h.putAgentPermissions)
+	api.POST("/agents/:id/disconnect", h.disconnectAgent)
+	api.POST("/agents/:id/reconnect", h.reconnectAgent)
 	api.GET("/approvals", h.listApprovals)
 	api.POST("/approvals/:id/approve", h.approveApproval)
 	api.POST("/approvals/:id/decline", h.declineApproval)

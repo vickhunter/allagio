@@ -65,7 +65,7 @@ func assertJoinIssued(t *testing.T, rec *httptest.ResponseRecorder, body map[str
 		t.Fatalf("token body: %s", rec.Body.String())
 	}
 	secs, ok := body["expires_in"].(float64)
-	if !ok || secs < 86300 || secs > 86400 {
+	if !ok || secs < 604700 || secs > 604800 {
 		t.Fatalf("expires_in %v", body["expires_in"])
 	}
 	token, _ := body["access_token"].(string)
@@ -782,7 +782,7 @@ func TestAgentJoinExpiresInRome(t *testing.T) {
 	rec, body := postJSON(t, r, http.MethodPost, "/v1/agent-tokens", map[string]any{}, nil)
 	token := assertJoinIssued(t, rec, body)
 	var ahead bool
-	if err := db.Pool.QueryRow(context.Background(), `SELECT expires_at > NOW() + INTERVAL '23 hours 30 minutes' AND expires_at < NOW() + INTERVAL '24 hours 10 minutes' FROM agent_join_tokens WHERE id=$1`, body["token_id"]).Scan(&ahead); err != nil || !ahead {
+	if err := db.Pool.QueryRow(context.Background(), `SELECT expires_at > NOW() + INTERVAL '6 days 23 hours 30 minutes' AND expires_at < NOW() + INTERVAL '7 days 10 minutes' FROM agent_join_tokens WHERE id=$1`, body["token_id"]).Scan(&ahead); err != nil || !ahead {
 		t.Fatalf("rome expiry ahead=%v %v", ahead, err)
 	}
 	grant, err := db.AgentJoinToken(context.Background(), services.HashAPIKey(token), "http://join.example/mcp")

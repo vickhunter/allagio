@@ -847,7 +847,7 @@ def verify(origin=ORIGIN):
     require(status == 302 and headers.get("Location", "").startswith("/auth/login?"), "Anonymous owner access did not require sign-in.")
     status, headers, _ = fetch("/mcp", "POST", b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"release-check","version":"1"}}}', origin)
     require(status == 401 and origin + "/.well-known/oauth-protected-resource/mcp" in headers.get("WWW-Authenticate", ""), "Anonymous MCP access did not require OAuth.")
-    status, headers, _ = fetch("/auth/login?return_to=/owner", "GET", None, origin)
+    status, headers, _ = fetch("/auth/provider?return_to=/owner", "GET", None, origin)
     target = parse.urlsplit(headers.get("Location", ""))
     params = parse.parse_qs(target.query)
     require(status == 302 and target.scheme == "https" and target.hostname == "accounts.google.com" and params.get("redirect_uri") == [origin + "/auth/callback"] and params.get("code_challenge_method") == ["S256"], "Google login start has the wrong callback or PKCE configuration.")

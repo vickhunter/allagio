@@ -50,7 +50,7 @@ const general = {
 export const permissions = {
   general,
   paused: false,
-  agents: [{ id: 'agent_1', name: 'Claude', kind: 'oauth', own: null, effective: general }],
+  agents: [{ id: 'agent_1', name: 'Claude', kind: 'connected', expires_at: '2099-01-14T12:00:00Z', own: null, effective: general }],
 }
 
 export const approval = { id: 'ask_1', kind: 'deal', step: 'accept', deal_id: 'deal_waiting', title: terms.title, terms, terms_hash: 'sha256:abc', reasons: ['over_threshold'], since: lately, counterparty: 'orp:allagio.example/them' }

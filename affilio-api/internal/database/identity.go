@@ -19,11 +19,11 @@ type Owner struct {
 	MakerID string
 	CSRF    string
 	Source  string
+	// MailboxProven is set when this sign-in shows that the person reads Email.
+	MailboxProven bool
+	// Link is another identity to add to the account that is signed in to.
+	Link Identity
 }
-
-// ConnectedAppDays is how many days an app or agent that a person connected
-// stays connected after it last renewed its access.
-const ConnectedAppDays = 30
 
 type LoginAttempt struct{ Nonce, Verifier, ReturnTo string }
 type OAuthClient struct {
@@ -57,30 +57,36 @@ func (d *DB) ConsumeLoginAttempt(ctx context.Context, hash string) (LoginAttempt
 	return a, err
 }
 
-// StartOwnerSession signs a person in. It never links a maker or a site: an
-// existing account is linked by its owner key in BindOwnerAccount.
-func (d *DB) StartOwnerSession(ctx context.Context, o Owner, tokenHash, csrf string) error {
+// StartOwnerSession signs a person in and reports whether that made a new
+// owner. It never links a maker or a site: an existing account is linked by its
+// owner key in BindOwnerAccount. An empty email or name keeps the stored one.
+func (d *DB) StartOwnerSession(ctx context.Context, o Owner, tokenHash, csrf string) (bool, error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback(ctx)
+	id, created, err := signInOwner(ctx, tx, o)
+	if err != nil {
+		return false, err
+	}
+	if o.Link != (Identity{}) {
+		if err = addIdentity(ctx, tx, id, o.Link); err != nil {
+			return false, err
+		}
+	}
 	source := NormalizeAttributionSource(o.Source)
-	err = tx.QueryRow(ctx, `INSERT INTO owners(issuer,subject,email,name,source) VALUES($1,$2,$3,$4,$5)
-ON CONFLICT(issuer,subject) DO UPDATE SET email=EXCLUDED.email,name=EXCLUDED.name,
-source=CASE WHEN EXCLUDED.source <> 'direct' THEN EXCLUDED.source ELSE owners.source END
-RETURNING id`, o.Issuer, o.Subject, o.Email, o.Name, source).Scan(&o.ID)
-	if err != nil {
-		return err
+	if _, err = tx.Exec(ctx, `UPDATE owners SET email=COALESCE(NULLIF($2,''),email), name=COALESCE(NULLIF($3,''),name),
+source=CASE WHEN $4 <> 'direct' OR $5 THEN $4 ELSE source END WHERE id=$1`, id, o.Email, o.Name, source, created); err != nil {
+		return false, err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE owners SET email=$2 WHERE account_id=$1`, o.ID, o.Email); err != nil {
-		return err
+	if _, err = tx.Exec(ctx, `UPDATE owners o SET email=h.email FROM owners h WHERE o.account_id=h.id AND h.id=$1`, id); err != nil {
+		return false, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO owner_sessions VALUES($1,$2,$3,NOW()+INTERVAL '8 hours')`, tokenHash, o.ID, csrf)
-	if err != nil {
-		return err
+	if _, err = tx.Exec(ctx, `INSERT INTO owner_sessions VALUES($1,$2,$3,NOW()+INTERVAL '8 hours')`, tokenHash, id, csrf); err != nil {
+		return false, err
 	}
-	return tx.Commit(ctx)
+	return created, tx.Commit(ctx)
 }
 
 func (d *DB) OwnerSession(ctx context.Context, hash string) (*Owner, error) {
@@ -265,7 +271,7 @@ RETURNING id,owner_id,client_id,redirect_uri,resource,scope,challenge,state`, re
 	}
 	var grantID string
 	err = tx.QueryRow(ctx, `INSERT INTO oauth_grants(owner_id,client_id,resource,scope,site_id,maker_id,expires_at)
-VALUES($1,$2,$3,$4,$5,$6,NOW()+$7*INTERVAL '1 day') RETURNING id`, ownerID, a.ClientID, a.Resource, a.Scope, siteID, makerID, ConnectedAppDays).Scan(&grantID)
+VALUES($1,$2,$3,$4,$5,$6,NOW()+$7*INTERVAL '1 day') RETURNING id`, ownerID, a.ClientID, a.Resource, a.Scope, siteID, makerID, AgentAccessDays).Scan(&grantID)
 	if err != nil {
 		return a, err
 	}
@@ -330,7 +336,7 @@ AND (g.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers WHERE id=g.maker_id AND s
 	if _, err = tx.Exec(ctx, `UPDATE oauth_tokens SET consumed_at=NOW() WHERE token_hash=$1`, hash); err != nil {
 		return "", err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE oauth_grants SET expires_at=NOW()+$2*INTERVAL '1 day' WHERE id=$1`, grantID, ConnectedAppDays); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE oauth_grants SET expires_at=NOW()+$2*INTERVAL '1 day' WHERE id=$1`, grantID, AgentAccessDays); err != nil {
 		return "", err
 	}
 	if err = insertAgentTokens(ctx, tx, grantID, accessHash, refreshHash); err != nil {
@@ -520,6 +526,9 @@ func (d *DB) ClaimParty(ctx context.Context, codeHash, personOwnerID, tokenHash,
 			return "", "", err
 		}
 	}
+	if err = connectAgents(ctx, tx, agentID); err != nil {
+		return "", "", err
+	}
 	if _, err = tx.Exec(ctx, `UPDATE orp_party_claims SET claimed_at=$2,claimed_by=$3 WHERE code_hash=$1`, codeHash, now, personOwnerID); err != nil {
 		return "", "", err
 	}
@@ -558,6 +567,9 @@ SELECT EXISTS(SELECT 1 FROM owners WHERE account_id=$1)
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE owner_sessions SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE owner_identities SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE owners SET issuer=$2, subject=$3, email=$4, name=$5,
