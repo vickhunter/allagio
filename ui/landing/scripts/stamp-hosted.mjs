@@ -134,9 +134,9 @@ const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{displ
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
 const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
-function stamp(file, fallback) {
+function stamp(file, fallback, head = `${meta}\n    ${hideShellWhenJs}`) {
   let html = readFileSync(file, 'utf8')
-  if (!html.includes('name="or-install"')) html = html.replace('</head>', `    ${meta}\n    ${hideShellWhenJs}\n  </head>`)
+  if (!html.includes(head)) html = html.replace('</head>', `    ${head}\n  </head>`)
   if (!html.includes('id="static-landing"')) {
     const cut = fallback.lastIndexOf('</div>')
     const body = cut === -1 ? fallback : fallback.slice(0, cut) + shellFooter + '\n  ' + fallback.slice(cut)
@@ -144,6 +144,8 @@ function stamp(file, fallback) {
   }
   return html
 }
+
+const stampPlainFile = (file, fallback) => stamp(file, fallback, hideShellWhenJs)
 
 function markdownTwin(page) {
   const title = page.match(/<title>(.*?)<\/title>/)[1]
@@ -193,12 +195,12 @@ writeFileSync(resolve(build, 'publishers-setup.html'), stamp(resolve(dist, 'publ
 writeFileSync(resolve(build, 'you.html'), stamp(resolve(dist, 'you/index.html'), youShell))
 writeFileSync(resolve(build, 'use-cases.html'), stamp(resolve(dist, 'use-cases/index.html'), useCasesShell))
 writeFileSync(resolve(build, 'marketplace.html'), stamp(resolve(dist, 'marketplace/index.html'), marketplaceShell))
-writeFileSync(resolve(assets, 'reference/index.html'), stamp(resolve(dist, 'reference/index.html'), referenceShell))
-writeFileSync(resolve(assets, 'live/index.html'), stamp(resolve(dist, 'live/index.html'), liveShell))
-writeFileSync(resolve(assets, 'trade/index.html'), stamp(resolve(dist, 'trade/index.html'), tradeShell))
-writeFileSync(resolve(assets, 'start/index.html'), stamp(resolve(dist, 'start/index.html'), startShell))
+writeFileSync(resolve(assets, 'reference/index.html'), stampPlainFile(resolve(dist, 'reference/index.html'), referenceShell))
+writeFileSync(resolve(assets, 'live/index.html'), stampPlainFile(resolve(dist, 'live/index.html'), liveShell))
+writeFileSync(resolve(assets, 'trade/index.html'), stampPlainFile(resolve(dist, 'trade/index.html'), tradeShell))
+writeFileSync(resolve(assets, 'start/index.html'), stampPlainFile(resolve(dist, 'start/index.html'), startShell))
 const agentsFile = resolve(assets, 'agents/index.html')
-const agentsPage = stamp(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"')
+const agentsPage = stampPlainFile(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"')
 writeFileSync(agentsFile, agentsPage)
 writeFileSync(resolve(assets, 'agents.md'), markdownTwin(agentsPage))
 const missingShell = `<div id="static-landing">

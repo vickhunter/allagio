@@ -131,3 +131,21 @@ func TestLandingStaticShellsRenderTemplates(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltPagesRenderTemplates(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := &HostedHandler{
+		BaseURL:       "http://127.0.0.1:8080",
+		AssetsPath:    filepath.Join(repoRoot(t), "affilio-wp", "admin", "build"),
+		DownloadsPath: t.TempDir(),
+	}
+	r := gin.New()
+	h.Mount(r)
+	for _, path := range []string{"/agents", "/live", "/trade", "/start", "/try", "/reference", "/privacy", "/terms"} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if body := rec.Body.String(); rec.Code != http.StatusOK || strings.Contains(body, "{{") || !strings.Contains(body, `<div id="root">`) {
+			t.Fatalf("%s: status %d, %d bytes, or it still serves template source", path, rec.Code, len(body))
+		}
+	}
+}
