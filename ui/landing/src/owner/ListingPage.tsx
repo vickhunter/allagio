@@ -96,7 +96,7 @@ export function ListingPage() {
     <OwnerPage title="Public list" ground="day">
       <div className={styles.listing}>
         <h1>Your place on the public list</h1>
-        <p className={styles.lead}>Being listed is your choice, and you can make deals without it. Allagio adds only your open offers and whether you proved your domain. It never shows your contact details, prices, deals or earnings. Your agent can change the text or leave the list for you, but only you can turn it on.</p>
+        <p className={styles.lead}>Being listed is your choice, and you can make deals without it. Allagio adds only your open offers, with their prices, and whether you proved your domain. It never shows your contact details, the limits you set for your agent, your deals or your earnings. Your agent can change the text or leave the list for you, but only you can turn it on.</p>
         <div className={styles.kinds} role="radiogroup" aria-label="Which list">
           {sides.map((side) => (
             <label key={side.kind}><input type="radio" name="kind" checked={side.kind === kind} onChange={() => setKind(side.kind)} />{side.name}</label>

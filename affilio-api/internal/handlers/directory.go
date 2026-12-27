@@ -22,6 +22,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/text/currency"
 )
 
 const (
@@ -62,10 +63,11 @@ type directoryView struct {
 }
 
 type directoryOffer struct {
-	Title string         `json:"title"`
-	Place string         `json:"place,omitempty"`
-	Pay   map[string]any `json:"pay,omitempty"`
-	Link  string         `json:"link,omitempty"`
+	Offer string           `json:"offer,omitempty"`
+	Title string           `json:"title"`
+	Place string           `json:"place,omitempty"`
+	Pay   []map[string]any `json:"pay,omitempty"`
+	Link  string           `json:"link,omitempty"`
 }
 
 type directoryChoice struct {
@@ -94,34 +96,36 @@ func viewDirectoryProfile(ctx context.Context, db *database.DB, e database.Direc
 	view := viewDirectoryEntry(e)
 	offers, err := db.DirectoryOffers(ctx, e, directoryOffersShown)
 	for _, offer := range offers {
-		view.Offers = append(view.Offers, viewDirectoryOffer(offer))
+		view.Offers = append(view.Offers, viewDirectoryOffer(offer, e.Kind))
 	}
 	return view, err
 }
 
-func viewDirectoryOffer(offer database.DirectoryOffer) directoryOffer {
+func viewDirectoryOffer(offer database.DirectoryOffer, kind string) directoryOffer {
 	if offer.Terms == nil {
-		pay := map[string]any{"per": "conversion"}
-		if offer.CommissionType == "percentage" {
-			pay["rate_bps"] = math.Round(offer.CommissionValue * 100)
-		} else {
-			pay["amount"] = map[string]any{"amount_minor": math.Round(offer.CommissionValue * 100), "currency": offer.Currency}
-		}
-		return directoryOffer{Title: offer.Title, Pay: pay, Link: "/marketplace/" + offer.ID}
+		return directoryOffer{Title: offer.Title, Pay: []map[string]any{commissionPay(offer)}, Link: "/marketplace/" + offer.ID}
+	}
+	payer := "offerer"
+	if kind == "publisher" {
+		payer = "acceptor"
 	}
 	terms, _ := decodeObject(offer.Terms)
-	view := directoryOffer{Title: orp.TermsTitle(terms)}
+	view := directoryOffer{Offer: offer.ID, Title: orp.TermsTitle(terms)}
 	obligations, _ := terms["obligations"].([]any)
 	for _, raw := range obligations {
 		obligation, _ := raw.(map[string]any)
 		switch obligation["action"] {
 		case "pay":
-			view.Pay = map[string]any{}
+			if obligation["by"] != payer {
+				continue
+			}
+			pay := map[string]any{}
 			for _, key := range []string{"per", "amount", "rate_bps"} {
 				if value, ok := obligation[key]; ok {
-					view.Pay[key] = value
+					pay[key] = value
 				}
 			}
+			view.Pay = append(view.Pay, pay)
 		case "place":
 			space, _ := obligation["space"].(map[string]any)
 			if kinds, _ := space["kinds"].([]any); len(kinds) > 0 {
@@ -130,6 +134,19 @@ func viewDirectoryOffer(offer database.DirectoryOffer) directoryOffer {
 		}
 	}
 	return view
+}
+
+func commissionPay(offer database.DirectoryOffer) map[string]any {
+	pay := map[string]any{"per": "conversion"}
+	if offer.CommissionType != "flat" {
+		pay["rate_bps"] = math.Round(offer.CommissionValue * 100)
+		return pay
+	}
+	if unit, err := currency.ParseISO(offer.Currency); err == nil {
+		digits, _ := currency.Standard.Rounding(unit)
+		pay["amount"] = map[string]any{"amount_minor": math.Round(offer.CommissionValue * math.Pow10(digits)), "currency": offer.Currency}
+	}
+	return pay
 }
 
 func directoryUnavailable(c *gin.Context, err error) {

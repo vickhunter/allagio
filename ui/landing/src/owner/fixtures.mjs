@@ -97,5 +97,5 @@ const entryText = { name: 'Field Journal', summary: 'Notes on running a small sh
 
 export const listingEntry = {
   kind: 'publisher', listed: false, text: entryText,
-  shown: { kind: 'publisher', slug: '', name: entryText.name, summary: entryText.summary, url: entryText.website, verified: true, topics: entryText.groups, languages: entryText.languages, open_offers: 1, audience: entryText.audience, welcomes: entryText.welcomes, refuses: entryText.refuses, offers: [{ title: 'A mention in an article', place: 'web.article', pay: { per: 'deal', amount: { amount_minor: 18000, currency: 'EUR' } } }] },
+  shown: { kind: 'publisher', slug: '', name: entryText.name, summary: entryText.summary, url: entryText.website, verified: true, topics: entryText.groups, languages: entryText.languages, open_offers: 1, audience: entryText.audience, welcomes: entryText.welcomes, refuses: entryText.refuses, offers: [{ title: 'A mention in an article', place: 'web.article', pay: [{ per: 'deal', amount: { amount_minor: 18000, currency: 'EUR' } }] }] },
 }

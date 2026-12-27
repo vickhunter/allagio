@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { signInHref, useSource } from '@/lib/source'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { LineBand } from '@/overnight/LineBand'
 import page from '@/overnight/page.module.css'
@@ -22,13 +23,15 @@ const stepAside: ReactNode[] = [
 ]
 
 export function App() {
+  const source = useSource()
+
   return (
     <PublicPage ground="morning">
       <section className={styles.hero}>
         <div>
           <h1>{hero.title}</h1>
           <p>{hero.lead}</p>
-          <ButtonLink href={routes.wordpressPlugin} track="zip_download" primary>Download the plugin</ButtonLink>
+          <ButtonLink href={routes.wordpressPlugin} track="wordpress_plugin" event="zip_download" primary>Download the plugin</ButtonLink>
           <small>{hero.needs}</small>
         </div>
         <PluginScreen place="Improve posts" title="2 paid links are not marked as sponsored" action="Change the live post" second="Ignore">
@@ -55,7 +58,7 @@ export function App() {
               <div>
                 <h3>{name}</h3>
                 <p>{detail}</p>
-                {index === install.steps.length - 1 && <ButtonLink href={routes.permissions} track="wordpress_permissions" tone="ink">See the choices</ButtonLink>}
+                {index === install.steps.length - 1 && <ButtonLink href={signInHref(routes.permissions, source)} track="wordpress_permissions" tone="ink">See the choices</ButtonLink>}
               </div>
               {stepAside[index]}
             </li>

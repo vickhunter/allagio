@@ -14,4 +14,4 @@ export function offerLabel({ link, place }: DirectoryOffer) {
   return place === 'app.slot' ? name[0].toUpperCase() + name.slice(1) : `In ${name}`
 }
 
-export const offerPrice = ({ pay }: DirectoryOffer) => (pay ? price(pay) || 'Price to agree' : 'A trade, no money')
+export const offerPrice = ({ pay }: DirectoryOffer) => (pay ? pay.map(price).filter(Boolean).join(' plus ') || 'Price to agree' : 'A trade, no money')

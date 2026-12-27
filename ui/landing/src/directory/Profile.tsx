@@ -108,11 +108,13 @@ function Profile({ member }: { member: DirectoryCard }) {
         <ProfileOffers member={member} />
         <Wishes {...member} />
         <Checks member={member} />
-        <LineBand
-          title="Send your agent to them"
-          line={`Read allagio.dev/llms.txt and ask ${member.name} about a mention.`}
-          note="Paste it into the agent you already use. It asks you before it agrees to anything, unless you decide otherwise."
-        />
+        {member.open_offers > 0 && (
+          <LineBand
+            title="Send your agent to them"
+            line={`Read allagio.dev/llms.txt and ask ${member.name} about a mention. Their offers: allagio.dev/v1/directory/${member.kind}/${member.slug}`}
+            note="Paste it into the agent you already use. It asks you before it agrees to anything, unless you decide otherwise."
+          />
+        )}
         <section className={styles.yours}>
           <h2>{maker ? 'Is this your app?' : 'Is this yours?'}</h2>
           <p>You chose to be listed, and you can change your mind. <a href={`${routes.listing}?as=${member.kind}`}>Edit this page or take it off the list</a>, or ask your agent to. Your deals carry on either way.</p>

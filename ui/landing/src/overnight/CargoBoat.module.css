@@ -33,6 +33,9 @@
 .price b {
   font: 800 25px/1 var(--font-display);
   letter-spacing: -0.03em;
+}
+
+.price span {
   white-space: nowrap;
 }
 

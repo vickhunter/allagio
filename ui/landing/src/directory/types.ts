@@ -2,7 +2,7 @@ import type { Pay } from '@/owner/types'
 
 export type DirectoryKind = 'maker' | 'publisher'
 
-export type DirectoryOffer = { title: string; place?: string; pay?: Pay; link?: string }
+export type DirectoryOffer = { offer?: string; title: string; place?: string; pay?: Pay[]; link?: string }
 
 export type DirectoryCard = {
   slug: string

@@ -8,6 +8,7 @@ Add a dated note at the top for each behavior change.
 - `GET /v1/directory/{kind}/{slug}` returns `offers`. `welcomes` and `refuses` are lists of at most five lines, 80 characters each.
 - A name without a public profile gets its own page and still answers 404 (LM13).
 - `/publishers/setup` follows the plugin as it is now: install it, connect the site, link it to an account, choose the agent's permissions. The approval mode is no longer picked there, because that choice was never saved from that page. The offer preview stays at `/try/`. The page links to `/downloads/allagio.zip`.
+- Each offer in a profile has its price from the side that pays, and the id an agent accepts it with.
 
 ## 2026-12-27: choosing to be on the public list
 

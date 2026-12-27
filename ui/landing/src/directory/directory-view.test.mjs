@@ -48,7 +48,7 @@ test('a list shows audience as a range and narrows by subject', { timeout: 60_00
 test('a profile shows what the owner approved, and a missing one says nothing more', { timeout: 120_000 }, async (t) => {
   const visit = await openLanding(t)
   const pages = {
-    'makers/test-vibesales': /Two open offers[\s\S]*In an article[\s\S]*€250[\s\S]*Referral program[\s\S]*25% of each sale[\s\S]*they proved it to Allagio/,
+    'makers/test-vibesales': /Two open offers[\s\S]*In an article[\s\S]*€250 plus 10% of each sale[\s\S]*Referral program[\s\S]*25% of each sale[\s\S]*they proved it to Allagio/,
     'makers/test-field-kit': /Domain not proved yet[\s\S]*They have not proved/,
     'publishers/test-journal': /1,000 to 10,000[\s\S]*A spot in an app[\s\S]*A trade, no money[\s\S]*Good to ask[\s\S]*They will say no[\s\S]*Gambling/,
     'makers/nobody': /No boat at this berth\.[\s\S]*There is no public profile at this address\./,

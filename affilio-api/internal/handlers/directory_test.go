@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"affilio-api/internal/database"
 	"affilio-api/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -387,13 +388,13 @@ VALUES($1, $2::uuid, $3, jsonb_build_object('title','A mention','obligations', j
 			t.Fatal(err)
 		}
 	}
-	for _, path := range []string{"maker/acme", "publisher/weekly-notes"} {
+	for path, offer := range map[string]string{"maker/acme": "off_pays", "publisher/weekly-notes": "off_paid"} {
 		_, body := readDirectory(t, f, path)
 		if body["open_offers"] != float64(1) || body["verified"] != true {
 			t.Fatalf("%s: %v", path, body)
 		}
 		got, _ := json.Marshal(body["offers"])
-		if want := `[{"pay":{"amount":{"amount_minor":25000,"currency":"EUR"},"per":"deal"},"place":"web.article","title":"A mention"}]`; string(got) != want {
+		if want := `[{"offer":"` + offer + `","pay":[{"amount":{"amount_minor":25000,"currency":"EUR"},"per":"deal"}],"place":"web.article","title":"A mention"}]`; string(got) != want {
 			t.Fatalf("%s shows %s", path, got)
 		}
 	}
@@ -411,9 +412,37 @@ INSERT INTO offers(id,product_id,status,commission_type,commission_value,landing
 	}
 	if !slices.ContainsFunc(offers, func(raw any) bool {
 		offer := raw.(map[string]any)
-		pay := offer["pay"].(map[string]any)
+		pay := offer["pay"].([]any)[0].(map[string]any)
 		return offer["link"] == "/marketplace/00000000-0000-4000-8000-000000000001" && pay["rate_bps"] == float64(1250) && pay["per"] == "conversion"
 	}) {
 		t.Fatalf("no referral program: %v", offers)
+	}
+}
+
+func TestDirectoryOfferShowsWhatTheOtherSideGets(t *testing.T) {
+	deal := []byte(`{"title":"A mention","obligations":[
+		{"action":"pay","by":"offerer","per":"deal","amount":{"amount_minor":25000,"currency":"EUR"}},
+		{"action":"pay","by":"offerer","per":"conversion","rate_bps":1000},
+		{"action":"pay","by":"acceptor","per":"deal","amount":{"amount_minor":900,"currency":"EUR"}}]}`)
+	tests := []struct {
+		name  string
+		offer database.DirectoryOffer
+		kind  string
+		want  string
+	}{
+		{"every payment of a maker", database.DirectoryOffer{Terms: deal}, "maker", `[{"amount":{"amount_minor":25000,"currency":"EUR"},"per":"deal"},{"per":"conversion","rate_bps":1000}]`},
+		{"what a publisher asks for", database.DirectoryOffer{Terms: deal}, "publisher", `[{"amount":{"amount_minor":900,"currency":"EUR"},"per":"deal"}]`},
+		{"recurring share", database.DirectoryOffer{CommissionType: "recurring", CommissionValue: 25, Currency: "USD"}, "maker", `[{"per":"conversion","rate_bps":2500}]`},
+		{"flat amount", database.DirectoryOffer{CommissionType: "flat", CommissionValue: 12.5, Currency: "USD"}, "maker", `[{"amount":{"amount_minor":1250,"currency":"USD"},"per":"conversion"}]`},
+		{"currency without cents", database.DirectoryOffer{CommissionType: "flat", CommissionValue: 500, Currency: "JPY"}, "maker", `[{"amount":{"amount_minor":500,"currency":"JPY"},"per":"conversion"}]`},
+		{"unknown currency", database.DirectoryOffer{CommissionType: "flat", CommissionValue: 5, Currency: "US$"}, "maker", `[{"per":"conversion"}]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(viewDirectoryOffer(tt.offer, tt.kind).Pay)
+			if err != nil || string(got) != tt.want {
+				t.Fatalf("got %s, want %s (%v)", got, tt.want, err)
+			}
+		})
 	}
 }
