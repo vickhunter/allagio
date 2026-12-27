@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: visitor addresses on Railway
+
+- `TRUSTED_PLATFORM=X-Real-IP` is the Railway setting for telling visitors apart. The startup warning no longer appears when it is set. `affilio-api/DEPLOYMENT.md` says why `TRUSTED_PROXIES` does not work there.
+
 ## 2026-12-27: connecting an app works in Chrome
 
 - Chrome blocked the "Allow access" button when an app on another address asked for access, because the consent page only allowed forms to lead back to Allagio. The page no longer sets that limit. Its other protections stay.
