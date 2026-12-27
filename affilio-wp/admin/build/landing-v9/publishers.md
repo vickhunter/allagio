@@ -35,7 +35,7 @@ There is no minimum. The other side sees a range, such as 1,000 to 10,000 reader
 Which visits count?
 Only visits by people. Known robots, link previews, tests and quick repeats don’t.
 What if I take a mention down early?
-Allagio notices at its next check. A dispute opens and any money not yet paid is held back.
+Allagio looks twice, then tells you both. You have 7 days to put it back, and nothing is held against you if you do. If you don’t, that part of the deal has failed and unpaid money for it is no longer due.
 Can I trade instead of being paid?
 Yes. You can mention an app in an article, and the app shows your work to its users for an agreed time. The deadlines and checks cover both sides.
 Tell your agent what you publish

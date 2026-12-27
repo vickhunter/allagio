@@ -1793,6 +1793,351 @@
         }
       }
     },
+    "/v1/spaces": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Your listed places",
+        "responses": {
+          "200": {
+            "description": "spaces, each listed or waiting for the owner"
+          },
+          "401": {
+            "description": "No credential or a bad credential"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "siteKey": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "List a blog, newsletter or other place",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "kind"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "kind": {
+                    "type": "string",
+                    "examples": [
+                      "web.article",
+                      "newsletter.issue"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Public https address, required for a web page. It stays out of the search"
+                  },
+                  "topics": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "languages": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "<1k",
+                      "1k-10k",
+                      "10k-100k",
+                      "100k-1m",
+                      ">1m"
+                    ]
+                  },
+                  "welcomes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "space, with id, status, verified and the fields sent. waiting says how the owner answers"
+          },
+          "400": {
+            "description": "A field is wrong; body.field names it"
+          },
+          "401": {
+            "description": "No credential or a bad credential"
+          },
+          "403": {
+            "description": "The owner turned listing off"
+          },
+          "409": {
+            "description": "This address is already listed"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "siteKey": []
+          }
+        ]
+      }
+    },
+    "/v1/spaces/getting-started": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "The steps for an owner with a blog or newsletter",
+        "responses": {
+          "200": {
+            "description": "recipe, steps and next_step"
+          },
+          "401": {
+            "description": "No credential or a bad credential"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "siteKey": []
+          }
+        ]
+      }
+    },
+    "/v1/spaces/{id}": {
+      "patch": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Change some fields of a listed place",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "kind": {
+                    "type": "string",
+                    "examples": [
+                      "web.article",
+                      "newsletter.issue"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Public https address, required for a web page. It stays out of the search"
+                  },
+                  "topics": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "languages": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "<1k",
+                      "1k-10k",
+                      "10k-100k",
+                      "100k-1m",
+                      ">1m"
+                    ]
+                  },
+                  "welcomes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "space, with id, status, verified and the fields sent. Hidden until the owner says yes, unless listing is set to auto"
+          },
+          "400": {
+            "description": "A field is wrong; body.field names it"
+          },
+          "401": {
+            "description": "No credential or a bad credential"
+          },
+          "403": {
+            "description": "The owner turned listing off"
+          },
+          "404": {
+            "description": "No such listing"
+          },
+          "409": {
+            "description": "This address is already listed"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "siteKey": []
+          }
+        ]
+      }
+    },
+    "/v1/spaces/{id}/verify": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Look for the owner's line on the page again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "space, with verified empty when the line was not found"
+          },
+          "401": {
+            "description": "No credential or a bad credential"
+          },
+          "404": {
+            "description": "No such listing"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "siteKey": []
+          }
+        ]
+      }
+    },
+    "/v1/spaces/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Take a place down",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawn"
+          },
+          "401": {
+            "description": "No credential or a bad credential"
+          },
+          "404": {
+            "description": "No such listing"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "siteKey": []
+          }
+        ]
+      }
+    },
     "/v1/requests": {
       "get": {
         "tags": [
@@ -3847,6 +4192,331 @@
         "security": [
           {
             "siteKey": []
+          }
+        ]
+      }
+    },
+    "/owner/api/spaces": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "The places that the account listed",
+        "responses": {
+          "200": {
+            "description": "spaces, each with id, owner_id, status, verified and its fields"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "List a place; the owner's own answer, so nothing waits",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "kind"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "kind": {
+                    "type": "string",
+                    "examples": [
+                      "web.article",
+                      "newsletter.issue"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Public https address, required for a web page. It stays out of the search"
+                  },
+                  "topics": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "languages": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "<1k",
+                      "1k-10k",
+                      "10k-100k",
+                      "100k-1m",
+                      ">1m"
+                    ]
+                  },
+                  "welcomes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The listed space"
+          },
+          "400": {
+            "description": "error and field"
+          },
+          "409": {
+            "description": "This address is already listed"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/spaces/{id}": {
+      "patch": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Change some fields of a place and list it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "description": "Which agent's listing, when two use the same id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "kind": {
+                    "type": "string",
+                    "examples": [
+                      "web.article",
+                      "newsletter.issue"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Public https address, required for a web page. It stays out of the search"
+                  },
+                  "topics": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "languages": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "<1k",
+                      "1k-10k",
+                      "10k-100k",
+                      "100k-1m",
+                      ">1m"
+                    ]
+                  },
+                  "welcomes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Kinds of deal, such as sponsored, affiliate or swap"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80,
+                    "description": "Shown next to a paid mention. Sponsored if left out"
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version that the owner looked at"
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The listed space"
+          },
+          "400": {
+            "description": "error and field"
+          },
+          "404": {
+            "description": "No such listing in the account"
+          },
+          "409": {
+            "description": "error and field: the listing changed since (version), the address is already listed (url), or two agents use this id (owner_id)"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/spaces/{id}/verify": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Look for the owner's line on the page again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "description": "Which agent's listing, when two use the same id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "space, with verified empty when the line was not found"
+          },
+          "404": {
+            "description": "No such listing in the account"
+          },
+          "409": {
+            "description": "error and field: the listing changed meanwhile, or two agents use this id"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/spaces/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Take a place down",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "description": "Which agent's listing, when two use the same id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawn"
+          },
+          "404": {
+            "description": "No such listing in the account"
+          },
+          "409": {
+            "description": "error and field: two agents use this id"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
           }
         ]
       }

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -121,6 +122,8 @@ type ORPSpace struct {
 	Party   string
 	Space   json.RawMessage
 	Listed  bool
+	// WithdrawnAt is set once the space was taken down.
+	WithdrawnAt *time.Time
 }
 
 // ORPSpaceRef names one space for a withdraw effect.
@@ -434,22 +437,12 @@ WHERE id=$1 AND state=ANY($4)
 		}
 	}
 	if effect.Space != nil {
-		sp := effect.Space
-		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
-VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
-ON CONFLICT (owner_id, id) DO UPDATE
-SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, sp.ID, sp.OwnerID, sp.Party, sp.Space, sp.Listed, effect.UpdatedAt); err != nil {
-			return err
-		}
-		if err := ensureSlot(ctx, tx, *sp); err != nil {
+		if err := saveSpace(ctx, tx, *effect.Space, effect.UpdatedAt); err != nil {
 			return err
 		}
 	}
 	if effect.SpaceWithdraw != nil {
-		if _, err := tx.Exec(ctx, `
-UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
-WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`, effect.SpaceWithdraw.OwnerID, effect.SpaceWithdraw.ID, effect.UpdatedAt); err != nil {
+		if _, err := tx.Exec(ctx, withdrawSpace, effect.SpaceWithdraw.OwnerID, effect.SpaceWithdraw.ID, effect.UpdatedAt); err != nil {
 			return err
 		}
 	}
@@ -1587,22 +1580,67 @@ WHERE owner_id=$1::uuid AND id=$2`, ownerID, id).Scan(&sp.ID, &sp.OwnerID, &sp.P
 
 // ListORPSpacesByOwner returns one owner's not-withdrawn spaces for the dashboard.
 func (d *DB) ListORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpace, error) {
-	rows, err := d.Pool.Query(ctx, `
-SELECT id, owner_id::text, party, space, listed FROM orp_spaces
-WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY updated_at DESC`, ownerID)
+	spaces, err := d.AllORPSpacesByOwner(ctx, ownerID)
+	return slices.DeleteFunc(spaces, func(space ORPSpace) bool { return space.WithdrawnAt != nil }), err
+}
+
+const ownerSpaces = `
+SELECT id, owner_id::text, party, space, listed, withdrawn_at FROM orp_spaces
+WHERE owner_id=$1::uuid ORDER BY updated_at DESC`
+
+// AllORPSpacesByOwner returns one owner's spaces, the withdrawn ones included.
+func (d *DB) AllORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpace, error) {
+	rows, err := d.Pool.Query(ctx, ownerSpaces, ownerID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []ORPSpace
-	for rows.Next() {
-		var sp ORPSpace
-		if err = rows.Scan(&sp.ID, &sp.OwnerID, &sp.Party, &sp.Space, &sp.Listed); err != nil {
-			return nil, err
-		}
-		out = append(out, sp)
+	return collectSpaces(rows)
+}
+
+func collectSpaces(rows pgx.Rows) ([]ORPSpace, error) {
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[ORPSpace])
+}
+
+const withdrawSpace = `
+UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
+WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`
+
+func saveSpace(ctx context.Context, tx pgx.Tx, space ORPSpace, now time.Time) error {
+	if _, err := tx.Exec(ctx, `
+INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
+VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
+ON CONFLICT (owner_id, id) DO UPDATE
+SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, space.ID, space.OwnerID, space.Party, space.Space, space.Listed, now); err != nil {
+		return err
 	}
-	return out, rows.Err()
+	return ensureSlot(ctx, tx, space)
+}
+
+// SaveORPSpace creates a space or replaces the owner's one with the same id.
+// allow sees the owner's spaces as they are, withdrawn ones included, and none
+// of them changes before the space is saved.
+func (d *DB) SaveORPSpace(ctx context.Context, space ORPSpace, allow func(current []ORPSpace) bool, now time.Time) error {
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM owners WHERE id=$1::uuid FOR NO KEY UPDATE`, space.OwnerID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, ownerSpaces+` FOR UPDATE`, space.OwnerID)
+		if err != nil {
+			return err
+		}
+		current, err := collectSpaces(rows)
+		if err != nil || !allow(current) {
+			return err
+		}
+		return saveSpace(ctx, tx, space, now)
+	})
+}
+
+// WithdrawORPSpace takes a space down. It reports false when the owner has no
+// such space.
+func (d *DB) WithdrawORPSpace(ctx context.Context, ownerID, id string, now time.Time) (bool, error) {
+	tag, err := d.Pool.Exec(ctx, withdrawSpace, ownerID, id, now)
+	return tag.RowsAffected() == 1, err
 }
 
 // ListORPSpaceOwner marks one space listed after the owner's ask-step approval.
@@ -1614,10 +1652,10 @@ WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL AND space=$3::jsonb`,
 	return tag.RowsAffected() == 1, err
 }
 
-// OwnerSiteDomain is the claimed site's bare domain for one owner.
-func (d *DB) OwnerSiteDomain(ctx context.Context, ownerID string) (string, error) {
+// ProvedSiteDomain is the bare domain that one owner's site has proved.
+func (d *DB) ProvedSiteDomain(ctx context.Context, ownerID string) (string, error) {
 	var domain string
-	err := d.Pool.QueryRow(ctx, `SELECT s.domain FROM sites s JOIN owners o ON o.site_id=s.id WHERE o.id=$1::uuid`, ownerID).Scan(&domain)
+	err := d.Pool.QueryRow(ctx, `SELECT s.domain FROM sites s JOIN owners o ON o.site_id=s.id WHERE o.id=$1::uuid AND s.verified_at IS NOT NULL`, ownerID).Scan(&domain)
 	return domain, err
 }
 

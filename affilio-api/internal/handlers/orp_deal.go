@@ -31,6 +31,7 @@ func mountORPDeals(h *ORPHost, r gin.IRouter) {
 	r.POST("/orp/deals/:id/activate", h.Activate)
 	mountORPOfferBoard(h, r)
 	mountRequests(h, r)
+	h.mountSpaces(r)
 	mountSlots(h, r)
 	r.GET("/orp/proof/:id", h.Proof)
 	r.GET("/orp/proof/:id/test/:obligation", h.TestProof)

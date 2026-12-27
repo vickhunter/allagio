@@ -219,7 +219,7 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
 		return
 	}
-	spaces, err := h.spaceListings(c, req, "locator", "audience")
+	spaces, err := h.spaceListings(c, req, "locator")
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
 		return
