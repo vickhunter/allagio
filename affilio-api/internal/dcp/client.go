@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -40,6 +41,22 @@ func NewClient(baseURL, makerKey string) *Client {
 // the API's message.
 func (c *Client) Do(method, path string, payload interface{}) (map[string]interface{}, error) {
 	return c.request(method, path, payload, "X-Maker-Key", c.MakerKey)
+}
+
+// DoListing performs one call on the owner's listings, as the joined agent or,
+// without one, as the site.
+func (c *Client) DoListing(method, path string, payload interface{}) (map[string]interface{}, error) {
+	if c.Bearer == "" && c.ORPBearer == "" && c.SiteKey != "" {
+		return c.DoSite(method, path, payload)
+	}
+	return c.Do(method, path, payload)
+}
+
+// joinedAgentPath reports a route that takes the token of join_agent.
+func joinedAgentPath(path string) bool {
+	return slices.ContainsFunc([]string{"/orp", "/v1/spaces", "/v1/requests", "/v1/party-claims"}, func(prefix string) bool {
+		return strings.HasPrefix(path, prefix)
+	})
 }
 
 // DoSite performs one publisher-authenticated API call (site key).
@@ -81,7 +98,7 @@ func (c *Client) request(method, path string, payload interface{}, authHeader, a
 		req.Header.Set(authHeader, authKey)
 	}
 	bearer := c.Bearer
-	if bearer == "" && strings.HasPrefix(path, "/orp") {
+	if bearer == "" && joinedAgentPath(path) {
 		bearer = c.ORPBearer
 	}
 	if bearer != "" {

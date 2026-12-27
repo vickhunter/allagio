@@ -125,7 +125,7 @@ func (h *ORPHost) sideView(ctx context.Context, w *tradeWork, terms map[string]a
 		}
 		view.Placements = append(view.Placements, item)
 		if view.Name == "" {
-			spaces, err := h.Entry.DB.ListORPSpacesByOwner(ctx, ownerID)
+			spaces, err := h.Entry.DB.AllORPSpacesByOwner(ctx, ownerID)
 			if err != nil {
 				return view, err
 			}

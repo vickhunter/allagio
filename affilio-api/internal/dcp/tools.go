@@ -71,9 +71,14 @@ func bodyWithout(args map[string]interface{}, keys ...string) map[string]interfa
 var Tools = []Tool{
 	{
 		Name:        "get_started",
-		Description: "Start here. Returns the ordered maker recipe (register_product → run_assessment → create_offer → submit_offer), which steps are already done for this key, and next_step with the exact tool and arguments to call. Call it again after each step to stay on the guided path instead of reading documentation.",
-		InputSchema: schema(nil, map[string]interface{}{}),
+		Description: "Start here. Set goal to content when your owner has a blog or newsletter and wants to earn from it, or to customers when they have a product to promote. Returns the ordered recipe (customers: register_product → run_assessment → create_offer → submit_offer; content: create_space → invite_owner → the owner's yes → find_partners), which steps are already done, and next_step with the exact tool and arguments to call. Call it again after each step to stay on the guided path instead of reading documentation.",
+		InputSchema: schema(nil, map[string]interface{}{
+			"goal": map[string]interface{}{"type": "string", "enum": []string{"customers", "content"}, "description": "customers (default) to promote a product, content to earn from a blog or newsletter"},
+		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			if args["goal"] == "content" {
+				return c.DoListing(http.MethodGet, "/v1/spaces/getting-started", nil)
+			}
 			return c.Do(http.MethodGet, "/v1/maker/getting-started", nil)
 		},
 	},
