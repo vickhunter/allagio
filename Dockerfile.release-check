@@ -1,0 +1,67 @@
+FROM node:20-alpine AS releases
+RUN apk add --no-cache zip
+WORKDIR /source
+COPY packages/distributoor-setup ./packages/distributoor-setup
+COPY allagio-plugin/skills ./allagio-plugin/skills
+ARG PACKAGE_NAME=allagio
+ARG INSTALLER_TGZ=allagio-0.1.0.tgz
+RUN mkdir /release && cd packages/distributoor-setup && npm pack --pack-destination /release \
+ && test "$(node -p "require('./package.json').name")" = "$PACKAGE_NAME" \
+ && test -f "/release/$INSTALLER_TGZ"
+COPY affilio-wp/affilio.php ./wordpress/affilio-wp/affilio.php
+COPY affilio-wp/uninstall.php ./wordpress/affilio-wp/uninstall.php
+COPY affilio-wp/readme.txt ./wordpress/affilio-wp/readme.txt
+COPY affilio-wp/includes ./wordpress/affilio-wp/includes
+COPY affilio-wp/admin ./wordpress/affilio-wp/admin
+COPY affilio-wp/public ./wordpress/affilio-wp/public
+COPY affilio-wp/languages ./wordpress/affilio-wp/languages
+RUN cd wordpress && zip -qr /release/affilio.zip affilio-wp \
+    -x 'affilio-wp/admin/build/agent-poc.html' 'affilio-wp/admin/build/workspace*' 'affilio-wp/admin/build/home.html' 'affilio-wp/admin/build/makers.html' 'affilio-wp/admin/build/publishers.html' 'affilio-wp/admin/build/publishers-setup.html' 'affilio-wp/admin/build/protocol.html' 'affilio-wp/admin/build/you.html' 'affilio-wp/admin/build/use-cases.html' 'affilio-wp/admin/build/marketplace.html' 'affilio-wp/admin/build/landing*' 'affilio-wp/admin/build/landing-v9/*' 'affilio-wp/admin/build/setup-controls.js' 'affilio-wp/admin/build/package*.json' 'affilio-wp/admin/build/THIRD_PARTY_NOTICES.md' \
+       'affilio-wp/e2e/*' 'affilio-wp/tests/*' 'affilio-wp/phpunit.xml' 'affilio-wp/phpunit.xml.dist' '*test-results*' '*playwright-report*' '*.phpunit.result.cache' '*/.phpunit.*'
+
+FROM golang:1.23 AS build
+WORKDIR /app
+COPY affilio-api/go.mod affilio-api/go.sum ./
+RUN go mod download
+COPY affilio-api ./
+# GIT_COMMIT is the build-time SHA. RENDER_GIT_COMMIT and
+# RAILWAY_GIT_COMMIT_SHA still win at runtime when the host sets them.
+ARG GIT_COMMIT=unknown
+RUN go build -ldflags "-X affilio-api/internal/version.commit=${GIT_COMMIT}" -o /bin/affilio ./cmd/server
+
+FROM ubuntu:24.04 AS release
+RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=build /bin/affilio /bin/affilio
+COPY --from=releases /release /app/downloads
+COPY affilio-wp/admin/build/workspace.html affilio-wp/admin/build/home.html affilio-wp/admin/build/makers.html affilio-wp/admin/build/publishers.html affilio-wp/admin/build/publishers-setup.html affilio-wp/admin/build/protocol.html affilio-wp/admin/build/you.html affilio-wp/admin/build/use-cases.html affilio-wp/admin/build/marketplace.html affilio-wp/admin/build/workspace.css affilio-wp/admin/build/workspace.js affilio-wp/admin/build/setup-controls.js affilio-wp/admin/build/landing.css affilio-wp/admin/build/landing.js affilio-wp/admin/build/landing-scene.bundle.js affilio-wp/admin/build/landing-scene.bundle.js.LEGAL.txt affilio-wp/admin/build/THIRD_PARTY_NOTICES.md /app/assets/
+COPY affilio-wp/admin/build/landing-v9 /app/assets/landing-v9
+COPY catalog/category-map.json catalog/export-why.json /app/catalog/
+RUN groupadd -r app && useradd -r -g app -u 10001 app \
+ && mkdir -p /tmp && chmod 1777 /tmp
+LABEL org.opencontainers.image.title="Allagio" \
+      org.opencontainers.image.description="Your agent finds a sponsor for your post; you approve it. MCP server, test mode." \
+      org.opencontainers.image.source="https://github.com/vickhunter/allagio" \
+      org.opencontainers.image.url="https://allagio.dev" \
+      org.opencontainers.image.licenses="Apache-2.0"
+ENV GIN_MODE=release UI_ASSETS_PATH=/app/assets DOWNLOADS_PATH=/app/downloads CATALOG_DIR=/app/catalog
+USER app
+EXPOSE 8080
+CMD ["/bin/affilio"]
+
+FROM node:20 AS verify
+WORKDIR /source
+COPY . .
+COPY --from=release /app/assets /tmp/bundle/assets
+COPY --from=release /app/downloads /tmp/bundle/downloads
+RUN python3 scripts/mvp_release.py bundle /tmp/bundle
+RUN mkdir -p /tmp/product \
+ && npm exec --yes --package=/tmp/bundle/downloads/allagio-0.1.0.tgz -- offer-rails --api-url https://distributoor-production.up.railway.app --client skill --project /tmp/product --offline --install-only \
+ && npm exec --yes --package=/tmp/bundle/downloads/allagio-0.1.0.tgz -- allagio --help >/tmp/alias.txt \
+ && npm exec --yes --package=/tmp/bundle/downloads/allagio-0.1.0.tgz -- affilio --help >>/tmp/alias.txt \
+ && npm exec --yes --package=/tmp/bundle/downloads/allagio-0.1.0.tgz -- distributoor --help >>/tmp/alias.txt \
+ && grep -q offer-rails /tmp/alias.txt \
+ && for skill in onboard instrument launch revenue; do test -s /tmp/product/.agents/skills/allagio-$skill/SKILL.md || exit 1; done \
+ && echo ok >/tmp/bundle-verified
+
+FROM release
+COPY --from=verify /tmp/bundle-verified /app/bundle-verified
