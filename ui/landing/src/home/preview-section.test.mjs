@@ -68,7 +68,7 @@ test('the retired no-match sentence stays out of the preview sources', () => {
 
 test('preview section copy allows the disclosure and fails partner, official, open source, and Victor', () => {
   const text = sectionCopy()
-  assert.match(text, /This is a preview\. Allagio is in test mode and moves no money\./)
+  assert.match(text, /This is a preview\. Nothing is published and no money moves\./)
   assert.match(text, /Paste a public post link/)
   assert.equal(text.includes('example.com'), false)
   assert.equal(sectionFailsCopyLint(text), false)
