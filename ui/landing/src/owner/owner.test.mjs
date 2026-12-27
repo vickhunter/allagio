@@ -437,6 +437,7 @@ test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t
 async function fitsEverywhere(open, paths) {
   for (const path of paths) {
     const { page } = await open(path)
+    await page.locator('main h1').first().waitFor()
     for (const viewport of everyScreen) {
       await page.setViewportSize(viewport)
       assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)
