@@ -59,7 +59,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "draft_placement_deal",
-		Description: "Build a guided, non-binding ORP 0.3 draft for one directed placement paired with a pay obligation (e.g. a newsletter placement due on a date with link proof and disclosure plus pay:{per:\"deal\",amount:{amount_minor:50000,currency:\"USD\"},after:\"placement\"}). Returns validated terms, canonical terms_hash, and a non-binding computed maximum liability summary; variable rates (rate_bps or per click/conversion) require a finite cap before invoking standing authority. Does not send an offer, create a payment, or bypass owner approval.",
+		Description: "Build a guided, non-binding ORP 0.3 draft for one directed placement paired with a pay obligation (e.g. a newsletter placement due on a date with link proof and disclosure plus pay:{per:\"deal\",amount:{amount_minor:50000,currency:\"USD\"},after:\"placement\"}). Returns validated terms, canonical terms_hash, and a non-binding computed maximum liability summary; variable rates (rate_bps or per click/conversion) require a finite cap before invoking standing authority. The same terms work for one counterparty and for a standing offer that says what you want to buy. Does not send an offer, create a payment, or bypass owner approval.",
 		InputSchema: schema([]string{"title"}, map[string]interface{}{
 			"title":            str("Deal title (<= 120 chars, no personal data)"),
 			"amount_minor":     num("Fixed payment amount in minor units (e.g. 50000 for $500.00 USD)"),
@@ -95,7 +95,7 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "propose_deal",
-		Description: "Send an ORP offer message: propose deal terms to a counterparty, or publish a standing offer when `to` is omitted. Use draft_placement_deal first for a guided directed placement + payment draft with a non-binding max liability summary. terms is the closed ORP 0.3 deal terms object (title, kind, obligations, disclosure); the host stores a hash and the counterparty sees it in check_deals. A directed offer opens state proposed, creates no payment, and preserves owner approval; the counterparty's respond_to_offer moves it to awaiting.",
+		Description: "Send an ORP offer message: propose deal terms to a counterparty, or publish a standing offer when `to` is omitted. A buyer can publish one too, such as 80 EUR for a blog mention: draft it with draft_placement_deal, leave `to` out, and set limit to the number of mentions to buy. Any other party can accept it as it stands. Use draft_placement_deal first for a guided directed placement + payment draft with a non-binding max liability summary. terms is the closed ORP 0.3 deal terms object (title, kind, obligations, disclosure); the host stores a hash and the counterparty sees it in check_deals. A directed offer opens state proposed, creates no payment, and preserves owner approval; the counterparty's respond_to_offer moves it to awaiting.",
 		InputSchema: schema([]string{"party", "terms"}, map[string]interface{}{
 			"party":   str("Your party id from join_agent"),
 			"to":      str("Counterparty party id for a directed offer (omit for a standing offer)"),

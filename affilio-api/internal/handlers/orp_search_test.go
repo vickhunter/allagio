@@ -126,6 +126,26 @@ func TestSuggestFindsSpacesAndStandingOffers(t *testing.T) {
 	}
 }
 
+func TestBuyerListsAPaidOffer(t *testing.T) {
+	entry, r := trustHost(t)
+	terms := testTerms()
+	terms["obligations"] = []any{
+		map[string]any{"id": "place", "by": "acceptor", "action": "place", "destination": "https://product.example/start", "space": map[string]any{"kinds": []any{"web.article"}}, "proof": []any{"link"}},
+		map[string]any{"id": "pay", "by": "offerer", "action": "pay", "per": "deal", "amount": map[string]any{"amount_minor": 8000, "currency": "EUR"}, "after": "place"},
+	}
+	offerID := listSearchOffer(t, entry.DB, r, "m_buyer_01", terms)
+	items := suggestFor(t, r, map[string]any{"text": "zqtestmention", "want": []any{"earn"}})["items"].([]any)
+	if ids := searchCards(t, items, "offer"); len(ids) != 1 || ids[0] != offerID {
+		t.Fatalf("offers %v", ids)
+	}
+	hash := items[0].(map[string]any)["offer"].(map[string]any)["terms_hash"]
+	token, publisher := joinParty(t, r)
+	rec, body := postJSON(t, r, http.MethodPost, "/orp", orpEnvelope("accept", "m_buyer_02", publisher, map[string]any{"offer": offerID, "terms_hash": hash}), bearerHeader(token))
+	if rec.Code != http.StatusOK || docBody(t, body)["acceptor"] != publisher {
+		t.Fatalf("accept %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestSuggestFiltersSpacesAndOffersByKind(t *testing.T) {
 	entry, r := trustHost(t)
 	space := articleSpace("Zqtestmention field notes")

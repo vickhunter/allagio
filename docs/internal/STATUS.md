@@ -2,10 +2,9 @@
 
 Add a dated note at the top for each behavior change.
 
-## 2026-12-27: approval links open the right page
+## 2026-12-27: buyers can see how to list an offer
 
-- The `waiting.url` of an offer or a space that waits for its owner now leads to that question in the owner's pages. Before, it answered "not found". The address keeps its `/orp/approve/` form and names the question.
-- Approving a deal in a browser opens the deal in the owner's pages. A refusal shows a short page with the reason. Callers that don't ask for HTML still get JSON.
+- `propose_deal`, `draft_placement_deal` and the agent reference say that a buyer can list a standing offer, such as 80 EUR for a blog mention. Only the descriptions changed. A test covers listing, finding and accepting one.
 
 ## 2026-12-27: makers, publishers, agents and protocol pages
 
@@ -40,6 +39,11 @@ Add a dated note at the top for each behavior change.
 - `TestSearchFindsAGoodPartner` sends 26 plain requests from both sides and fails when fewer than 24 find a good partner in the first three.
 - `/v1/maker/offers/:id` and its actions answer 404 for an id that is not a maker offer. For an `ofr_` id the answer names the tools that read standing offers.
 - `POST /orp/join` answers `join_bearer_unknown` when the bearer scheme is sent without one token, as the reference already said.
+
+## 2026-12-27: approval links open the right page
+
+- The `waiting.url` of an offer or a space that waits for its owner now leads to that question in the owner's pages. Before, it answered "not found". The address keeps its `/orp/approve/` form and names the question.
+- Approving a deal in a browser opens the deal in the owner's pages. A refusal shows a short page with the reason. Callers that don't ask for HTML still get JSON.
 
 ## 2026-12-25: first Shopify app
 
