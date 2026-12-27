@@ -7,6 +7,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | Code | Rules | The rule says | The code does | Where | Suggested fix |
 |---|---|---|---|---|---|
 | **G04** | PF01 | Every record says 0% | The terms of a placement record a 10% service fee | `database/placements.go` `service_fee_percent_of_commission` | Drop it |
+| **G40** | AP26, LM19, LM24 | An owner can list a space, answer a request, say yes or no to a proposal and say that the mention is out, all without an agent | Only an agent can do these. The owner can approve a step that an agent sent | `handlers/orp_space.go` `func (h *HostedHandler) ListSpaceForm` | Add these steps for the signed-in owner |
 | **G06** | DL06 | A finished deal is completed | Only a trade that fills a slot is set to completed. Other deals stay active | `handlers/trades.go` `w.end("completed")` | Set it when the last obligation and payment are done |
 | **G08** | LM06 | Offers with a price on request can match | An agent's search shows them and says the price is still to be agreed. The search for placements still accepts only percentage and fixed prices | `database/payment_connections.go` `('percentage','flat')` | Let them match, and mark the price as open |
 | **G11** | AP12, AP06 | One set of words and one starting point | *manual, auto, yolo* exist beside *auto, ask, off*. Some ways of connecting start on *yolo* | `entry/mode.go` `DefaultMode` | Keep one set. Convert the other |
@@ -33,7 +34,6 @@ Codes are never reused.
 | **G01** | AP03 | An *ask* waits for the signed-in owner. An agent cannot answer it |
 | **G02** | AP01 | Choices can be set for one agent, on Allagio and in the WordPress plugin |
 | **G03** | AP01, AP02 | The choices of both owners are checked, the payer included |
-| **G05** | DL10, DS02, DS03, DS07 to DS10, DS12 | A daily pass reminds the other side and ends every dispute in time. The parties can agree on a way out, and a person at Allagio can correct a wrong check |
 | **G07** | DL05 | A daily pass ends a proposal between two parties that nobody answered in time, and tells both |
 | **G09** | LM05 | An offer is marked verified only after its maker proves the domain |
 | **G10** | AP11 | An owner sets an amount above which the agent always asks |
@@ -51,8 +51,6 @@ Codes are never reused.
 | **G34** | SI01 | A person signs in with the sign-in service or a code by email. Codes are on once the server can send mail |
 | **G35** | AP22 to AP25 | An agent has 7 days, then 30 days from its last use. The owner can disconnect it, or let it back in |
 | **G36** | LM14 to LM18 | An owner can list a request, others answer it with a proposal, and the requesting side chooses |
-| **G38** | DS05, DS06, DS11, PT04 | A missing mention gets a second look and 7 days of repair. Its money waits, and the time it was missing or unreadable is added to the agreed period |
-| **G39** | PT12, DS08, DS15 | Work the public cannot open is proved by 10 different visitors, or the number in the deal, also during and after a dispute. Whoever does it is warned before the deal starts. Visitors are told apart in memory only, so a restart forgets them |
 
 ## Documents that disagree with each other
 
