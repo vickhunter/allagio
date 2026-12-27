@@ -348,6 +348,25 @@ test("a paid order reaches Allagio and is then forgotten", async () => {
   assert.deepEqual(await orderQueue(SHOP), { waiting: 0, problems: [] });
 });
 
+test("Allagio gets the same code for an order each time, and never its number", async () => {
+  await connect();
+  await listProduct(SHOP, PRODUCT, MUG, TERMS);
+  const number = 6_123_456_789_012;
+  for (const [topic, payload] of [
+    ["orders/paid", { id: number }],
+    ["refunds/create", { id: 5, order_id: number }],
+    ["orders/paid", { id: 78 }],
+  ] as const) {
+    await webhooks.orders(webhook(topic, payload));
+    await processDueOrders(shopifyAnswers(paidOrder()));
+  }
+  const [first, again, other] = allagio.sales.map(({ object_id }) => object_id);
+  assert.match(first!, /^shopify-[0-9a-f]{64}$/);
+  assert.equal(first, again);
+  assert.notEqual(first, other);
+  assert.ok(!JSON.stringify(allagio.requests).includes(String(number)));
+});
+
 test("a refund that arrives while the order is being sent is not lost", async () => {
   await connect();
   await listProduct(SHOP, PRODUCT, MUG, TERMS);

@@ -108,6 +108,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | SH05 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH06 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH07 | `packages/shopify/app/listings.server.ts` `MAX_REFUND_WINDOW_DAYS` |
+| SH08 | `packages/shopify/app/secrets.server.ts` `export function orderCode` |
 | NL01 | `cli/lib/ghost.mjs` `async function addPlacement` |
 | NL02 | `cli/lib/ghost.mjs` `savePost(post, content)` |
 | NL03 | `cli/lib/ghost.mjs` `GHOST_ADMIN_API_KEY` |

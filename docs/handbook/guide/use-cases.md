@@ -94,9 +94,11 @@ Each use case names the rules it depends on. Steps describe the intended product
 
 1. The party says what is wrong and gives public evidence.
 2. The other party may answer.
-3. The opener withdraws, or the operator decides ([DL10](../v1/deals.md)).
+3. If Allagio can check the fact, the check settles it. A missing mention can be put back within 7 days ([DS04 to DS06](../v1/disputes.md)).
+4. Otherwise the parties agree on a way out, or the opener withdraws ([DS03](../v1/disputes.md), [DL11](../v1/deals.md)).
+5. After 14 days the dispute ends in any case ([DS07, DS08](../v1/disputes.md)).
 
-**Differs today:** nobody can decide a dispute. See [G05](../architecture/gaps.md).
+**Differs today:** a dispute has no time limit, and ends only when the party that opened it withdraws it. One that Allagio opened never ends. See [G05](../architecture/gaps.md).
 
 ## UC07 Swap an app slot for an article mention (first exchange)
 
