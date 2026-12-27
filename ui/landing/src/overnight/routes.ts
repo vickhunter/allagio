@@ -1,14 +1,15 @@
-import { protocolSite } from '@/lib/protocol'
-
 export const routes = {
   marketplace: '/marketplace/',
   liveDeals: '/live/',
   trade: '/trade/',
-  protocol: `${protocolSite}/`,
+  protocol: '/protocol/',
+  permissions: '/owner/permissions',
   dashboard: '/owner/deals',
   connect: '/start/',
   startTrade: '/start/?goal=trade',
+  startEarning: '/start/?goal=earn',
   setup: '/agents',
+  wordpressSetup: '/publishers/setup',
   getCustomers: '/makers/',
   earn: '/publishers/',
   privacy: '/privacy',

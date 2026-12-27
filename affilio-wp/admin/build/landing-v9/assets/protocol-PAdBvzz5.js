@@ -1,0 +1,1 @@
+var e=`https://orp.dailystarapp.workers.dev`,t=`https://github.com/vickhunter/orp`;export{e as n,t};

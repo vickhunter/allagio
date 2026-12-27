@@ -1,0 +1,130 @@
+.hero {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 5vw;
+  align-items: center;
+  padding: 36px var(--gutter) 88px;
+}
+
+.caption {
+  margin-top: 16px;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.control {
+  background: var(--color-dusk);
+}
+
+.control dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 6vw;
+  margin-top: 44px;
+}
+
+.control dl > div {
+  padding: 22px 0 34px;
+  border-top: 2px solid var(--color-ink);
+}
+
+.control dt {
+  font: 700 27px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.control dd {
+  margin-top: 8px;
+  font-size: 20px;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.places > div {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 88px var(--gutter);
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.wordpress {
+  background: var(--color-night);
+  color: var(--color-on-night);
+}
+
+.elsewhere {
+  background: var(--color-morning);
+}
+
+.places h2 {
+  font: 800 52px/1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+
+.places p {
+  margin-top: 20px;
+}
+
+.places ul {
+  display: grid;
+  gap: 12px;
+  margin: 22px 0 36px;
+  padding-left: 22px;
+  font-size: 19px;
+  line-height: 1.45;
+  list-style: disc;
+}
+
+.places a {
+  margin-top: auto;
+}
+
+@media (max-width: 820px) {
+  .hero {
+    display: block;
+    padding: 26px 20px 44px;
+  }
+
+  .hero > div + div {
+    margin-top: 36px;
+  }
+
+  .control dl {
+    grid-template-columns: 1fr;
+    margin-top: 28px;
+  }
+
+  .control dl > div {
+    padding: 18px 0 24px;
+  }
+
+  .control dt {
+    font-size: 24px;
+  }
+
+  .control dd {
+    font-size: 18px;
+  }
+
+  .places {
+    grid-template-columns: 1fr;
+  }
+
+  .places > div {
+    padding: 52px 20px;
+    font-size: 18px;
+  }
+
+  .places h2 {
+    font-size: 40px;
+  }
+
+  .places ul {
+    font-size: 18px;
+  }
+}

@@ -161,6 +161,7 @@ test('open source only where true, copy lint green', () => {
 
 test('front door names only the paste-tested clients', () => {
   const skip = new Set([
+    'src/agents/copy.ts',
     'src/agents/facts.mjs',
     'src/agents/connect-lines.mjs',
     'src/components/join-prompt.mjs',

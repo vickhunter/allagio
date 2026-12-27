@@ -35,7 +35,7 @@ func TestDirectoryMakersEmptyWhenDatabaseAnswers(t *testing.T) {
 	}
 }
 
-func TestDirectoryMakersListsListedParties(t *testing.T) {
+func TestDirectoryMakersListedOfferDoesNotListItsParty(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
 	gin.SetMode(gin.TestMode)
@@ -54,13 +54,6 @@ VALUES('off_dir1', $1::uuid, 'orp:example.test/' || $2, $3, 'sha256-x', 3, NOW()
 		ownerID, ownerID, terms); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool.Exec(context.Background(), `
-INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, created_at, listed)
-VALUES('off_dir2', $1::uuid, 'orp:example.test/' || $2, $3, 'sha256-y', 3, NOW(), false)`,
-		ownerID, ownerID, `{"title":"Unlisted deal"}`); err != nil {
-		t.Fatal(err)
-	}
-
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/directory/makers", nil))
 	if rec.Code != http.StatusOK {
@@ -70,17 +63,9 @@ VALUES('off_dir2', $1::uuid, 'orp:example.test/' || $2, $3, 'sha256-y', 3, NOW()
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	items, _ := body["items"].([]any)
-	if len(items) != 1 || body["total"] != float64(1) {
-		t.Fatalf("items %#v total %v", items, body["total"])
-	}
-	entry, _ := items[0].(map[string]any)
-	if entry["party"] != "orp:example.test/"+ownerID || entry["offer_count"] != float64(1) {
-		t.Fatalf("entry %#v", entry)
-	}
-	titles, _ := entry["titles"].([]any)
-	if len(titles) != 1 || titles[0] != "Shoes deal" {
-		t.Fatalf("titles %#v", titles)
+	items, ok := body["items"].([]any)
+	if !ok || len(items) != 0 || body["total"] != float64(0) {
+		t.Fatalf("a listed offer listed its party %#v", body)
 	}
 }
 

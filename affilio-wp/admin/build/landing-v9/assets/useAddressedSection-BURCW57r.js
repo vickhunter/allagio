@@ -1,0 +1,1 @@
+import{d as e,p as t}from"./jsx-runtime-B5BXk4yM.js";var n=t(e(),1);function r(){(0,n.useEffect)(()=>{if(!window.location.hash)return;let e=window.location.hash.slice(1);try{e=decodeURIComponent(e)}catch{}document.getElementById(e)?.scrollIntoView({block:`start`,behavior:`instant`})},[])}export{r as t};

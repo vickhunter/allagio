@@ -1,5 +1,5 @@
-import kitchen from '@/overnight/assets/freelancer-kitchen.webp'
 import desk from '@/overnight/assets/round-desk.webp'
+import { SponsoredArticle } from '@/overnight/SponsoredArticle'
 import section from './section.module.css'
 import styles from './Placements.module.css'
 
@@ -21,16 +21,7 @@ export function Placements() {
         <p className={section.lead}>A mention in a blog article, an Instagram post or a newsletter. Always marked as paid, and always in the creator’s own words or approved by them.</p>
       </div>
       <div className={styles.pieces}>
-        <article className={styles.article}>
-          <p className={styles.masthead}><b>Working for yourself</b><span>A blog by one freelancer</span></p>
-          <h3>What I stopped doing by hand this year</h3>
-          <img src={kitchen} width="916" height="492" loading="lazy" alt="A person typing on a laptop at a kitchen table" />
-          <p>January is when I look at where my hours went. Last year, a whole day each month went into chasing people who owed me money.</p>
-          <div className={styles.mention}>
-            <small>Sponsored</small>
-            <p>Invoicing eats a freelancer’s Friday. Tidy Ledger sends the invoice, chases it and tells you when it’s paid. It’s free for your first three clients. <u>tidyledger.app</u></p>
-          </div>
-        </article>
+        <SponsoredArticle />
         <article className={styles.post}>
           <div className={styles.postHeader}>
             <InstagramGlyph />

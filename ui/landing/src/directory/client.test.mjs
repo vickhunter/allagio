@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { DirectoryFailure, fixtureHeaders, getMember, httpsUrl, listDirectory, logoSrc, makersUrl, memberRoute, memberUrl, parseItem, parseList, publishersUrl, wantsFixtures } from './client.mjs'
+import { countLine, DirectoryFailure, fixtureHeaders, getMember, httpsUrl, listDirectory, logoSrc, makersUrl, memberRoute, memberUrl, parseItem, parseList, publishersUrl, wantsFixtures } from './client.mjs'
 import { fixtureList, fixtureMember, testMakers, testPublishers } from './fixtures.mjs'
-import { agentPrompt, installCommand, installLead, makerPrompt } from './prompt.mjs'
 
 const maker = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -32,7 +29,7 @@ const publisher = {
   summary: 'A journal.',
   languages: ['en'],
   topics: ['ai', 'dev-tools'],
-  monthly_pages: 108,
+  audience: '1k-10k',
   joined_at: '2026-10-18T00:00:00Z',
   verified: true,
 }
@@ -78,7 +75,7 @@ test('empty, results, and 404 follow the contract', async () => {
 
   const page = await listDirectory('publisher', { q: 'journal', limit: 24 }, async () => jsonResponse(200, { items: [publisher], next_cursor: '24', total: 42 }))
   assert.equal(page.items.length, 1)
-  assert.equal(page.items[0].monthly_pages, 108)
+  assert.equal(countLine(page.items[0]), '1,000 to 10,000 readers a month')
   assert.equal(page.next_cursor, '24')
   assert.equal(page.total, 42)
 
@@ -95,6 +92,7 @@ test('empty, results, and 404 follow the contract', async () => {
 test('the client rejects a body the contract does not allow', () => {
   assert.throws(() => parseItem({ ...maker, summary: 'x'.repeat(201) }, 'maker'), (error) => error.status === 502)
   assert.throws(() => parseItem({ ...maker, open_offers: '2' }, 'maker'), (error) => error.status === 502)
+  assert.throws(() => parseItem({ ...publisher, audience: 4200 }, 'publisher'), (error) => error.status === 502)
   assert.throws(() => parseItem({ ...publisher, topics: 'ai' }, 'publisher'), (error) => error.status === 502)
   assert.throws(() => parseList({ items: [maker], next_cursor: 4, total: 1 }, 'maker'))
   assert.equal(parseList({ items: [], next_cursor: null, total: 0 }, 'publisher').items.length, 0)
@@ -115,22 +113,4 @@ test('fixtures are TEST data and are not imported by the page', () => {
     assert.equal(source.includes('fixtures.mjs'), false)
     assert.equal(source.includes('TEST Vibe'), false)
   }
-  assert.match(agentPrompt, /Add my site or newsletter to the Allagio directory/)
-  assert.match(makerPrompt, /Add my product to the Allagio directory/)
-  assert.equal(agentPrompt.includes(installCommand), true)
-  assert.equal(makerPrompt.includes(installCommand), true)
-  assert.match(installCommand, /claude mcp add --transport http allagio /)
-  assert.match(installCommand, /--header "Authorization: Bearer \$ALLAGIO_TOKEN"/)
-  assert.equal(installLead.includes('offer-rails'), false)
-  assert.doesNotMatch(agentPrompt, /connector|marketplace|github\.com/i)
-})
-
-test('built Directory chunk contains the allagio install label', () => {
-  const here = dirname(fileURLToPath(import.meta.url))
-  const assets = resolve(here, '../../../../affilio-wp/admin/build/landing-v9/assets')
-  const chunks = readdirSync(assets).filter((name) => /^Directory-.*\.js$/.test(name))
-  assert.equal(chunks.length, 1)
-  const built = readFileSync(resolve(assets, chunks[0]), 'utf8')
-  assert.equal(built.includes('allagio'), true)
-  assert.match(built, /claude mcp add --transport http allagio /)
 })

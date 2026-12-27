@@ -176,6 +176,10 @@ const homepagePhrases = [
   'Example sale',
   'Worked example · illustrative',
   'Example wording. Not a live agreement.',
+  'An example offer',
+  'Example check',
+  'An example article. The yellow part is what the deal added.',
+  'Example posts, offers and scores. The score is out of 100.',
 ]
 
 function withoutHomepage(source) {
