@@ -481,6 +481,7 @@ class DashboardSettingsA11yTest extends TestCase {
                 return array('connected' => false, 'message' => 'Configure your API key.', 'state' => 'missing', 'label' => 'Not connected');
             }
             public function invalidate_status_cache() {}
+            public function request($method, $path, $body = null) { return array('code' => 404, 'data' => null); }
         };
     }
 

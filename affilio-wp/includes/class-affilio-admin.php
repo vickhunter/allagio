@@ -332,6 +332,9 @@ class Affilio_Admin {
             echo '</form>';
         }
         echo '</div>';
+        if (!empty($status['connected'])) {
+            (new Affilio_Listing($this->api))->render();
+        }
         echo '<details><summary>' . esc_html($this->t('Existing connection or manual settings', 'Collegamento esistente o impostazioni manuali')) . '</summary>';
 
         echo '<form class="affilio-settings-form" method="post">';

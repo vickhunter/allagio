@@ -85,6 +85,7 @@ require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-plugin-ack.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-go.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-text.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-relationships.php';
+require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-listing.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-audit.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-changes.php';
 require_once AFFILIO_PLUGIN_DIR . 'includes/class-affilio-agents.php';
@@ -123,6 +124,7 @@ function affilio_init() {
     add_action('admin_menu', array($distribution, 'register_revert_page'));
     add_action('admin_post_affilio_revert', array($distribution, 'handle_revert_post'));
     add_action('admin_notices', array($distribution, 'render_revert_notice'));
+    add_action('admin_post_' . Affilio_Listing::ACTION, array(new Affilio_Listing($api), 'handle'));
     add_action('affilio_retry_removals', array($distribution, 'retry_removals'));
     add_action('init', array('Affilio_Go', 'register_rewrites'));
     add_filter('query_vars', array('Affilio_Go', 'query_vars'));

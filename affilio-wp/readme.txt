@@ -45,11 +45,13 @@ Five block patterns: hands-on review, honest comparison, tutorial with one spons
 
 If you connect Allagio, it can also look for offers that fit your posts. This is optional.
 
+You can also list your blog, so that sponsors can find it. The plugin shows what others will see, and sends nothing until you press the button. You can take the listing down in the same place.
+
 == External services ==
 
 This plugin can use three kinds of outside service. None is contacted until you use the feature.
 
-1. Allagio (https://allagio.dev). Used only after an administrator presses Connect in Allagio, Settings. It then receives your site address, and the title, address and text of your published posts, to find offers that fit. A draft is sent only if you analyze it from the editor. When a reader follows an Allagio link, it receives the link id and a daily code made from a shortened IP address, to count the visit. Terms: https://allagio.dev/terms Privacy: https://allagio.dev/privacy
+1. Allagio (https://allagio.dev). Used only after an administrator presses Connect in Allagio, Settings. It then receives your site address, and the title, address and text of your published posts, to find offers that fit. A draft is sent only if you analyze it from the editor. If you choose to list your blog, it also receives the name, subjects, language and audience range you enter, and shows them to people and agents looking for a place for a mention. Your address is shown only to a partner in an active deal. When a reader follows an Allagio link, it receives the link id and a daily code made from a shortened IP address, to count the visit. Terms: https://allagio.dev/terms Privacy: https://allagio.dev/privacy
 2. The AI provider you chose in Settings, Connectors. Used only when you press a button on the Write screen. It receives the topic, your notes and answers, the text of your sources and, if you ask for it, parts of your last two published posts. Its own terms apply.
 3. The web pages you enter as sources on the Write screen. Your site downloads them, so they see your server's address.
 
@@ -69,6 +71,8 @@ Your posts stay as they are. When you deactivate the plugin, Allagio links in yo
 
 If you also delete the plugin, WordPress removes its settings, history of changes and scheduled jobs from your database. Your post texts are not changed. The connection to Allagio stays, so that a new installation finds your account and placements again. To remove its keys too, choose "Also remove the connection to Allagio" in Settings first.
 
+If you listed your blog, it stays listed. Take it down in Settings before you remove the plugin, or later in your Allagio account.
+
 = Can I try it on a local copy of my site? =
 
 Yes. Improve posts, Write and the templates work there. Connect is refused for an address that is not public, such as localhost, so that test posts do not reach allagio.dev. Developers can set their own service address in Settings.
@@ -84,6 +88,7 @@ No. It never replaces a link of yours with another one.
 * New: Write. Questions, an outline, then a draft with its claims compared with your sources.
 * New: your own AI agent can check posts and propose changes, within the permissions you set for each agent.
 * New: five block patterns.
+* New: you can list your blog on Allagio, so that sponsors can find it. It is off until you ask for it.
 * Connecting no longer needs an address. Connect uses allagio.dev unless you set another service, and nothing is sent before you press it.
 * Links placed by Allagio point to the seller's page after the plugin is deactivated, and return when it is activated again.
 * Fixed: the setup, marketplace, earnings, analytics and distribution screens load again. They stayed empty since the menu was renamed in 0.1.32.
