@@ -62,8 +62,8 @@ async function assertHydratedHome(page) {
     const hero = page.locator('#hero');
     await expect(hero.locator('[data-primary-action]')).toHaveText('Connect your agent');
     await expect(hero.locator('[data-primary-action]')).toHaveAttribute('href', '/start/');
-    await expect(page.getByRole('link', { name: 'Get customers', exact: true })).toHaveAttribute('href', '/makers/');
-    await expect(page.getByRole('link', { name: 'Earn from your content', exact: true })).toHaveAttribute('href', '/publishers/');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Get customers', exact: true })).toHaveAttribute('href', '/makers/');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Earn from your content', exact: true })).toHaveAttribute('href', '/publishers/');
     for (const id of ['how', 'approval-rules', 'live-deals', 'join']) {
         await expect(page.locator(`#${id}`)).toBeVisible();
     }
@@ -193,7 +193,7 @@ async function journey() {
     await assertStaticHome(fallbackPage);
     await noHorizontalOverflow(fallbackPage);
     await fallbackPage.goto(fixture.base + '/landing-v9/agents/');
-    await expect(fallbackPage.getByRole('heading', { name: 'Connect your agent to Allagio.', exact: true })).toBeVisible();
+    await expect(fallbackPage.getByRole('heading', { name: 'Your agent can join by itself.', exact: true })).toBeVisible();
     await expect(fallbackPage.getByText('POST /v1/agent-tokens with {}.', { exact: true })).toBeVisible();
     await expect(fallbackPage.locator('#static-landing a.skip')).toHaveAttribute('href', '#static-main');
     await noHorizontalOverflow(fallbackPage);

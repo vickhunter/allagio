@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ const (
 
 var (
 	versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+	regionPattern  = regexp.MustCompile(`^[A-Z]{2}$`)
 	partyPattern   = regexp.MustCompile(`^orp:[A-Za-z0-9.\-]{1,253}(:[0-9]{1,5})?/[A-Za-z0-9_\-]{1,64}$`)
 	messagePattern = regexp.MustCompile(`^[A-Za-z0-9_.:\-]{8,128}$`)
 	localPattern   = regexp.MustCompile(`^[A-Za-z0-9_\-]{3,64}$`)
@@ -26,6 +28,10 @@ var (
 	sigPattern     = regexp.MustCompile(`^[A-Za-z0-9_\-]+\.\.[A-Za-z0-9_\-]+$`)
 	extPattern     = regexp.MustCompile(`^[a-z0-9\-]+(\.[a-z0-9\-]+)+$`)
 	agentPattern   = regexp.MustCompile(`^[A-Za-z0-9_. \-]{1,64}$`)
+
+	audienceSizes   = []string{"<1k", "1k-10k", "10k-100k", "100k-1m", ">1m"}
+	audienceShares  = []string{"<10%", "10-25%", "25-50%", ">50%"}
+	audienceSources = []string{"self_report", "platform", "host_measured"}
 )
 
 // AgentNameRule is the agent.name pattern. Spaces are allowed. Parentheses are not.
@@ -413,11 +419,59 @@ func checkSpaceBody(body map[string]any) (Problem, bool) {
 		}
 	}
 	if aud, present := sp["audience"]; present {
-		if _, ok := aud.(map[string]any); !ok {
-			return Invalid("The message is not valid ORP 0.3.", "/body/space/audience"), true
+		return checkSpaceAudience(aud)
+	}
+	return Problem{}, false
+}
+
+func checkSpaceAudience(value any) (Problem, bool) {
+	const path = "/body/space/audience"
+	audience, ok := value.(map[string]any)
+	if !ok {
+		return Invalid("The message is not valid ORP 0.3.", path), true
+	}
+	for key, field := range audience {
+		switch key {
+		case "size":
+			ok = oneOf(field, audienceSizes)
+		case "source":
+			ok = oneOf(field, audienceSources)
+		case "k_min":
+			people, whole := wholeNumber(field)
+			ok = whole && people >= 50
+		case "regions":
+			ok = validAudienceRegions(field)
+		default:
+			ok = false
+		}
+		if !ok {
+			return Invalid("The message is not valid ORP 0.3.", path+"/"+escapePointer(key)), true
 		}
 	}
 	return Problem{}, false
+}
+
+func validAudienceRegions(value any) bool {
+	regions, ok := value.([]any)
+	if !ok || len(regions) > 5 {
+		return false
+	}
+	for _, item := range regions {
+		region, ok := item.(map[string]any)
+		if !ok || len(region) != 2 {
+			return false
+		}
+		code, _ := region["code"].(string)
+		if !regionPattern.MatchString(code) || !oneOf(region["share"], audienceShares) {
+			return false
+		}
+	}
+	return true
+}
+
+func oneOf(value any, allowed []string) bool {
+	text, ok := value.(string)
+	return ok && slices.Contains(allowed, text)
 }
 
 func checkPayoutBody(body map[string]any) (Problem, bool) {

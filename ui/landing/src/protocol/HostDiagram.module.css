@@ -1,0 +1,151 @@
+.band {
+  padding: 96px var(--gutter);
+  background: var(--color-water);
+  color: var(--color-on-night);
+}
+
+.band h2 {
+  font: 800 56px/1 var(--font-display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.diagram {
+  display: grid;
+  grid-template-columns: 1fr 130px 1.5fr 130px 1fr;
+  align-items: end;
+  margin-top: 56px;
+}
+
+.side {
+  --link: linear-gradient(var(--color-on-night), var(--color-on-night)) center / 3px 100% no-repeat;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  background: var(--link);
+}
+
+.side b {
+  display: grid;
+  place-items: center;
+  min-height: 76px;
+  padding: 12px;
+  border: 3px solid var(--color-on-night);
+  border-radius: var(--radius-lg);
+  background: var(--color-water);
+  font: 700 23px/1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.side .agent {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+
+.mine .agent {
+  background: var(--color-sun);
+}
+
+.theirs .agent {
+  background: var(--color-gold);
+}
+
+.wire {
+  display: grid;
+  place-items: center;
+  height: 76px;
+  background: linear-gradient(var(--color-on-night), var(--color-on-night)) center / 100% 3px no-repeat;
+}
+
+.wire span {
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: var(--color-protocol-ground);
+  color: var(--color-protocol-ink);
+  font: 700 16px/1 var(--font-protocol);
+}
+
+.host {
+  padding: 30px 32px;
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+
+.host h3 {
+  font: 800 40px/1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+
+.host p {
+  margin-top: 4px;
+  color: var(--color-ink-soft);
+  font-size: 17px;
+}
+
+.host ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-left: 20px;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.35;
+  list-style: disc;
+}
+
+.note {
+  max-width: 760px;
+  margin-top: 48px;
+  font-size: 19px;
+}
+
+@media (max-width: 1000px) {
+  .band {
+    padding: 56px 20px;
+  }
+
+  .band h2 {
+    font-size: 42px;
+  }
+
+  .diagram {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 32px;
+  }
+
+  .side {
+    gap: 18px;
+  }
+
+  .side b {
+    min-height: 62px;
+  }
+
+  .theirs {
+    flex-direction: column-reverse;
+  }
+
+  .wire {
+    align-self: center;
+    width: 100px;
+    height: 80px;
+    background: linear-gradient(var(--color-on-night), var(--color-on-night)) center / 3px 100% no-repeat;
+  }
+
+  .host {
+    padding: 24px 22px;
+  }
+
+  .host ul {
+    font-size: 18px;
+  }
+
+  .note {
+    margin-top: 32px;
+    font-size: 18px;
+  }
+}

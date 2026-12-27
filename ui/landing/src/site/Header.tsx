@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '@/components/Logo'
 import { CommandPalette, type Command } from '@/components/CommandPalette'
 import { signInHref, useSource, withSource } from '@/lib/source'
-import { protocolSite } from '@/lib/protocol'
 import { LangSwitcher } from '@/i18n/LangSwitcher'
 import { useLocale } from '@/i18n'
 import { ChevronDown, Star } from 'lucide-react'
@@ -12,7 +11,7 @@ export const siteCommands: Command[] = [
   { id: 'home', label: 'Home', keys: 'h', href: '/' },
   { id: 'maker', label: 'For makers', keys: 'm', href: '/makers/' },
   { id: 'publisher', label: 'For publishers', keys: 'p', href: '/publishers/' },
-  { id: 'protocol', label: 'Protocol', href: `${protocolSite}/` },
+  { id: 'protocol', label: 'Protocol', href: '/protocol/' },
   { id: 'you', label: 'Approval rules', href: '/#approval-rules' },
   { id: 'reference', label: 'Reference', href: '/reference' },
   { id: 'agents', label: 'MCP and setup', href: '/landing-v9/agents/' },
@@ -93,7 +92,7 @@ export function Header({ page }: { page: PageKey }) {
               ))}
             </div>
           </div>
-          {link(`${protocolSite}/`, t.chrome.navProtocol, 'protocol')}
+          {link('/protocol/', t.chrome.navProtocol, 'protocol')}
           <span className="xl:hidden">{link('/reference', t.chrome.navReference, 'reference')}</span>
           <span className="sm:hidden">
             <a href={signInHref('/owner', source)} data-track="nav_signin"

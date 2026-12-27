@@ -20,8 +20,8 @@ test('the home page keeps its promise, both paths and its setup link on every sc
     const connect = page.locator('#hero').getByRole('link', { name: 'Connect your agent' }).first()
     const box = await connect.boundingBox()
     assert.ok(box.height >= 44 && box.y + box.height <= viewport.height, `connect is on the first screen ${at}`)
-    assert.equal(await page.getByRole('link', { name: 'Get customers', exact: true }).getAttribute('href'), '/makers/')
-    assert.equal(await page.getByRole('link', { name: 'Earn from your content', exact: true }).getAttribute('href'), '/publishers/')
+    assert.equal(await page.getByRole('main').getByRole('link', { name: 'Get customers', exact: true }).getAttribute('href'), '/makers/')
+    assert.equal(await page.getByRole('main').getByRole('link', { name: 'Earn from your content', exact: true }).getAttribute('href'), '/publishers/')
     assert.ok(await sidewaysScroll(page) <= 0, `scrolls sideways ${at}`)
     await page.close()
   }
