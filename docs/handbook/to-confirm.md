@@ -39,5 +39,9 @@ These came after the go-ahead. Code that relies on them is not merged before the
 | Code | We propose this |
 |---|---|
 | **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other rules of the Shopify app are SH01 to SH03 and SH07 to SH09 |
+| **Q23** | Being on the public list is a separate choice, off at the start, that only the signed-in owner turns on ([LM10](v1/listings.md)) |
+| **Q24** | An entry shows a name, one line, category, language, open offers or audience range, and whether the domain was proved. It never shows contact details, deals or earnings ([LM11](v1/listings.md)) |
+| **Q25** | An owner can leave the list at any time. The entry disappears at once, and deals go on ([LM12](v1/listings.md)) |
+| **Q26** | A sponsor who does not answer within 7 days has not confirmed. The publisher can open a dispute ([PT11](v1/proof.md)) |
 
 Questions 1, 11, 14 and 19 to 21 were answered and are in [decisions](decisions.md). Codes are never reused.

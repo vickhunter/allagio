@@ -13,6 +13,8 @@ A claim that work was done is not proof. Allagio checks.
 - **PT07** `From code` A link that was once published never breaks. After a deal ends it still opens the page, and no longer counts.
 - **PT08** `From code` Stronger proof builds more reputation. A party's own word builds none.
 - **PT09** `From code` Reputation fades with time, counts repeated deals with the same party less, and is not shown until there is enough evidence.
+- **PT10** `Confirmed` Where the public cannot open a mention, as with some newsletters and Instagram posts, the sponsor confirms that it ran. This is the exception to PT04. Every mention the public can open is still checked by Allagio.
+- **PT11** `Proposal` Allagio asks the sponsor to confirm once the publisher says the mention ran. No answer within 7 days is not a confirmation. The publisher can then open a dispute, unless visits through the tracked link already proved the mention.
 
 ## Strength of proof
 
@@ -23,4 +25,4 @@ A claim that work was done is not proof. Allagio checks.
 | People followed the tracked link | Strong |
 | An independent witness saw it | Good |
 | Allagio read the public page | Fair |
-| The other party says so | None for reputation. Enough to release that party's own payment |
+| The other party says so (PT10) | None for reputation. Enough to release that party's own payment |
