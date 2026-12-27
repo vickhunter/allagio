@@ -9,7 +9,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G04** | PF01 | Every record says 0% | The terms of a placement record a 10% service fee | `database/placements.go` `service_fee_percent_of_commission` | Drop it |
 | **G05** | DL10 | The operator can decide a dispute | Every attempt to resolve is refused, and there is no operator action | `handlers/orp_trust.go` `resolver resolves a dispute` | Build the operator action |
 | **G06** | DL06 | A finished deal is completed | Only a trade that fills a slot is set to completed. Other deals stay active | `handlers/trades.go` `w.end("completed")` | Set it when the last obligation and payment are done |
-| **G07** | DL05 | Unanswered proposals expire | The state is read but never set | `database/orp_outcomes.go` `'expired'` | Expire on a daily pass |
 | **G08** | LM06 | Offers with a price on request can match | An agent's search shows them and says the price is still to be agreed. The search for placements still accepts only percentage and fixed prices | `database/payment_connections.go` `('percentage','flat')` | Let them match, and mark the price as open |
 | **G11** | AP12, AP06 | One set of words and one starting point | *manual, auto, yolo* exist beside *auto, ask, off*. Some ways of connecting start on *yolo* | `entry/mode.go` `DefaultMode` | Keep one set. Convert the other |
 | **G14** | PF10 | Terms that cannot be settled are refused | Prices per click or per sale are accepted, and no payment is ever planned | `orp/payouts.go` `PlanPayouts` | Refuse them when they are proposed |
@@ -24,7 +23,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G30** | SH02 | Removing the Shopify app pauses its listings | If the merchant has ended the app's access in Allagio before they remove the app, their listings stay up | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` | Let Allagio pause the listings when the access ends |
-| **G36** | LM14 to LM18 | An owner can list a request, and others answer it | A request goes to one named party only. Without a recipient, an owner can list only a firm offer that anyone may accept | `handlers/orp_space.go` `func (h *ORPHost) request` | Build requests in Allagio, outside the protocol messages |
+| **G37** | DL05 | Unanswered proposals expire | A proposal with more than two parties never expires | `database/proposal_expiry.go` `parties IS NULL` | Expire them in the same pass |
 
 ## Closed gaps
 
@@ -35,6 +34,7 @@ Codes are never reused.
 | **G01** | AP03 | An *ask* waits for the signed-in owner. An agent cannot answer it |
 | **G02** | AP01 | Choices can be set for one agent, on Allagio and in the WordPress plugin |
 | **G03** | AP01, AP02 | The choices of both owners are checked, the payer included |
+| **G07** | DL05 | A daily pass ends a proposal between two parties that nobody answered in time, and tells both |
 | **G09** | LM05 | An offer is marked verified only after its maker proves the domain |
 | **G10** | AP11 | An owner sets an amount above which the agent always asks |
 | **G12** | AP14 | With nothing chosen, stopping is *auto* |
@@ -49,6 +49,7 @@ Codes are never reused.
 | **G33** | PV03, PV08 | A space is refused unless its audience uses the protocol's ranges |
 | **G34** | SI01 | A person signs in with the sign-in service or a code by email. Codes are on once the server can send mail |
 | **G35** | AP22 to AP25 | An agent has 7 days, then 30 days from its last use. The owner can disconnect it, or let it back in |
+| **G36** | LM14 to LM18 | An owner can list a request, others answer it with a proposal, and the requesting side chooses |
 
 ## Documents that disagree with each other
 

@@ -47,6 +47,11 @@ export type DealEvent = { type: string; from: string; ts: string; state?: string
 export type Space = { title?: string; kind?: string; locator?: string }
 
 export type AskFacts = {
+  looking_for?: string
+  gives?: string
+  space_kinds?: string[]
+  topics?: string[]
+  price?: Money
   name?: string
   email?: string
   domain?: string
@@ -69,7 +74,7 @@ export type AskFacts = {
 export type Approval = {
   id: string
   owner_id?: string
-  kind: 'deal' | 'proposal' | 'counter' | 'offer' | 'space' | 'step' | 'placement'
+  kind: 'deal' | 'proposal' | 'counter' | 'offer' | 'space' | 'step' | 'placement' | 'request'
   step: string
   deal_id?: string
   title: string

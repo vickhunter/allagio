@@ -39,9 +39,15 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM12 | `database/directory.go` `func (d *DB) LeaveDirectory` |
 | LM13 | `database/directory.go` `func (d *DB) DirectoryProfile` |
 | LM06 | `orp/suggest.go` `func openPriceCard` |
+| LM14 | `handlers/requests.go` `func (h *ORPHost) answerRequest` |
+| LM15 | `handlers/requests.go` `func (b requestBody) problem` |
+| LM16 | `handlers/requests.go` `func (h *ORPHost) requestListing` |
+| LM17 | `database/requests.go` `MaxOpenRequests` |
+| LM18 | `orp/suggest.go` `func RequestListing` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |
+| DL05 | `database/proposal_expiry.go` `func (d *DB) ExpiredProposals` |
 | DL07 | `handlers/orp_trust.go` `UpdateState: "revoked"` |
 | DL08 | `handlers/orp_trust.go` `Work already verified stays verified` |
 | DL09 | `handlers/orp_trust.go` `Only the obligor may revoke this obligation` |
