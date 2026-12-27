@@ -6623,6 +6623,85 @@
         ]
       }
     },
+    "/owner/api/deals/{id}/payouts/{payout}": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Say that a payment of this deal was sent, or whether it arrived",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "answer"
+                ],
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "sent",
+                      "confirm",
+                      "not_received"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "The transfer reference. The payee returns the one they saw."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The deal with the payment as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such answer, or a missing transaction hash"
+          },
+          "404": {
+            "description": "No such payment, or the answer is not this owner's to give"
+          },
+          "409": {
+            "description": "The payment does not wait for this answer"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payout",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/owner/api/deals/{id}": {
       "get": {
         "tags": [

@@ -269,24 +269,20 @@ RETURNING `+orpPayoutCols, chainTx, id, answered.PayeeOwner)
 
 // ORPPayoutsForOwner lists payouts where the owner pays or receives.
 func (d *DB) ORPPayoutsForOwner(ctx context.Context, ownerID string) ([]ORPPayout, error) {
-	rows, err := d.Pool.Query(ctx, `
-SELECT `+orpPayoutCols+` FROM orp_payouts
-WHERE payer_owner=$1::uuid OR payee_owner=$1::uuid
-ORDER BY created_at DESC
-LIMIT 100`, ownerID)
+	return d.listORPPayouts(ctx, `payer_owner=$1::uuid OR payee_owner=$1::uuid ORDER BY created_at DESC LIMIT 100`, ownerID)
+}
+
+// ListORPDealPayouts lists the payouts of one deal, oldest first.
+func (d *DB) ListORPDealPayouts(ctx context.Context, dealID string) ([]ORPPayout, error) {
+	return d.listORPPayouts(ctx, `deal_id=$1 ORDER BY created_at, id`, dealID)
+}
+
+func (d *DB) listORPPayouts(ctx context.Context, where, arg string) ([]ORPPayout, error) {
+	rows, err := d.Pool.Query(ctx, `SELECT `+orpPayoutCols+` FROM orp_payouts WHERE `+where, arg)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []ORPPayout
-	for rows.Next() {
-		p, err := scanORPPayout(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ORPPayout, error) { return scanORPPayout(row) })
 }
 
 // InsertORPInbox writes one host message into a party's inbox outside a

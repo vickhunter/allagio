@@ -28,6 +28,7 @@ type ownerDeal struct {
 	Terms        map[string]any   `json:"terms,omitempty"`
 	TermsHash    string           `json:"terms_hash,omitempty"`
 	Obligations  []map[string]any `json:"obligations,omitempty"`
+	Payouts      []ownerPayout    `json:"payouts,omitempty"`
 	WaitingOnYou bool             `json:"waiting_on_you"`
 	// Confirm lists reported work that only a counterparty can vouch for.
 	Confirm     []ownerConfirmation `json:"confirm,omitempty"`
@@ -125,8 +126,12 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		view.Terms = terms
 		view.TermsHash = deal.TermsHash
 	}
-	view.Obligations = ownerDealObligations(deal.Obligations)
+	view.Obligations = ownerDealObligations(deal.Obligations, func(party string) bool { return h.Deals.ownerOf(deal, party) == o.ID })
 	view.Confirm = h.Deals.ownerConfirmations(deal, o.ID)
+	if view.Payouts, err = h.ownerDealPayouts(c.Request.Context(), deal.ID, o.ID); err != nil {
+		c.Status(500)
+		return
+	}
 	c.JSON(200, gin.H{"deal": view, "events": events})
 }
 
@@ -237,14 +242,22 @@ func ownerDealPay(terms map[string]any, seats []any) (string, map[string]any) {
 	return "", nil
 }
 
-func ownerDealObligations(raw json.RawMessage) []map[string]any {
+func ownerDealObligations(raw json.RawMessage, isYours func(party string) bool) []map[string]any {
 	var rows []map[string]any
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return nil
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, pickKeys(row, "id", "state", "method", "url", "verified_at", "test_fixture"))
+		view := pickKeys(row, "id", "state", "method", "url", "verified_at", "test_fixture")
+		if by, err := time.Parse(time.RFC3339, str(row["confirm_by"])); err == nil {
+			view["reported_at"] = by.Add(-confirmWindow)
+		}
+		if row["method"] == "attestation" {
+			view["answered_at"] = row["at"]
+			view["answered_by_you"] = isYours(str(row["attester"]))
+		}
+		out = append(out, view)
 	}
 	return out
 }
