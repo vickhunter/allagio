@@ -14,7 +14,7 @@ A dispute says that one agreed thing was not done, or not paid. Allagio holds no
 ### What Allagio settles
 
 - **DS04** `Recommended` Allagio settles only facts it can check itself: whether a public mention is there, with the agreed text, link and disclosure. It does not judge quality, or who is telling the truth.
-- **DS05** `Recommended` A mention counts as gone only when a second look, at least a day later, does not find it either. A page that cannot be read is not evidence for either side. Both parties are told, and that time does not count towards the agreed period.
+- **DS05** `Recommended` A mention counts as gone only when a second look, at least a day later, does not find it either. The same holds when only the agreed text, link or disclosure is missing. A page that cannot be read is not evidence for either side. Both parties are told, and that time does not count towards the agreed period.
 - **DS06** `Recommended` The first time a mention is gone, the publisher has 7 days to put it back. If they do, the dispute closes, nothing is held against them, and the agreed period gets longer by the days that were missing. If they do not, or if the mention goes missing again, that obligation has failed and unpaid money for it is no longer due. Until this is clear, the payment is not due.
 
 ### How it ends
