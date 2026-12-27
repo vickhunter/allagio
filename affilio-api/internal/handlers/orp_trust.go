@@ -156,51 +156,6 @@ func (h *ORPHost) revokeOffer(c *gin.Context, dns string, msg orp.Message, hash,
 	}, h.now()), database.ORPEffect{OfferUpdate: &offer})
 }
 
-func (h *ORPHost) dispute(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
-	action, _ := msg.Body["action"].(string)
-	if action == "resolve" {
-		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the host or its named resolver resolves a dispute."}), database.ORPEffect{})
-		return
-	}
-	deal, party, ok := h.partyDeal(c, dns, msg, hash, ownerID)
-	if !ok {
-		return
-	}
-	now := h.now()
-	effect := database.ORPEffect{}
-	switch action {
-	case "open":
-		if deal.State != "active" {
-			h.stateConflict(c, dns, msg, hash)
-			return
-		}
-		effect = h.moveDeal(&deal, "disputed", []string{"active"}, now)
-	case "withdraw":
-		if deal.State != "disputed" {
-			h.stateConflict(c, dns, msg, hash)
-			return
-		}
-		// SPEC §15.2: the opener may withdraw. The stored messages name that party.
-		effect = h.moveDeal(&deal, "active", []string{"disputed"}, now)
-		effect.DisputeWithdrawFrom = party
-	case "respond":
-		if deal.State != "disputed" {
-			h.stateConflict(c, dns, msg, hash)
-			return
-		}
-	default:
-		h.finish(c, msg, hash, http.StatusBadRequest, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusBadRequest, Code: "invalid_message", Message: "action must be open, respond, withdraw or resolve."}), database.ORPEffect{})
-		return
-	}
-	effect.Inbox = append(h.dealInbox(dns, msg.ID, deal, now), h.forwardInbox(msg, deal)...)
-	// A counterparty with no owner (a catalog offerer, or a 0.4 seat) gets no
-	// forwardInbox row. The sender's own copy is the durable opener record.
-	if rawMsg, err := json.Marshal(msg); err == nil && ownerID != "" {
-		effect.Inbox = append(effect.Inbox, database.ORPInboxItem{OwnerID: ownerID, Message: rawMsg})
-	}
-	h.finishDeal(c, dns, msg, hash, party, deal, now, effect)
-}
-
 func (h *ORPHost) reputation(c *gin.Context, dns string, msg orp.Message, hash string) {
 	subject, _ := msg.Body["subject"].(string)
 	ctx := c.Request.Context()
@@ -273,21 +228,25 @@ func (h *ORPHost) repEvents(ctx context.Context, subject string) ([]orp.RepEvent
 			if obligorOf(deal, by) != subject {
 				continue
 			}
-			// P7: an attestation carries no public evidence, so it never
-			// enters a reputation event — not even as a zero-weight one.
-			// A host test fixture is the same: it can verify a TEST deal
-			// and it never moves reputation.
-			if method, _ := row["method"].(string); method == "attestation" {
-				continue
-			}
+			// A host test fixture can verify a TEST deal and it never moves
+			// reputation.
 			if fixture, _ := row["test_fixture"].(bool); fixture {
 				continue
 			}
-			if row["slot"] == true && row["state"] == "verified" {
+			// Only a check that is final counts, and it keeps counting when the
+			// parties later agree to do the work again (DS11).
+			state := row["state"]
+			if str(row["removed_at"]) != "" {
+				state = "failed"
+			} else if deal.State == "disputed" && state == "failed" {
+				continue
+			} else if method, _ := row["method"].(string); method == "attestation" || row["slot"] == true && state == "verified" {
+				// P7: an attestation carries no public evidence, so it never
+				// enters a reputation event, not even as a zero-weight one.
 				continue
 			}
 			for _, cp := range cps {
-				switch row["state"] {
+				switch state {
 				case "verified":
 					w := orp.MethodWeight["link"]
 					if method, _ := row["method"].(string); method != "" {
@@ -354,19 +313,11 @@ func (h *ORPHost) stateConflict(c *gin.Context, dns string, msg orp.Message, has
 	h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}), database.ORPEffect{})
 }
 
-func (h *ORPHost) moveDeal(deal *database.ORPDeal, state string, from []string, now time.Time) database.ORPEffect {
-	deal.State = state
-	deal.UpdatedAt = now.UTC()
-	return database.ORPEffect{
-		UpdateDealID: deal.ID, UpdateState: state, UpdateFrom: from, UpdatedAt: deal.UpdatedAt,
-	}
-}
-
-func (h *ORPHost) finishDeal(c *gin.Context, dns string, msg orp.Message, hash, party string, deal database.ORPDeal, now time.Time, effect database.ORPEffect) {
+func (h *ORPHost) finishDeal(c *gin.Context, dns string, msg orp.Message, hash, party string, deal database.ORPDeal, now time.Time, effect database.ORPEffect) bool {
 	doc, err := h.dealMessage(dns, party, msg.ID, deal, now)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
-		return
+		return false
 	}
 	if len(effect.Inbox) == 0 {
 		effect.Inbox = h.dealInbox(dns, msg.ID, deal, now)
@@ -374,9 +325,9 @@ func (h *ORPHost) finishDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 	raw, err := json.Marshal(doc)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
-		return
+		return false
 	}
-	h.finishRaw(c, msg, hash, http.StatusOK, raw, effect)
+	return h.finishRaw(c, msg, hash, http.StatusOK, raw, effect)
 }
 
 // forwardInbox relays the incoming message itself to every other party, so a

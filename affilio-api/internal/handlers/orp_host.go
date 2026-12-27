@@ -51,7 +51,8 @@ type ORPHost struct {
 	Signer *orp.Signer
 	// Chain reads chain rails for dev.allagio.settle-chain. Nil records a
 	// reported ref without reading the chain.
-	Chain *chainpay.Verifier
+	Chain    *chainpay.Verifier
+	visitors visitorSet
 }
 
 // Mount registers the ORP routes. POST /orp is the message endpoint.

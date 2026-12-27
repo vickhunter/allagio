@@ -12,8 +12,8 @@ function Promises({ obligations, progress = [], confirm = [], label, yours = fal
   return (
     <ul>
       {obligations.map((obligation) => {
-        const { state = '', method, url } = progress.find(({ id }) => id === obligation.id) ?? {}
-        const news = progressNews({ state, method }, yours, confirm.find((asked) => asked.obligation === obligation.id))
+        const { state = '', method, url, unsettled } = progress.find(({ id }) => id === obligation.id) ?? {}
+        const news = progressNews({ state, method, unsettled }, yours, confirm.find((asked) => asked.obligation === obligation.id))
         const { brief, copy, must_include: mustInclude = [] } = obligation.content ?? {}
         return (
           <li key={obligation.id}>

@@ -98,8 +98,6 @@ Each use case names the rules it depends on. Steps describe the intended product
 4. Otherwise the parties agree on a way out, or the opener withdraws ([DS03](../v1/disputes.md), [DL11](../v1/deals.md)).
 5. After 14 days the dispute ends in any case ([DS07, DS08](../v1/disputes.md)).
 
-**Differs today:** a dispute has no time limit, and ends only when the party that opened it withdraws it. One that Allagio opened never ends. See [G05](../architecture/gaps.md).
-
 ## UC07 Swap an app slot for an article mention (first exchange)
 
 | | |

@@ -1337,6 +1337,9 @@ func BuildDirectedPlacementDraft(in DirectedPlacementDraftInput) (map[string]any
 		"action": "place",
 		"proof":  proof,
 	}
+	if ProofAllows(place, "attestation") && ProofAllows(place, "link") {
+		place["clicks"] = hiddenWorkVisits
+	}
 	spaceID := strings.TrimSpace(in.SpaceID)
 	spaceKind := strings.TrimSpace(in.SpaceKind)
 	if spaceID != "" || spaceKind != "" {

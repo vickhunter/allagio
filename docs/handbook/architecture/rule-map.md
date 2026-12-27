@@ -51,7 +51,21 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | DL07 | `handlers/orp_trust.go` `UpdateState: "revoked"` |
 | DL08 | `handlers/orp_trust.go` `Work already verified stays verified` |
 | DL09 | `handlers/orp_trust.go` `Only the obligor may revoke this obligation` |
-| DL11 | `handlers/orp_trust.go` `DisputeWithdrawFrom` |
+| DL10 | `handlers/disputes.go` `func (h *ORPHost) sweepDisputes` |
+| DL11 | `handlers/disputes.go` `Only the opener may withdraw` |
+| DS01 | `handlers/disputes.go` `func (w *disputeWork) openByParty` |
+| DS02 | `handlers/disputes.go` `answerWindow` |
+| DS03 | `handlers/disputes.go` `func (w *disputeWork) propose` |
+| DS04 | `handlers/disputes.go` `func (w *disputeWork) checkable` |
+| DS05 | `handlers/disputes.go` `func (w *disputeWork) sawMissing`, `handlers/disputes.go` `func (w *disputeWork) sawUnreadable` |
+| DS06 | `handlers/disputes.go` `func (w *disputeWork) startRepair` |
+| DS07 | `handlers/disputes.go` `func (w *disputeWork) expire` |
+| DS08 | `handlers/disputes.go` `func (w *disputeWork) leaveUnsettled` |
+| DS09 | `handlers/disputes.go` `func (w *disputeWork) isPay` |
+| DS10 | `handlers/disputes.go` `No answer is not taken as a yes` |
+| DS11 | `handlers/orp_trust.go` `func (h *ORPHost) repEvents` |
+| DS12 | `handlers/check_reviews.go` `func (h *HostedHandler) askReview` |
+| DS15 | `orp/hidden_work.go` `func ConfirmWarning` |
 | PT01 | `handlers/placements.go` `disclosure` |
 | PT02 | `database/placements.go` `placementTermsSQL` |
 | PT03 | `handlers/step_modes.go` `choosePublish` |
@@ -63,6 +77,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | PT09 | `orp/reputation.go` `repHalfLifeDays` |
 | PT10 | `handlers/orp_confirm.go` `func startConfirmation` |
 | PT11 | `handlers/orp_confirm.go` `confirmWindow` |
+| PT12 | `orp/hidden_work.go` `func VisitsNeeded`, `handlers/visitors.go` `type visitorSet` |
 | EX01 | `orp/trade.go` `func TradePlaces` |
 | EX02 | `orp/trade.go` `func SlotLabel` |
 | EX04 | `handlers/trades.go` `func (w *tradeWork) pause` |

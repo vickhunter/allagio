@@ -195,7 +195,8 @@ const progressNames: Record<string, string> = {
   waived: 'No longer needed',
 }
 
-export function progressNews({ state, method }: Pick<ObligationProgress, 'state' | 'method'>, isYours: boolean, confirm?: Confirmation, now = Date.now()) {
+export function progressNews({ state, method, unsettled }: Pick<ObligationProgress, 'state' | 'method' | 'unsettled'>, isYours: boolean, confirm?: Confirmation, now = Date.now()) {
+  if (unsettled) return 'Not settled'
   if (method === 'attestation' && state === 'verified') return isYours ? 'They confirmed it' : 'Confirmed, without a check by Allagio'
   if (method === 'attestation' && state === 'failed') return isYours ? 'They say it didn’t happen' : 'Reported, then answered with a no'
   if (state !== 'claimed' || !confirm) return progressNames[state] ?? ''
@@ -222,9 +223,11 @@ const eventNews: Record<string, string> = {
   dispute: 'Said something is wrong.',
 }
 
-export function eventLine({ type, state = '', result, method }: DealEvent) {
+export function eventLine({ type, state = '', result, method, action }: DealEvent) {
   if (type === 'deal') return `${stateNews[state] ?? 'The deal changed'}.`
   if (type === 'receipt' && method === 'attestation') return result === 'verified' ? 'Confirmed that the work was done.' : 'Said the work was not done.'
+  if (type === 'receipt' && result === 'partial') return 'Could not open the page. That counts against nobody.'
+  if (type === 'dispute' && action === 'resolve') return 'Closed the dispute.'
   if (type === 'receipt') return result === 'verified' ? 'Checked the work and found it.' : 'Checked the work and did not find it.'
   return eventNews[type] ?? 'Sent a message.'
 }

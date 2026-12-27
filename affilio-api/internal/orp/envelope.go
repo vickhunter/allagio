@@ -297,6 +297,9 @@ func checkHandledBody(version, typ string, body map[string]any) (Problem, bool) 
 	case "receipt":
 		problem, bad := checkReceiptBody(body)
 		return relabelVersion(version, problem, bad)
+	case "dispute":
+		problem, bad := checkDisputeBody(body)
+		return relabelVersion(version, problem, bad)
 	default:
 		return Problem{}, false
 	}
@@ -497,6 +500,91 @@ func checkPayoutBody(body map[string]any) (Problem, bool) {
 		text, ok := note.(string)
 		if !ok || utf8.RuneCountInString(text) > 2000 {
 			return Invalid("The message is not valid ORP 0.3.", "/body/note"), true
+		}
+	}
+	return Problem{}, false
+}
+
+var (
+	disputeBodyKeys = map[string]bool{
+		"action": true, "dispute": true, "obligation": true, "claim": true,
+		"statement": true, "evidence": true, "remedy": true, "resolution": true,
+	}
+	disputeActions = map[string]bool{"open": true, "respond": true, "resolve": true, "withdraw": true}
+	disputeClaims  = map[string]bool{
+		"not_done": true, "removed_early": true, "disclosure_missing": true, "content_mismatch": true,
+		"not_paid": true, "invalid_traffic": true, "bad_receipt": true, "other": true,
+	}
+	disputeRemedies     = map[string]bool{"redo": true, "pay": true, "refund": true, "void": true, "none": true}
+	disputeEvidenceKeys = map[string]bool{"url": true, "hash": true, "note": true}
+)
+
+// checkDisputeBody validates the DisputeBody shape. A body without the id of
+// the dispute passes, because the host finds the only open one.
+func checkDisputeBody(body map[string]any) (Problem, bool) {
+	if problem, bad := unknownKey(body, disputeBodyKeys, "/body"); bad {
+		return problem, true
+	}
+	action, _ := body["action"].(string)
+	if !disputeActions[action] {
+		return Invalid("action must be open, respond, withdraw or resolve.", "/body/action"), true
+	}
+	if problem, bad := optionalBounded(body, "dispute", "/body/dispute", 64); bad {
+		return problem, true
+	}
+	obligation, _ := body["obligation"].(string)
+	if _, present := body["obligation"]; (present || action == "open") && !obligationPattern.MatchString(obligation) {
+		return Invalid("The message is not valid ORP 0.3.", "/body/obligation"), true
+	}
+	claim, _ := body["claim"].(string)
+	if _, present := body["claim"]; (present || action == "open") && !disputeClaims[claim] {
+		return Invalid("The message is not valid ORP 0.3.", "/body/claim"), true
+	}
+	if _, present := body["statement"]; !present && action == "open" {
+		return Invalid("The message is not valid ORP 0.3.", "/body/statement"), true
+	}
+	if problem, bad := optionalBounded(body, "statement", "/body/statement", 2000); bad {
+		return problem, true
+	}
+	if raw, present := body["remedy"]; present {
+		if remedy, _ := raw.(string); !disputeRemedies[remedy] {
+			return Invalid("The message is not valid ORP 0.3.", "/body/remedy"), true
+		}
+	}
+	if raw, present := body["evidence"]; present {
+		if problem, bad := checkDisputeEvidence(raw); bad {
+			return problem, true
+		}
+	}
+	return personalIn(body, "/body")
+}
+
+func checkDisputeEvidence(raw any) (Problem, bool) {
+	items, ok := raw.([]any)
+	if !ok || len(items) > 10 {
+		return Invalid("The message is not valid ORP 0.3.", "/body/evidence"), true
+	}
+	for i, item := range items {
+		path := "/body/evidence/" + itoa(i)
+		evidence, ok := item.(map[string]any)
+		if !ok || len(evidence) == 0 {
+			return Invalid("The message is not valid ORP 0.3.", path), true
+		}
+		if problem, bad := unknownKey(evidence, disputeEvidenceKeys, path); bad {
+			return problem, true
+		}
+		if address, present := evidence["url"]; present {
+			if text, ok := address.(string); !ok || !validURL(text) {
+				return Invalid("The message is not valid ORP 0.3.", path+"/url"), true
+			}
+		}
+		if hash, present := evidence["hash"]; present {
+			if text, ok := hash.(string); !ok || !hashPattern.MatchString(text) {
+				return Invalid("The message is not valid ORP 0.3.", path+"/hash"), true
+			}
+		}
+		if problem, bad := optionalBounded(evidence, "note", path+"/note", 300); bad {
+			return problem, true
 		}
 	}
 	return Problem{}, false
