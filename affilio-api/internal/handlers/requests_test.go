@@ -190,18 +190,82 @@ func TestRequestRefusesContactDetails(t *testing.T) {
 	f.request(f.payer, http.MethodPost, "", lookingFor("Blog mention for a recipe app"), http.StatusForbidden)
 }
 
-func TestOwnerClosesARequest(t *testing.T) {
-	f := setupPermissions(t)
-	id := f.listed(f.payer, "Blog mention for a recipe app")
-	page := httptest.NewRequest(http.MethodGet, "/owner/settings", nil)
-	page.AddCookie(f.cookies[f.payer.owner])
-	rec := httptest.NewRecorder()
-	f.owners.ServeHTTP(rec, page)
-	if !strings.Contains(rec.Body.String(), `action="/owner/requests/`+id+`/close"`) {
-		t.Fatalf("settings %d without the request", rec.Code)
+func (f *permissionFixture) ownerRequests(p party04) []map[string]any {
+	f.t.Helper()
+	code, body := f.owner(p, http.MethodGet, "/requests", nil)
+	if code != http.StatusOK {
+		f.t.Fatalf("requests %d %v", code, body)
 	}
-	if rec := ownerForm(t, f.hosted, f.owners, f.cookies[f.payer.owner], "/owner/requests/"+id+"/close", map[string][]string{"csrf": {f.csrf[f.payer.owner]}}); rec.Code != http.StatusSeeOther || len(f.found(f.publisher)) != 0 {
-		t.Fatalf("close %d", rec.Code)
+	var out []map[string]any
+	for _, item := range body["requests"].([]any) {
+		out = append(out, item.(map[string]any))
+	}
+	return out
+}
+
+func TestOwnerSeesRequestsWithTheirAnswers(t *testing.T) {
+	f := setupPermissions(t)
+	second := f.takeOver(f.payer)
+	stopped := f.listed(f.payer, "One")
+	f.listed(f.payer, "Two")
+	answered := f.listRequest(second, "Three")
+	answer := f.request(f.publisher, http.MethodPost, "/"+answered+"/answers", map[string]any{"terms": placementAnswer()}, http.StatusOK)
+	f.expire(stopped)
+
+	seen := f.ownerRequests(f.payer)
+	if len(seen) != 3 || seen[2]["id"] != stopped || seen[2]["status"] != "expired" {
+		t.Fatalf("requests %v", seen)
+	}
+	for _, request := range seen {
+		answers := request["answers"].([]any)
+		if request["id"] != answered {
+			if len(answers) != 0 {
+				t.Fatalf("answers of another request: %v", request)
+			}
+			continue
+		}
+		if request["owner_id"] != second.owner || len(answers) != 1 {
+			t.Fatalf("answered request %v", request)
+		}
+		deal := answers[0].(map[string]any)
+		if deal["id"] != answer["deal"] || deal["side"] != "customers" || deal["pay"] == nil {
+			t.Fatalf("answer %v", deal)
+		}
+	}
+	if others := f.ownerRequests(f.publisher); len(others) != 0 {
+		t.Fatalf("another account sees %v", others)
+	}
+}
+
+func TestOwnerRenewsAndClosesRequests(t *testing.T) {
+	f := setupPermissions(t)
+	second := f.takeOver(f.payer)
+	f.listAlone(f.payer)
+	stopped := f.listRequest(second, "One")
+	f.permit(f.payer, map[string]any{"steps": map[string]any{"list": "ask"}})
+	f.expire(stopped)
+	change := func(p party04, id, action string, want int) {
+		t.Helper()
+		if code, body := f.owner(p, http.MethodPost, "/requests/"+id+"/"+action, nil); code != want {
+			t.Fatalf("%s: got %d, want %d: %v", action, code, want, body)
+		}
+	}
+	change(f.publisher, stopped, "renew", http.StatusNotFound)
+	change(f.payer, stopped, "renew", http.StatusOK)
+	if len(f.found(f.publisher)) != 1 || len(f.approvals(f.payer)) != 0 {
+		t.Fatal("the owner's own renewal must show the request at once")
+	}
+	f.expire(stopped)
+	f.listAlone(f.payer)
+	for _, title := range []string{"Two", "Three", "Four"} {
+		f.listRequest(f.payer, title)
+	}
+	change(f.payer, stopped, "renew", http.StatusConflict)
+	change(f.publisher, stopped, "close", http.StatusNotFound)
+	change(f.payer, stopped, "close", http.StatusOK)
+	change(f.payer, stopped, "close", http.StatusNotFound)
+	if seen := f.ownerRequests(f.payer); len(seen) != 3 {
+		t.Fatalf("a closed request is still listed: %v", seen)
 	}
 }
 

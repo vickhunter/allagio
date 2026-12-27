@@ -121,9 +121,9 @@ export function askFacts(facts: AskFacts) {
   const all: [string, string | undefined][] = [
     ['Looking for', facts.looking_for],
     ['In return', facts.gives],
+    ['Place', facts.space_kinds?.map(placeName).join(', ')],
+    ['Subjects', facts.topics?.map((topic) => topic.replace(/[._-]/g, ' ')).join(', ')],
     ['Price to discuss', facts.price && money(facts.price)],
-    ['Places', facts.space_kinds?.map(placeName).join(', ')],
-    ['Subjects', facts.topics?.join(', ')],
     ['What', action && (payoutActions[action] ?? action)],
     ['Amount', amount && currency ? new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount) : ''],
     ['Product', facts.product],

@@ -8,7 +8,7 @@ const refusals: Partial<Record<Approval['kind'], string>> = {
   deal: 'You said no. They only hear that the answer is no.',
   step: 'You said no. Nothing was changed.',
   placement: 'You said no. It will not be published.',
-  request: 'You said no. It was not listed.',
+  request: 'You said no. Nothing new is listed.',
 }
 
 type DecisionProps = {
@@ -19,8 +19,17 @@ type DecisionProps = {
 
 const canChange = ({ kind, step }: Approval) => kind === 'proposal' || kind === 'counter' || (kind === 'deal' && step === 'accept')
 
+function yesWords({ kind, step }: Approval) {
+  if (kind === 'request') return 'Yes, list it'
+  return step === 'accept' ? 'Yes, make the deal' : 'Yes, go ahead'
+}
+
+function doneWords({ kind, step }: Approval) {
+  if (kind === 'request') return 'Done. Others can answer it now.'
+  return `${step === 'accept' ? 'You said yes.' : 'Done.'} Your agent carries on from here.`
+}
+
 export function Decision({ approval, trade = false, onAnswered }: DecisionProps) {
-  const { step } = approval
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [changing, setChanging] = useState(false)
@@ -42,7 +51,7 @@ export function Decision({ approval, trade = false, onAnswered }: DecisionProps)
 
   const approve = () => answer(
     tell('approve', { terms_hash: approval.terms_hash }),
-    step === 'accept' ? 'You said yes. Your agent carries on from here.' : 'Done. Your agent carries on from here.',
+    doneWords(approval),
   )
 
   function askForChange(event: FormEvent<HTMLFormElement>) {
@@ -54,11 +63,11 @@ export function Decision({ approval, trade = false, onAnswered }: DecisionProps)
   return (
     <section className={styles.decision}>
       <div>
-        <p className={styles.reason}>{whyItAsks(approval.reasons)}</p>
-        <p>Nothing happens until you answer.</p>
+        <p className={styles.reason}>{approval.kind === 'request' ? 'It asked because you decide what gets listed.' : whyItAsks(approval.reasons)}</p>
+        {approval.kind === 'request' ? <p>You can change that in <a href="/owner/permissions">Permissions</a>.</p> : <p>Nothing happens until you answer.</p>}
       </div>
       <div className={styles.answers}>
-        <button type="button" className={styles.yes} disabled={busy} onClick={approve}>{trade ? 'Yes, trade' : step === 'accept' ? 'Yes, make the deal' : 'Yes, go ahead'}</button>
+        <button type="button" className={styles.yes} disabled={busy} onClick={approve}>{trade ? 'Yes, trade' : yesWords(approval)}</button>
         {canChange(approval) && <button type="button" className={styles.change} disabled={busy} aria-expanded={changing} onClick={() => setChanging(!changing)}>{trade ? 'Change the trade' : 'Ask for a change'}</button>}
         <button type="button" className={styles.no} disabled={busy} onClick={() => answer(tell('decline', {}), refusals[approval.kind] ?? 'You said no. It was not sent.')}>No, thanks</button>
       </div>

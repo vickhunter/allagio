@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"html/template"
 	"net/http"
 	"regexp"
 	"slices"
@@ -357,42 +356,4 @@ func requestQuestion(r database.Request) (approvalItem, error) {
 		ID: r.ID, Kind: "request", Step: database.StepList, Title: titleOf(r.Body), Terms: r.Body, TermsHash: orp.ContentHash(asked),
 		Reasons: []any{"step_ask"}, Since: orp.Stamp(r.AskedAt),
 	}, nil
-}
-
-// requestsSection lets the owner see and close what their agent looks for.
-func (h *HostedHandler) requestsSection(c *gin.Context, o *database.Owner) (template.HTML, error) {
-	requests, err := h.DB.RequestsByOwner(c.Request.Context(), o.ID)
-	if err != nil || len(requests) == 0 {
-		return "", err
-	}
-	type row struct{ ID, Title, Status string }
-	rows := make([]row, 0, len(requests))
-	for _, request := range requests {
-		status := requestStatus(request, time.Now())
-		if request.Waiting {
-			status += ", with a question for you in Your deals"
-		}
-		rows = append(rows, row{request.ID, titleOf(request.Body), status})
-	}
-	var b strings.Builder
-	err = requestsTemplate.Execute(&b, gin.H{"Requests": rows, "CSRF": o.CSRF})
-	return template.HTML(b.String()), err
-}
-
-var requestsTemplate = template.Must(template.New("requests").Parse(
-	`<section id="requests"><h2>What you are looking for</h2><p>Requests your agent listed for others to answer. Closing one takes it down at once. Proposals you already received stay open.</p>` +
-		`{{range .Requests}}<div class="deal"><h3>{{.Title}} <code>{{.ID}}</code></h3><p>{{.Status}}</p>` +
-		`<form method="post" action="/owner/requests/{{.ID}}/close"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button>Close it</button></form></div>{{end}}</section>`))
-
-func (h *HostedHandler) CloseRequestForm(c *gin.Context) {
-	closed, err := h.DB.CloseRequest(c.Request.Context(), ownerFrom(c).ID, c.Param("id"), time.Now().UTC())
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	if !closed {
-		c.Status(http.StatusNotFound)
-		return
-	}
-	c.Redirect(http.StatusSeeOther, "/owner/settings")
 }

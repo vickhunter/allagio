@@ -76,6 +76,18 @@ export const heldPlacement = { id: 'ask_4', kind: 'placement', step: 'placement_
 export const heldPayout = { id: 'ask_5', kind: 'step', step: 'payout', title: 'This payout action', terms: { action: 'confirm_received', payout_id: 'payout_1', amount: 40, currency: 'USD' }, terms_hash: 'sha256:jkl', reasons: ['step_ask'], since: lately }
 export const heldSpace = { id: 'ask_3', kind: 'space', step: 'list', title: 'Indie Stack Weekly', terms: { title: 'Indie Stack Weekly', kind: 'newsletter.issue', locator: 'https://indiestack.example/issues' }, terms_hash: 'sha256:def', reasons: ['step_ask'] }
 
+const inDays = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+const asks = { title: 'A short video about getting paid on time', looking_for: 'One minute on how freelancers chase late invoices.', gives: 'A free year of the app.', space_kinds: ['video.segment'], topics: ['work.freelancing'], price: { amount_minor: 25000, currency: 'EUR' } }
+const request = (id, title, status, days, changes = {}) => ({ id, owner_id: 'owner_app', asks: { ...asks, title }, status, waiting: false, expires_at: inDays(days), answers: [], ...changes })
+
+export const heldRequest = { id: 'req_waiting', kind: 'request', step: 'list', title: asks.title, terms: asks, terms_hash: 'sha256:req', reasons: ['step_ask'], since: lately }
+export const requests = [
+  request('req_answered', asks.title, 'listed', 27, { answers: [deal('deal_waiting', 'awaiting', { title: 'Studio tips channel' }), deal('deal_talking', 'proposed', { title: 'Freelance life channel' })] }),
+  request('req_ending', 'A mention in a newsletter for designers', 'listed', 3),
+  request('req_stopped', 'An article that compares invoicing apps', 'expired', -3),
+]
+export const waitingRequest = request('req_waiting', asks.title, 'waiting', 0, { waiting: true, expires_at: undefined })
+
 const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 const card = (id, title, state, changes = {}) => ({
   obligation: id, title, text: 'An article on Freelance Contracts.', url: 'https://contracts.example/clauses', state, due_at: soon, started_at: null, ends_at: null, seen_at: null, opens: 0, ...changes,
