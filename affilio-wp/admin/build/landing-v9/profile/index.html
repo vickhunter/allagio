@@ -10,28 +10,30 @@
     <link rel="manifest" href="/landing-v9/brand/site.webmanifest" />
     <meta name="theme-color" content="#F7F7EF" />
     <meta name="theme-color" content="#1B1E18" media="(prefers-color-scheme: dark)" />
-    <meta property="og:title" content="Allagio · Page not found" />
-    <meta property="og:description" content="That page is not on Allagio." />
+    <meta property="og:title" content="{{with .Listed}}{{.Name}} on Allagio{{else}}Allagio · Page not found{{end}}" />
+    <meta property="og:description" content="{{with .Listed}}{{.Summary}}{{else}}That page is not on Allagio.{{end}}" />
     <meta property="og:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta property="og:image:alt" content="A native card with a sponsored offer under the post" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Allagio · Page not found" />
-    <meta name="twitter:description" content="That page is not on Allagio." />
+    <meta name="twitter:title" content="{{with .Listed}}{{.Name}} on Allagio{{else}}Allagio · Page not found{{end}}" />
+    <meta name="twitter:description" content="{{with .Listed}}{{.Summary}}{{else}}That page is not on Allagio.{{end}}" />
     <meta name="twitter:image" content="https://allagio.dev/landing-v9/brand/social-preview.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="That page is not on Allagio." />
-    <title>Allagio · Page not found</title>
-    <script type="module" crossorigin src="/landing-v9/assets/profile-BUD47p74.js"></script>
+    <meta name="description" content="{{with .Listed}}{{.Summary}}{{else}}That page is not on Allagio.{{end}}" />
+    <title>{{with .Listed}}{{.Name}} on Allagio{{else}}Allagio · Page not found{{end}}</title>
+    <script type="module" crossorigin src="/landing-v9/assets/profile-B_M5261a.js"></script>
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/jsx-runtime-B5BXk4yM.js">
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="/landing-v9/assets/client-BG7YHtsl.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/categories-CvjF11Zn.js">
+    <link rel="modulepreload" crossorigin href="/landing-v9/assets/EntryLine-Di3VMZ9q.js">
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/facts-CynTxxUw.js">
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/hero-copy-CtEcsB0t.js">
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/useAddressedSection-BURCW57r.js">
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/Page-vaBfEkFL.js">
     <link rel="modulepreload" crossorigin href="/landing-v9/assets/badge-D9p2Xy8k.js">
+    <link rel="stylesheet" crossorigin href="/landing-v9/assets/EntryLine-CkwNIQ5A.css">
     <link rel="stylesheet" crossorigin href="/landing-v9/assets/Page-2-yxzEpy.css">
       <meta name="or-install" content="{{if .InstallerReady}}{{.InstallCommand}}{{else}}{{end}}">
     <meta name="or-plugin" content="{{if .PluginReady}}1{{else}}0{{end}}">
@@ -50,8 +52,8 @@
       <a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Sign in</a>
     </header>
     <main id="main">
-      <h1>That page is not on Allagio.</h1>
-      <p>The address does not match a page on this site.</p>
+      <h1>{{with .Listed}}{{.Name}}{{else}}That page is not on Allagio.{{end}}</h1>
+      <p>{{with .Listed}}{{.Summary}}{{else}}The address does not match a page on this site.{{end}}</p>
       <p><a href="/" style="display:inline-flex;min-height:44px;align-items:center">Home</a></p>
       <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Agents</a></p>
     </main>
