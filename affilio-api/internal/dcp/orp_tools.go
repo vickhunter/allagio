@@ -74,7 +74,7 @@ var ORPTools = []Tool{
 			"count":            num("Optional placement count (1-100)"),
 			"due":              str("Optional placement deadline: RFC3339 timestamp or ISO-8601 duration (e.g. 2026-12-31T23:59:59Z or P14D)"),
 			"keep":             str("Optional ISO-8601 duration to keep the placement live (e.g. P30D)"),
-			"proof":            strList("Optional proof methods (default [\"link\"]; valid: link, proof_url, platform_check, attestation, witness, provider)"),
+			"proof":            strList("Optional proof methods. Default [\"link\"]; a newsletter.* space also gets proof_url and attestation, and a social.* space platform_check and attestation, so the sponsor can confirm what the public cannot open. Valid: link, proof_url, platform_check, attestation, witness, provider"),
 			"disclosure_label": str("Optional disclosure label (default \"Sponsored\")"),
 			"disclosure_lang":  str("Optional BCP-47 language tag for disclosure (e.g. en)"),
 			"brief":            str("Optional placement brief (<= 1000 chars)"),
@@ -298,12 +298,12 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "execute_obligation",
-		Description: "Execute one obligation on an active ORP deal and send proof_url. The host builds the ORP execute envelope, so the caller does not. proof_url is the page the host fetches. When the obligation's proof list names proof_url, the receipt is verified or failed and the obligation records that url. This is not record_placement_receipt and it does not take a placement_id. A deal that is not active answers state_conflict.",
-		InputSchema: schema([]string{"party", "deal", "obligation", "proof_url"}, map[string]interface{}{
+		Description: "Report one obligation on an active ORP deal as done and send proof_url. The host builds the ORP execute envelope, so the caller does not. proof_url is the page the host fetches. When the obligation's proof list names proof_url, the receipt is verified or failed and the obligation records that url. Leave proof_url out only when the public cannot open the work, such as some newsletters and Instagram posts: if the proof list names attestation, the sponsor is asked to confirm within 7 days, and no answer is not a confirmation. This is not record_placement_receipt and it does not take a placement_id. A deal that is not active answers state_conflict.",
+		InputSchema: schema([]string{"party", "deal", "obligation"}, map[string]interface{}{
 			"party":      str("Your party id, the same from value the bearer belongs to"),
 			"deal":       str("Deal id from propose_deal or check_deals"),
 			"obligation": str("Obligation id on the deal, such as place_a"),
-			"proof_url":  str("HTTPS URL of the page that carries this obligation's elements"),
+			"proof_url":  str("HTTPS URL of the page that carries this obligation's elements. Leave it out only when the public cannot open it"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			party, err := pathArg(args, "party")
@@ -318,13 +318,63 @@ var ORPTools = []Tool{
 			if err != nil {
 				return nil, err
 			}
-			proofURL, err := pathArg(args, "proof_url")
+			body := map[string]interface{}{"obligation": obligation}
+			if proofURL, _ := args["proof_url"].(string); proofURL != "" {
+				body["proof_url"] = proofURL
+			}
+			return orpEnvelope(c, "execute", map[string]interface{}{"party": party, "deal": deal}, body)
+		},
+	},
+	{
+		Name:        "confirm_obligation",
+		Description: "Say whether work the other side reported as done really ran, when the public cannot open it. Ask your owner first: only someone who saw it can know. It works on a claimed obligation whose proof list names attestation. ran true counts it as done and releases only what your own side owes for it. ran false marks it as not done. It never counts for reputation. The signed-in owner can answer on /owner/deals too.",
+		InputSchema: schema([]string{"party", "deal", "obligation", "ran"}, map[string]interface{}{
+			"party":      str("Your party id, the same from value the bearer belongs to"),
+			"deal":       str("Deal id from check_deals"),
+			"obligation": str("Obligation id the other side reported"),
+			"ran":        map[string]interface{}{"type": "boolean", "description": "true when it ran, false when it did not"},
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			deal, err := pathArg(args, "deal")
 			if err != nil {
 				return nil, err
 			}
-			return orpEnvelope(c, "execute", map[string]interface{}{"party": party, "deal": deal}, map[string]interface{}{
-				"obligation": obligation,
-				"proof_url":  proofURL,
+			ran, ok := args["ran"].(bool)
+			if !ok {
+				return nil, fmt.Errorf("ran must be true or false")
+			}
+			result := "failed"
+			if ran {
+				result = "verified"
+			}
+			return orpEnvelope(c, "receipt", map[string]interface{}{"party": args["party"], "deal": deal}, map[string]interface{}{
+				"obligation": args["obligation"],
+				"result":     result,
+				"method":     "attestation",
+				"at":         time.Now().UTC().Format(time.RFC3339),
+			})
+		},
+	},
+	{
+		Name:        "open_dispute",
+		Description: "Open a dispute about one obligation on an active ORP deal, for example when the sponsor did not confirm a mention within 7 days, or when agreed work is missing. The deal stops as disputed and the other side reads your statement. Ask your owner first.",
+		InputSchema: schema([]string{"party", "deal", "obligation", "claim", "statement"}, map[string]interface{}{
+			"party":      str("Your party id, the same from value the bearer belongs to"),
+			"deal":       str("Deal id from check_deals"),
+			"obligation": str("Obligation id the dispute is about"),
+			"claim":      str("not_done, removed_early, disclosure_missing, content_mismatch, not_paid, invalid_traffic, bad_receipt or other"),
+			"statement":  str("What is wrong, in plain words, without personal data (max 2000 chars)"),
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			deal, err := pathArg(args, "deal")
+			if err != nil {
+				return nil, err
+			}
+			return orpEnvelope(c, "dispute", map[string]interface{}{"party": args["party"], "deal": deal}, map[string]interface{}{
+				"action":     "open",
+				"obligation": args["obligation"],
+				"claim":      args["claim"],
+				"statement":  args["statement"],
 			})
 		},
 	},

@@ -1292,6 +1292,18 @@ type DirectedPlacementDraftInput struct {
 	Rail            string   `json:"rail,omitempty"`
 }
 
+// defaultProof lets the sponsor confirm a mention in the places the public
+// often cannot open (PT10).
+func defaultProof(spaceKind string) []any {
+	switch {
+	case strings.HasPrefix(spaceKind, "newsletter."):
+		return []any{"link", "proof_url", "attestation"}
+	case strings.HasPrefix(spaceKind, "social."):
+		return []any{"link", "platform_check", "attestation"}
+	}
+	return []any{"link"}
+}
+
 // BuildDirectedPlacementDraft constructs and validates a closed ORP 0.3 terms
 // object for one directed placement paired with a pay obligation referencing
 // after:"placement", returning the terms, canonical terms_hash, and non-binding
@@ -1312,7 +1324,7 @@ func BuildDirectedPlacementDraft(in DirectedPlacementDraftInput) (map[string]any
 
 	proof := make([]any, 0, len(in.Proof))
 	if len(in.Proof) == 0 {
-		proof = []any{"link"}
+		proof = defaultProof(strings.TrimSpace(in.SpaceKind))
 	} else {
 		for _, p := range in.Proof {
 			proof = append(proof, strings.TrimSpace(p))

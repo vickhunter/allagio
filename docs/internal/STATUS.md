@@ -6,6 +6,14 @@ Add a dated note at the top for each behavior change.
 
 - Broad words such as software, tool, app and platform count less in search. When a request also names a topic, a listing that matches only broad words is left out. Before, "email marketing software for bloggers" put an SEO program first, because few catalog entries use the word software.
 
+## 2026-12-27: the sponsor confirms what the public can't open
+
+- `draft_placement_deal` lets the sponsor confirm a mention in a newsletter (`link`, `proof_url`, `attestation`) or a social post (`link`, `platform_check`, `attestation`). Other places keep `link`, and terms already agreed don't change (PT10).
+- When the publisher reports such work and Allagio can't check it, the sponsor sees "Did they do it?" in their deals and gets a `deal.confirm` webhook and a Telegram message. `POST /owner/api/deals/{id}/confirm` stores the answer. A page that Allagio can open still decides by itself.
+- The sponsor has 7 days. No answer is not a confirmation: the work stays reported, and the publisher is told that a dispute can be opened (PT11). A visit through the tracked link still proves the mention, even after the sponsor said no.
+- A confirmation releases only what the sponsor owes, never counts for reputation, and is never shown as checked by Allagio, on the proof page too.
+- New agent tools: `confirm_obligation` and `open_dispute`. `execute_obligation` no longer requires `proof_url`. Closes G32.
+
 ## 2026-12-27: unanswered proposals expire
 
 - The daily `affilio outcomes` pass moves a proposal that nobody answered for 7 days to `expired` and tells both parties (DL05). A proposal that gives `expires` ends then instead. A counter starts the 7 days again.

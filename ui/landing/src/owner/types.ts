@@ -15,11 +15,14 @@ export type Obligation = Pay & {
   credits?: number
   due?: string
   keep?: string
+  proof?: string[]
 }
 
 export type Terms = { title?: string; disclosure?: { label?: string }; obligations?: Obligation[] }
 
-export type ObligationProgress = { id: string; state: string; url?: string; verified_at?: string; test_fixture?: boolean }
+export type ObligationProgress = { id: string; state: string; method?: string; url?: string; verified_at?: string; test_fixture?: boolean }
+
+export type Confirmation = { obligation: string; by: string; yours: boolean }
 
 export type Deal = {
   id: string
@@ -33,12 +36,13 @@ export type Deal = {
   parties?: { id: string; role?: string; you: boolean }[]
   waiting_on_you: boolean
   waiting_step?: string
+  confirm?: Confirmation[]
   updated_at: string
 }
 
 export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[] }
 
-export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string }
+export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string; method?: string }
 
 export type Space = { title?: string; kind?: string; locator?: string }
 

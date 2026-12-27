@@ -54,17 +54,21 @@ func (h *ORPHost) notifyWaiting(c *gin.Context, effect database.ORPEffect) {
 	if !ok || ownerID == "" {
 		return
 	}
-	url, secret, err := h.Entry.DB.OwnerNotify(c.Request.Context(), ownerID)
+	h.notifyOwner(c.Request.Context(), ownerID, map[string]any{
+		"type":    "deal.waiting",
+		"deal":    dealID,
+		"waiting": orp.WaitingView(waiting, party),
+	}, fmt.Sprintf("A deal (%s) is waiting on your party — act at %s/owner", dealID, strings.TrimRight(h.Entry.BaseURL, "/")))
+}
+
+func (h *ORPHost) notifyOwner(ctx context.Context, ownerID string, event map[string]any, text string) {
+	url, secret, err := h.Entry.DB.OwnerNotify(ctx, ownerID)
 	if err == nil && url != "" && secret != "" {
-		if payload, err := json.Marshal(map[string]any{
-			"type":    "deal.waiting",
-			"deal":    dealID,
-			"waiting": orp.WaitingView(waiting, party),
-		}); err == nil {
+		if payload, err := json.Marshal(event); err == nil {
 			go postSignedWebhook(h.Entry.BaseURL, url, secret, payload)
 		}
 	}
-	go telegramDM(h.Entry.DB, h.Entry.Telegram, ownerID, fmt.Sprintf("A deal (%s) is waiting on your party — act at %s/owner", dealID, strings.TrimRight(h.Entry.BaseURL, "/")))
+	go telegramDM(h.Entry.DB, h.Entry.Telegram, ownerID, text)
 }
 
 // telegramDM pushes the same owner-facing events the webhook channel gets to
@@ -128,7 +132,7 @@ func (h *HostedHandler) notifySection(c *gin.Context, o *database.Owner) (templa
 	}
 	var b strings.Builder
 	b.WriteString(`<section id="notify"><h2>Deal-waiting webhook</h2>`)
-	b.WriteString(`<p>Allagio POSTs signed events here: <code>deal.waiting</code> when a deal waits on your party, <code>account.registered</code> when an agent opens an account for you, and <code>assessment.finished</code> when a product readiness check completes (score, status, fix_hints). Leave it empty to get no calls.</p><form method="post" action="/owner/notify">`)
+	b.WriteString(`<p>Allagio POSTs signed events here: <code>deal.waiting</code> when a deal waits on your party, <code>deal.confirm</code> when the other side reports work only you can confirm, <code>account.registered</code> when an agent opens an account for you, and <code>assessment.finished</code> when a product readiness check completes (score, status, fix_hints). Leave it empty to get no calls.</p><form method="post" action="/owner/notify">`)
 	b.WriteString(`<input type="hidden" name="csrf" value="`)
 	b.WriteString(template.HTMLEscapeString(o.CSRF))
 	b.WriteString(`"><label>Webhook url<input type="url" name="url" maxlength="500" value="`)

@@ -501,7 +501,7 @@ func (w *tradeWork) note(dns string, i int, result, reason string, found map[str
 		body["reason"] = reason
 	}
 	parties, version := dealProofParties(*w.deal)
-	return receiptInbox(dns, "", w.deal.ID, version, parties, body, id, w.now)
+	return receiptInbox(dns, orp.HostParty(dns), "", w.deal.ID, version, parties, body, id, w.now)
 }
 
 // shown records that a card was on screen in the owner's app. The first time
