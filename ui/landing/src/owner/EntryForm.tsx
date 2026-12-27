@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { audienceRanges } from '@/directory/client.mjs'
-import { categorySlugs, commonLanguages, groupLabel, languageLabel } from '@/directory/EntryLine'
+import { categorySlugs, groupLabel } from '@/directory/EntryLine'
 import type { DirectoryKind } from '@/directory/types'
+import { commonLanguages, languageLabel } from '@/lib/languages'
 import type { EntryText } from './listing'
 import styles from './ListingPage.module.css'
 

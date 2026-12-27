@@ -5,7 +5,7 @@ import { ownerApi } from './api'
 import { connectedNews, memberName, type Member } from './members'
 import styles from './OwnerPage.module.css'
 
-export type Ground = 'day' | 'night' | 'morning' | 'noon' | 'missing'
+export type Ground = 'day' | 'night' | 'morning' | 'noon' | 'gold' | 'missing'
 
 const destinations = [
   { href: '/owner/deals', label: 'Your deals' },

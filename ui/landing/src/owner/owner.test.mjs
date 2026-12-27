@@ -3,11 +3,12 @@ import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
 import { isSettled, whatIsDue } from './confirmed.ts'
 import { askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, members, permissions, reportedDeals, requests, slots, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, members, newsletter, permissions, reportedDeals, requests, slots, spaces, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
+import { aboutLine, formProblem, readyToSend, spaceState, textOf, topicSlug } from './spaces.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
 import { askHeadline, eventLine, money, price, progressNews, promise, speaker } from './wording.ts'
 
@@ -418,8 +419,8 @@ test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t
 })
 
 test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
-  const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval, heldRequest] }, requests: { requests: [...requests, waitingRequest] } })
-  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher', '/owner/requests', '/owner/deals?ask=req_waiting']) {
+  const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval, heldRequest] }, requests: { requests: [...requests, waitingRequest] }, spaces: { spaces } })
+  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher', '/owner/requests', '/owner/deals?ask=req_waiting', '/owner/spaces', '/owner/spaces/new', ...spaces.map(({ id }) => `/owner/spaces/${id}`)]) {
     for (const viewport of everyScreen) {
       const { page } = await open(path, viewport)
       assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)
@@ -502,4 +503,77 @@ test('nobody is listed before they have seen what it shows', { timeout: 60_000 }
   assert.deepEqual(sent.map(([method, path, body]) => [method, path, body && JSON.parse(body).listed]), [
     ['PUT', 'listing/publisher', false], ['PUT', 'listing/publisher', false], ['PUT', 'listing/publisher', true], ['DELETE', 'listing/publisher', null],
   ])
+})
+
+test('a listing reads as a sentence, and its address and subjects are tidied', () => {
+  assert.equal(aboutLine(newsletter), 'Newsletter in English, about freelancing and finance and invoicing')
+  assert.equal(aboutLine({ kind: 'web.article', topics: ['ai-writing'] }), 'Blog about AI writing')
+  assert.equal(aboutLine({ kind: 'web.article' }), 'Blog')
+  assert.equal(topicSlug('Developer tools'), 'dev-tools')
+  assert.equal(topicSlug(' Caffè & cucina '), 'caffe-cucina')
+  assert.equal(readyToSend({ ...textOf(newsletter), url: ' letter.example ' }).url, 'https://letter.example')
+  assert.equal(formProblem({ ...textOf(newsletter), url: 'http://letter.example' }).field, 'url')
+  assert.equal(formProblem({ ...textOf(newsletter), url: '' }), undefined)
+  assert.deepEqual(spaces.map(spaceState), ['listed', 'unproved', 'withdrawn', 'waiting'])
+  assert.equal(spaceState({ ...newsletter, url: '', verified: [], proof_line: undefined }), 'listed')
+})
+
+test('an owner lists a newsletter without an agent', { timeout: 60_000 }, async (t) => {
+  const answers = { spaces: { spaces: [], space: { ...newsletter } } }
+  const open = await signIn(t, answers)
+  const { page, sent } = await open('/owner/spaces', phone)
+  const list = page.getByRole('button', { name: 'List my newsletter' })
+  await page.getByRole('radio', { name: 'Newsletter' }).check()
+  await page.getByLabel('Its name').fill('The Self-Employed Letter')
+  await page.getByLabel('Readers a month').selectOption('1k-10k')
+  await list.click()
+  await page.getByText('Pick at least one subject').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'topics')
+  assert.deepEqual(await accessibilityProblems(page), [])
+  await page.getByRole('button', { name: 'Something else' }).click()
+  await page.getByLabel('Another subject').fill('Freelancing')
+  await page.getByLabel('Another subject').press('Enter')
+  await page.getByRole('button', { name: 'Another', exact: true }).click()
+  await page.getByLabel('Another language').selectOption('nl')
+  await page.getByRole('checkbox', { name: 'Swaps without money' }).check()
+  assert.match(await page.getByRole('complementary', { name: 'What sponsors see' }).innerText(), /The Self-Employed Letter\s*Newsletter in Dutch, about freelancing\s*Readers a month\s*1,000 to 10,000, by their own count\s*Open to\s*Paid mentions, swaps without money/)
+  assert.deepEqual(sent, [])
+  answers.spaces.spaces = [newsletter]
+  await list.click()
+  await page.getByRole('heading', { name: 'Sponsors can find you now.' }).waitFor()
+  assert.match(page.url(), /\/owner\/spaces\/sp_letter$/)
+  assert.deepEqual(sent.map(([method, path, body]) => [method, path, JSON.parse(body)]), [['POST', 'spaces', {
+    title: 'The Self-Employed Letter', kind: 'newsletter.issue', url: '', topics: ['freelancing'], languages: ['nl'], audience: '1k-10k', welcomes: ['sponsored', 'swap'], label: 'Sponsored', house_rules: '',
+  }]])
+})
+
+test('a refused listing says which field to correct', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { spaces: { spaces } })
+  const { page } = await open('/owner/spaces/sp_letter')
+  await page.route('**/owner/api/spaces/sp_letter', (route) => route.fulfill({ status: 400, json: { error: 'Leave contact details out of the house rules.', field: 'house_rules' } }))
+  await page.getByRole('button', { name: 'Change the listing' }).click()
+  await page.getByLabel('House rules').fill('Write to me at me@letter.example')
+  await page.getByRole('button', { name: 'Save the changes' }).click()
+  await page.getByText('Leave contact details out').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'house_rules')
+})
+
+test('an owner proves a page, takes a listing down and lists it again', { timeout: 60_000 }, async (t) => {
+  const answers = { spaces: { spaces }, 'spaces/sp_unproved': { space: spaces[1] } }
+  const open = await signIn(t, answers)
+  const { page, sent, text } = await open('/owner/spaces/sp_unproved')
+  assert.match(await text(), /Now show it’s yours[\s\S]*Not proved yet[\s\S]*orp:allagio\.example\/app/)
+  await page.getByRole('button', { name: 'It’s there, look now' }).click()
+  await page.getByText('didn’t find the line').waitFor()
+  const proved = { ...spaces[1], verified: ['challenge_post'] }
+  answers['spaces/sp_unproved'].space = proved
+  answers.spaces.spaces = [proved]
+  await page.getByRole('button', { name: 'It’s there, look now' }).click()
+  await page.getByText('Page proved').waitFor()
+  answers.spaces.spaces = [{ ...proved, status: 'withdrawn', withdrawn_at: '2026-12-21T09:00:00Z' }]
+  await page.getByRole('button', { name: 'Take it down' }).click()
+  await page.getByText(/Taken down on Monday,? 21 December/).waitFor()
+  await page.getByRole('button', { name: 'List it again' }).click()
+  assert.equal(await page.getByLabel('Its name').inputValue(), 'Working for yourself')
+  assert.deepEqual(sent.map(([method, path]) => [method, path]), [['POST', 'spaces/sp_unproved/verify'], ['POST', 'spaces/sp_unproved/verify'], ['POST', 'spaces/sp_unproved/withdraw']])
 })

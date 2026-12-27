@@ -19,6 +19,10 @@
   background: var(--color-noon);
 }
 
+.gold {
+  background: var(--color-gold);
+}
+
 .missing {
   background: #c9d1da;
 }

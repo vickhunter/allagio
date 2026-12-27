@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAddressedSection } from '@/lib/useAddressedSection'
 import { hullPath } from '@/overnight/Boat'
 import { fetchRequests, lastDay, requestHref, requestPrice, wantedPlaces, type MarketRequest } from './requests'
 import boat from './OfferBoat.module.css'
@@ -28,6 +29,8 @@ export function RequestShelf({ text }: { text: string }) {
     fetchRequests(text).then((found) => { if (!gone) setRequests(found) }, () => {})
     return () => { gone = true }
   }, [text])
+
+  useAddressedSection(requests.length > 0)
 
   if (requests.length === 0) return null
   return (

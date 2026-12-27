@@ -42,7 +42,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	for _, path := range []string{"/products", "/placements", "/earnings", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
 	}
-	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing", "/requests"} {
+	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing", "/requests", "/spaces", "/spaces/:id"} {
 		owner.GET(path, h.OwnerApp)
 	}
 	owner.POST("/step-modes", h.SaveStepModesForm)

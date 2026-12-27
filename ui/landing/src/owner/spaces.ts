@@ -1,0 +1,101 @@
+import { audienceRanges } from '../directory/client.mjs'
+import { categories, categoryLabelOf } from '../marketplace/categories.mjs'
+import { languageLabel } from '../lib/languages.ts'
+
+export type SpaceText = {
+  title: string
+  kind: string
+  url: string
+  topics: string[]
+  languages: string[]
+  audience: string
+  welcomes: string[]
+  label: string
+  house_rules: string
+}
+
+export type OwnerSpace = Omit<SpaceText, 'topics' | 'languages' | 'welcomes'> & {
+  id: string
+  owner_id?: string
+  status: 'listed' | 'waiting' | 'withdrawn'
+  withdrawn_at?: string
+  verified?: string[]
+  proof_line?: string
+  topics?: string[]
+  languages?: string[]
+  welcomes?: string[]
+}
+
+export const writingKinds = [
+  { value: 'web.article', name: 'Blog', text: 'Articles that anyone can open.' },
+  { value: 'newsletter.issue', name: 'Newsletter', text: 'Issues you send by email.' },
+]
+
+export const commonTopics = ['ai-agents-automation', 'dev-tools', 'design', 'marketing-seo', 'productivity-notes', 'finance-invoicing', 'creator-tools', 'education-courses']
+export const openTo = ['sponsored', 'swap']
+export const mostTags = 5
+
+export const emptySpace: SpaceText = { title: '', kind: 'web.article', url: '', topics: [], languages: [], audience: '', welcomes: ['sponsored'], label: 'Sponsored', house_rules: '' }
+
+const dealNames: Record<string, string> = { sponsored: 'Paid mentions', swap: 'Swaps without money' }
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const small = (text: string) => (/^.[a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text)
+const together = (words: string[]) => new Intl.ListFormat('en-GB').format(words)
+
+export const spaceName = (kind: string) => writingKinds.find(({ value }) => value === kind)?.name ?? 'Place'
+export const noun = (kind: string) => spaceName(kind).toLowerCase()
+export const needsAddress = (kind: string) => kind.startsWith('web.')
+export const topicLabel = (slug: string) => categoryLabelOf(slug) || capital(slug.replace(/[.-]/g, ' '))
+export const dealName = (kind: string) => dealNames[kind] ?? capital(kind.replace(/_/g, ' '))
+export const openToLine = (welcomes: string[]) => welcomes.map((kind, index) => (index > 0 ? small(dealName(kind)) : dealName(kind))).join(', ')
+export const readersLine = (audience: string) => audienceRanges.get(audience) ?? ''
+
+export function topicSlug(words: string) {
+  const known = categories.find(({ label }) => label.toLowerCase() === words.trim().toLowerCase())
+  return known?.slug ?? words.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+export function aboutLine({ kind, languages = [], topics = [] }: Pick<OwnerSpace, 'kind' | 'languages' | 'topics'>) {
+  const written = languages.length > 0 ? ` in ${together(languages.map(languageLabel))}` : ''
+  const about = topics.length > 0 ? `${written && ','} about ${together(topics.map((topic) => small(topicLabel(topic))))}` : ''
+  return `${spaceName(kind)}${written}${about}`
+}
+
+export function textOf(space: OwnerSpace): SpaceText {
+  const { title, kind, url, topics = [], languages = [], audience, welcomes = [], label, house_rules: rules } = space
+  return { title, kind, url: url ?? '', topics, languages, audience: audience ?? '', welcomes, label: label || 'Sponsored', house_rules: rules ?? '' }
+}
+
+export function readyToSend(text: SpaceText): SpaceText {
+  const url = text.url.trim()
+  return { ...text, title: text.title.trim(), url: url && !/^[a-z]+:\/\//i.test(url) ? `https://${url}` : url, label: text.label.trim(), house_rules: text.house_rules.trim() }
+}
+
+function isAddress(url: string) {
+  if (!URL.canParse(url)) return false
+  const { protocol, hostname, username } = new URL(url)
+  return protocol === 'https:' && hostname.includes('.') && !username
+}
+
+export function formProblem({ url, topics, languages, welcomes }: SpaceText) {
+  if (url && !isAddress(url)) return { field: 'url', message: 'That isn’t a full web address. It looks like https://your-blog.com.' }
+  if (topics.length === 0) return { field: 'topics', message: 'Pick at least one subject, so the right sponsors find you.' }
+  if (languages.length === 0) return { field: 'languages', message: 'Pick the language you write in.' }
+  if (welcomes.length === 0) return { field: 'welcomes', message: 'Pick at least one.' }
+  return undefined
+}
+
+export type SpaceState = 'waiting' | 'withdrawn' | 'unproved' | 'listed'
+
+export function spaceState({ status, verified = [], proof_line: line }: OwnerSpace): SpaceState {
+  if (status !== 'listed') return status
+  return line && verified.length === 0 ? 'unproved' : 'listed'
+}
+
+export function spaceNews(space: OwnerSpace) {
+  const state = spaceState(space)
+  if (state === 'waiting') return 'Waits for your yes'
+  if (state === 'withdrawn') return 'Taken down'
+  return state === 'unproved' ? 'Listed, not proved yet' : 'Listed'
+}

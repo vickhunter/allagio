@@ -106,7 +106,7 @@ declare module '@/marketplace/trust.mjs' {
   export function renderedCopy(offers: CatalogOffer[]): string
 }
 
-declare module '@/marketplace/categories.mjs' {
+declare module '*/marketplace/categories.mjs' {
   export const categories: { slug: string; label: string }[]
   export function categoryLabelOf(slug: string): string
 }

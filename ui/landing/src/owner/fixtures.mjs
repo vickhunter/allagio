@@ -133,3 +133,14 @@ export const listingEntry = {
   kind: 'publisher', listed: false, text: entryText,
   shown: { kind: 'publisher', slug: '', name: entryText.name, summary: entryText.summary, url: entryText.website, verified: true, topics: entryText.groups, languages: entryText.languages, open_offers: 1, audience: entryText.audience, welcomes: entryText.welcomes, refuses: entryText.refuses, offers: [{ title: 'A mention in an article', place: 'web.article', pay: [{ per: 'deal', amount: { amount_minor: 18000, currency: 'EUR' } }] }] },
 }
+
+export const newsletter = {
+  id: 'sp_letter', owner_id: 'owner_app', status: 'listed', verified: ['challenge_post'], proof_line: 'orp:allagio.example/app', title: 'The Self-Employed Letter', kind: 'newsletter.issue', url: 'https://letter.example',
+  topics: ['freelancing', 'finance-invoicing'], languages: ['en'], audience: '1k-10k', welcomes: ['sponsored', 'swap'], label: 'Sponsored', house_rules: 'No gambling.',
+}
+export const spaces = [
+  newsletter,
+  { ...newsletter, id: 'sp_unproved', title: 'Working for yourself', kind: 'web.article', url: 'https://yourself.example/a-rather-long-address-for-a-blog', verified: undefined },
+  { ...newsletter, id: 'sp_down', title: 'Old notes', status: 'withdrawn', withdrawn_at: '2026-12-21T09:00:00Z' },
+  { id: 'sp_waiting', owner_id: 'owner_app', status: 'waiting', title: 'Studio tips', kind: 'video.description', url: 'https://tips.example' },
+]

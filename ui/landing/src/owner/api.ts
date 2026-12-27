@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  field: string
+  constructor(status: number, message: string, field = '') {
     super(message)
     this.status = status
+    this.field = field
   }
 }
 
@@ -16,7 +18,7 @@ async function read<T>(response: Response): Promise<T> {
     return new Promise(() => {})
   }
   const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new ApiError(response.status, body.message ?? body.error ?? 'That did not work. Please try again.')
+  if (!response.ok) throw new ApiError(response.status, body.message ?? body.error ?? 'That did not work. Please try again.', body.field)
   return body
 }
 

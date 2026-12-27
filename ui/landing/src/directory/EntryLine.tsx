@@ -1,20 +1,10 @@
 import { countLine } from '@/directory/client.mjs'
 import type { DirectoryCard } from '@/directory/types'
+import { languageLabel } from '@/lib/languages'
 import { categories, categoryLabelOf } from '@/marketplace/categories.mjs'
 import styles from './Directory.module.css'
 
 export const categorySlugs = categories.map(({ slug }) => slug)
-export const commonLanguages = ['de', 'en', 'es', 'fr', 'it', 'pt']
-
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'code' })
-
-export function languageLabel(code: string) {
-  try {
-    return languageNames.of(code) ?? code
-  } catch {
-    return code
-  }
-}
 
 export const groupLabel = (slug: string) => categoryLabelOf(slug) || slug
 export const groupsOf = (item: DirectoryCard) => item.categories ?? item.topics ?? []
