@@ -76,12 +76,12 @@ function AnswerForm({ request, spaces, tomorrow, onGone }: AnswerFormProps) {
     if (wrong) return
     setBusy(true)
     try {
-      const { deal } = await ownerApi<{ deal: { id: string } }>(`/marketplace/requests/${encodeURIComponent(request.id)}/answers`, 'POST', answerOf(text, request, spaces))
+      const { deal } = await ownerApi<{ deal: { id: string } }>(`/marketplace/requests/${encodeURIComponent(request.id)}/answers`, 'POST', answerOf(text, spaces))
       location.assign(`/owner/deals/${encodeURIComponent(deal.id)}`)
     } catch (failure) {
       const { status, message, field } = failure as ApiError
-      if (status === 404) return onGone(offerRows(text, request, spaces))
-      setProblem({ field: field ?? '', message })
+      if (status === 404) return onGone(offerRows(text, spaces))
+      setProblem({ field: (field ?? '').replace(/^place\//, ''), message })
       setBusy(false)
     }
   }
@@ -114,7 +114,7 @@ function AnswerForm({ request, spaces, tomorrow, onGone }: AnswerFormProps) {
           <Cards
             name="paid"
             legend="What do you get for it?"
-            cards={[{ value: 'yes', name: 'A fixed price', text: 'The sponsor pays you directly, and Allagio records it.' }, { value: 'no', name: 'No money', text: `What they give instead: ${request.asks.gives}` }]}
+            cards={[{ value: 'yes', name: 'A fixed price', text: 'The sponsor pays you directly, and Allagio records it.' }, { value: 'no', name: 'A mention in return', text: 'No money. The sponsor shows something for you.' }]}
             chosen={text.paid ? 'yes' : 'no'}
             onChange={(value) => change({ paid: value === 'yes' })}
           />
@@ -130,6 +130,7 @@ function AnswerForm({ request, spaces, tomorrow, onGone }: AnswerFormProps) {
               </Field>
             </div>
           )}
+          {!text.paid && <TextField name="return" label="What they show for you" hint="Something they publish, such as a line about you in their newsletter. A deal can’t record a free account." problem={problem} required maxLength={300} value={text.inReturn} onChange={(inReturn) => change({ inReturn })} />}
           {inPublic && (
             <Field name="keep" label="How long it stays up" problem={problem}>
               {(described) => (
@@ -149,12 +150,12 @@ function AnswerForm({ request, spaces, tomorrow, onGone }: AnswerFormProps) {
               <span><b>List my {noun(kind)} too</b>Other sponsors can then find it. You can take it down at any time.</span>
             </label>
           )}
-          {!inPublic && <p className={styles.warning}><b>Only the sponsor can confirm this one.</b> Allagio can’t look inside your {noun(kind)}. When you say it’s out, the sponsor has 7 days to confirm it. If they don’t, it doesn’t count as done, and you can open a dispute.</p>}
+          <p className={styles.warning}><b>Only the sponsor can confirm this one.</b> {inPublic ? 'A request names no link that Allagio could look for.' : `Allagio can’t look inside your ${noun(kind)}.`} When you say it’s out, the sponsor has 7 days to confirm it. If they don’t, it doesn’t count as done, and you can open a dispute.</p>
           <div>
             <button type="submit" className={styles.send} disabled={busy}>Send my offer</button>
             <p className={styles.after}>If the sponsor says yes within 7 days, it’s a deal. Until then you can take your offer back.</p>
           </div>
-          <p role="alert" className={styles.problem}>{problem && !['title', 'url', 'publish_on', 'price', 'keep', 'label', 'message'].includes(problem.field) ? problem.message : ''}</p>
+          <p role="alert" className={styles.problem}>{problem && !['title', 'url', 'publish_on', 'price', 'return', 'keep', 'label', 'message'].includes(problem.field) ? problem.message : ''}</p>
         </form>
         <Asked request={request} text={text} spaces={spaces} />
       </section>

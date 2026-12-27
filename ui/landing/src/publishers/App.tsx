@@ -1,6 +1,7 @@
 import { DirectorySection } from '@/directory/Directory'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { LineBand } from '@/overnight/LineBand'
+import { NoAgent } from '@/overnight/NoAgent'
 import page from '@/overnight/page.module.css'
 import { PublicPage } from '@/overnight/PublicPage'
 import { Questions } from '@/overnight/Questions'
@@ -48,6 +49,7 @@ export function App() {
           <p>{elsewhere.lead}</p>
           <ul>{elsewhere.points.map((point) => <li key={point}>{point}</li>)}</ul>
           <ButtonLink href={routes.startEarning} track="connect_elsewhere" tone="ink">Connect your agent</ButtonLink>
+          <NoAgent href={routes.listSpace}>List your blog or newsletter yourself</NoAgent>
         </div>
       </section>
       <DirectorySection kind="publisher" />

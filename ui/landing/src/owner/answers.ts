@@ -14,6 +14,7 @@ export type AnswerText = {
   paid: boolean
   price: string
   currency: string
+  inReturn: string
   keep: string
   label: string
   message: string
@@ -44,7 +45,7 @@ export const currenciesFor = ({ asks }: MarketRequest) => [...new Set([asks.pric
 
 export function emptyAnswer(request: MarketRequest, spaces: OwnerSpace[]): AnswerText {
   return {
-    space: spaces[0]?.id ?? somewhereElse, kind: 'web.article', title: '', url: '', list: false, day: '', paid: true, price: '', currency: currenciesFor(request)[0], keep: 'P3M', label: spaces[0]?.label || 'Sponsored', message: '',
+    space: spaces[0]?.id ?? somewhereElse, kind: 'web.article', title: '', url: '', list: false, day: '', paid: true, price: '', currency: currenciesFor(request)[0], inReturn: '', keep: 'P3M', label: spaces[0]?.label || 'Sponsored', message: '',
   }
 }
 
@@ -62,12 +63,12 @@ export function priceOf({ paid, price, currency }: AnswerText) {
   }
 }
 
-export function answerOf(text: AnswerText, request: MarketRequest, spaces: OwnerSpace[]): Answer {
+export function answerOf(text: AnswerText, spaces: OwnerSpace[]): Answer {
   const { kind, title } = placeOf(text, spaces)
   const url = text.url.trim()
   return {
     ...(text.space ? { space: text.space } : { place: { kind, title, ...(url && { url: /^[a-z]+:\/\//i.test(url) ? url : `https://${url}` }) }, list: text.list }),
-    ...(text.paid ? { price: priceOf(text) } : { return: request.asks.gives }),
+    ...(text.paid ? { price: priceOf(text) } : { return: text.inReturn.trim() }),
     publish_on: text.day,
     ...(needsAddress(kind) && { keep: text.keep }),
     label: text.label.trim() || 'Sponsored',
@@ -75,13 +76,13 @@ export function answerOf(text: AnswerText, request: MarketRequest, spaces: Owner
   }
 }
 
-export function offerRows(text: AnswerText, request: MarketRequest, spaces: OwnerSpace[]): [string, string][] {
+export function offerRows(text: AnswerText, spaces: OwnerSpace[]): [string, string][] {
   const { kind, title } = placeOf(text, spaces)
   const price = priceOf(text)
   return [
     ['Place', `One mention ${needsAddress(kind) ? 'on' : 'in'} ${title || `your ${noun(kind)}`}`],
     ['Day', text.day && day(text.day)],
-    ['Price', price ? money(price) : text.paid ? '' : `No money. ${request.asks.gives ?? ''}`],
+    ['Price', price ? money(price) : text.paid ? '' : `No money. In return: ${text.inReturn.trim()}`],
   ]
 }
 
@@ -94,7 +95,7 @@ export function offerLine(text: AnswerText, spaces: OwnerSpace[]) {
     kept && `up for ${kept.name}`,
     `marked “${text.label.trim() || 'Sponsored'}”`,
     price && `for ${money(price)}`,
-    !text.paid && 'without money',
+    !text.paid && 'for a mention in return',
   ].filter(Boolean).join(', ') + '.'
 }
 

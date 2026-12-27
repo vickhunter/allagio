@@ -82,10 +82,11 @@ const noWords: Record<Voice, { said: string; text: string }> = {
 export function Confirmed({ deal, events, confirmed }: MomentProps & { confirmed: ObligationProgress }) {
   const { said, text } = yesWords[voiceOf(deal, confirmed)]
   const open = openPayouts(deal)
+  const arrives = open.some(({ pays, state, not_arrived: notArrived }) => !pays && state === 'sent' && !notArrived)
   const due = open.length === 1 && open[0].state === 'payable' ? ` ${money(open[0].amount)} is due.` : ''
   const lines = recordOf(deal, events, confirmed.id, { on: confirmed.answered_at, text: said, tone: 'now' })
   return (
-    <Moment headline={isSettled(deal) ? 'Done, and paid.' : `${said}.${due}`} text={`${deal.title}. ${text}`} aside={<DealRecord lines={lines} />}>
+    <Moment headline={isSettled(deal) ? 'Done, and paid.' : arrives ? 'They say they’ve paid you.' : `${said}.${due}`} text={`${deal.title}. ${text}`} aside={<DealRecord lines={lines} />}>
       <AgreedPay deal={deal} />
     </Moment>
   )

@@ -21,6 +21,7 @@ export type OwnerSpace = Omit<SpaceText, 'topics' | 'languages' | 'welcomes'> & 
   withdrawn_at?: string
   verified?: string[]
   proof_line?: string
+  version?: string
   topics?: string[]
   languages?: string[]
   welcomes?: string[]
@@ -82,6 +83,10 @@ export function formProblem({ url }: SpaceText) {
   return url && !isAddress(url) ? { field: 'url', message: 'That isn’t a full web address. It looks like https://your-blog.com.' } : undefined
 }
 
+export function spacePath({ id, owner_id: owner }: OwnerSpace, action = '') {
+  return `/spaces/${encodeURIComponent(id)}${action}${owner ? `?${new URLSearchParams({ owner_id: owner })}` : ''}`
+}
+
 export type SpaceState = 'waiting' | 'withdrawn' | 'unproved' | 'listed'
 
 export function spaceState({ status, verified = [], proof_line: line }: OwnerSpace): SpaceState {
@@ -89,9 +94,15 @@ export function spaceState({ status, verified = [], proof_line: line }: OwnerSpa
   return line && verified.length === 0 ? 'unproved' : 'listed'
 }
 
+export function spacesNews(spaces: OwnerSpace[]) {
+  const listed = spaces.filter(({ status }) => status === 'listed').length
+  if (listed > 0) return `${listed} listed`
+  return spaces.length > 0 ? 'Nothing listed now' : 'List your blog or newsletter'
+}
+
 export function spaceNews(space: OwnerSpace) {
   const state = spaceState(space)
   if (state === 'waiting') return 'Waits for your yes'
-  if (state === 'withdrawn') return 'Taken down'
+  if (state === 'withdrawn') return 'Not listed'
   return state === 'unproved' ? 'Listed, not proved yet' : 'Listed'
 }

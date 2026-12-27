@@ -31,7 +31,13 @@
     text-align: right;
   }
 
-  .history li span {
+  .history q {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.history li span {
     grid-column: 1 / -1;
   }
 }

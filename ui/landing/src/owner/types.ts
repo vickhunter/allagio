@@ -55,9 +55,9 @@ export type Payout = {
   pay_to?: { network: string; address: string; ref: string }[]
 }
 
-export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[] }
+export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[]; request?: string; answer_by?: string; your_turn?: boolean; places?: { obligation: string; title: string; kind: string; url?: string }[] }
 
-export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string; method?: string }
+export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string; method?: string; note?: string }
 
 export type Space = { title?: string; kind?: string; locator?: string }
 

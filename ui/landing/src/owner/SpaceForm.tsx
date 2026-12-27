@@ -4,7 +4,7 @@ import { commonLanguages, languageLabel, otherLanguages } from '@/lib/languages'
 import { categories } from '@/marketplace/categories.mjs'
 import { ApiError, ownerApi } from './api'
 import { Cards, Chips, Facts, Field, TextField, type FieldProblem } from './FormParts'
-import { aboutLine, commonTopics, dealName, emptySpace, formProblem, mostTags, needsAddress, noun, openTo, openToLine, readersLine, readyToSend, textOf, topicLabel, topicSlug, writingKinds, type OwnerSpace, type SpaceText } from './spaces'
+import { aboutLine, commonTopics, dealName, emptySpace, formProblem, mostTags, needsAddress, noun, openTo, openToLine, readersLine, readyToSend, spacePath, textOf, topicLabel, topicSlug, writingKinds, type OwnerSpace, type SpaceText } from './spaces'
 import styles from './FormParts.module.css'
 
 type Change = (changes: Partial<SpaceText>) => void
@@ -81,7 +81,7 @@ function Preview({ text }: { text: SpaceText }) {
   )
 }
 
-export function SpaceForm({ space, onSaved }: { space?: OwnerSpace; onSaved: (space: OwnerSpace) => void }) {
+export function SpaceForm({ space, onSaved, onChanged }: { space?: OwnerSpace; onSaved: (space: OwnerSpace) => void; onChanged?: (message: string) => void }) {
   const [text, setText] = useState(() => (space ? textOf(space) : emptySpace))
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<FieldProblem>()
@@ -105,10 +105,11 @@ export function SpaceForm({ space, onSaved }: { space?: OwnerSpace; onSaved: (sp
     if (wrong) return
     setBusy(true)
     try {
-      const saved = await ownerApi<{ space: OwnerSpace }>(space ? `/spaces/${encodeURIComponent(space.id)}` : '/spaces', space ? 'PATCH' : 'POST', ready)
+      const saved = await ownerApi<{ space: OwnerSpace }>(space ? spacePath(space) : '/spaces', space ? 'PATCH' : 'POST', space ? { ...ready, version: space.version } : ready)
       onSaved(saved.space)
     } catch (failure) {
       const { message, field } = failure as ApiError
+      if (field === 'version') return onChanged?.(message)
       setProblem({ field: field ?? '', message })
       setBusy(false)
     }

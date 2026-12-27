@@ -6,7 +6,7 @@ import { memberName, type Member } from './members'
 import { Moment, Panel } from './Moment'
 import { Notice, OwnerPage, type Ground } from './OwnerPage'
 import { SpaceForm } from './SpaceForm'
-import { aboutLine, noun, spaceNews, spaceState, type OwnerSpace, type SpaceState } from './spaces'
+import { aboutLine, noun, spaceNews, spacePath, spaceState, type OwnerSpace, type SpaceState } from './spaces'
 import { day } from './wording'
 import confirm from './Confirm.module.css'
 import row from './DealRow.module.css'
@@ -86,12 +86,13 @@ function Unproved({ space, busy, problem, onChange, onWithdraw, onVerify }: Stat
   )
 }
 
-function Withdrawn({ space, onChange }: StateProps) {
+function Withdrawn({ space, problem, onChange }: StateProps) {
   return (
-    <Moment headline="It’s down. Nobody finds it now." text="Deals and offers you already have go on as before." aside={<SeenCard space={space}>Taken down{space.withdrawn_at && ` on ${day(space.withdrawn_at)}`}</SeenCard>}>
+    <Moment headline="It isn’t listed. Nobody finds it." text="Deals and offers you already have go on as before." aside={<SeenCard space={space}>Taken down{space.withdrawn_at && ` on ${day(space.withdrawn_at)}`}</SeenCard>}>
       <Panel headline="Changed your mind?" text="Look through the form once more, and sponsors find you again.">
         <button type="button" className={styles.main} onClick={onChange}>List it again</button>
       </Panel>
+      <Problem>{problem}</Problem>
     </Moment>
   )
 }
@@ -113,7 +114,6 @@ function SpaceView({ space, ownerId, reload }: { space: OwnerSpace; ownerId?: st
   const [problem, setProblem] = useState('')
   const state = spaceState(space)
   const View = views[state]
-  const path = `/spaces/${encodeURIComponent(space.id)}`
 
   async function act(work: () => Promise<string>) {
     setBusy(true)
@@ -128,15 +128,20 @@ function SpaceView({ space, ownerId, reload }: { space: OwnerSpace; ownerId?: st
   }
 
   const withdraw = () => act(async () => {
-    await ownerApi(`${path}/withdraw`, 'POST')
+    await ownerApi(spacePath(space, '/withdraw'), 'POST')
     return ''
   })
   const verify = () => act(async () => {
-    const looked = await ownerApi<{ space: OwnerSpace }>(`${path}/verify`, 'POST')
+    const looked = await ownerApi<{ space: OwnerSpace }>(spacePath(space, '/verify'), 'POST')
     return looked.space.verified?.length ? '' : 'Allagio opened the page and didn’t find the line. Save the page, check that anyone can open it, and look again.'
   })
 
-  if (editing) return <OwnerPage title={title} ground="morning" ownerId={ownerId}><SpaceForm space={space} onSaved={open} /></OwnerPage>
+  function showNewText(message: string) {
+    setEditing(false)
+    void act(async () => message)
+  }
+
+  if (editing) return <OwnerPage title={title} ground="morning" ownerId={ownerId}><SpaceForm space={space} onSaved={open} onChanged={showNewText} /></OwnerPage>
   return (
     <OwnerPage title={title} ground={grounds[state]} ownerId={ownerId}>
       <View space={space} busy={busy} problem={problem} onChange={() => setEditing(true)} onWithdraw={withdraw} onVerify={verify} />

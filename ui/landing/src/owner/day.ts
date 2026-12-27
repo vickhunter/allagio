@@ -2,6 +2,7 @@ import { needsYou, tradeNews, type Trade } from './trades.ts'
 import type { Approval, Deal } from './types'
 import { askHeadline, isOverdue, whyItAsks } from './wording.ts'
 
+const toAnswer = ['proposed', 'pending', 'awaiting']
 export const openStates = ['proposed', 'pending', 'awaiting', 'active', 'disputed']
 const dayInMs = 24 * 60 * 60 * 1000
 
@@ -20,6 +21,13 @@ export function openAsks(deals: Deal[], approvals: Approval[]): Ask[] {
       why: whyItAsks(reasons),
     }
   })
+}
+
+export function answerAsks(deals: Deal[], approvals: Approval[]): (Ask & { dealId: string })[] {
+  const isAsked = ({ id, owner_id: ownerId }: Deal) => approvals.some((approval) => approval.deal_id === id && approval.owner_id === ownerId)
+  return deals.filter((deal) => deal.waiting_on_you && toAnswer.includes(deal.state) && !isAsked(deal)).map(({ id, owner_id: ownerId, title, side, pay }) => ({
+    dealId: id, href: `/owner/deals/${id}${ownerId ? `?${new URLSearchParams({ owner: ownerId })}` : ''}`, ownerId, headline: askHeadline('accept', side, pay), title, why: 'They made this offer, and only you can answer it.',
+  }))
 }
 
 export function tradeAsks(trades: Trade[]): Ask[] {

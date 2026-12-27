@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
+import { NoAgent } from '@/overnight/NoAgent'
+import { routes } from '@/overnight/routes'
 import { CopyLine } from '@/overnight/CopyLine'
 import { offersHomeHref } from '@/marketplace/trust.mjs'
 import { askFacts } from '@/owner/wording'
@@ -24,6 +26,7 @@ function RequestDetails({ request }: { request: MarketRequest }) {
           <p className={own.words}>In return: {gives}</p>
           <ButtonLink href="#agent" track="send_agent" primary>Send my agent</ButtonLink>
           <p>They choose among the answers, and nothing is agreed until both sides say yes.</p>
+          <NoAgent href={`${routes.answer}/${encodeURIComponent(request.id)}`}>Answer it yourself</NoAgent>
         </aside>
       </section>
       <section className={styles.facts}>

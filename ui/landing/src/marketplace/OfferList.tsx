@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
+import { NoAgent } from '@/overnight/NoAgent'
+import { routes } from '@/overnight/routes'
 import { signInHref, useSource, withSource } from '@/lib/source'
 import { retryableOfferError } from '@/marketplace/catalog.mjs'
 import { categories } from '@/marketplace/categories.mjs'
@@ -70,6 +72,7 @@ function Filters({ source }: { source: string }) {
           <button type="submit">{searchButton}</button>
         </form>
       </div>
+      <NoAgent href={routes.listSpace}>List your blog or newsletter yourself</NoAgent>
       <nav className={styles.trust} aria-label="Trust">
         {trustFilters.map(({ trust: value, label }) => (
           <a key={label} href={trustHref(value)} aria-current={value === trust ? 'true' : undefined}>{label}</a>

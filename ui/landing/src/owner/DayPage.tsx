@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { ownerApi, useOwnerData } from './api'
-import { askedDeals, confirmAsks, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
+import { answerAsks, askedDeals, confirmAsks, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
 import { DealRow } from './DealRow'
 import { memberName, type Member } from './members'
 import { Notice, OwnerPage } from './OwnerPage'
-import type { OwnerPermissions } from './permissions'
+import { accessEnded, type OwnerPermissions } from './permissions'
 import { requestsNews, type OwnerRequest } from './requests'
+import { spacesNews, type OwnerSpace } from './spaces'
 import type { Trade } from './trades'
 import type { Approval, Deal } from './types'
 import { money } from './wording'
@@ -21,16 +22,17 @@ const sides: { id: Side; name: string }[] = [
 ]
 
 async function loadDay() {
-  const [{ deals }, { approvals }, { general }, agents, { trades }, { requests }, { members = [] }] = await Promise.all([
+  const [{ deals }, { approvals }, { general, agents }, { trades }, { requests }, { spaces }, { members = [] }] = await Promise.all([
     ownerApi<{ deals: Deal[] }>('/deals'),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
     ownerApi<OwnerPermissions>('/permissions'),
-    ownerApi<{ grants?: unknown[] }>('/agents'),
     ownerApi<{ trades: Trade[] }>('/trades'),
     ownerApi<{ requests: OwnerRequest[] }>('/requests'),
+    ownerApi<{ spaces: OwnerSpace[] }>('/spaces'),
     ownerApi<{ members?: Member[] }>('/session'),
   ])
-  return { loadedAt: new Date(), deals, approvals, trades, requests, members, rules: general, connected: Boolean(agents.grants?.length) || deals.length > 0 }
+  const hasAgent = agents.some((agent) => !accessEnded(agent))
+  return { loadedAt: new Date(), deals, approvals, trades, requests, spaces, members, rules: general, hasAgent, unanswered: hasAgent ? [] : answerAsks(deals, approvals) }
 }
 
 export function DayPage() {
@@ -41,11 +43,11 @@ export function DayPage() {
   if (!data) return <OwnerPage title="Your deals" ground="day"><Notice>One moment.</Notice></OwnerPage>
 
   const now = data.loadedAt
-  const asks = [...openAsks(data.deals, data.approvals), ...tradeAsks(data.trades), ...confirmAsks(data.deals, now.getTime())]
+  const asks = [...openAsks(data.deals, data.approvals), ...data.unanswered, ...tradeAsks(data.trades), ...confirmAsks(data.deals, now.getTime())]
   const [first, ...rest] = asks
   const agentOf = (ownerId?: string) => memberName(data.members, ownerId)
   const deals = data.deals.filter((deal) => !side || !deal.side || deal.side === side)
-  const asked = askedDeals(data.deals, data.approvals, data.trades, now.getTime())
+  const asked = [...askedDeals(data.deals, data.approvals, data.trades, now.getTime()), ...data.unanswered.map(({ dealId }) => dealId)]
   const { recent, underWay } = splitDay(deals, asked, now.getTime())
   const bothSides = sides.every(({ id }) => data.deals.some((deal) => deal.side === id))
 
@@ -77,16 +79,17 @@ export function DayPage() {
               <ButtonLink href={first.href} track="owner_decide" tone="ink" primary>Read it and decide</ButtonLink>
               {rest.map((ask) => <a key={ask.href} className={styles.more} href={ask.href}>{ask.title}{agentOf(ask.ownerId) && `, for ${agentOf(ask.ownerId)}`}</a>)}
             </>
-          ) : data.connected ? (
+          ) : data.hasAgent || data.deals.length > 0 ? (
             <>
-              <p className={styles.ask}>Nothing. Your agent will ask when it needs you.</p>
-              <p>“Ask me” always waits for you. Silence is never a yes.</p>
+              <p className={styles.ask}>{data.hasAgent ? 'Nothing. Your agent will ask when it needs you.' : 'Nothing. What needs you shows up here.'}</p>
+              <p>{data.hasAgent && '“Ask me” always waits for you. '}Silence is never a yes.</p>
             </>
           ) : (
             <>
               <p className={styles.ask}>Connect your agent, and it can start looking.</p>
               <p>You paste one line into the agent you already use.</p>
               <ButtonLink href="/start/" track="owner_connect" tone="ink" primary>Connect your agent</ButtonLink>
+              <a className={styles.more} href="/owner/spaces">Or list your blog or newsletter yourself</a>
             </>
           )}
         </div>
@@ -95,6 +98,7 @@ export function DayPage() {
           <p>Nothing here needs you unless you want it to.</p>
           {underWay.map((deal) => <DealRow key={deal.id} deal={deal} agent={agentOf(deal.owner_id)} />)}
           <a className={row.row} href="/owner/requests"><b>What you’re looking for</b><small>{requestsNews(data.requests)}</small></a>
+          <a className={row.row} href="/owner/spaces"><b>Where a mention can go</b><small>{spacesNews(data.spaces)}</small></a>
         </div>
       </section>
       <section className={styles.below}>

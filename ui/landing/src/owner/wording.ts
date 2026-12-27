@@ -92,7 +92,10 @@ export function promiseDetails({ action, content = {} }: Obligation, label?: str
   ].filter((detail): detail is string => Boolean(detail))
 }
 
-export const cannotLook = ({ space }: Partial<Obligation> = {}) => {
+export const hasLink = ({ destination, content }: Partial<Obligation>) => Boolean(destination || content?.link || content?.direct)
+
+export const cannotLook = ({ space, ...work }: Partial<Obligation> = {}) => {
+  if (space?.kinds?.some((kind) => kind.startsWith('web.')) && !hasLink(work)) return 'Allagio has no link to look for'
   const place = space?.kinds?.map((kind) => placeNames[kind]).find(Boolean)
   return place ? `Allagio can’t look inside ${place}` : 'Allagio couldn’t check it'
 }

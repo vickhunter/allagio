@@ -2,6 +2,7 @@ import { agentClients } from '@/components/agent-logos'
 import { signInHref, useSource } from '@/lib/source'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { CopyLine } from '@/overnight/CopyLine'
+import { NoAgent } from '@/overnight/NoAgent'
 import { routes } from '@/overnight/routes'
 import { Scene } from '@/overnight/Scene'
 import { agentLine, type Plan } from '@/start/plan.mjs'
@@ -19,6 +20,7 @@ export function ConnectStep({ plan }: { plan: Plan }) {
         </ul>
         <CopyLine text={agentLine(plan)} />
         <p className={styles.hint}>Open a new chat with your agent and paste it. It has to be able to read web pages. {plan.goal === 'trade' ? 'Trades need an agent that joins with this line.' : <a href={routes.setup}>Set it up by hand instead</a>}</p>
+        {plan.goal === 'earn' && <NoAgent href={routes.listSpace}>List your blog or newsletter yourself</NoAgent>}
         <div className={styles.reply}>
           <p>
             <b>Your agent will ask you to claim it.</b>

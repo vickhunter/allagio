@@ -51,6 +51,19 @@ const progress = {
   deal_missing: [{ id: 'place', state: 'failed', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
 }
 
+const letterOffer = { title: newsletterTerms.title, terms: newsletterTerms, role: 'offerer', side: 'earning', request: 'req_open', answer_by: nextWeek, parties: [{ id: 'orp:allagio.example/me', role: 'offerer', you: true }, { id: 'orp:allagio.example/them', role: 'acceptor', you: false }] }
+const offeredTerms = { ...newsletterTerms, obligations: [{ ...newsletterTerms.obligations[0], by: 'offerer' }, { ...newsletterTerms.obligations[1], by: 'acceptor', due: 'P2D' }] }
+const said = (type, from) => ({ type, from: `orp:allagio.example/${from}`, ts: lately })
+const byHand = (id, state, changes, ...said) => ({ deal: { ...deal(id, state, { ...letterOffer, terms: offeredTerms, places: [{ obligation: 'place', title: 'The Self-Employed Letter', kind: 'newsletter.issue' }], ...changes }), terms_hash: 'sha256:abc' }, events: [{ type: 'offer', from: 'orp:allagio.example/me', ts: lastWeek, note: 'I can move the day if you need to.' }, ...said] })
+
+export const offersByHand = [
+  byHand('deal_offered', 'proposed'),
+  byHand('deal_refused', 'declined', {}, said('decline', 'them')),
+  byHand('deal_taken_back', 'declined', {}, said('decline', 'me')),
+  byHand('deal_countered', 'proposed', { your_turn: true, waiting_on_you: true }, said('counter', 'them')),
+  byHand('deal_to_run', 'active', { obligations: [{ id: 'place', state: 'pending' }, { id: 'pay', state: 'pending' }] }, said('accept', 'them')),
+]
+
 export const events = [
   { type: 'offer', from: 'orp:allagio.example/me', ts: lastWeek },
   { type: 'counter', from: 'orp:allagio.example/them', ts: lately },
@@ -59,6 +72,8 @@ export const events = [
 const signed = { type: 'deal', from: 'orp:allagio.example/host', ts: lastWeek, state: 'active' }
 
 export const dealAnswer = (id) => {
+  const answer = offersByHand.find(({ deal: { id: known } }) => known === id)
+  if (answer) return answer
   const found = [...deals, ...reportedDeals].find((candidate) => candidate.id === id)
   return found && { deal: { terms, ...found, terms_hash: 'sha256:abc', obligations: progress[id] }, events: reportedDeals.includes(found) ? [...events, signed] : events }
 }
