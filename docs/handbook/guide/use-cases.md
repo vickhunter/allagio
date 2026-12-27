@@ -12,7 +12,7 @@ Each use case names the rules it depends on. Steps describe the intended product
 | **Trigger** | The owner asks for customers, or for a way to earn |
 | **Precondition** | None |
 
-1. The agent joins and gets short-lived access ([AP08](../v1/permissions.md)).
+1. The agent joins and gets access for 7 days ([AP08, AP22](../v1/permissions.md)).
 2. The agent gives the owner a link to claim the account ([AP09](../v1/permissions.md)).
 3. The owner claims it and chooses permissions ([AP01](../v1/permissions.md)).
 

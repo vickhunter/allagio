@@ -1,8 +1,8 @@
 # Gaps
 
-Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, and G31 to G34 on 27 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
+Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, and G31 to G35 on 27 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
 
-Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `packages`. G18 to G34 were read, not tested.
+Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `packages`. G18 to G35 were read, not tested.
 
 | Code | Rules | The rule says | The code does | Where | Suggested fix |
 |---|---|---|---|---|---|
@@ -28,6 +28,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G32** | PT10, PT11 | The sponsor confirms a mention the public cannot open | An agent can send a confirmation if the terms allow it. By default they ask only for the tracked link, nobody is asked to confirm, and the owner's pages have no button for it | `handlers/orp_proof.go` `The obligation does not accept attestation.` | Allow it in the terms for such places, and ask the sponsor |
 | **G33** | PV03, PV08 | Audience size is a range | A space is stored with whatever audience its owner sent, an exact number included, and is shown to others that way | `orp/envelope.go` `sp["audience"]` | Accept only the protocol's ranges |
 | **G34** | SI01 | A person signs in with Google or a code by email | One sign-in service is set for the whole server, and there are no email codes | `services/owner_login.go` `func NewOIDCLogin` | Add codes by email beside the sign-in service |
+| **G35** | AP22 to AP24 | An agent has 7 days before a person takes over, and then stays connected while it is used | Access that an agent got by joining ends after 24 hours and cannot be renewed. Joining again makes a new identity without the earlier deals | `database/agent_join.go` `AgentJoinTTL = 24 * time.Hour` | Move the end date with each use, and let the owner restore access |
 
 ## Closed gaps
 
