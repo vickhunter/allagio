@@ -190,15 +190,15 @@ func (h *AgentEntry) MintJoin(c *gin.Context, name string, partyKey map[string]a
 
 var errNoBearer = errors.New("no bearer")
 
-// JoinGrant reads the bearer the way GET /v1/agent-tokens does, without
-// writing a response. A missing bearer is errNoBearer. A bad token is the
-// database error.
-func (h *AgentEntry) JoinGrant(c *gin.Context) (*database.AgentGrant, error) {
+// DealGrant reads the bearer of an agent that may make deals, without writing
+// a response. A missing bearer is errNoBearer. A bad token is the database
+// error, and database.ErrDealsScope is an app without that permission.
+func (h *AgentEntry) DealGrant(c *gin.Context) (*database.AgentGrant, error) {
 	raw, ok := presentedBearer(c)
 	if !ok {
 		return nil, errNoBearer
 	}
-	return h.DB.AgentJoinToken(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
+	return h.DB.DealBearer(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
 }
 
 func (h *AgentEntry) liveJoinGrant(c *gin.Context) (*database.AgentGrant, bool) {

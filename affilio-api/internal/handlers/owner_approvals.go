@@ -28,6 +28,7 @@ type approvalItem struct {
 	Reasons      []any           `json:"reasons"`
 	Since        string          `json:"since,omitempty"`
 	Counterparty string          `json:"counterparty,omitempty"`
+	Warning      string          `json:"warning,omitempty"`
 }
 
 func titleOf(raw json.RawMessage) string {
@@ -85,6 +86,9 @@ func (h *HostedHandler) memberApprovals(c *gin.Context, member database.Owner) (
 		item.Step, _ = waiting["step"].(string)
 		item.Since, _ = waiting["since"].(string)
 		item.Reasons, _ = waiting["reasons"].([]any)
+		if item.Warning, err = dealWarning(deal, party); err != nil {
+			return nil, err
+		}
 		items = append(items, item)
 	}
 	held, err := h.DB.ListHeldMessages(ctx, ownerID)
@@ -96,8 +100,13 @@ func (h *HostedHandler) memberApprovals(c *gin.Context, member database.Owner) (
 		if msg.Step == database.StepCounter {
 			kind = "counter"
 		}
+		warning, err := heldWarning(ctx, h.DB, msg)
+		if err != nil {
+			return nil, err
+		}
 		items = append(items, approvalItem{
-			ID: msg.ID, Kind: kind, Step: msg.Step, DealID: msg.DealID, Title: titleOf(msg.Terms), Terms: msg.Terms, TermsHash: msg.TermsHash,
+			Warning: warning,
+			ID:      msg.ID, Kind: kind, Step: msg.Step, DealID: msg.DealID, Title: titleOf(msg.Terms), Terms: msg.Terms, TermsHash: msg.TermsHash,
 			Reasons: []any{"step_ask"}, Since: orp.Stamp(msg.CreatedAt), Counterparty: msg.Counterparty,
 		})
 	}
@@ -107,8 +116,13 @@ func (h *HostedHandler) memberApprovals(c *gin.Context, member database.Owner) (
 	}
 	for _, offer := range offers {
 		if !offer.Listed {
+			terms, err := decodeObject(offer.Terms)
+			if err != nil {
+				return nil, err
+			}
 			items = append(items, approvalItem{
-				ID: offer.ID, Kind: "offer", Step: database.StepList, Title: titleOf(offer.Terms), Terms: offer.Terms, TermsHash: offer.TermsHash,
+				Warning: orp.ConfirmWarning(terms, func(by string) bool { return by == "offerer" }),
+				ID:      offer.ID, Kind: "offer", Step: database.StepList, Title: titleOf(offer.Terms), Terms: offer.Terms, TermsHash: offer.TermsHash,
 				Reasons: []any{"step_ask"}, Since: orp.Stamp(offer.CreatedAt),
 			})
 		}

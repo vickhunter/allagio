@@ -393,3 +393,34 @@ func TestWriterIsGuidedToAListing(t *testing.T) {
 	callSessionTool(t, ctx, session, "withdraw_space", map[string]any{"space": id})
 	next("create_space")
 }
+
+func TestConnectedAppListsABlog(t *testing.T) {
+	f := setupPermissions(t)
+	app := f.connectApp(f.payer, "maker deals")
+	srv := httptest.NewServer(f.r)
+	t.Cleanup(srv.Close)
+	f.hosted.LoopbackURL = srv.URL
+	mcp := httptest.NewServer(f.owners)
+	t.Cleanup(mcp.Close)
+	ctx := context.Background()
+	session := connectMCP(t, ctx, mcp.URL+"/mcp", app.token)
+	t.Cleanup(func() { _ = session.Close() })
+
+	started := callSessionTool(t, ctx, session, "get_started", map[string]any{"goal": "content"})
+	if step := started["next_step"].(map[string]any); step["tool"] != "create_space" {
+		t.Fatalf("next step %v", step)
+	}
+	created := callSessionTool(t, ctx, session, "create_space", blog())
+	if waiting := created["waiting"].(map[string]any); waiting["claim_first"] != nil {
+		t.Fatalf("the account has an owner: %v", waiting)
+	}
+	if mine := mustJSON(callSessionTool(t, ctx, session, "my_spaces", map[string]any{})); !strings.Contains(mine, "waiting") {
+		t.Fatalf("my spaces %s", mine)
+	}
+
+	withoutDeals := f.connectApp(f.payer, "maker")
+	refused := f.spaces(withoutDeals, http.MethodPost, "", blog(), http.StatusForbidden)
+	if !strings.Contains(mustJSON(refused), "allow deals") {
+		t.Fatalf("refused %v", refused)
+	}
+}

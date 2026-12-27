@@ -37,6 +37,7 @@ type ownerDeal struct {
 	Places   []dealPlace `json:"places,omitempty"`
 	// Confirm lists reported work that only a counterparty can vouch for.
 	Confirm     []ownerConfirmation `json:"confirm,omitempty"`
+	Disputes    []disputeView       `json:"disputes,omitempty"`
 	WaitingStep string              `json:"waiting_step,omitempty"`
 	ApproveURL  string              `json:"approve_url,omitempty"`
 	UpdatedAt   time.Time           `json:"updated_at"`
@@ -118,7 +119,7 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 			"ts":   doc["ts"],
 		}
 		if body, ok := doc["body"].(map[string]any); ok {
-			for _, key := range []string{"state", "result", "method"} {
+			for _, key := range []string{"state", "result", "method", "action"} {
 				if value, _ := body[key].(string); value != "" {
 					event[key] = value
 				}
@@ -152,6 +153,10 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 	}
 	view.Obligations = ownerDealObligations(deal.Obligations, func(party string) bool { return h.Deals.ownerOf(deal, party) == o.ID })
 	view.Confirm = h.Deals.ownerConfirmations(deal, o.ID)
+	if view.Disputes, err = h.ownerDealDisputes(c.Request.Context(), &deal, o.ID); err != nil {
+		c.Status(500)
+		return
+	}
 	if view.Payouts, err = h.ownerDealPayouts(c.Request.Context(), deal.ID, o.ID); err != nil {
 		c.Status(500)
 		return
@@ -274,7 +279,7 @@ func ownerDealObligations(raw json.RawMessage, isYours func(party string) bool) 
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		view := pickKeys(row, "id", "state", "method", "url", "verified_at", "test_fixture")
+		view := pickKeys(row, "id", "state", "method", "url", "verified_at", "test_fixture", "unsettled", "unread_since")
 		if by, err := time.Parse(time.RFC3339, str(row["confirm_by"])); err == nil {
 			view["reported_at"] = by.Add(-confirmWindow)
 		}

@@ -297,8 +297,8 @@ func withdrawDispute(r http.Handler, token, party, dealID, id string) (int, map[
 }
 
 // TestORPDisputeWithdrawOpenerOnly pins SPEC §15.2: only the opener may withdraw.
-// A respondent, a non-party, a spoofed from, and a history that does not name
-// one opener are refused. The deal stays disputed.
+// A respondent, a non-party and a spoofed from are refused. The deal stays
+// disputed.
 func TestORPDisputeWithdrawOpenerOnly(t *testing.T) {
 	entry, r := trustHost(t)
 	makerToken, maker := joinParty(t, r)
@@ -343,117 +343,11 @@ func TestORPDisputeWithdrawOpenerOnly(t *testing.T) {
 	if dealState(t, entry.DB, dealID) != "active" {
 		t.Fatal("opener withdraw did not restore active")
 	}
-
-	// Older rows keep the opener only in the stored dispute message.
-	// Two open messages, or none, do not name one opener: fail closed.
-	ambiguous, ambiguousHash := directedDealID(t, r, makerToken, maker, publisher, "ambig")
-	activateDealID(t, r, pubToken, publisher, ambiguous, ambiguousHash, "ambigacc")
-	openDispute(t, r, makerToken, maker, ambiguous, "m_trust_ambig_open")
-	plantDisputeOpen(t, entry.DB, ambiguous, publisher, "m_trust_ambig_other")
-	ambigCode, ambigBody := withdrawDispute(r, makerToken, maker, ambiguous, "m_trust_ambig_wd")
-	otherCode, otherBody := withdrawDispute(r, pubToken, publisher, ambiguous, "m_trust_ambig_wd2")
-	if ambigCode != http.StatusConflict || otherCode != http.StatusConflict || orpMessage(ambigBody) == "Only the opener may withdraw." || orpMessage(otherBody) == "Only the opener may withdraw." {
-		t.Fatalf("ambiguous withdraw maker %d %v publisher %d %v", ambigCode, ambigBody, otherCode, otherBody)
-	}
-	if dealState(t, entry.DB, ambiguous) != "disputed" {
-		t.Fatal("ambiguous withdraw changed the deal")
-	}
-
-	missing, missingHash := directedDealID(t, r, makerToken, maker, publisher, "miss")
-	activateDealID(t, r, pubToken, publisher, missing, missingHash, "missacc")
-	openDispute(t, r, makerToken, maker, missing, "m_trust_miss_open")
-	if _, err := entry.DB.Pool.Exec(context.Background(), `
-DELETE FROM orp_inbox
-WHERE COALESCE(message->>'deal', message->>'Deal')=$1
-  AND COALESCE(message->>'type', message->>'Type')='dispute'`, missing); err != nil {
-		t.Fatal(err)
-	}
-	missCode, missBody := withdrawDispute(r, makerToken, maker, missing, "m_trust_miss_wd")
-	if missCode != http.StatusConflict || orpMessage(missBody) != "The host cannot tell who opened this dispute." {
-		t.Fatalf("missing opener history %d %v", missCode, missBody)
-	}
-	if dealState(t, entry.DB, missing) != "disputed" {
-		t.Fatal("unresolved opener withdrew the dispute")
-	}
 }
 
 func orpCode(body map[string]any) string {
 	code, _ := orpProblem(body)
 	return code
-}
-
-func orpMessage(body map[string]any) string {
-	_, message := orpProblem(body)
-	return message
-}
-
-// plantDisputeOpen inserts a second stored open, the shape older inbox rows use.
-func plantDisputeOpen(t *testing.T, db *database.DB, dealID, from, id string) {
-	t.Helper()
-	var raw []byte
-	var owner string
-	err := db.Pool.QueryRow(context.Background(), `
-SELECT message, owner_id::text
-FROM orp_inbox
-WHERE COALESCE(message->>'deal', message->>'Deal')=$1
-  AND COALESCE(message->>'type', message->>'Type')='dispute'
-ORDER BY id
-LIMIT 1`, dealID).Scan(&raw, &owner)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var obj map[string]any
-	if err = json.Unmarshal(raw, &obj); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := obj["From"]; ok {
-		obj["From"] = from
-		obj["ID"] = id
-	} else {
-		obj["from"] = from
-		obj["id"] = id
-	}
-	encoded, err := json.Marshal(obj)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = db.Pool.Exec(context.Background(), `INSERT INTO orp_inbox(owner_id, message) VALUES($1,$2)`, owner, encoded); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func plantDisputeAction(t *testing.T, db *database.DB, dealID, from, id, action string) {
-	t.Helper()
-	plantDisputeOpen(t, db, dealID, from, id)
-	var raw []byte
-	var rowID int64
-	err := db.Pool.QueryRow(context.Background(), `
-SELECT id, message FROM orp_inbox
-WHERE COALESCE(message->>'deal', message->>'Deal')=$1
-  AND COALESCE(message->>'id', message->>'ID')=$2
-ORDER BY id DESC LIMIT 1`, dealID, id).Scan(&rowID, &raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var obj map[string]any
-	if err = json.Unmarshal(raw, &obj); err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{"Body", "body"} {
-		body, _ := obj[key].(map[string]any)
-		if body == nil {
-			continue
-		}
-		body["action"] = action
-		obj[key] = body
-	}
-	encoded, err := json.Marshal(obj)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = db.Pool.Exec(context.Background(), `UPDATE orp_inbox SET message=$2 WHERE id=$1`, rowID, encoded); err != nil {
-		t.Fatal(err)
-	}
 }
 
 // TestORPObligationRevokeObligor pins SPEC §15.1. Only the obligor may revoke
@@ -597,7 +491,7 @@ WHERE id=$1`, raceID)
 	}
 }
 
-func TestORPDisputeIDCollisionAndLateRespond(t *testing.T) {
+func TestORPDisputeMessagesMayShareAnID(t *testing.T) {
 	entry, r := trustHost(t)
 	makerToken, maker := joinParty(t, r)
 	pubToken, publisher := joinParty(t, r)
@@ -618,19 +512,6 @@ func TestORPDisputeIDCollisionAndLateRespond(t *testing.T) {
 	code, body := withdrawDispute(r, makerToken, maker, dealID, "m_trust_sameid_wd")
 	if code != http.StatusOK || body["body"].(map[string]any)["state"] != "active" {
 		t.Fatalf("withdraw after id collision %d %v", code, body)
-	}
-
-	lateID, lateHash := directedDealID(t, r, makerToken, maker, publisher, "late")
-	activateDealID(t, r, pubToken, publisher, lateID, lateHash, "lateacc")
-	openDispute(t, r, makerToken, maker, lateID, "m_trust_late_open")
-	if wd, _ := withdrawDispute(r, makerToken, maker, lateID, "m_trust_late_wd"); wd != http.StatusOK {
-		t.Fatalf("first withdraw %d", wd)
-	}
-	plantDisputeAction(t, entry.DB, lateID, publisher, "m_trust_late_respond", "respond")
-	openDispute(t, r, makerToken, maker, lateID, "m_trust_late_open2")
-	again, againBody := withdrawDispute(r, makerToken, maker, lateID, "m_trust_late_wd2")
-	if again != http.StatusOK || dealState(t, entry.DB, lateID) != "active" {
-		t.Fatalf("withdraw after late respond %d %v", again, againBody)
 	}
 }
 

@@ -354,28 +354,9 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 	if method == "" {
 		return nil, nil, ""
 	}
-	var verdict proofVerdict
-	if orp.OwnTestFixture(origin, proofURL, deal.ID, obligationID) {
-		// The fixture is owner-only, so the public fetcher cannot read it.
-		// A deal that did not opt in with a TEST title stays a bare claim:
-		// a failed receipt here would count against reputation.
-		if !orp.TestDeal(terms) {
-			return nil, nil, ""
-		}
-		page := orp.TestFixturePage(fixtureInput(deal, obligation, terms))
-		found, missing := proofEvidence(page, method, obligation, terms, origin, deal)
-		verdict = proofVerdict{result: "verified", found: found, terminal: true, testFixture: true}
-		if missing != "" {
-			verdict.result = "failed"
-			verdict.reason = missing
-		}
-	} else {
-		verdict = h.runProof(ctx, h.proofFetch(), method, fetchURL, proofURL, obligation, terms, origin, deal)
-		// Platforms shorten links, so a missing link on them is no proof of
-		// absence while the sponsor can still be asked.
-		if verdict.result == "failed" && method == "platform_check" && orp.ProofAllows(obligation, "attestation") {
-			verdict.terminal = false
-		}
+	verdict, checked := h.checkProof(ctx, origin, deal, obligation, terms, method, fetchURL, proofURL)
+	if !checked {
+		return nil, nil, ""
 	}
 	at := now.UTC().Format(time.RFC3339)
 	body := map[string]any{
@@ -406,6 +387,7 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 					row["receipt"] = receiptID
 					row["method"] = method
 					row["url"] = proofURL
+					delete(row, "unsettled")
 					if verdict.result == "verified" {
 						row["verified_at"] = at
 						row["verified_by"] = obligor
@@ -428,6 +410,33 @@ func (h *ORPHost) verifyProof(ctx context.Context, origin string, deal database.
 		return nil, nil, ""
 	}
 	return raw, body, receiptID
+}
+
+// checkProof looks at a proof page once. It returns false when the page is not
+// one this host may judge.
+func (h *ORPHost) checkProof(ctx context.Context, origin string, deal database.ORPDeal, obligation, terms map[string]any, method, fetchURL, proofURL string) (proofVerdict, bool) {
+	if !orp.OwnTestFixture(origin, proofURL, deal.ID, str(obligation["id"])) {
+		verdict := h.runProof(ctx, h.proofFetch(), method, fetchURL, proofURL, obligation, terms, origin, deal)
+		// Platforms shorten links, so a missing link on them is no proof of
+		// absence while the sponsor can still be asked.
+		if verdict.result == "failed" && method == "platform_check" && orp.ProofAllows(obligation, "attestation") {
+			verdict.terminal = false
+		}
+		return verdict, true
+	}
+	// The fixture is owner-only, so the public fetcher cannot read it.
+	// A deal that did not opt in with a TEST title stays a bare claim:
+	// a failed receipt here would count against reputation.
+	if !orp.TestDeal(terms) {
+		return proofVerdict{}, false
+	}
+	page := orp.TestFixturePage(fixtureInput(deal, obligation, terms))
+	found, missing := proofEvidence(page, method, obligation, terms, origin, deal)
+	verdict := proofVerdict{result: "verified", found: found, terminal: true, testFixture: true}
+	if missing != "" {
+		verdict.result, verdict.reason = "failed", missing
+	}
+	return verdict, true
 }
 
 // keepEnd reads the obligation's keep duration against the verify time.
@@ -533,193 +542,10 @@ func (h *ORPHost) receipt(c *gin.Context, dns string, msg orp.Message, hash, own
 		Inbox:             causedBy(h.dealInbox(dns, msg.ID, deal, now), party, nil),
 	}
 	effect.Inbox = append(effect.Inbox, h.forwardInbox(msg, deal)...)
-	if rawMsg, err := json.Marshal(msg); err == nil && ownerID != "" {
-		effect.Inbox = append(effect.Inbox, database.ORPInboxItem{OwnerID: ownerID, Message: rawMsg})
+	effect.Inbox = append(effect.Inbox, h.ownCopy(msg, ownerID)...)
+	if h.finishDeal(c, dns, msg, hash, party, deal, now, effect) {
+		h.advanceDisputes(c.Request.Context(), dns, deal.ID)
 	}
-	h.finishDeal(c, dns, msg, hash, party, deal, now, effect)
-}
-
-// sweepORPRechecks is the P6 pass inside the daily sweep. Each verified
-// obligation whose next_check passed has its proof page refetched: a page
-// that cannot be read reschedules a day out, a page still carrying the
-// obligation books the next check, and a page that lost it fails the
-// obligation, opens a removed_early dispute, and reverses held payouts.
-func sweepORPRechecks(ctx context.Context, db *database.DB, dns string, fetch proofFetchFunc, now time.Time) (int, error) {
-	deals, err := db.ListORPRecheckDue(ctx, now, 100)
-	if err != nil {
-		return 0, err
-	}
-	checked := 0
-	for _, deal := range deals {
-		n, err := recheckDeal(ctx, db, dns, deal, fetch, now)
-		if err != nil {
-			log.Printf("orp recheck deal %s: %v", deal.ID, err)
-			continue
-		}
-		checked += n
-	}
-	return checked, nil
-}
-
-func recheckDeal(ctx context.Context, db *database.DB, dns string, deal database.ORPDeal, fetch proofFetchFunc, now time.Time) (int, error) {
-	var rows []map[string]any
-	if err := json.Unmarshal(deal.Obligations, &rows); err != nil {
-		return 0, err
-	}
-	terms, err := decodeObject(deal.Terms)
-	if err != nil {
-		return 0, err
-	}
-	parties, version := dealProofParties(deal)
-	trade, err := db.GetTrade(ctx, deal.ID)
-	if err != nil {
-		return 0, err
-	}
-	var inbox []database.ORPInboxItem
-	checked := 0
-	changed := false
-	disputed := false
-	at := now.UTC().Format(time.RFC3339)
-	for _, row := range rows {
-		state, _ := row["state"].(string)
-		nextRaw, _ := row["next_check"].(string)
-		if state != "verified" || nextRaw == "" {
-			continue
-		}
-		next, err := time.Parse(time.RFC3339, nextRaw)
-		if err != nil || next.After(now) || sidePaused(trade, str(row["id"])) {
-			continue
-		}
-		checked++
-		obligationID, _ := row["id"].(string)
-		method, _ := row["method"].(string)
-		proofURL, _ := row["url"].(string)
-		obligation := orp.ObligationMap(terms, obligationID)
-		if obligation == nil || proofURL == "" || (method != "proof_url" && method != "platform_check") {
-			delete(row, "next_check")
-			changed = true
-			continue
-		}
-		fetchURL := proofURL
-		if method == "platform_check" {
-			if _, resolved := proofMethod(obligation, proofURL); resolved != "" {
-				fetchURL = resolved
-			}
-		}
-		page, status, ok := "", 0, false
-		if rendered, used := renderedTestFixture(dns, deal, terms, obligation, proofURL); used {
-			page, status, ok = rendered, http.StatusOK, true
-		} else {
-			page, status, ok = fetch(ctx, fetchURL)
-		}
-		gone := status == http.StatusNotFound || status == http.StatusGone
-		if !ok && (!gone || row["gone_since"] == nil) {
-			// No evidence either way, or a page that is gone for the first
-			// time: try again tomorrow.
-			row["next_check"] = now.Add(24 * time.Hour).UTC().Format(time.RFC3339)
-			if gone {
-				row["gone_since"] = at
-			}
-			changed = true
-			continue
-		}
-		if gone {
-			page = ""
-		}
-		delete(row, "gone_since")
-		if method == "platform_check" {
-			if embed, unwrapped := embedText(page); unwrapped {
-				page = embed
-			}
-		}
-		found, missing := proofEvidence(page, method, obligation, terms, "", deal)
-		keepUntil, _ := time.Parse(time.RFC3339, str(row["keep_until"]))
-		receiptID := orp.NewMessageID()
-		body := map[string]any{
-			"obligation": obligationID,
-			"method":     method,
-			"at":         at,
-			"url":        proofURL,
-			"found":      found,
-		}
-		row["receipt"] = receiptID
-		if missing == "" {
-			body["result"] = "verified"
-			row["verified_at"] = at
-			nextCheck := recheckSchedule(now, keepUntil, false)
-			if !keepUntil.IsZero() && now.Before(keepUntil) && nextCheck.After(now) {
-				row["next_check"] = nextCheck.UTC().Format(time.RFC3339)
-				body["next_check"] = row["next_check"]
-			} else {
-				delete(row, "next_check")
-			}
-		} else {
-			row["state"] = "failed"
-			body["result"] = "failed"
-			body["reason"] = "removed"
-			disputed = true
-			for _, basis := range []string{obligationID, ""} {
-				if err := db.ReverseORPKeepPayouts(ctx, deal.ID, basis); err != nil {
-					log.Printf("orp recheck reverse deal %s: %v", deal.ID, err)
-				}
-			}
-			inbox = append(inbox, removedDispute(dns, deal, obligationID, now)...)
-		}
-		inbox = append(inbox, receiptInbox(dns, orp.HostParty(dns), "", deal.ID, version, parties, body, receiptID, now)...)
-		changed = true
-	}
-	if !changed {
-		return checked, nil
-	}
-	obligations, err := json.Marshal(rows)
-	if err != nil {
-		return checked, err
-	}
-	state := deal.State
-	if disputed {
-		state = "disputed"
-	}
-	if ok, err := db.ApplyORPRecheck(ctx, deal.ID, obligations, state, deal.UpdatedAt, now.UTC(), inbox); err != nil {
-		return checked, err
-	} else if !ok {
-		return checked, nil
-	}
-	return checked, nil
-}
-
-// removedDispute is the dispute this host opens when agreed work is gone.
-func removedDispute(dns string, deal database.ORPDeal, obligationID string, now time.Time) []database.ORPInboxItem {
-	parties, version := dealProofParties(deal)
-	var out []database.ORPInboxItem
-	for _, target := range parties {
-		if target.owner == "" {
-			continue
-		}
-		doc := map[string]any{
-			"orp": version, "type": "dispute", "id": orp.NewMessageID(),
-			"ts": orp.Stamp(now), "from": orp.HostParty(dns), "to": target.party,
-			"deal": deal.ID,
-			"body": map[string]any{
-				"action":     "open",
-				"obligation": obligationID,
-				"claim":      "removed_early",
-				"statement":  "The host checked again and no longer finds the obligation.",
-			},
-		}
-		raw, err := json.Marshal(doc)
-		if err != nil {
-			continue
-		}
-		var value any
-		if err := json.Unmarshal(raw, &value); err == nil {
-			if _, problem, ok := orp.ParseEnvelope(value); !ok {
-				log.Printf("orp recheck dispute deal %s party %s skipped: %s", deal.ID, target.party, problem.Message)
-				continue
-			}
-		}
-		out = append(out, database.ORPInboxItem{OwnerID: target.owner, Message: raw})
-	}
-	return out
 }
 
 func str(v any) string {

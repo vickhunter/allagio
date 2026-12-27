@@ -21,6 +21,10 @@ func (h *ORPHost) PartyClaim(c *gin.Context) {
 	if !ok || h.Entry == nil || h.Entry.DB == nil {
 		return
 	}
+	if !grant.Join {
+		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "A person already owns this account, so there is nothing to claim."}, false)
+		return
+	}
 	if grant.OwnerID == "" {
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "This credential has no owner."}, false)
 		return

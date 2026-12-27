@@ -261,6 +261,7 @@ func (h *HostedHandler) tradeAction(action string) gin.HandlerFunc {
 		}
 		ownerID, now := ownerFrom(c).ID, h.Deals.now()
 		_, dns := h.Deals.origin(c)
+		var d *disputeWork
 		err := h.DB.ChangeTrade(c.Request.Context(), c.Param("id"), func(deal *database.ORPDeal, trade *database.Trade) ([]database.ORPInboxItem, error) {
 			if trade.Side(ownerID) == nil {
 				return nil, database.ErrORPState
@@ -272,20 +273,24 @@ func (h *HostedHandler) tradeAction(action string) gin.HandlerFunc {
 			if !slices.Contains(w.actions(ownerID), action) {
 				return nil, errTradeAction
 			}
+			if d, err = w.disputeWork(dns); err != nil {
+				return nil, err
+			}
 			switch action {
 			case "pause":
 				w.pause(ownerID)
 			case "resume":
 				w.resume(ownerID)
 			case "extend":
-				w.extend(ownerID, body.Days)
+				w.extend(d, ownerID, body.Days)
 			case "end":
-				w.end("revoked")
+				w.stop(d)
 			}
+			w.keep(d)
 			if err := w.save(); err != nil {
 				return nil, err
 			}
-			return causedBy(h.Deals.dealInbox(dns, "", *deal, now), orp.MemberParty(dns, ownerID), nil), nil
+			return append(d.inbox, causedBy(h.Deals.dealInbox(dns, "", *deal, now), orp.MemberParty(dns, ownerID), nil)...), nil
 		})
 		switch {
 		case errors.Is(err, database.ErrORPState):
@@ -295,6 +300,7 @@ func (h *HostedHandler) tradeAction(action string) gin.HandlerFunc {
 		case err != nil:
 			c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		default:
+			h.Deals.spread(d, h.Deals.notifyOwner)
 			h.getTrade(c)
 		}
 	}
