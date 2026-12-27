@@ -22,6 +22,7 @@ import (
 const (
 	requestExtension = "dev.allagio.request"
 	requestResults   = 20
+	requestPrefix    = "req_"
 )
 
 var (
@@ -72,6 +73,7 @@ func mountRequests(h *ORPHost, r gin.IRouter) {
 	r.GET("/v1/requests", h.findRequests)
 	r.POST("/v1/requests", h.createRequest)
 	r.GET("/v1/requests/mine", h.myRequests)
+	r.GET("/v1/requests/:id", h.readRequest)
 	r.POST("/v1/requests/:id/renew", h.renewRequest)
 	r.POST("/v1/requests/:id/close", h.closeRequest)
 	r.POST("/v1/requests/:id/answers", h.answerRequest)
@@ -128,6 +130,21 @@ func (h *ORPHost) findRequests(c *gin.Context) {
 		listings = append(listings, orp.RequestListing(card, body.Title, words, body.SpaceKinds))
 	}
 	writeORP(c, http.StatusOK, gin.H{"requests": orp.Rank(c.Query("text"), listings, limit)}, false)
+}
+
+// readRequest shows one listed request to anyone.
+func (h *ORPHost) readRequest(c *gin.Context) {
+	_, dns := h.origin(c)
+	request, found, err := h.Entry.DB.ShownRequest(c.Request.Context(), c.Param("id"), h.now())
+	if err != nil {
+		h.writeRequestError(c, dns, err)
+		return
+	}
+	if !found {
+		h.writeNoRequest(c, dns)
+		return
+	}
+	writeORP(c, http.StatusOK, gin.H{"request": requestCard(request), "party": request.Party}, false)
 }
 
 // requestCaller reads the bearer and, for a call that writes, its JSON object.
@@ -196,7 +213,7 @@ func (h *ORPHost) createRequest(c *gin.Context) {
 	if !ok {
 		return
 	}
-	id := orp.LocalID("req_")
+	id := orp.LocalID(requestPrefix)
 	err := h.Entry.DB.CreateRequest(c.Request.Context(), database.Request{
 		ID: id, OwnerID: ownerID, Party: orp.MemberParty(dns, ownerID), Body: rawJSON(body),
 		Waiting: waiting, CreatedAt: h.now().UTC(),

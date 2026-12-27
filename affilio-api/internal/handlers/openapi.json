@@ -1956,6 +1956,35 @@
         }
       }
     },
+    "/v1/requests/{id}": {
+      "get": {
+        "tags": [
+          "ORP host"
+        ],
+        "summary": "Read one listed request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "request, with id, asks and expires_at, and the party that asks"
+          },
+          "404": {
+            "description": "No listed request with this id"
+          }
+        }
+      }
+    },
     "/v1/requests/{id}/renew": {
       "post": {
         "tags": [

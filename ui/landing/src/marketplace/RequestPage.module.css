@@ -1,0 +1,12 @@
+.words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.price {
+  font-size: 64px;
+}
+
+.fact::first-letter {
+  text-transform: uppercase;
+}

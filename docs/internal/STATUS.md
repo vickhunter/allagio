@@ -2,6 +2,12 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: requests on the public marketplace
+
+- `/marketplace/` shows what others are looking for in a section of its own, above the offers and marked as requests (LM18). A search filters it. It stays out when nothing matches, or when a category or trust filter is set.
+- `/marketplace/{request id}` shows one request, with a line to copy for an agent. Search engines are told to leave it out, because a request is only up for a while.
+- `GET /v1/requests/{id}` reads one listed request without a credential.
+
 ## 2026-12-27: owners see what they are looking for
 
 - `/owner/requests` lists the account's requests with the offers each one received. The owner can take a request down, show it for 30 more days in its last week, or show a stopped one again. The owner's own click needs no second approval. It replaces the section in Settings, and the dashboard links to it.

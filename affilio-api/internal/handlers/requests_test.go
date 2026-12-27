@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func lookingFor(title string) map[string]any {
@@ -294,4 +296,34 @@ func TestMCPSearchShowsRequests(t *testing.T) {
 	}
 	callSessionTool(t, ctx, buyer, "renew_request", map[string]any{"request": id})
 	callSessionTool(t, ctx, buyer, "close_request", map[string]any{"request": id})
+}
+
+func TestAnyoneReadsAListedRequest(t *testing.T) {
+	f := setupPermissions(t)
+	id := f.listed(f.payer, "Books & recipes")
+	read := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		f.r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+	page := func() (string, int) {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodGet, "/marketplace/"+id, nil)
+		return f.hosted.marketOfferBlock(c, id)
+	}
+	rec := read("/v1/requests/" + id)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "expires_at") || strings.Contains(rec.Body.String(), "waiting") {
+		t.Fatalf("read %d %s", rec.Code, rec.Body)
+	}
+	if html, code := page(); code != http.StatusOK || !strings.Contains(html, "Books &amp; recipes") || !strings.Contains(html, "Request, not an offer") {
+		t.Fatalf("page %d %s", code, html)
+	}
+	f.expire(id)
+	if rec := read("/v1/requests/" + id); rec.Code != http.StatusNotFound {
+		t.Fatalf("an expired request is still read: %d", rec.Code)
+	}
+	if _, code := page(); code != http.StatusNotFound {
+		t.Fatalf("an expired request still has a page: %d", code)
+	}
 }
