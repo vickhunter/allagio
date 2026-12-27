@@ -1,8 +1,4 @@
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set`);
-  return value;
-}
+import { required } from "./env.server.ts";
 
 export const config = {
   allagioUrl: (process.env.ALLAGIO_URL || "https://allagio.dev").replace(/\/+$/, ""),
