@@ -4,6 +4,7 @@ Only the owner's decisions go here. Newer rows win over older ones. A rule marke
 
 | Date | Who | Rules | Decision | Source |
 |---|---|---|---|---|
+| 2026-12-27 | Victor | AP22, AP23, AP24 | An agent stays connected while it is used, and its access ends after 30 days without use. Before a person takes over the account it has 7 days. The owner can disconnect it, or let it back in when access has run out | Decision card, project conversation |
 | 2026-12-27 | Victor | SI01 | Replace the current sign-in with Google, plus a code by email, because most users are not technical | Written, project conversation. [Record](technical-decisions/0004-owner-sign-in.md) |
 | 2026-12-27 | Victor | LM10, LM11, LM12, LM13, PT11 | The rest of the public list is approved: how an owner joins, what is shown, how they leave, and what a missing profile says. A sponsor who does not answer within 7 days has not confirmed | Decision card, project conversation |
 | 2026-12-27 | Victor | LM09, PT10, PV03 | The public list shows only makers and publishers who chose to be listed. For newsletters and Instagram posts the public can't open, the sponsor confirms they ran. Audience size is always shown as a range, on the older screens too | Written, project conversation |
