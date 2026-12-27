@@ -361,20 +361,22 @@ func (d *DB) DealAgents(ctx context.Context, dealID string) (map[string]string, 
 }
 
 // OwnersWhoApproved returns the owners who said yes in person to these exact
-// terms, whether they accepted them, proposed them or listed them.
-func (d *DB) OwnersWhoApproved(ctx context.Context, dealID, termsHash string) (map[string]bool, error) {
+// terms, with the step they answered. A yes to a standing offer is "list", and
+// a yes to this deal counts before it.
+func (d *DB) OwnersWhoApproved(ctx context.Context, dealID, termsHash string) (map[string]string, error) {
 	rows, err := d.Pool.Query(ctx, `
-SELECT owner_id::text FROM agent_step_approvals
+SELECT owner_id::text, payload->>'step' FROM agent_step_approvals
 WHERE status='approved' AND payload->>'kind'='deal_approval' AND payload->>'deal_id'=$1
   AND payload->>'terms_hash'=$2 AND payload->>'approved_by'='owner'
-  AND payload->>'step' IN ('accept','negotiate','list')`, dealID, termsHash)
+  AND payload->>'step' IN ('accept','negotiate','list')
+ORDER BY payload->>'step'='list' DESC`, dealID, termsHash)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]bool{}
-	var owner string
-	_, err = pgx.ForEachRow(rows, []any{&owner}, func() error {
-		out[owner] = true
+	out := map[string]string{}
+	var owner, step string
+	_, err = pgx.ForEachRow(rows, []any{&owner, &step}, func() error {
+		out[owner] = step
 		return nil
 	})
 	return out, err

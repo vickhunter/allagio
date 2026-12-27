@@ -18,6 +18,10 @@ func (h *ORPHost) decline(c *gin.Context, dns string, msg orp.Message, hash, own
 		return
 	}
 	running := len(deal.Parties) > 0 && mustMany(deal).Live
+	if waiting, err := waitingOf(deal); err == nil && len(deal.Parties) == 0 {
+		// Such a question asked of a running deal sets nothing aside.
+		running = (waiting["step"] == "revoke" || waiting["step"] == "share") && waiting[orp.HeldFrom] == nil
+	}
 	if running || (deal.State != "proposed" && deal.State != "awaiting" && deal.State != "pending") {
 		h.stateConflict(c, dns, msg, hash)
 		return
@@ -320,7 +324,7 @@ func (h *ORPHost) finishDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		return false
 	}
 	if len(effect.Inbox) == 0 {
-		effect.Inbox = h.dealInbox(dns, msg.ID, deal, now)
+		effect.Inbox = causedBy(h.dealInbox(dns, msg.ID, deal, now), party, msg.Body["note"])
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
