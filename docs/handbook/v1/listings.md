@@ -16,19 +16,20 @@ Makers list offers. Publishers see only those that fit what they publish. Both m
 ## The public list
 
 - **LM09** `Confirmed` The public list of makers and publishers shows only those who chose to be listed.
-- **LM10** `Proposal` Being listed is a choice of its own, and it is off at the start. Listing an offer or a space does not turn it on. Only the signed-in owner turns it on, after seeing exactly what will be shown. An agent may prepare the text. An owner who is not listed can still make deals, and their offers can still be found under a random name.
-- **LM11** `Proposal` An entry shows what the owner wrote and approved, as in the table below. Allagio adds only the number of open offers and whether control of the domain was proved. A change to the text needs the owner's approval again.
-- **LM12** `Proposal` The owner can leave at any time, without giving a reason. The entry and its own page disappear at once. Deals, offers and links go on as before. Coming back is a new choice. Closing the account also removes the entry.
+- **LM10** `Proposal` Being listed is a choice of its own, and it is off at the start. Listing an offer or a space does not turn it on. The signed-in owner turns it on, after seeing exactly what will be shown. An owner who is not listed can still make deals, and their offers can still be found under a random name.
+- **LM11** `Proposal` An entry, and the profile it opens, show what the owner wrote and approved, as in the table below. Allagio adds only the open offers and whether control of the domain was proved.
+- **LM12** `Proposal` The owner can change the entry or leave the list at any time, also through their agent, without giving a reason. The entry and the profile disappear at once. Deals, offers and links go on as before. Coming back is a new choice. Closing the account also removes both.
+- **LM13** `Proposal` A profile that cannot be shown gives the same answer whether the name is wrong, the owner left, or the owner was never listed. It never reveals who uses Allagio.
 
-| An entry shows (proposed) | Maker | Publisher |
+| Shown (proposed) | Maker | Publisher |
 |---|---|---|
-| Name and one line about it | Yes | Yes |
-| Category or subject, and language | Yes | Yes |
+| Name, one sentence and website | Yes | Yes |
 | Whether control of the domain was proved | Yes | Yes |
-| Number of open offers | Yes | No |
-| Audience size, as a range ([PV03](privacy.md)) | No | Yes, if the owner gave it |
-| Link to their own site or page | If the owner adds it | If the owner adds it |
-| Email, deals, partners, prices agreed, earnings, or what the agent may do | Never | Never |
+| Category or subject, and languages | Yes | Yes |
+| Open offers | Yes | Yes |
+| Audience size, as a range ([PV03 and PV08](privacy.md)) | No | Yes |
+| What they welcome or refuse | No | Yes |
+| Contact details, the lowest or highest price they would accept, deals, partners, earnings, or what the agent may do | Never | Never |
 
 ## Levels of trust
 
