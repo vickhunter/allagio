@@ -67,7 +67,10 @@ const mcpRows = [
   ['approve_deal', 'POST /orp/deals/{id}/activate', 'Activate an awaiting deal.'],
   ['execute_obligation', 'POST /orp (execute)', 'Report work as done, with the page that shows it.'],
   ['confirm_obligation', 'POST /orp (receipt)', 'The sponsor says whether work the public cannot open was done.'],
-  ['open_dispute', 'POST /orp (dispute)', 'Open a dispute about one obligation on an active deal.'],
+  ['open_dispute', 'POST /orp (dispute)', 'Open a dispute about one obligation, and suggest a way out.'],
+  ['read_disputes', 'GET /orp/deals/{id}/disputes', 'The disputes of a deal, their dates and what you can do.'],
+  ['answer_dispute', 'POST /orp (dispute)', 'Answer, suggest a way out, or agree to theirs.'],
+  ['withdraw_dispute', 'POST /orp (dispute)', 'Withdraw a dispute that you opened.'],
 ]
 
 const resourceRows = [

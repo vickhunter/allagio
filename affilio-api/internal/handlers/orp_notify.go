@@ -71,6 +71,18 @@ func (h *ORPHost) notifyOwner(ctx context.Context, ownerID string, event map[str
 	go telegramDM(h.Entry.DB, h.Entry.Telegram, ownerID, text)
 }
 
+// notifyOwnerNow delivers before it returns, for a process that ends when its
+// work is done.
+func (h *ORPHost) notifyOwnerNow(ctx context.Context, ownerID string, event map[string]any, text string) {
+	url, secret, err := h.Entry.DB.OwnerNotify(ctx, ownerID)
+	if err == nil && url != "" && secret != "" {
+		if payload, err := json.Marshal(event); err == nil {
+			postSignedWebhook(h.Entry.BaseURL, url, secret, payload)
+		}
+	}
+	telegramDM(h.Entry.DB, h.Entry.Telegram, ownerID, text)
+}
+
 // telegramDM pushes the same owner-facing events the webhook channel gets to
 // a linked Telegram chat. It always runs on a detached context: callers invoke
 // it from request handlers whose context dies with the response. Nil-safe and
@@ -132,7 +144,7 @@ func (h *HostedHandler) notifySection(c *gin.Context, o *database.Owner) (templa
 	}
 	var b strings.Builder
 	b.WriteString(`<section id="notify"><h2>Deal-waiting webhook</h2>`)
-	b.WriteString(`<p>Allagio POSTs signed events here: <code>deal.waiting</code> when a deal waits on your party, <code>deal.confirm</code> when the other side reports work only you can confirm, <code>account.registered</code> when an agent opens an account for you, and <code>assessment.finished</code> when a product readiness check completes (score, status, fix_hints). Leave it empty to get no calls.</p><form method="post" action="/owner/notify">`)
+	b.WriteString(`<p>Allagio POSTs signed events here: <code>deal.waiting</code> when a deal waits on your party, <code>deal.confirm</code> when the other side reports work only you can confirm, <code>deal.dispute</code> when a dispute opens, changes or ends, <code>account.registered</code> when an agent opens an account for you, and <code>assessment.finished</code> when a product readiness check completes (score, status, fix_hints). Leave it empty to get no calls.</p><form method="post" action="/owner/notify">`)
 	b.WriteString(`<input type="hidden" name="csrf" value="`)
 	b.WriteString(template.HTMLEscapeString(o.CSRF))
 	b.WriteString(`"><label>Webhook url<input type="url" name="url" maxlength="500" value="`)

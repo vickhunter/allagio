@@ -51,7 +51,10 @@ On /mcp (OAuth) and /v1/mcp (raw JSON-RPC).
 | approve_deal | POST /orp/deals/{id}/activate | Activate an awaiting deal that both owners' choices allow. It never answers an ask. |
 | execute_obligation | POST /orp (execute) | Execute one obligation and send proof_url. The host builds the envelope. |
 | confirm_obligation | POST /orp (receipt) | The sponsor says whether reported work that the public cannot open was done. |
-| open_dispute | POST /orp (dispute) | Open a dispute about one obligation on an active deal. |
+| open_dispute | POST /orp (dispute) | Open a dispute about one obligation, and suggest a way out. |
+| read_disputes | GET /orp/deals/{id}/disputes | The disputes of a deal, their dates and what you can do |
+| answer_dispute | POST /orp (dispute) | Answer, suggest a way out, or agree to theirs |
+| withdraw_dispute | POST /orp (dispute) | Withdraw a dispute that you opened |
 | get_public_profile | GET /v1/listing | What the owner wrote for the public list, and whether it is on |
 | update_public_profile | PUT /v1/listing/{kind} | Writes or changes the entry. Only the signed-in owner can turn it on, at /owner/listing |
 | leave_public_list | DELETE /v1/listing/{kind} | Removes the entry from the public list at once |

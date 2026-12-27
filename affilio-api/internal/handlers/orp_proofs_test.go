@@ -593,15 +593,14 @@ func TestORPKeepRecheck(t *testing.T) {
 		t.Fatalf("late payout %s, error %v", state, err)
 	}
 
-	// A day later the page is gone: the recheck fails the obligation, opens
-	// a removed_early dispute, and reverses the held payout.
+	// The page is gone on two looks a day apart: the obligation fails and a
+	// removed_early dispute opens. The payout waits for the repair.
 	page = `<html><body>Sponsored nothing here</body></html>`
-	stats, err := SweepORPOutcomes(context.Background(), entry.DB, entry.BaseURL, before.Add(25*time.Hour), fetch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stats.Rechecked != 1 {
-		t.Fatalf("rechecked %d", stats.Rechecked)
+	for _, hours := range []time.Duration{25, 50} {
+		stats, err := SweepORPOutcomes(context.Background(), entry.DB, entry.BaseURL, before.Add(hours*time.Hour), fetch)
+		if err != nil || stats.Rechecked != 1 {
+			t.Fatalf("rechecked %d, error %v", stats.Rechecked, err)
+		}
 	}
 	row = obligationRow(t, entry.DB, dealID, "place")
 	if row["state"] != "failed" {
@@ -618,7 +617,7 @@ func TestORPKeepRecheck(t *testing.T) {
 		`SELECT state FROM orp_payouts WHERE deal_id=$1`, dealID).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
-	if state != "reversed" {
+	if state != "held" {
 		t.Fatalf("payout %s", state)
 	}
 

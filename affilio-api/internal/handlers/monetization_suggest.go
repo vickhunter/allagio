@@ -42,10 +42,14 @@ func (h *ORPHost) Monetize(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "suggest unavailable"})
 		return
 	}
-	grant, err := h.Entry.JoinGrant(c)
+	grant, err := h.Entry.DealGrant(c)
 	if err != nil {
 		if errors.Is(err, errNoBearer) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid bearer token"})
+			return
+		}
+		if errors.Is(err, database.ErrDealsScope) {
+			c.JSON(http.StatusForbidden, gin.H{"error": dealsNotAllowedMessage})
 			return
 		}
 		c.JSON(http.StatusUnauthorized, gin.H{"error": middleware.BearerRefused})

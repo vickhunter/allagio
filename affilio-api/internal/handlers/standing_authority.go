@@ -13,7 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const standingAuthorityExt = "dev.allagio.standing-authority"
+const (
+	standingAuthorityExt = "dev.allagio.standing-authority"
+	warningExt           = "dev.allagio.warning"
+)
 
 var standingCurrency = regexp.MustCompile(`^[A-Z]{3}$`)
 

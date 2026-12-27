@@ -21,7 +21,7 @@ export type Obligation = Pay & {
 
 export type Terms = { title?: string; disclosure?: { label?: string }; obligations?: Obligation[] }
 
-export type ObligationProgress = { id: string; state: string; method?: string; url?: string; verified_at?: string; reported_at?: string; answered_at?: string; answered_by_you?: boolean; test_fixture?: boolean }
+export type ObligationProgress = { id: string; state: string; method?: string; url?: string; verified_at?: string; reported_at?: string; answered_at?: string; answered_by_you?: boolean; unsettled?: boolean; test_fixture?: boolean }
 
 export type Confirmation = { obligation: string; by: string; yours: boolean }
 
@@ -57,7 +57,7 @@ export type Payout = {
 
 export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[]; request?: string; answer_by?: string; your_turn?: boolean; places?: { obligation: string; title: string; kind: string; url?: string }[] }
 
-export type DealEvent = { type: string; from: string; by?: string; ts: string; state?: string; result?: string; method?: string; note?: string }
+export type DealEvent = { type: string; from: string; by?: string; ts: string; state?: string; result?: string; method?: string; note?: string; action?: string }
 
 export type Space = { title?: string; kind?: string; locator?: string }
 
@@ -98,4 +98,5 @@ export type Approval = {
   reasons?: string[]
   since?: string
   counterparty?: string
+  warning?: string
 }

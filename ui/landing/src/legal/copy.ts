@@ -1,10 +1,9 @@
-export const updatedLabel = '13 November 2026'
-export const updatedISO = '2026-11-13'
 export const operatorName = 'Allagio'
 export const contactEmail = 'motricalavictor@gmail.com'
 
 export const privacy = {
   title: 'Privacy',
+  updated: '2026-11-13',
   description: 'What Allagio sends and stores.',
   lede: 'What Allagio sends and stores.',
   sections: [
@@ -76,6 +75,7 @@ export const privacy = {
 
 export const terms = {
   title: 'Terms',
+  updated: '2026-12-28',
   description: 'Plain-English terms for what makers, publishers, and agents may do on Allagio.',
   lede: 'These are the plain-English terms for makers, publishers, and agents on Allagio.',
   sections: [
@@ -98,9 +98,9 @@ export const terms = {
       ],
     },
     {
-      heading: 'Test-mode payments',
+      heading: 'Payments',
       paragraphs: [
-        'Payments in the service run in test mode. A test-mode payment is not a live charge. When a maker connects Stripe, Stripe is the payment processor. Nothing in these terms authorizes a live charge.',
+        'The two sides of a deal pay each other directly, through a service they both use. Allagio records what each side reports. It never holds or moves the money. When a maker connects Stripe to count sales, Stripe is the payment processor, and that connection works in test mode only. Nothing in these terms lets Allagio charge anyone.',
       ],
     },
     {

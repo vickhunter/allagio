@@ -38,6 +38,15 @@ async function signIn(t, answers = {}) {
   }
 }
 
+test('a publisher is warned before a yes that only the other side can confirm', async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [{ ...approval, warning: 'Only the other side can confirm it.' }] } })
+  for (const size of [desktop, phone]) {
+    const { page, text } = await open('/owner/deals/deal_waiting', size)
+    assert.match(await text(), /Only the other side can confirm it\./)
+    assert.equal(await sidewaysScroll(page), 0)
+  }
+})
+
 test('terms read as plain promises', () => {
   assert.equal(
     promise({ id: 'a', by: 'acceptor', action: 'place', space: { kinds: ['newsletter.issue'] }, destination: 'https://www.app.example/x', due: 'P7D', keep: 'P1M' }),
@@ -78,6 +87,8 @@ test('history says who did what', () => {
   assert.equal(speaker({ from: 'orp:x/them' }, deal), 'They')
   assert.equal(speaker({ from: 'orp:x/me' }, deal), 'You')
   assert.equal(eventLine({ type: 'receipt', result: 'failed' }), 'Checked the work and did not find it.')
+  assert.equal(eventLine({ type: 'receipt', result: 'partial' }), 'Could not open the page. That counts against nobody.')
+  assert.equal(eventLine({ type: 'dispute', action: 'resolve' }), 'Closed the dispute.')
 })
 
 test('the day puts each deal in one place', () => {
@@ -107,6 +118,7 @@ test('a confirmed promise never reads as checked by Allagio', () => {
   assert.equal(progressNews(attested, true), 'They confirmed it')
   assert.equal(progressNews(attested, false), 'Confirmed, without a check by Allagio')
   assert.equal(progressNews({ state: 'verified' }, true), 'Checked and found')
+  assert.equal(progressNews({ state: 'claimed', unsettled: true }, true), 'Not settled')
   const confirm = { obligation: 'place', by: '2027-01-03T12:00:00Z', yours: false }
   assert.match(progressNews({ state: 'claimed' }, true, confirm, Date.parse('2027-01-01')), /^Reported\. They can confirm it until Sunday,? 3 January$/)
   assert.equal(progressNews({ state: 'claimed' }, true, confirm, Date.parse('2027-01-04')), 'Reported. They didn’t confirm it')
@@ -120,6 +132,7 @@ test('a trade says who gives what, and where each side stands', () => {
   assert.equal(tradeNews({ ...trades.trade_running, state: 'ended' }).headline, 'This trade is over.')
   assert.equal(tradeNews({ ...trades.trade_running, state: 'missing', you: { ...trades.trade_running.you, missing: 'emptied' } }).headline, 'Your spot is empty.')
   assert.equal(tradeNews({ ...trades.trade_missing, you: { ...trades.trade_missing.you, missing: 'late' } }).headline, 'Something is missing on both sides.')
+  assert.equal(placementNews({ state: 'not_settled' }), 'Not settled')
   assert.equal(placementNews({ state: 'late', due_at: '2027-01-15T00:00:00Z' }), 'Was due by 15 January')
   assert.equal(actionWords('pause', { you: { gives: 'mention' } }).name, 'Pause my side')
 })

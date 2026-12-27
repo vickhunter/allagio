@@ -209,6 +209,7 @@ func (h *ORPHost) payout(c *gin.Context, dns string, msg orp.Message, hash, owne
 	for _, changed := range updated {
 		h.inboxPayout(c, dns, changed, now)
 	}
+	h.advanceDisputes(c.Request.Context(), dns, p.DealID)
 	view := payoutView(updated[0])
 	h.finish(c, msg, hash, http.StatusOK, orp.PayoutRecord(dns, msg.From, msg.Deal, view, now), database.ORPEffect{})
 }
@@ -439,6 +440,9 @@ func (h *HostedHandler) answerPayout(ctx context.Context, p database.ORPPayout, 
 	}
 	for _, changed := range updated {
 		insertPayoutRecords(ctx, h.DB, h.host(), changed, now)
+	}
+	if h.Deals != nil {
+		h.Deals.advanceDisputes(ctx, h.host(), p.DealID)
 	}
 	return nil
 }

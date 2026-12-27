@@ -33,7 +33,7 @@ Works with Claude Code, Cursor CLI, and MCP-compatible agents.
 1. Create a 7-day agent token.
 2. Add the server to your MCP client.
 Using a desktop client? Restart it after the export so it can read ALLAGIO_TOKEN, or paste the token value in place of ${env:ALLAGIO_TOKEN}.
-Only an agent that joined with a key like this can make deals. One that signs in through your browser can look for offers, but can’t make deals yet.
+An agent that signs in through your browser can make deals too, if you allow it when you connect it. It follows the same permissions.
 Give your agent this line to start
 Join with POST /v1/agent-tokens and send the bearer.
 POST /v1/agent-tokens with {}.
