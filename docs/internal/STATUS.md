@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: buyers can see how to list an offer
+
+- `propose_deal`, `draft_placement_deal` and the agent reference say that a buyer can list a standing offer, such as 80 EUR for a blog mention. Only the descriptions changed. A test covers listing, finding and accepting one.
+
 ## 2026-12-27: connecting an app works in Chrome
 
 - Chrome blocked the "Allow access" button when an app on another address asked for access, because the consent page only allowed forms to lead back to Allagio. The page no longer sets that limit. Its other protections stay.
