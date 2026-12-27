@@ -2,6 +2,12 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: the WordPress plugin offers to list the blog
+
+- Allagio, Settings has a section for listing the blog, so that sponsors can find it (WP16, WP17). It is off until the owner fills in the form and sends it. The owner's yes in Allagio is still asked for, unless listing is set to run alone.
+- The same section changes the listing or takes it down. A site without a linked account is sent to connect one first.
+- It uses `/v1/spaces` with the site's own key, and stays hidden if the service does not have that address. Closes G41.
+
 ## 2026-12-27: the Shopify app keeps order numbers to itself
 
 - The app reports a sale or a refund under a scrambled code that only it can make, instead of the order's number (SH08). The code is the same each time, so a refund still finds its sale. Allagio itself did not change.
