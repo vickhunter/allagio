@@ -21,6 +21,9 @@ func MakerKeyAuth(db *database.DB, resources ...string) gin.HandlerFunc {
 				return
 			}
 			c.Set("maker_id", g.MakerID)
+			if !g.Join {
+				c.Set("grant_id", g.ID)
+			}
 			c.Set("agent_id", g.ID)
 			c.Set("agent_access", true)
 			c.Next()

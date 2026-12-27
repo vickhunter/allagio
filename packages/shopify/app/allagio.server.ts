@@ -92,10 +92,15 @@ export class AllagioClient {
   }
 
   createOffer(productId: string, terms: OfferTerms) {
-    return this.send<Offer>("POST", "/offers", { product_id: productId, commission_type: "percentage", ...terms });
+    return this.send<Offer>("POST", "/offers", {
+      product_id: productId,
+      commission_type: "percentage",
+      pause_on_disconnect: true,
+      ...terms,
+    });
   }
 
-  updateOffer(id: string, change: Partial<OfferTerms> | { status: Offer["status"] }) {
+  updateOffer(id: string, change: Partial<OfferTerms> | { status: Offer["status"] } | { pause_on_disconnect: true }) {
     return this.send<Offer>("PATCH", `/offers/${id}`, change);
   }
 

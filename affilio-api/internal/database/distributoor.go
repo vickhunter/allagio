@@ -81,6 +81,7 @@ type Offer struct {
 	CommissionSource   string
 	LastChecked        *time.Time
 	ApplyURL           string
+	PauseGrantID       string
 }
 
 type OfferReviewItem struct {
@@ -208,9 +209,9 @@ func (d *DB) CreateOffer(ctx context.Context, o *Offer) (string, error) {
 	var id string
 	err := pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
-INSERT INTO offers (product_id, commission_type, commission_value, commission_unit, commission_currency, cookie_duration_days, refund_window_days, landing_url, ref_param, terms)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-RETURNING id`, o.ProductID, o.CommissionType, o.CommissionValue, o.CommissionUnit, o.CommissionCurrency, o.CookieDurationDays, o.RefundWindowDays, o.LandingURL, o.RefParam, o.Terms).Scan(&id); err != nil {
+INSERT INTO offers (product_id, commission_type, commission_value, commission_unit, commission_currency, cookie_duration_days, refund_window_days, landing_url, ref_param, terms, pause_grant_id)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,'')::uuid)
+RETURNING id`, o.ProductID, o.CommissionType, o.CommissionValue, o.CommissionUnit, o.CommissionCurrency, o.CookieDurationDays, o.RefundWindowDays, o.LandingURL, o.RefParam, o.Terms, o.PauseGrantID).Scan(&id); err != nil {
 			return err
 		}
 		return refreshOfferTrust(ctx, tx, o.ProductID)
@@ -294,6 +295,13 @@ func (d *DB) UpdateOfferStatus(ctx context.Context, offerID, status string) erro
 		return err
 	}
 	_, err := d.Pool.Exec(ctx, `UPDATE offers SET status=$2, updated_at=NOW() WHERE id=$1`, offerID, status)
+	return err
+}
+
+// SetOfferPauseGrant ties an offer to the access of a connected app, or unties
+// it when grantID is empty.
+func (d *DB) SetOfferPauseGrant(ctx context.Context, offerID, grantID string) error {
+	_, err := d.Pool.Exec(ctx, `UPDATE offers SET pause_grant_id=NULLIF($2,'')::uuid, updated_at=NOW() WHERE id=$1`, offerID, grantID)
 	return err
 }
 

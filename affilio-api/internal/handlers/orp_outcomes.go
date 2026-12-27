@@ -19,6 +19,7 @@ type OutcomeStats struct {
 	Rechecked int
 	Trades    int
 	Expired   int
+	Paused    int
 }
 
 // SweepORPOutcomes runs one outcome pass (SPEC 14.1). Every active deal
@@ -62,6 +63,10 @@ func SweepORPOutcomes(ctx context.Context, db *database.DB, publicBaseURL string
 		return stats, err
 	}
 	stats.Expired, err = sweepProposals(ctx, db, publicBaseURL, dns, now)
+	if err != nil {
+		return stats, err
+	}
+	stats.Paused, err = db.PauseOffersWithoutAccess(ctx, now)
 	return stats, err
 }
 
