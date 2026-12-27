@@ -16,12 +16,12 @@ Makers list offers. Publishers see only those that fit what they publish. Both m
 ## The public list
 
 - **LM09** `Confirmed` The public list of makers and publishers shows only those who chose to be listed.
-- **LM10** `Proposal` Being listed is a choice of its own, and it is off at the start. Listing an offer or a space does not turn it on. The signed-in owner turns it on, after seeing exactly what will be shown. An owner who is not listed can still make deals, and their offers can still be found under a random name.
-- **LM11** `Proposal` An entry, and the profile it opens, show what the owner wrote and approved, as in the table below. Allagio adds only the open offers and whether control of the domain was proved.
-- **LM12** `Proposal` The owner can change the entry or leave the list at any time, also through their agent, without giving a reason. The entry and the profile disappear at once. Deals, offers and links go on as before. Coming back is a new choice. Closing the account also removes both.
-- **LM13** `Proposal` A profile that cannot be shown gives the same answer whether the name is wrong, the owner left, or the owner was never listed. It never reveals who uses Allagio.
+- **LM10** `Confirmed` Being listed is a choice of its own, and it is off at the start. Listing an offer or a space does not turn it on. The signed-in owner turns it on, after seeing exactly what will be shown. An owner who is not listed can still make deals, and their offers can still be found under a random name.
+- **LM11** `Confirmed` An entry, and the profile it opens, show what the owner wrote and approved, as in the table below. Allagio adds only the open offers and whether control of the domain was proved.
+- **LM12** `Confirmed` The owner can change the entry or leave the list at any time, also through their agent, without giving a reason. The entry and the profile disappear at once. Deals, offers and links go on as before. Coming back is a new choice. Closing the account also removes both.
+- **LM13** `Confirmed` A profile that cannot be shown gives the same answer whether the name is wrong, the owner left, or the owner was never listed. It never reveals who uses Allagio.
 
-| Shown (proposed) | Maker | Publisher |
+| Shown | Maker | Publisher |
 |---|---|---|
 | Name, one sentence and website | Yes | Yes |
 | Whether control of the domain was proved | Yes | Yes |
