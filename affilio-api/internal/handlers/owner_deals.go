@@ -30,6 +30,11 @@ type ownerDeal struct {
 	Obligations  []map[string]any `json:"obligations,omitempty"`
 	Payouts      []ownerPayout    `json:"payouts,omitempty"`
 	WaitingOnYou bool             `json:"waiting_on_you"`
+	// YourTurn says that the owner can say yes or no to these terms now.
+	YourTurn bool        `json:"your_turn"`
+	Request  string      `json:"request,omitempty"`
+	AnswerBy *time.Time  `json:"answer_by,omitempty"`
+	Places   []dealPlace `json:"places,omitempty"`
 	// Confirm lists reported work that only a counterparty can vouch for.
 	Confirm     []ownerConfirmation `json:"confirm,omitempty"`
 	Disputes    []disputeView       `json:"disputes,omitempty"`
@@ -126,12 +131,31 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 				}
 			}
 		}
+		extensions, _ := doc["ext"].(map[string]any)
+		if note := str(extensions[noteExtension]); note != "" {
+			event["note"] = note
+		}
+		by := str(doc["from"])
+		if by == orp.HostParty(h.host()) {
+			by = str(extensions[byExtension])
+		}
+		if by != "" {
+			event["by"] = by
+		}
 		events = append(events, event)
 	}
 	view := ownerDealView(deal, o.ID, h.host())
 	if terms, err := decodeObject(deal.Terms); err == nil {
 		view.Terms = terms
 		view.TermsHash = deal.TermsHash
+	}
+	view.Request = deal.RequestID
+	if deal.State == "proposed" {
+		view.AnswerBy = answerBy(deal)
+	}
+	if view.Places, err = h.dealPlaces(c.Request.Context(), deal, o.ID); err != nil {
+		c.Status(500)
+		return
 	}
 	view.Obligations = ownerDealObligations(deal.Obligations, func(party string) bool { return h.Deals.ownerOf(deal, party) == o.ID })
 	view.Confirm = h.Deals.ownerConfirmations(deal, o.ID)
@@ -226,6 +250,7 @@ func ownerDealView(deal database.ORPDeal, ownerID, dns string) ownerDeal {
 			}
 		}
 	}
+	view.YourTurn = canAccept(deal, orp.MemberParty(dns, ownerID))
 	return view
 }
 

@@ -39,6 +39,9 @@ func TestUnansweredProposalExpires(t *testing.T) {
 	if state := f.dealState(f.payer, agreed); state == "expired" {
 		t.Fatal("an agreed deal expired")
 	}
+	if ended := f.lastEvent(f.payer, id); ended["state"] != "expired" || ended["by"] != nil {
+		t.Fatalf("nobody ended it: %v", ended)
+	}
 	for _, p := range []party04{f.payer, f.publisher} {
 		if !strings.Contains(f.inboxText(p), `"expired"`) {
 			t.Fatal("a party was not told")

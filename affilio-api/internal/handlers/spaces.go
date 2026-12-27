@@ -599,7 +599,7 @@ func (h *HostedHandler) changeOwnerSpace(c *gin.Context) {
 		return
 	}
 	if sent["version"] != spaceHash(space.Space) {
-		writeOwnerSpaceProblem(c, spaceChangedProblem)
+		writeOwnerProblem(c, spaceChangedProblem)
 		return
 	}
 	delete(sent, "version")
@@ -609,21 +609,21 @@ func (h *HostedHandler) changeOwnerSpace(c *gin.Context) {
 func ownerSent(c *gin.Context) (map[string]any, bool) {
 	raw, problem, ok := readORPBody(c)
 	if !ok {
-		writeOwnerSpaceProblem(c, problem)
+		writeOwnerProblem(c, problem)
 		return nil, false
 	}
 	value, problem, ok := orp.DecodeJSON(raw)
 	if !ok {
-		writeOwnerSpaceProblem(c, problem)
+		writeOwnerProblem(c, problem)
 		return nil, false
 	}
 	sent, ok := value.(map[string]any)
 	if !ok {
-		writeOwnerSpaceProblem(c, orp.Invalid("Send the fields of the listing.", ""))
+		writeOwnerProblem(c, orp.Invalid("Send the fields of the listing.", ""))
 		return nil, false
 	}
 	if field := orp.DirtyPointer(value); field != "" {
-		writeOwnerSpaceProblem(c, orp.Invalid("Write plain text, without HTML or hidden characters.", field))
+		writeOwnerProblem(c, orp.Invalid("Write plain text, without HTML or hidden characters.", field))
 		return nil, false
 	}
 	return sent, true
@@ -645,7 +645,7 @@ func (h *HostedHandler) verifyOwnerSpace(c *gin.Context) {
 		return
 	}
 	if space.WithdrawnAt != nil {
-		writeOwnerSpaceProblem(c, noSpaceProblem)
+		writeOwnerProblem(c, noSpaceProblem)
 		return
 	}
 	space, problem, err := h.Deals.lookAgain(c, space)
@@ -654,7 +654,7 @@ func (h *HostedHandler) verifyOwnerSpace(c *gin.Context) {
 
 func writeOwnerSpace(c *gin.Context, space database.ORPSpace, problem *orp.Problem, err error, status int) {
 	if problem != nil {
-		writeOwnerSpaceProblem(c, *problem)
+		writeOwnerProblem(c, *problem)
 		return
 	}
 	var card spaceCard
@@ -669,42 +669,46 @@ func writeOwnerSpace(c *gin.Context, space database.ORPSpace, problem *orp.Probl
 }
 
 // ownedSpace finds the space in the path among those of the account's agents,
-// the withdrawn ones included. It answers when there is none, or when two
-// agents use the same id and the call doesn't say which one it means.
+// the withdrawn ones included. It answers when there is none.
 func (h *HostedHandler) ownedSpace(c *gin.Context) (database.ORPSpace, bool) {
+	space, problem, err := h.accountSpace(c, c.Param("id"), c.Query("owner_id"))
+	switch {
+	case err != nil:
+		c.Status(http.StatusInternalServerError)
+	case problem != nil:
+		writeOwnerProblem(c, *problem)
+	}
+	return space, err == nil && problem == nil
+}
+
+// accountSpace refuses an id that two agents of the account use, unless
+// ownerID says which one is meant.
+func (h *HostedHandler) accountSpace(c *gin.Context, id, ownerID string) (database.ORPSpace, *orp.Problem, error) {
 	members, err := h.members(c)
 	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return database.ORPSpace{}, false
+		return database.ORPSpace{}, nil, err
 	}
 	var found []database.ORPSpace
 	for _, member := range members {
-		if ownerID := c.Query("owner_id"); ownerID != "" && ownerID != member.ID {
+		if ownerID != "" && ownerID != member.ID {
 			continue
 		}
 		spaces, err := h.DB.AllORPSpacesByOwner(c.Request.Context(), member.ID)
 		if err != nil {
-			c.Status(http.StatusInternalServerError)
-			return database.ORPSpace{}, false
+			return database.ORPSpace{}, nil, err
 		}
-		if space, ok := spaceWithID(spaces, c.Param("id")); ok {
+		if space, ok := spaceWithID(spaces, id); ok {
 			found = append(found, space)
 		}
 	}
 	switch len(found) {
 	case 0:
-		writeOwnerSpaceProblem(c, noSpaceProblem)
-		return database.ORPSpace{}, false
+		return database.ORPSpace{}, &noSpaceProblem, nil
 	case 1:
-		return found[0], true
+		return found[0], nil, nil
 	default:
-		writeOwnerSpaceProblem(c, orp.Problem{Status: http.StatusConflict, Message: "Two of your agents have a listing with this id. Add owner_id to say which one you mean.", Field: "/owner_id"})
-		return database.ORPSpace{}, false
+		return database.ORPSpace{}, &orp.Problem{Status: http.StatusConflict, Message: "Two of your agents have a listing with this id. Add owner_id to say which one you mean.", Field: "/owner_id"}, nil
 	}
-}
-
-func writeOwnerSpaceProblem(c *gin.Context, problem orp.Problem) {
-	c.JSON(problem.Status, gin.H{"error": problem.Message, "field": strings.TrimPrefix(problem.Field, "/")})
 }
 
 func (h *HostedHandler) withdrawOwnerSpace(c *gin.Context) {
@@ -717,7 +721,7 @@ func (h *HostedHandler) withdrawOwnerSpace(c *gin.Context) {
 	case err != nil:
 		c.Status(http.StatusInternalServerError)
 	case !withdrawn:
-		writeOwnerSpaceProblem(c, noSpaceProblem)
+		writeOwnerProblem(c, noSpaceProblem)
 	default:
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	}

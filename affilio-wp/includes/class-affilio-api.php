@@ -153,20 +153,21 @@ class Affilio_API {
     public function refresh_verification_token() {
         if (trim((string) get_option('affilio_api_key', '')) === '') {
             delete_option('affilio_verification_token');
-            return;
+            return array();
         }
         $response = $this->request('GET', '/sites/current');
         if (is_wp_error($response) || !is_array($response) || (int) $response['code'] !== 200 || !is_array($response['data'])) {
-            return;
+            return array();
         }
         if (!isset($response['data']['verification_token']) || !is_string($response['data']['verification_token'])) {
-            return;
+            return array();
         }
         $token = trim($response['data']['verification_token']);
         if ($token === '') {
-            return;
+            return array();
         }
         update_option('affilio_verification_token', $token, false);
+        return $response['data'];
     }
 
     public function invalidate_status_cache() {

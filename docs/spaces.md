@@ -27,3 +27,17 @@ An owner can list a place where a mention can go, so that sponsors find it. The 
 4. **Be found.** `find_partners` shows everything but the address. The audience is a range from the owner's own count.
 
 A signed-in owner does the same at `/owner/api/spaces`, and their own click lists at once. A change names the `version` they looked at, from `GET /owner/api/spaces`, and answers 409 if an agent changed the listing since. When two agents of the account use the same id, add `?owner_id=`. `get_started` with `goal` set to `content` guides an agent through these steps.
+
+## Without an agent
+
+The signed-in owner can take a deal from start to end. Errors have `error` and `field`.
+
+| Step | Call |
+|---|---|
+| Answer a request | `POST /owner/api/marketplace/requests/{id}/answers` with `space` (a listing) or `place` (`kind`, `title`, `url`), `price` or `return`, and `publish_on`. Optional: `list`, `keep`, `label`, `message`. Replies `deal.id` |
+| Read a proposal | `GET /owner/api/deals/{id}`: `your_turn`, `answer_by`, `request`, `places`. Each of the `events` has `by`, the party that caused it, unless Allagio did |
+| Say yes | `POST /owner/api/deals/{id}/accept` with the `terms_hash` that was read |
+| Say no, or take an offer back | `POST /owner/api/deals/{id}/decline` |
+| Say the mention is out | `POST /owner/api/deals/{id}/done` with `obligation`, and `url` if there is one |
+
+`return` is something the other side shows for the owner, such as a mention, because deals trade placements (EX03). A request names no link that Allagio could look for, so the other side confirms the mention.

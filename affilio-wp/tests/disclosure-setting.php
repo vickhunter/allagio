@@ -7,6 +7,7 @@ class Affilio_QuietAPI {
         return array('connected' => true, 'message' => 'Connected', 'state' => 'connected', 'label' => 'Connected');
     }
     public function invalidate_status_cache() {}
+    public function request($method, $path) { return array('code' => 404, 'data' => null); }
 }
 
 $GLOBALS['administrator'] = true;

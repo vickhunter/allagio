@@ -428,7 +428,7 @@ func (h *ORPHost) declineAs(c *gin.Context, dns, ownerID string, item approvalIt
 		writeDecided(c, false, err)
 		return
 	}
-	moved, err := h.passDeal(c, dns, &deal, state, waiting, nil, h.now())
+	moved, err := h.passDeal(c, dns, party, &deal, state, waiting, nil, h.now())
 	h.writePassed(c, dns, party, deal, moved, err)
 }
 
@@ -492,6 +492,6 @@ func (h *ORPHost) reopenAs(c *gin.Context, dns, ownerID string, item approvalIte
 	if rounds, ok := asked["rounds"]; ok {
 		waiting["rounds"] = rounds
 	}
-	moved, err := h.passDeal(c, dns, &deal, "proposed", waiting, nil, now, h.ownerNote(dns, ownerID, "", note)...)
+	moved, err := h.passDeal(c, dns, party, &deal, "proposed", waiting, nil, now, h.ownerNote(dns, ownerID, "", note)...)
 	h.writePassed(c, dns, party, deal, moved, err)
 }

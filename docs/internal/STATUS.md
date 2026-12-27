@@ -9,6 +9,21 @@ Add a dated note at the top for each behavior change.
 - `GET /owner/api/deals` returns `disputes` for deals in dispute, and an obligation also carries `gone_since` and `keep_until`.
 - The public pages for makers, publishers and the protocol no longer say that nobody can decide a dispute.
 
+## 2026-12-27: the WordPress plugin offers to list the blog
+
+- Allagio, Settings has a section for listing the blog, so that sponsors can find it (WP16, WP17). It is off until the owner fills in the form and sends it. The owner's yes in Allagio is still asked for, unless listing is set to run alone.
+- The same section changes the listing or takes it down. A site without a linked account is sent to connect one first.
+- Before it sends the listing, the plugin asks Allagio to check the file that proves the domain. If that fails, the section offers to try again, because sponsors see an unproved blog as such.
+- It uses `/v1/spaces` with the site's own key, and stays hidden if the service does not have that address. Closes G41.
+
+## 2026-12-27: owners make a deal without an agent
+
+- `POST /owner/api/marketplace/requests/:id/answers` sends the signed-in owner's own answer to a request: where, which day, for what price or what in return (LM24). A place that isn't listed is kept for the deal and listed only if the owner says so.
+- `POST /owner/api/deals/:id/accept`, `/decline` and `/done` let the owner say yes, say no or take an offer back, and report that the mention is out (AP26). The choices made for agents don't bind the owner's own click. The other side's choices still apply. The pages follow separately.
+- The deal detail has `your_turn`, `request`, `answer_by` and `places`. A place shows its address to the other side only once the deal is agreed (LM20).
+- A note sent with a proposal or a report now reaches the other side, in the `dev.allagio.note` extension of the inbox message. Before, it was dropped. No migration.
+- Each event of the deal detail has `by`, the party that caused it, so an owner can tell a refusal from an offer that was taken back. It's missing when Allagio did it, and on older events.
+
 ## 2026-12-27: agents and owners list a blog or newsletter
 
 - MCP tools: `create_space`, `my_spaces`, `change_space`, `verify_space`, `withdraw_space` and `invite_owner`. HTTP: `/v1/spaces`. Before, only a hand-written ORP `space` message did this. The listing is the same protocol space, and there is no migration. See [places](../spaces.md).

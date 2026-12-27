@@ -229,7 +229,7 @@ func (h *HostedHandler) confirmObligation(c *gin.Context) {
 	_, dns := h.Deals.origin(c)
 	parties, version := dealProofParties(deal)
 	receipt := map[string]any{"obligation": body.Obligation, "result": result, "method": "attestation", "at": now.UTC().Format(time.RFC3339)}
-	inbox := append(h.Deals.dealInbox(dns, "", deal, now), receiptInbox(dns, party, "", deal.ID, version, parties, receipt, receiptID, now)...)
+	inbox := append(causedBy(h.Deals.dealInbox(dns, "", deal, now), party, nil), receiptInbox(dns, party, "", deal.ID, version, parties, receipt, receiptID, now)...)
 	saved, err := h.DB.SaveDeal(ctx, database.DealChange{Deal: deal, ReadAt: before, Inbox: inbox})
 	switch {
 	case err != nil:
