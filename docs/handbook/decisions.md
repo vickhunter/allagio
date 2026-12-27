@@ -4,6 +4,7 @@ Only the owner's decisions go here. Newer rows win over older ones. A rule marke
 
 | Date | Who | Rules | Decision | Source |
 |---|---|---|---|---|
+| 2026-12-27 | Victor | none | From now on, go ahead with what is recommended instead of asking first. It extends the general go-ahead of 24 December to later rules tagged `Recommended`, which are still not confirmed one by one | Written, project conversation |
 | 2026-12-27 | Victor | LM14, LM15, LM16, LM17, LM18 | An owner can list what they are looking for and choose among the answers. This covers Allagio only, not a change to the protocol | Decision card, project conversation |
 | 2026-12-27 | Victor | AP25 | Disconnecting an agent is final | Decision card, project conversation |
 | 2026-12-27 | Victor | SI04, SI05, SI06, SI07 | Google and an email code for the same address open one account, earlier accounts included. A code has 6 digits, works once, lasts 10 minutes and allows 5 tries. Asking for one never shows who has an account | Decision card, project conversation |
