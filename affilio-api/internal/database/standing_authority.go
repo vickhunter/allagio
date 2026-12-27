@@ -44,10 +44,10 @@ FOR UPDATE`, grantID, ownerID).Scan(&expires)
 		return expires, err
 	}
 	err = tx.QueryRow(ctx, `
-SELECT expires_at FROM oauth_grants
-WHERE id=$1::uuid AND owner_id=$2::uuid AND revoked_at IS NULL
-  AND $3=ANY(string_to_array(scope, ' '))
-FOR UPDATE`, grantID, ownerID, DealsScope).Scan(&expires)
+SELECT g.expires_at FROM oauth_grants g JOIN owners o ON o.id=g.owner_id
+WHERE g.id=$1::uuid AND g.owner_id=$2::uuid AND g.revoked_at IS NULL
+  AND $3=ANY(string_to_array(g.scope, ' ')) AND `+ownerMakerActive+`
+FOR UPDATE OF g`, grantID, ownerID, DealsScope).Scan(&expires)
 	return expires, err
 }
 

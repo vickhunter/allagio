@@ -361,7 +361,7 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 				return
 			}
 		} else if len(keys) > 0 {
-			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "This party registered a key, so " + msg.Type + " must carry sig."}, false)
+			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "This party registered a key, so " + msg.Type + " must carry sig. Only the agent that holds the key can send it."}, false)
 			return
 		}
 	}

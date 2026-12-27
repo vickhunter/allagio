@@ -284,6 +284,15 @@ VALUES($1,$2,$3,$4,$5,$6,NOW()+$7*INTERVAL '1 day') RETURNING id`, ownerID, a.Cl
 	if err != nil {
 		return a, err
 	}
+	_, err = tx.Exec(ctx, `
+INSERT INTO agent_permissions(scope_key, owner_id, agent_id, steps, currency, max_per_deal_minor, max_per_month_minor, ask_above_minor, min_price_minor)
+SELECT 'agent:' || $1::text, p.owner_id, $1::uuid, p.steps, p.currency, p.max_per_deal_minor, p.max_per_month_minor, p.ask_above_minor, p.min_price_minor
+FROM oauth_grants g JOIN agent_permissions p ON p.agent_id=g.id
+WHERE g.owner_id=$2::uuid AND g.client_id=$3
+ORDER BY p.updated_at DESC LIMIT 1`, grantID, ownerID, a.ClientID)
+	if err != nil {
+		return a, err
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO oauth_codes VALUES($1,$2,$3,$4,NOW()+INTERVAL '5 minutes',NULL)`, codeHash, grantID, a.RedirectURI, a.Challenge)
 	if err != nil {
 		return a, err

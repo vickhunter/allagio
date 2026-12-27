@@ -8,6 +8,8 @@ Add a dated note at the top for each behavior change.
 - `deals` is a new OAuth scope next to `publisher` and `maker`. An app that names no scope is offered `deals` with its side, and the consent page says that it can make deals.
 - Without `deals` these routes answer 403 and say how to allow it. Apps connected before this change keep their old scope, so their owners have to connect them again.
 - A connected app cannot make an account claim link or bind a signing key (AP28).
+- The same app connected again starts with the permissions it had. An app that registers itself anew each time starts with the owner's general choices, and the owner page now says to check them.
+- Open: when an agent registered a signing key for the account, signed messages such as offers and accepts still need that key, so a connected app cannot send them there.
 
 ## 2026-12-27: the Shopify app keeps order numbers to itself
 

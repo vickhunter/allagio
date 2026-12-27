@@ -177,3 +177,59 @@ func TestConsentNamesDeals(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectedAppFollowsTheOwnersAccount(t *testing.T) {
+	f := setupPermissions(t)
+	ctx := context.Background()
+	app := f.connectApp(f.payer, "maker deals")
+	owner, err := f.db.OwnerSession(ctx, services.HashAPIKey(f.cookies[app.owner].Value))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.CreateOwnerAccount(ctx, owner, "publisher", "https://notes.test", "hash", "prefix"); err != nil {
+		t.Fatal(err)
+	}
+	g, err := f.db.DealBearer(ctx, services.HashAPIKey(app.token), f.hosted.resource())
+	if err != nil || g.SiteID == "" {
+		t.Fatalf("the site's choices do not reach the app: %+v %v", g, err)
+	}
+	dealsOnly := f.connectApp(f.payer, "deals")
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE makers SET status='suspended' WHERE id=(SELECT maker_id FROM owners WHERE id=$1)`, app.owner); err != nil {
+		t.Fatal(err)
+	}
+	f.payer = dealsOnly
+	if code, _ := f.propose(paidMention(1500)); code != http.StatusUnauthorized {
+		t.Fatalf("an app of a suspended account made an offer: %d", code)
+	}
+}
+
+func TestReconnectedAppKeepsItsPermissions(t *testing.T) {
+	f := setupPermissions(t)
+	ctx := context.Background()
+	const client = "same-client"
+	if err := f.db.SaveOAuthClient(ctx, database.OAuthClient{ID: client, Name: "Client", RedirectURIs: []string{"http://127.0.0.1:1/cb"}}); err != nil {
+		t.Fatal(err)
+	}
+	connect := func(id string) string {
+		t.Helper()
+		if err := f.db.SaveOAuthRequest(ctx, database.OAuthRequest{ID: id, OwnerID: f.payer.owner, ClientID: client, Resource: f.hosted.resource(), Scope: "deals"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.AuthorizeAgent(ctx, id, f.payer.owner, "code-"+id); err != nil {
+			t.Fatal(err)
+		}
+		var grant string
+		if err := f.db.Pool.QueryRow(ctx, `SELECT grant_id::text FROM oauth_codes WHERE code_hash=$1`, "code-"+id).Scan(&grant); err != nil {
+			t.Fatal(err)
+		}
+		return grant
+	}
+	first := connect("first")
+	if code, body := f.owner(f.payer, http.MethodPut, "/agents/"+first+"/permissions", map[string]any{"steps": map[string]any{"propose": "off"}, "max_per_deal": usd(2000)}); code != http.StatusOK {
+		t.Fatalf("permissions: %d %v", code, body)
+	}
+	own, err := f.db.AgentPermissions(ctx, f.payer.owner, connect("second"))
+	if err != nil || own.Steps["propose"] != "off" || own.Limits.MaxPerDealMinor == nil || *own.Limits.MaxPerDealMinor != 2000 {
+		t.Fatalf("after connecting again: %+v %v", own, err)
+	}
+}
