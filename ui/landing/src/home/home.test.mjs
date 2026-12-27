@@ -59,6 +59,6 @@ test('live deals show real ones when there are any and say so when they are simu
   const text = await live.locator('#live-deals').innerText()
   assert.match(text, /Referral program/)
   assert.match(text, /Mention swap/)
-  assert.match(text, /test mode and no money moves/)
+  assert.match(text, /the two sides pay each other directly/)
   assert.doesNotMatch(text, /Simulated/)
 })

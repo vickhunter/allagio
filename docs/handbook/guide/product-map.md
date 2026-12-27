@@ -56,4 +56,4 @@ stateDiagram-v2
   Active --> Completed
 ```
 
-**Scope:** a deal between two parties, as the protocol describes it. **Legend:** boxes are states, arrows are events. **In short:** Allagio today reaches *Completed* only for a trade that fills a slot, and leaves a dispute only when it is withdrawn. See [G05 and G06](../architecture/gaps.md).
+**Scope:** a deal between two parties, as the protocol describes it. **Legend:** boxes are states, arrows are events. **In short:** Allagio today reaches *Completed* only for a trade that fills a slot. See [G06](../architecture/gaps.md).

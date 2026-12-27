@@ -21,7 +21,7 @@ var openapiReceiverPrefix = map[string]map[string]string{
 	"cmd/server/main.go": {
 		"r": "", "v1": "/v1", "signals": "/v1/agent-signals", "secured": "/v1",
 		"maker": "/v1/maker", "listings": "/v1/listings", "admin": "/v1/program-discovery",
-		"offerAdmin": "/v1/offer-review", "payoutAdmin": "/v1/payout-batches",
+		"offerAdmin": "/v1/offer-review", "checkAdmin": "/v1/check-reviews", "payoutAdmin": "/v1/payout-batches",
 		"catalogAdmin": "/admin/v1/catalog",
 	},
 	"internal/handlers/hosted_auth.go": {"public": "", "owner": "/owner", "r": ""},
@@ -35,6 +35,7 @@ var openapiReceiverPrefix = map[string]map[string]string{
 	"internal/handlers/orp_deal.go":        {"r": ""},
 	"internal/handlers/orp_offer_board.go": {"r": ""},
 	"internal/handlers/requests.go":        {"r": ""},
+	"internal/handlers/spaces.go":          {"r": ""},
 	"internal/handlers/a2a.go":             {"r": ""},
 }
 

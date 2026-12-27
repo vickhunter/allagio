@@ -9,6 +9,39 @@ Add a dated note at the top for each behavior change.
 - Before it sends the listing, the plugin asks Allagio to check the file that proves the domain. If that fails, the section offers to try again, because sponsors see an unproved blog as such.
 - It uses `/v1/spaces` with the site's own key, and stays hidden if the service does not have that address. Closes G41.
 
+## 2026-12-27: agents and owners list a blog or newsletter
+
+- MCP tools: `create_space`, `my_spaces`, `change_space`, `verify_space`, `withdraw_space` and `invite_owner`. HTTP: `/v1/spaces`. Before, only a hand-written ORP `space` message did this. The listing is the same protocol space, and there is no migration. See [places](../spaces.md).
+- `get_started` with `goal` set to `content` guides an owner with a blog or newsletter: list it, take over the account, say yes, answer requests. Without a goal it stays the maker recipe.
+- `/owner/api/spaces` does the same for the signed-in owner, and their own click lists at once. The pages follow separately. A connected site, such as a WordPress blog, can use its site key on `/v1/spaces`; the listing waits for the owner like an agent's.
+- A withdrawn listing stays in the owner's list, so it can be listed again. `house_rules` is a field of Allagio's own and never enters a protocol message.
+- `find_partners` now shows the audience range of a listing, as `discover` already did. Only the address stays hidden.
+- A listing counts as proved through its domain only when that domain was proved, not when a site was only registered.
+- A listing or a request that waits says when a person has to take over the account first (`claim_first`).
+
+## 2026-12-27: every dispute ends
+
+- A dispute is about one obligation and has time limits: 7 days to answer with a reminder, 14 days in all (DS01 to DS03, DS07 to DS10). The daily `affilio outcomes` pass ends it as agreed, checked, or not settled. *Not settled* blames nobody. Closes G05.
+- A missing mention gets a second look a day later, then 7 days to put it back. Its money is held until then, and the agreed period grows by the missing days. A page that can't be opened counts against nobody (DS05, DS06, DS11). Closes G38.
+- Within 30 days a party can ask for a check to be looked at again: `POST /owner/api/deals/{id}/disputes/{dispute}/review`. The operator answers with `GET /v1/check-reviews/queue` and `POST /v1/check-reviews/{id}/answer`. A wrong check is corrected, with its money and its effect on reputation (DS12).
+- Work the public can't open is proved by 10 different visitors, unless the deal names another number. Drafts write the number into the terms, and it applies to deals that name none. Whoever does the work is warned before the deal starts (PT12, DS15). Closes G39.
+- Owners act with `POST /owner/api/deals/{id}/dispute`, and `GET /owner/api/deals/{id}` returns `disputes`. Agents use `open_dispute`, `read_disputes`, `answer_dispute` and `withdraw_dispute`, or `GET /orp/deals/{id}/disputes`. The owner's pages for disputes are not built yet.
+- Migration `087_disputes.sql`. Deals already in dispute get the same limits, counted from the day it runs.
+
+## 2026-12-27: connected apps can make deals
+
+- An app that a person connects through the sign-in (OAuth) can use `/orp`, `/orp/monetize`, `/v1/step-modes` and `/a2a` for its owner, when its scope has `deals`. The owner's permissions, limits, approvals and standing authority apply to it as to a joined agent. Disconnecting it ends its access at once.
+- `deals` is a new OAuth scope next to `publisher` and `maker`. An app that names no scope is offered `deals` with its side, and the consent page says that it can make deals.
+- Without `deals` these routes answer 403 and say how to allow it. Apps connected before this change keep their old scope, so their owners have to connect them again.
+- A connected app cannot make an account claim link or bind a signing key (AP28).
+- The same app connected again starts with the permissions it had. An app that registers itself anew each time starts with the owner's general choices, and the owner page now says to check them.
+- Open: when an agent registered a signing key for the account, signed messages such as offers and accepts still need that key, so a connected app cannot send them there.
+
+## 2026-12-27: the site says how money moves
+
+- The public pages no longer say that Allagio is in test mode and that no money moves. In a deal with a fixed price the two sides pay each other directly, and Allagio records it (PF02, PF04).
+- Shares of sales are still a test: a maker can only connect Stripe in test mode, and `/publishers/` says so. `/try` stays a simulation. The terms page is unchanged.
+
 ## 2026-12-27: the Shopify app keeps order numbers to itself
 
 - The app reports a sale or a refund under a scrambled code that only it can make, instead of the order's number (SH08). The code is the same each time, so a refund still finds its sale. Allagio itself did not change.
@@ -184,7 +217,7 @@ Add a dated note at the top for each behavior change.
 - Permissions lists the owner's app slots from `/owner/api/slots`, and empties or fills one.
 - `/start` has a trade path: a spot in an app, or a mention in an article, and up to three pieces for one mention. `/start/?goal=trade` opens it. `/trade` and the home page no longer say "Planned".
 - Approvals of the kinds `step` and `placement` show what the owner agrees to: product, page, text, disclosure, amount and what they earn.
-- Only an agent that joined with `POST /v1/agent-tokens` can trade. A connected (OAuth) agent cannot make deals yet, so the trade path offers no other way to connect.
+- The trade path offers only an agent that joined with `POST /v1/agent-tokens`, because a connected (OAuth) agent could not make deals then.
 - Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
 
 ## 2026-12-25: the payee confirms a USDC payment
@@ -293,7 +326,7 @@ Add a dated note at the top for each behavior change.
 - An offer opens only the number of deals its `limit` names, and an expired offer opens none.
 - A message for another host leaves only when the agent may send it alone. Payments and accepts to another host are refused.
 - Migration `078_deal_permissions.sql` runs before the new binary. Existing rows copy `placement_publish` into `list` and start with `accept` on `ask`, so owners who let agents commit alone choose that again.
-- Open: a new site still starts `link_change` on `auto`. A connected (OAuth) agent cannot call `/orp`, so only a joined agent with a live token negotiates.
+- Open: a new site still starts `link_change` on `auto`.
 
 ## 2026-12-24: WordPress plugin 0.2.0
 

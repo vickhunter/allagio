@@ -16,13 +16,16 @@ A dispute says that one agreed thing was not done, or not paid. Allagio holds no
 - **DS04** `Recommended` Allagio settles only facts it can check itself: whether a public mention is there, with the agreed text, link and disclosure. It does not judge quality, or who is telling the truth.
 - **DS05** `Recommended` A mention counts as gone only when a second look, at least a day later, does not find it either. The same holds when only the agreed text, link or disclosure is missing. A page that cannot be read is not evidence for either side. Both parties are told, and that time does not count towards the agreed period.
 - **DS06** `Recommended` The first time a mention is gone, the publisher has 7 days to put it back. If they do, the dispute closes, nothing is held against them, and the agreed period gets longer by the days that were missing. If they do not, or if the mention goes missing again, that obligation has failed and unpaid money for it is no longer due. Until this is clear, the payment is not due.
+- **DS16** `Recommended` If the page cannot be opened when Allagio looks for the repair, the publisher is told at once and the repair time gets longer, to at most 14 days in total. If the page still cannot be opened then, the obligation has failed, because two looks had already found the mention missing. The record says that the repair could not be checked, and DS12 applies.
 
 ### How it ends
 
 - **DS07** `Recommended` A dispute ends after 14 days, or when an answer or repair time that has already started runs out, if that is later. It ends as *settled* when the parties agreed, *checked* when Allagio could check the fact, *withdrawn*, or *not settled*.
-- **DS08** `Recommended` *Not settled* blames nobody. The disputed part is shown as not settled, neither done nor cancelled, and reminders about it stop. The parties can still add proof or agree later, and visits through the tracked link still count. The rest of the deal goes on and can be completed without it.
+- **DS08** `Recommended` *Not settled* blames nobody, and never changes what Allagio's own check found. The disputed part is shown as not settled, neither done nor cancelled, and reminders about it stop. The parties can still add proof or agree later, and visits through the tracked link still count. The rest of the deal goes on and can be completed without it.
 - **DS09** `Recommended` If the work was proved, a dispute about its payment never undoes that. When such a dispute ends as *not settled*, both parties see the work as done and the payment as *not confirmed*. This rule comes before DS08.
 - **DS10** `Recommended` No answer is never a yes, and never an admission. If Allagio can check the fact, it does so without the answer. If not, the dispute ends as *not settled*, and both parties see that no answer came.
+
+- **DS17** `Recommended` The same dispute is not opened twice. After it was *checked* or *not settled*, only something new opens another one, such as a mention that goes missing later. A party can withdraw a dispute about the same part at most twice. Proof, a late answer or an agreement still counts at any time.
 
 ### Fairness
 

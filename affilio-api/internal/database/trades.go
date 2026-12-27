@@ -37,6 +37,10 @@ type Trade struct {
 	EmptiedAt  *time.Time
 	Sides      []TradeSide
 	Placements []TradePlacement
+	// Disputes are the deal's disputes, and Payouts what a change does to the
+	// money that rests on it.
+	Disputes []ORPDispute
+	Payouts  []PayoutMove
 }
 
 type TradeSide struct {
@@ -298,6 +302,9 @@ func (d *DB) ChangeTrade(ctx context.Context, dealID string, change func(*ORPDea
 	if trade == nil {
 		return ErrORPState
 	}
+	if trade.Disputes, err = loadDisputes(ctx, tx, dealID); err != nil {
+		return err
+	}
 	before := deal
 	kept := slices.Clone(trade.Placements)
 	inbox, err := change(&deal, trade)
@@ -311,7 +318,13 @@ UPDATE orp_deals SET state=$2, waiting=$3, obligations=$4, updated_at=$5 WHERE i
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE trades SET ended_at=$2, removed_at=$3 WHERE deal_id=$1`, dealID, trade.EndedAt, trade.RemovedAt); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE trades SET ended_at=$2 WHERE deal_id=$1`, dealID, trade.EndedAt); err != nil {
+		return err
+	}
+	if err := saveDisputes(ctx, tx, dealID, trade.Disputes); err != nil {
+		return err
+	}
+	if err := movePayouts(ctx, tx, dealID, trade.Payouts, deal.UpdatedAt); err != nil {
 		return err
 	}
 	for _, side := range trade.Sides {

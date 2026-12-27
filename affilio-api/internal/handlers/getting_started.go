@@ -104,7 +104,7 @@ func (h *ProductsHandler) GettingStarted(c *gin.Context) {
 		"recipe":    "register_product → run_assessment → create_offer → submit_offer",
 		"steps":     steps,
 		"next_step": next,
-		"tip":       "call get_started again after each step to stay on the guided path",
+		"tip":       "call get_started again after each step to stay on the guided path. If your owner has a blog or newsletter instead of a product, set goal to content",
 	})
 }
 

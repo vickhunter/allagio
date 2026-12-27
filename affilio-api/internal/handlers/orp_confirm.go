@@ -86,9 +86,8 @@ func (h *ORPHost) askConfirmers(ctx context.Context, deal database.ORPDeal, obli
 // attest records what a counterparty says about an obligation, on the deal it
 // is given. Work can be denied only after it was reported.
 func attest(deal *database.ORPDeal, obligationID, party, result, receiptID string, now time.Time) (*orp.Problem, error) {
-	conflict := &orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}
-	if deal.State != "active" {
-		return conflict, nil
+	if deal.State != "active" && deal.State != "disputed" {
+		return conflict(wrongState), nil
 	}
 	terms, err := decodeObject(deal.Terms)
 	if err != nil {
@@ -112,9 +111,10 @@ func attest(deal *database.ORPDeal, obligationID, party, result, receiptID strin
 		if row["id"] != obligationID {
 			continue
 		}
-		if state := str(row["state"]); state != "claimed" && (result != "verified" || state != "" && state != "pending") {
-			return conflict, nil
+		if !answerable(row, result) {
+			return conflict(wrongState), nil
 		}
+		delete(row, "unsettled")
 		row["state"] = result
 		row["receipt"] = receiptID
 		row["method"] = "attestation"
@@ -128,6 +128,20 @@ func attest(deal *database.ORPDeal, obligationID, party, result, receiptID strin
 	return nil, nil
 }
 
+// answerable reports whether a counterparty's word can still change a row. A no
+// can become a yes, never the other way round.
+func answerable(row map[string]any, result string) bool {
+	switch str(row["state"]) {
+	case "claimed":
+		return true
+	case "", "pending":
+		return result == "verified"
+	case "failed":
+		return result == "verified" && row["method"] == "attestation"
+	}
+	return false
+}
+
 // ownerConfirmation is work that waits for a counterparty to confirm it. Only
 // whoever did it and whoever answers see it. Yours says the answer is this
 // owner's to give.
@@ -138,7 +152,7 @@ type ownerConfirmation struct {
 }
 
 func (h *ORPHost) ownerConfirmations(deal database.ORPDeal, ownerID string) []ownerConfirmation {
-	if deal.State != "active" {
+	if deal.State != "active" && deal.State != "disputed" {
 		return nil
 	}
 	var rows []map[string]any
@@ -148,7 +162,7 @@ func (h *ORPHost) ownerConfirmations(deal database.ORPDeal, ownerID string) []ow
 	var out []ownerConfirmation
 	for _, row := range rows {
 		id, by := str(row["id"]), str(row["confirm_by"])
-		if by == "" || row["state"] != "claimed" {
+		if by == "" || row["state"] != "claimed" || row["unsettled"] == true {
 			continue
 		}
 		yours := h.confirmerFor(deal, id, ownerID) != ""
@@ -194,15 +208,13 @@ func (h *HostedHandler) confirmObligation(c *gin.Context) {
 	}) {
 		return
 	}
-	if !slices.ContainsFunc(h.Deals.ownerConfirmations(deal, ownerFrom(c).ID), func(asked ownerConfirmation) bool {
-		return asked.Obligation == body.Obligation
-	}) {
-		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "There is nothing to confirm here now."})
-		return
-	}
 	result := "failed"
 	if *body.Ran {
 		result = "verified"
+	}
+	if !wasReported(deal.Obligations, body.Obligation) {
+		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "There is nothing to confirm here now."})
+		return
 	}
 	now, before, receiptID := h.Deals.now(), deal.UpdatedAt, orp.NewMessageID()
 	problem, err := attest(&deal, body.Obligation, party, result, receiptID, now)
@@ -218,14 +230,25 @@ func (h *HostedHandler) confirmObligation(c *gin.Context) {
 	parties, version := dealProofParties(deal)
 	receipt := map[string]any{"obligation": body.Obligation, "result": result, "method": "attestation", "at": now.UTC().Format(time.RFC3339)}
 	inbox := append(h.Deals.dealInbox(dns, "", deal, now), receiptInbox(dns, party, "", deal.ID, version, parties, receipt, receiptID, now)...)
-	saved, err := h.DB.ApplyORPRecheck(ctx, deal.ID, deal.Obligations, deal.State, before, deal.UpdatedAt, inbox)
+	saved, err := h.DB.SaveDeal(ctx, database.DealChange{Deal: deal, ReadAt: before, Inbox: inbox})
 	switch {
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 	case !saved:
 		c.JSON(http.StatusConflict, gin.H{"reason": "state_conflict", "message": "This deal has just changed. Load the page again."})
 	default:
+		h.Deals.advanceDisputes(ctx, dns, deal.ID)
 		h.Deals.sweepPayouts(c, dns)
 		h.OwnerDeal(c)
 	}
+}
+
+func wasReported(raw json.RawMessage, obligationID string) bool {
+	var rows []map[string]any
+	if json.Unmarshal(raw, &rows) != nil {
+		return false
+	}
+	return slices.ContainsFunc(rows, func(row map[string]any) bool {
+		return row["id"] == obligationID && str(row["confirm_by"]) != ""
+	})
 }

@@ -59,6 +59,8 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.GET("/deals/:id", h.OwnerDeal)
 	if h.Deals != nil {
 		api.POST("/deals/:id/confirm", h.confirmObligation)
+		api.POST("/deals/:id/dispute", h.disputeDeal)
+		api.POST("/deals/:id/disputes/:dispute/review", h.askReview)
 		api.POST("/deals/:id/payouts/:payout", h.answerDealPayout)
 	}
 	api.GET("/deal-performance", h.ownerDealPerformance)
@@ -79,6 +81,13 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.GET("/requests", h.ownerRequests)
 	api.POST("/requests/:id/renew", h.renewOwnerRequest)
 	api.POST("/requests/:id/close", h.closeOwnerRequest)
+	api.GET("/spaces", h.ownerSpaces)
+	if h.Deals != nil {
+		api.POST("/spaces", h.createOwnerSpace)
+		api.PATCH("/spaces/:id", h.changeOwnerSpace)
+		api.POST("/spaces/:id/verify", h.verifyOwnerSpace)
+		api.POST("/spaces/:id/withdraw", h.withdrawOwnerSpace)
+	}
 	api.GET("/listing", h.ownerListing)
 	api.PUT("/listing/:kind", h.putOwnerListing)
 	api.DELETE("/listing/:kind", h.leaveOwnerListing)

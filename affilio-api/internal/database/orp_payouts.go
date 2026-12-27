@@ -74,17 +74,24 @@ ref, chain_tx, chain_status, chain_reason, chain_checked_at, chain_pay_to`
 
 // AdvanceORPHolds moves held payouts whose hold has passed to payable and
 // returns them so the caller can apply the payer's settle step and notify. A
-// payout that rests on a page still waiting for its last check stays held, for
-// at most a week more when that page cannot be read.
+// payout stays held while the work it rests on is not proved or is in dispute.
+// When that work still waits for its last check, the payout stays held for at
+// most a week more, because the page may not be readable.
 func (d *DB) AdvanceORPHolds(ctx context.Context, now time.Time) ([]ORPPayout, error) {
 	rows, err := d.Pool.Query(ctx, `
 UPDATE orp_payouts p SET state='payable'
 WHERE p.state='held' AND p.hold_until <= $1
-  AND (p.hold_until <= $1 - INTERVAL '7 days' OR NOT EXISTS (
+  AND NOT EXISTS (
     SELECT 1 FROM orp_deals d, jsonb_array_elements(d.obligations) o
-    WHERE d.id=p.deal_id AND d.state='active'
-      AND o->>'state'='verified' AND o->>'next_check' IS NOT NULL
-      AND COALESCE(p.basis_obligation,'') IN ('', o->>'id')))
+    WHERE d.id=p.deal_id AND COALESCE(p.basis_obligation,'') IN ('', o->>'id')
+      AND NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(d.terms->'obligations') t
+        WHERE t->>'id'=o->>'id' AND t->>'action'='pay')
+      AND (COALESCE(o->>'state','') NOT IN ('verified','waived')
+        OR (o->>'state'='verified' AND (o->>'keep_until')::timestamptz > $1)
+        OR EXISTS (SELECT 1 FROM orp_disputes x WHERE x.deal_id=d.id AND x.obligation=o->>'id' AND x.ended_at IS NULL)
+        OR (d.state IN ('active','disputed') AND o->>'state'='verified' AND o->>'next_check' IS NOT NULL
+          AND p.hold_until > $1 - INTERVAL '7 days')))
 RETURNING `+orpPayoutCols, now)
 	if err != nil {
 		return nil, err
@@ -188,8 +195,8 @@ func (d *DB) GetORPPayout(ctx context.Context, id string) (ORPPayout, bool, erro
 	return p, err == nil, err
 }
 
-// SettleORPPayout moves a payable payout to sent. The rail is test-mode
-// manual: sent records that the host released it, not that money moved.
+// SettleORPPayout moves a payable payout to sent: the payer reported it, which
+// does not mean the money arrived.
 func (d *DB) SettleORPPayout(ctx context.Context, id string, now time.Time) (ORPPayout, bool, error) {
 	p, err := scanORPPayout(d.Pool.QueryRow(ctx, `
 UPDATE orp_payouts SET state='sent', sent_at=$2

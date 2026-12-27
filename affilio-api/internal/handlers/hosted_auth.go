@@ -608,7 +608,7 @@ func (h *HostedHandler) origin() string {
 }
 
 func (h *HostedHandler) protectedResourceDocument(resource string) gin.H {
-	return gin.H{"resource": resource, "authorization_servers": []string{h.BaseURL}, "scopes_supported": []string{"publisher", "maker"}, "bearer_methods_supported": []string{"header"}}
+	return gin.H{"resource": resource, "authorization_servers": []string{h.BaseURL}, "scopes_supported": []string{"publisher", "maker", database.DealsScope}, "bearer_methods_supported": []string{"header"}}
 }
 
 // originResourceMetadata is GET /.well-known/oauth-protected-resource.
@@ -632,7 +632,7 @@ func (h *HostedHandler) authorizationMetadata(c *gin.Context) {
 		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"token_endpoint_auth_methods_supported": []string{"none"},
-		"scopes_supported":                      []string{"publisher", "maker"},
+		"scopes_supported":                      []string{"publisher", "maker", database.DealsScope},
 		"protected_resources":                   []string{origin, origin + "/mcp"},
 	})
 }
@@ -727,13 +727,13 @@ func (h *HostedHandler) RegisterOAuthClient(c *gin.Context) {
 
 func normalizeScope(raw string) (string, bool) {
 	fields := strings.Fields(raw)
-	if len(fields) == 0 || len(fields) > 2 {
+	if len(fields) == 0 || len(fields) > 3 {
 		return "", false
 	}
 	slices.Sort(fields)
 	fields = slices.Compact(fields)
 	for _, f := range fields {
-		if f != "publisher" && f != "maker" {
+		if f != "publisher" && f != "maker" && f != database.DealsScope {
 			return "", false
 		}
 	}
@@ -762,12 +762,12 @@ func (h *HostedHandler) Authorize(c *gin.Context) {
 		return
 	}
 	if scope == "" {
-		scope = "publisher"
+		scope = "deals publisher"
 		if o.SiteID == "" && o.MakerID != "" {
-			scope = "maker"
+			scope = "deals maker"
 		}
 	}
-	if scope == "maker" && o.MakerID == "" {
+	if strings.Contains(scope, "maker") && !strings.Contains(scope, "publisher") && o.MakerID == "" {
 		o, err = h.ensureMakerAccount(c, o)
 		if err != nil {
 			c.Status(500)
@@ -789,7 +789,14 @@ func (h *HostedHandler) Authorize(c *gin.Context) {
 		return
 	}
 	allowFormRedirects(c)
-	h.render(c, "Connect your agent", "", template.HTML(fmt.Sprintf(`<p>Allow <strong>%s</strong> to use <strong>%s</strong> tools? Access ends after 30 days without use, or when you revoke it.</p><p>The client supplies its name. Its callback is <code>%s</code>.</p><p>Publisher agents can prepare placements, commit approved placements and read earnings. Maker agents can manage products and draft offers. Publishing approval, payment connections and receipt of money require your separate confirmation.</p><form method="post" action="/owner/authorize"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="request_id" value="%s"><button>Allow access</button></form><p><a href="/owner">Cancel</a></p>`, template.HTMLEscapeString(client.Name), template.HTMLEscapeString(scope), template.HTMLEscapeString(a.RedirectURI), template.HTMLEscapeString(o.CSRF), id)))
+	h.render(c, "Connect your agent", "", template.HTML(fmt.Sprintf(`<p>Allow <strong>%s</strong> to use <strong>%s</strong> tools? Access ends after 30 days without use, or when you revoke it.</p><p>The client supplies its name. Its callback is <code>%s</code>.</p><p>Publisher agents can prepare placements, commit approved placements and read earnings. Maker agents can manage products and draft offers. Publishing approval, payment connections and receipt of money require your separate confirmation.</p>%s<form method="post" action="/owner/authorize"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="request_id" value="%s"><button>Allow access</button></form><p><a href="/owner">Cancel</a></p>`, template.HTMLEscapeString(client.Name), template.HTMLEscapeString(scope), template.HTMLEscapeString(a.RedirectURI), dealsConsent(scope), template.HTMLEscapeString(o.CSRF), id)))
+}
+
+func dealsConsent(scope string) string {
+	if !slices.Contains(strings.Fields(scope), database.DealsScope) {
+		return ""
+	}
+	return `<p>It can also look for partners and make deals for you. It follows your <a href="/owner/permissions">permissions</a>, and unless you choose otherwise it asks you before it accepts a deal.</p>`
 }
 
 func (h *HostedHandler) Consent(c *gin.Context) {

@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ const (
 	placementRemoved = "removed"
 	placementDone    = "done"
 	placementStopped = "stopped"
+	placementOpen    = "not_settled"
 
 	missingEmptied = "emptied"
 	missingUnseen  = "not_seen"
@@ -147,7 +149,7 @@ func wrongProofPage(trade *database.Trade, obligation any, proofURL string) *orp
 
 // spacePage is the host name of a space's https address, or empty.
 func (h *ORPHost) spacePage(ctx context.Context, ownerID, spaceID string) (string, error) {
-	spaces, err := h.Entry.DB.ListORPSpacesByOwner(ctx, ownerID)
+	spaces, err := h.Entry.DB.AllORPSpacesByOwner(ctx, ownerID)
 	if err != nil {
 		return "", err
 	}
@@ -194,6 +196,20 @@ type tradeWork struct {
 func newTradeWork(deal *database.ORPDeal, trade *database.Trade, now time.Time) (*tradeWork, error) {
 	w := &tradeWork{deal: deal, trade: trade, now: now.UTC()}
 	return w, json.Unmarshal(deal.Obligations, &w.rows)
+}
+
+// disputeWork works on the disputes of the same deal and shares its rows. Call
+// keep afterwards.
+func (w *tradeWork) disputeWork(dns string) (*disputeWork, error) {
+	d, err := newDisputeWork(w.deal, w.trade.Disputes, dns, w.now)
+	if err == nil {
+		d.rows = w.rows
+	}
+	return d, err
+}
+
+func (w *tradeWork) keep(d *disputeWork) {
+	w.trade.Disputes, w.trade.Payouts = d.disputes, d.payouts
 }
 
 // save writes the rows back and marks the deal as changed.
@@ -258,25 +274,46 @@ func (w *tradeWork) endsAt(i int) *time.Time {
 	return nil
 }
 
-// before is the card shown ahead of card i in the same slot, or -1.
+// before is the card shown ahead of card i in the same slot, or -1. A card that
+// is up stays up, also when one ahead of it may be shown again.
 func (w *tradeWork) before(i int) int {
 	if w.trade.Placements[i].Card == "" {
 		return -1
 	}
+	if j := w.liveCard(); j > i {
+		return j
+	}
 	for j := i - 1; j >= 0; j-- {
-		if w.trade.Placements[j].Card != "" {
+		if w.trade.Placements[j].Card != "" && !w.over(j) {
 			return j
 		}
 	}
 	return -1
 }
 
+// liveCard is the card whose period runs, or -1.
+func (w *tradeWork) liveCard() int {
+	return slices.IndexFunc(w.trade.Placements, func(p database.TradePlacement) bool {
+		return p.Card != "" && w.row(p.Obligation)["state"] == "verified" && (p.EndsAt == nil || p.EndsAt.After(w.clock(p.OwnerID)))
+	})
+}
+
+func (w *tradeWork) over(i int) bool { return w.row(w.trade.Placements[i].Obligation)["over"] == true }
+
 // dueAt leaves time to show a card after the one ahead of it ends.
 func (w *tradeWork) dueAt(i int) time.Time {
 	due := w.trade.Placements[i].DueAt
 	if j := w.before(i); j >= 0 {
 		if ends := w.endsAt(j); ends != nil && ends.Add(nextCardGrace).After(due) {
-			return ends.Add(nextCardGrace)
+			due = ends.Add(nextCardGrace)
+		}
+	}
+	for j, p := range w.trade.Placements[:i] {
+		if w.trade.Placements[i].Card == "" || p.Card == "" || !w.over(j) {
+			continue
+		}
+		if failed, err := time.Parse(time.RFC3339, str(w.row(p.Obligation)["removed_at"])); err == nil && failed.Add(nextCardGrace).After(due) {
+			due = failed.Add(nextCardGrace)
 		}
 	}
 	return due
@@ -285,6 +322,9 @@ func (w *tradeWork) dueAt(i int) time.Time {
 func (w *tradeWork) state(i int) string {
 	p := w.trade.Placements[i]
 	row := w.row(p.Obligation)
+	if row["unsettled"] == true {
+		return placementOpen
+	}
 	switch row["state"] {
 	case "revoked":
 		return placementStopped
@@ -311,7 +351,7 @@ func (w *tradeWork) state(i int) string {
 }
 
 func finished(state string) bool {
-	return state == placementDone || state == placementStopped
+	return state == placementDone || state == placementStopped || state == placementOpen
 }
 
 func (w *tradeWork) unfinished(ownerID string) bool {
@@ -426,7 +466,7 @@ func (w *tradeWork) resume(ownerID string) {
 
 // extend gives the partner of ownerID new days for the work that is missing.
 // The agreed period starts again when the work is back.
-func (w *tradeWork) extend(ownerID string, days int) {
+func (w *tradeWork) extend(d *disputeWork, ownerID string, days int) {
 	partner := w.partner(ownerID)
 	for i := range w.trade.Placements {
 		p := &w.trade.Placements[i]
@@ -436,18 +476,35 @@ func (w *tradeWork) extend(ownerID string, days int) {
 		}
 		p.DueAt = w.now.AddDate(0, 0, days)
 		p.EndsAt, p.SeenAt = nil, nil
-		row := w.row(p.Obligation)
-		row["state"] = "pending"
-		for _, key := range []string{"receipt", "method", "url", "verified_at", "verified_by", "keep_until", "next_check", "gone_since"} {
-			delete(row, key)
+		d.startAgain(w.row(p.Obligation))
+		if open := d.openOn(p.Obligation); open != nil {
+			open.WayOut = "redo"
+			d.end(open, database.DisputeSettled, nil)
 		}
 	}
 	if w.paused(ownerID) {
 		w.resume(ownerID)
 	}
-	if w.deal.State == "disputed" && w.missing(ownerID) != placementRemoved {
-		w.deal.State, w.trade.RemovedAt = "active", nil
+}
+
+// stop ends the trade on one side's word. Work that was still missing is no
+// longer due, and nobody is blamed for it.
+func (w *tradeWork) stop(d *disputeWork) {
+	for i := range d.disputes {
+		open := &d.disputes[i]
+		switch {
+		case open.EndedAt != nil:
+		case open.RepairBy != nil:
+			d.startAgain(w.row(open.Obligation))
+			w.row(open.Obligation)["state"] = "revoked"
+			d.movePay(open.Obligation, "reversed", nil)
+			found := false
+			d.end(open, database.DisputeChecked, &found)
+		default:
+			d.leaveUnsettled(open)
+		}
 	}
+	w.end("revoked")
 }
 
 func (w *tradeWork) end(state string) {
@@ -472,8 +529,9 @@ func (w *tradeWork) current() int {
 	if !w.running() || w.trade.EmptiedAt != nil || w.now.Before(w.trade.StartedAt) {
 		return -1
 	}
+	live := w.liveCard()
 	for i, p := range w.trade.Placements {
-		if p.Card == "" || finished(w.state(i)) {
+		if p.Card == "" || finished(w.state(i)) || w.over(i) || live >= 0 && i != live {
 			continue
 		}
 		if w.paused(p.OwnerID) {
@@ -506,31 +564,51 @@ func (w *tradeWork) note(dns string, i int, result, reason string, found map[str
 
 // shown records that a card was on screen in the owner's app. The first time
 // starts its period.
-func (w *tradeWork) shown(dns string, i int) ([]database.ORPInboxItem, error) {
+func (w *tradeWork) shown(d *disputeWork, dns string, i int) ([]database.ORPInboxItem, error) {
 	p := &w.trade.Placements[i]
 	at := w.now
 	p.SeenAt = &at
-	if w.deal.State != "active" || w.row(p.Obligation)["state"] == "verified" {
+	row := w.row(p.Obligation)
+	if (w.deal.State != "active" && w.deal.State != "disputed") || row["state"] == "verified" {
 		return nil, nil
+	}
+	if open := d.openOn(p.Obligation); open != nil && open.RepairBy != nil {
+		w.refilled(d, i)
+		w.settle()
+		w.keep(d)
+		return d.inbox, w.save()
 	}
 	ends := w.now.Add(p.Keep)
 	p.EndsAt = &ends
-	inbox := w.note(dns, i, "verified", "", map[string]any{"content": true, "destination": true, "disclosure": true})
-	row := w.row(p.Obligation)
+	inbox := w.note(dns, i, "verified", "", cardFound())
+	delete(row, "unsettled")
 	row["verified_at"], row["verified_by"] = w.now.Format(time.RFC3339), w.party(p.OwnerID)
 	row["keep_until"] = ends.Format(time.RFC3339)
 	w.settle()
 	return inbox, w.save()
 }
 
-func sweepTrades(ctx context.Context, db *database.DB, baseURL, dns string, now time.Time) (int, error) {
-	host := &ORPHost{Entry: &AgentEntry{DB: db, BaseURL: baseURL}}
-	ids, err := db.ListOpenTrades(ctx)
+func cardFound() map[string]any {
+	return map[string]any{"content": true, "destination": true, "disclosure": true}
+}
+
+// refilled ends the time to repair of a card whose slot shows it again.
+func (w *tradeWork) refilled(d *disputeWork, i int) {
+	p := &w.trade.Placements[i]
+	row := w.row(p.Obligation)
+	d.sawPresent(row, cardFound())
+	if until, err := time.Parse(time.RFC3339, str(row["keep_until"])); err == nil {
+		p.EndsAt = &until
+	}
+}
+
+func (h *ORPHost) sweepTrades(ctx context.Context, dns string, now time.Time) (int, error) {
+	ids, err := h.Entry.DB.ListOpenTrades(ctx)
 	if err != nil {
 		return 0, err
 	}
 	for _, id := range ids {
-		if err := host.sweepTrade(ctx, dns, id, now); err != nil {
+		if err := h.sweepTrade(ctx, dns, id, now); err != nil {
 			log.Printf("orp trade %s: %v", id, err)
 		}
 	}
@@ -539,7 +617,8 @@ func sweepTrades(ctx context.Context, db *database.DB, baseURL, dns string, now 
 
 // sweepTrade applies the deadlines of one trade.
 func (h *ORPHost) sweepTrade(ctx context.Context, dns, dealID string, now time.Time) error {
-	return h.Entry.DB.ChangeTrade(ctx, dealID, func(deal *database.ORPDeal, trade *database.Trade) ([]database.ORPInboxItem, error) {
+	var d *disputeWork
+	err := h.Entry.DB.ChangeTrade(ctx, dealID, func(deal *database.ORPDeal, trade *database.Trade) ([]database.ORPInboxItem, error) {
 		w, err := newTradeWork(deal, trade, now)
 		if err != nil {
 			return nil, err
@@ -550,61 +629,85 @@ func (h *ORPHost) sweepTrade(ctx context.Context, dns, dealID string, now time.T
 			return nil, nil
 		}
 		changed := w.settle()
-		if deal.State != "active" {
+		if deal.State == "awaiting" {
 			if changed {
 				return nil, w.save()
 			}
 			return nil, nil
 		}
+		if d, err = w.disputeWork(dns); err != nil {
+			return nil, err
+		}
 		var inbox []database.ORPInboxItem
-		complete := true
-		for _, row := range w.rows {
-			complete = complete && (row["state"] == "verified" || row["state"] == "waived" || row["state"] == "revoked")
-		}
 		for i, p := range trade.Placements {
-			state := w.state(i)
-			complete = complete && finished(state)
-			gone := state == placementLive && w.missing(p.OwnerID) == missingEmptied && trade.EmptiedAt.Add(emptyGrace).Before(w.now)
+			row, open := w.row(p.Obligation), d.openOn(p.Obligation)
+			repairing := p.Card != "" && open != nil && open.RepairBy != nil && !w.paused(p.OwnerID)
+			gone := p.Card != "" && w.state(i) == placementLive && w.missing(p.OwnerID) == missingEmptied && trade.EmptiedAt.Add(emptyGrace).Before(w.now)
 			switch {
-			case state == placementLate && w.row(p.Obligation)["state"] != "failed":
-				inbox = append(inbox, w.note(dns, i, "failed", "too_late", map[string]any{})...)
+			case repairing && trade.EmptiedAt == nil:
+				w.refilled(d, i)
 			case gone:
-				inbox = append(inbox, w.note(dns, i, "failed", "removed", map[string]any{})...)
-				inbox = append(inbox, removedDispute(dns, *deal, p.Obligation, now)...)
-				at := w.now
-				deal.State, trade.RemovedAt = "disputed", &at
-			default:
-				continue
+				row["gone_since"] = trade.EmptiedAt.UTC().Format(time.RFC3339)
+				d.sawMissing(row)
+			case repairing:
+				d.sawMissing(row)
+			case w.state(i) == placementLate && row["state"] != "failed" && open == nil:
+				inbox = append(inbox, w.note(dns, i, "failed", "too_late", map[string]any{})...)
+				changed = true
 			}
-			changed = true
 		}
+		w.keep(d)
+		complete := deal.State == "active" && w.complete()
 		if complete {
 			w.end("completed")
-			changed = true
 		}
-		if !changed {
+		if !changed && !complete && !d.changed {
 			return nil, nil
 		}
 		if err := w.save(); err != nil {
 			return nil, err
 		}
-		if complete {
+		inbox = append(inbox, d.inbox...)
+		if complete || len(d.inbox) > 0 {
 			inbox = append(inbox, h.dealInbox(dns, "", *deal, now)...)
 		}
 		return inbox, nil
 	})
+	if err == nil && d != nil {
+		h.spread(d, h.notifyOwnerNow)
+	}
+	return err
 }
 
-// settleTrade lifts a pause as soon as a proof lands, without waiting for the
+// complete reports whether nothing is left to do. What a dispute could not
+// settle does not hold back the rest (DS08).
+func (w *tradeWork) complete() bool {
+	for _, row := range w.rows {
+		if row["state"] != "verified" && row["state"] != "waived" && row["state"] != "revoked" && row["unsettled"] != true {
+			return false
+		}
+	}
+	for i := range w.trade.Placements {
+		if !finished(w.state(i)) {
+			return false
+		}
+	}
+	return true
+}
+
+// liftPause lifts a pause as soon as a proof lands, without waiting for the
 // daily pass.
-func (h *ORPHost) settleTrade(ctx context.Context, dealID string) error {
-	return h.Entry.DB.ChangeTrade(ctx, dealID, func(deal *database.ORPDeal, trade *database.Trade) ([]database.ORPInboxItem, error) {
+func (h *ORPHost) liftPause(ctx context.Context, dealID string) {
+	err := h.Entry.DB.ChangeTrade(ctx, dealID, func(deal *database.ORPDeal, trade *database.Trade) ([]database.ORPInboxItem, error) {
 		w, err := newTradeWork(deal, trade, h.now())
 		if err != nil || !w.running() || !w.settle() {
 			return nil, err
 		}
 		return nil, w.save()
 	})
+	if err != nil {
+		log.Printf("orp trade %s: %v", dealID, err)
+	}
 }
 
 func sidePaused(trade *database.Trade, obligationID string) bool {

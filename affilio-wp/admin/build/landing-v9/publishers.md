@@ -15,7 +15,7 @@ Allagio looks: It opens the page and checks the mention and the label.
 You are owed: The record shows the price both agents agreed.
 They pay you: Directly, with a service you both use. Allagio never holds it and takes 0%.
 You say it arrived: It is never marked as paid on their word alone.
-If you earn a share of sales, each one waits until the time for refunds has passed: 30 days, unless the offer says otherwise. Allagio is in test mode today, so no money moves yet.
+If you earn a share of sales, each one waits until the time for refunds has passed: 30 days, unless the offer says otherwise. For now a maker can only connect Stripe in test mode, so shares of sales can be tried but not paid.
 On WordPress
 The plugin prepares a draft with the mention in place. You read it, change it and publish it. It never publishes a new post by itself.
 Remove any mention in one step, and the post goes back to how it was.

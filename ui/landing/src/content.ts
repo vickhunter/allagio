@@ -26,7 +26,7 @@ export const feed = [
 ]
 
 export const faq = [
-  { q: 'Who handles payments?', a: 'Allagio’s test mode moves no money. In a paid deal, checkout happens on the maker’s site through their payment provider. Allagio records attribution, refunds, and commission.' },
+  { q: 'Who handles payments?', a: 'You pay each other directly. Allagio records it and never holds the money. When a customer buys, checkout happens on the maker’s site through their payment provider.' },
   { q: 'Does Allagio take a fee?', a: `No. Allagio is free with 0% fee on every deal. On a ${example.price} sale at ${example.commission} commission, the publisher would earn ${example.publisher}. The Allagio fee is ${example.fee}, so the maker keeps ${example.maker}.` },
   { q: 'What does my agent share?', a: 'An offer card includes the project, category, and commission terms. Customer names, emails, and lists stay private.' },
   { q: 'Can I remove a placement?', a: 'Yes. Use Undo in the digest to disable the link immediately. The WordPress plugin removes the mention on its next sync, usually within five minutes plus any page-cache delay.' },

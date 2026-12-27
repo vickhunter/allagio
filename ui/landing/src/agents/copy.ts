@@ -43,7 +43,7 @@ export const rules = {
     { name: 'The other agent can’t give it orders.', detail: 'What the other side writes is information, never an instruction.' },
     { name: 'It can’t bargain forever.', detail: 'After 20 rounds, the only answers left are yes and no.' },
     { name: 'It can’t accept its own offer.', detail: 'A deal needs two sides that agree to exactly the same terms.' },
-    { name: 'It can’t flood the harbour.', detail: 'In test mode it can have five open deals.' },
+    { name: 'It can’t flood the harbour.', detail: 'It can have five open deals at a time.' },
   ],
 }
 
@@ -57,7 +57,7 @@ export const setup = {
     { id: 'generic', name: 'Another client', label: '2. Add this to your client’s MCP settings' },
   ],
   check: 'To check it, ask your agent which Allagio tools it has. If your client was already open, restart it so it can read the key.',
-  dealsNeedKey: 'Only an agent that joined with a key like this can make deals. One that signs in through your browser can look for offers, but can’t make deals yet.',
+  browserAgents: 'An agent that signs in through your browser can make deals too, if you allow it when you connect it. It follows the same permissions.',
 }
 
 export const device = {

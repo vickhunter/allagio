@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,13 +24,6 @@ var ErrORPState = errors.New("orp state")
 
 // ErrORPOfferFull is an accept past the number of deals an offer may open.
 var ErrORPOfferFull = errors.New("orp offer full")
-
-// ErrORPNotOpener is a dispute withdraw whose sender is not the known opener.
-var ErrORPNotOpener = errors.New("orp opener")
-
-// ErrORPOpenerUnknown means stored dispute history does not name one opener.
-// The caller is not told they are the wrong party.
-var ErrORPOpenerUnknown = errors.New("orp opener unknown")
 
 // ErrORPNotObligor is an obligation revoke whose sender is not the obligor.
 var ErrORPNotObligor = errors.New("orp obligor")
@@ -128,6 +122,8 @@ type ORPSpace struct {
 	Party   string
 	Space   json.RawMessage
 	Listed  bool
+	// WithdrawnAt is set once the space was taken down.
+	WithdrawnAt *time.Time
 }
 
 // ORPSpaceRef names one space for a withdraw effect.
@@ -183,9 +179,8 @@ type ORPEffect struct {
 	RevokeObligationID string
 	ExpectUpdatedAt    time.Time
 	Sender             string
-	// DisputeWithdrawFrom is the party attempting to withdraw the open dispute.
-	// Stored dispute messages must name that party as the single opener.
-	DisputeWithdrawFrom string
+	// Change writes a deal together with its disputes and held payouts.
+	Change *DealChange
 	// Chain carries the E8 envelope for one party message that names a deal.
 	// Set on every stored party message with a deal field.
 	MsgChain *ORPMsgChain
@@ -410,11 +405,8 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 			return ErrORPState
 		}
 	}
-	if effect.DisputeWithdrawFrom != "" {
-		if effect.UpdateDealID == "" {
-			return errors.New("orp dispute effect")
-		}
-		if err := requireDisputeOpener(ctx, tx, effect.UpdateDealID, effect.DisputeWithdrawFrom); err != nil {
+	if effect.Change != nil {
+		if err := applyDealChange(ctx, tx, *effect.Change); err != nil {
 			return err
 		}
 	}
@@ -445,22 +437,12 @@ WHERE id=$1 AND state=ANY($4)
 		}
 	}
 	if effect.Space != nil {
-		sp := effect.Space
-		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
-VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
-ON CONFLICT (owner_id, id) DO UPDATE
-SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, sp.ID, sp.OwnerID, sp.Party, sp.Space, sp.Listed, effect.UpdatedAt); err != nil {
-			return err
-		}
-		if err := ensureSlot(ctx, tx, *sp); err != nil {
+		if err := saveSpace(ctx, tx, *effect.Space, effect.UpdatedAt); err != nil {
 			return err
 		}
 	}
 	if effect.SpaceWithdraw != nil {
-		if _, err := tx.Exec(ctx, `
-UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
-WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`, effect.SpaceWithdraw.OwnerID, effect.SpaceWithdraw.ID, effect.UpdatedAt); err != nil {
+		if _, err := tx.Exec(ctx, withdrawSpace, effect.SpaceWithdraw.OwnerID, effect.SpaceWithdraw.ID, effect.UpdatedAt); err != nil {
 			return err
 		}
 	}
@@ -591,7 +573,7 @@ func ObligationObligor(deal ORPDeal, obligationID string) (string, bool) {
 }
 
 // applyGuardedObligations writes an obligation snapshot only when the locked
-// row is still active at ExpectUpdatedAt. A verified or revoked obligation
+// row is still running at ExpectUpdatedAt. A verified or revoked obligation
 // in that row must stay as stored, including its receipt.
 func applyGuardedObligations(ctx context.Context, tx pgx.Tx, effect ORPEffect) error {
 	if effect.ExpectUpdatedAt.IsZero() {
@@ -609,12 +591,12 @@ FROM orp_deals WHERE id=$1 FOR UPDATE`, effect.UpdateDealID, effect.ExpectUpdate
 	if err != nil {
 		return err
 	}
-	if !fresh || state != "active" || !keepsTerminalObligations(obligations, effect.UpdateObligations) {
+	if !fresh || !running(state) || !keepsTerminalObligations(obligations, effect.UpdateObligations) {
 		return ErrORPState
 	}
 	tag, err := tx.Exec(ctx, `
 UPDATE orp_deals SET obligations=$2, updated_at=$3
-WHERE id=$1 AND state='active' AND updated_at=$4`, effect.UpdateDealID, JSONList(effect.UpdateObligations), effect.UpdatedAt, effect.ExpectUpdatedAt)
+WHERE id=$1 AND state=$5 AND updated_at=$4`, effect.UpdateDealID, JSONList(effect.UpdateObligations), effect.UpdatedAt, effect.ExpectUpdatedAt, state)
 	if err != nil {
 		return err
 	}
@@ -678,197 +660,6 @@ func revokedObligation(raw json.RawMessage, obligationID string) (json.RawMessag
 		return nil, ErrORPState
 	}
 	return json.Marshal(rows)
-}
-
-// requireDisputeOpener enforces SPEC §15.2 inside the deal lock.
-// The opener is the party on the newest unmatched dispute open in orp_inbox.
-// Two opens, a missing history, or a sender who is not that party fails closed.
-func requireDisputeOpener(ctx context.Context, tx pgx.Tx, dealID, sender string) error {
-	var offerer, acceptor string
-	var parties []byte
-	err := tx.QueryRow(ctx, `
-SELECT offerer_party, acceptor_party, parties
-FROM orp_deals WHERE id=$1 FOR UPDATE`, dealID).Scan(&offerer, &acceptor, &parties)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrORPState
-	}
-	if err != nil {
-		return err
-	}
-	deal := ORPDeal{ID: dealID, OffererParty: offerer, AcceptorParty: acceptor, Parties: parties}
-	rows, err := tx.Query(ctx, `
-SELECT message
-FROM orp_inbox
-WHERE COALESCE(message->>'deal', message->>'Deal') = $1
-  AND COALESCE(message->>'type', message->>'Type') = 'dispute'
-ORDER BY id`, dealID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	var messages []json.RawMessage
-	for rows.Next() {
-		var message json.RawMessage
-		if err = rows.Scan(&message); err != nil {
-			return err
-		}
-		messages = append(messages, message)
-	}
-	if err = rows.Err(); err != nil {
-		return err
-	}
-	opener, open, ambiguous := replayDisputeOpener(deal, messages)
-	if ambiguous {
-		return ErrORPOpenerUnknown
-	}
-	if !open {
-		return ErrORPState
-	}
-	if !partyOnORPDeal(deal, opener) {
-		return ErrORPOpenerUnknown
-	}
-	if opener != sender {
-		return ErrORPNotOpener
-	}
-	return nil
-}
-
-func replayDisputeOpener(deal ORPDeal, messages []json.RawMessage) (opener string, open, ambiguous bool) {
-	if len(messages) == 0 {
-		return "", false, true
-	}
-	// Message ids are unique per sender, not across parties. The same id from
-	// two parties is two facts. respond does not name or clear the opener,
-	// including a respond that is stored after withdraw.
-	type fact struct{ action, from string }
-	seen := map[string]fact{}
-	var order []string
-	sawOpen := false
-	for _, raw := range messages {
-		id, action, from, ok := disputeFact(raw)
-		if !ok || !partyOnORPDeal(deal, from) {
-			return "", false, true
-		}
-		if action == "respond" {
-			continue
-		}
-		key := from + "\x00" + id
-		if prev, exists := seen[key]; exists {
-			if prev.action != action || prev.from != from {
-				return "", false, true
-			}
-			continue
-		}
-		seen[key] = fact{action: action, from: from}
-		order = append(order, key)
-	}
-	for _, key := range order {
-		ev := seen[key]
-		switch ev.action {
-		case "open":
-			if open {
-				return "", false, true
-			}
-			sawOpen = true
-			opener = ev.from
-			open = true
-		case "withdraw":
-			if !open {
-				return "", false, true
-			}
-			opener = ""
-			open = false
-		default:
-			return "", false, true
-		}
-	}
-	if !sawOpen {
-		return "", false, true
-	}
-	return opener, open, false
-}
-
-func disputeFact(raw json.RawMessage) (id, action, from string, ok bool) {
-	var obj map[string]any
-	if json.Unmarshal(raw, &obj) != nil {
-		return "", "", "", false
-	}
-	id, ok = oneString(obj, "id", "ID")
-	if !ok {
-		return "", "", "", false
-	}
-	from, ok = oneString(obj, "from", "From")
-	if !ok {
-		return "", "", "", false
-	}
-	typ, typOK := oneString(obj, "type", "Type")
-	if !typOK || typ != "dispute" {
-		return "", "", "", false
-	}
-	body, bodyOK := oneObject(obj, "body", "Body")
-	if !bodyOK {
-		return "", "", "", false
-	}
-	action, _ = body["action"].(string)
-	if action == "" {
-		return "", "", "", false
-	}
-	return id, action, from, true
-}
-
-func oneString(obj map[string]any, lower, upper string) (string, bool) {
-	lowerValue, lowerOK := obj[lower].(string)
-	upperValue, upperOK := obj[upper].(string)
-	switch {
-	case lowerOK && upperOK && lowerValue != "" && upperValue != "" && lowerValue != upperValue:
-		return "", false
-	case lowerOK && lowerValue != "":
-		return lowerValue, true
-	case upperOK && upperValue != "":
-		return upperValue, true
-	default:
-		return "", false
-	}
-}
-
-func oneObject(obj map[string]any, lower, upper string) (map[string]any, bool) {
-	lowerValue, lowerOK := obj[lower].(map[string]any)
-	upperValue, upperOK := obj[upper].(map[string]any)
-	switch {
-	case lowerOK && upperOK:
-		left, _ := lowerValue["action"].(string)
-		right, _ := upperValue["action"].(string)
-		if left != right {
-			return nil, false
-		}
-		return lowerValue, true
-	case lowerOK:
-		return lowerValue, true
-	case upperOK:
-		return upperValue, true
-	default:
-		return nil, false
-	}
-}
-
-func partyOnORPDeal(deal ORPDeal, party string) bool {
-	if party == "" {
-		return false
-	}
-	if len(deal.Parties) == 0 || string(deal.Parties) == "null" {
-		return party == deal.OffererParty || party == deal.AcceptorParty
-	}
-	doc, err := orp.DecodeMany(deal.Parties)
-	if err != nil {
-		return false
-	}
-	n := 0
-	for _, seat := range doc.Seats {
-		if seat.ID == party {
-			n++
-		}
-	}
-	return n == 1
 }
 
 func nullJSON(raw json.RawMessage) any {
@@ -958,13 +749,14 @@ FROM orp_offers WHERE id=$1 AND owner_id=$2::uuid`, id, ownerID).Scan(
 // percents onto an earlier click. The first human click that meets a place
 // obligation whose proof includes link marks that obligation verified and
 // writes one receipt. A bot, preview, test, or repeat click does not.
-// Verification runs only when the deal is active and the place obligation is
-// pending or claimed. record is false for HEAD. A deal that is not active
+// Verification runs only when the deal is active or in dispute and the place
+// obligation is pending or claimed. record is false for HEAD. Any other deal
 // redirects and writes nothing. A human click less than ORPRepeatWindow after
 // the previous counted click on the same entry is stored as repeat and is not
-// counted. It does not store an address, a user agent, or a referrer. No new
+// counted. So is a second visit by one visitor to work the public cannot open:
+// firstVisit tells visitors apart. It does not store an address, a user agent, or a referrer. No new
 // column is required: the obligation list and the inbox already hold the receipt.
-func (d *DB) RecordORPClick(ctx context.Context, token, class, clickID string, at time.Time, record bool) (destination, param, alias string, found bool, err error) {
+func (d *DB) RecordORPClick(ctx context.Context, token, class, clickID string, at time.Time, record bool, firstVisit func(round string) bool) (destination, param, alias string, found bool, err error) {
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
 		return "", "", "", false, err
@@ -1061,9 +853,9 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 	if entry.Status != "live" {
 		return destination, param, alias, true, nil
 	}
-	// HEAD is class preview. A deal that is not active, including one that
+	// HEAD is class preview. A deal that is not running, including one that
 	// returned to pending after a required party left, redirects and writes nothing.
-	if !record || state != "active" {
+	if !record || !running(state) {
 		return destination, param, alias, true, nil
 	}
 	if at.IsZero() {
@@ -1071,6 +863,13 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 	}
 	at = at.UTC()
 	class = repeatClass(doc.Clicks, entry.Obligation, class, at)
+	var terms map[string]any
+	if err = json.Unmarshal(termsRaw, &terms); err != nil {
+		return "", "", "", false, err
+	}
+	if class == "human" && proofIncludes(obligationSpec(terms, entry.Obligation), "attestation") && !firstVisit(startedAgain(obligationsRaw, entry.Obligation)) {
+		class = "repeat"
+	}
 	shares := make([]any, 0)
 	for _, seat := range doc.Seats {
 		if len(seat.Terms) == 0 {
@@ -1119,7 +918,7 @@ FOR UPDATE`, token).Scan(&id, &state, &parties, &trackingRaw, &obligationsRaw, &
 	}
 	stored["clicks"] = clicks
 	deal := ORPDeal{OffererParty: oneStr(offererParty), AcceptorParty: oneStr(acceptorParty), Parties: parties}
-	receiptID, nextObligations, receiptBody := linkReceipt(deal, termsRaw, obligationsRaw, clicks, entry.Obligation, class, state, at)
+	receiptID, nextObligations, receiptBody := linkReceipt(deal, terms, obligationsRaw, clicks, entry.Obligation, class, state, at)
 	if receiptID != "" {
 		receipts, _ := stored["link_receipts"].([]any)
 		stored["link_receipts"] = append(receipts, map[string]any{
@@ -1229,33 +1028,29 @@ func repeatClass(clicks []json.RawMessage, obligation, class string, at time.Tim
 }
 
 // linkReceipt verifies a place obligation once the human clicks reach its
-// target. The default target is the first human click. The deal must be
-// active, and the stored obligation must be pending or claimed, or failed only
+// target. The default target is the first human click, or 10 different visitors
+// for work the public cannot open. The deal must be
+// active or in dispute, and the stored obligation must be pending or claimed, or failed only
 // on the counterparty's word. Any other state stays as it is, with no receipt.
-func linkReceipt(deal ORPDeal, termsRaw, obligationsRaw []byte, clicks []any, obligation, class, dealState string, at time.Time) (receiptID string, obligations json.RawMessage, body map[string]any) {
-	if class != "human" || dealState != "active" {
-		return "", nil, nil
-	}
-	var terms map[string]any
-	if json.Unmarshal(termsRaw, &terms) != nil {
+func linkReceipt(deal ORPDeal, terms map[string]any, obligationsRaw []byte, clicks []any, obligation, class, dealState string, at time.Time) (receiptID string, obligations json.RawMessage, body map[string]any) {
+	if class != "human" || !running(dealState) {
 		return "", nil, nil
 	}
 	spec := obligationSpec(terms, obligation)
 	if spec["action"] != "place" || !proofIncludes(spec, "link") {
 		return "", nil, nil
 	}
+	since, _ := time.Parse(time.RFC3339, startedAgain(obligationsRaw, obligation))
 	humans := 0
 	for _, item := range clicks {
 		row, _ := item.(map[string]any)
-		if row["class"] == "human" && row["obligation"] == obligation {
+		stamp, _ := row["at"].(string)
+		clicked, _ := time.Parse(time.RFC3339, stamp)
+		if row["class"] == "human" && row["obligation"] == obligation && !clicked.Before(since) {
 			humans++
 		}
 	}
-	target := 1
-	if n, ok := jsonWhole(spec["clicks"]); ok && n > 0 {
-		target = n
-	}
-	if humans < target {
+	if humans < orp.VisitsNeeded(spec) {
 		return "", nil, nil
 	}
 	var rows []map[string]any
@@ -1281,6 +1076,7 @@ func linkReceipt(deal ORPDeal, termsRaw, obligationsRaw []byte, clicks []any, ob
 		found = true
 		delete(rows[i], "method")
 		delete(rows[i], "attester")
+		delete(rows[i], "unsettled")
 		rows[i]["state"] = "verified"
 		rows[i]["receipt"] = newReceiptID()
 		rows[i]["verified_at"] = verifiedAt
@@ -1303,6 +1099,24 @@ func linkReceipt(deal ORPDeal, termsRaw, obligationsRaw []byte, clicks []any, ob
 		"found":      map[string]any{"link": true, "clicks": humans},
 	}
 	return receiptID, raw, body
+}
+
+// startedAgain is when both sides agreed to do the obligation once more. It is
+// empty when they did not.
+func startedAgain(obligationsRaw []byte, obligation string) string {
+	var rows []struct {
+		ID      string `json:"id"`
+		AgainAt string `json:"again_at"`
+	}
+	if json.Unmarshal(obligationsRaw, &rows) != nil {
+		return ""
+	}
+	for _, row := range rows {
+		if row.ID == obligation {
+			return row.AgainAt
+		}
+	}
+	return ""
 }
 
 func obligationSpec(terms map[string]any, id string) map[string]any {
@@ -1766,22 +1580,67 @@ WHERE owner_id=$1::uuid AND id=$2`, ownerID, id).Scan(&sp.ID, &sp.OwnerID, &sp.P
 
 // ListORPSpacesByOwner returns one owner's not-withdrawn spaces for the dashboard.
 func (d *DB) ListORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpace, error) {
-	rows, err := d.Pool.Query(ctx, `
-SELECT id, owner_id::text, party, space, listed FROM orp_spaces
-WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY updated_at DESC`, ownerID)
+	spaces, err := d.AllORPSpacesByOwner(ctx, ownerID)
+	return slices.DeleteFunc(spaces, func(space ORPSpace) bool { return space.WithdrawnAt != nil }), err
+}
+
+const ownerSpaces = `
+SELECT id, owner_id::text, party, space, listed, withdrawn_at FROM orp_spaces
+WHERE owner_id=$1::uuid ORDER BY updated_at DESC`
+
+// AllORPSpacesByOwner returns one owner's spaces, the withdrawn ones included.
+func (d *DB) AllORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpace, error) {
+	rows, err := d.Pool.Query(ctx, ownerSpaces, ownerID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []ORPSpace
-	for rows.Next() {
-		var sp ORPSpace
-		if err = rows.Scan(&sp.ID, &sp.OwnerID, &sp.Party, &sp.Space, &sp.Listed); err != nil {
-			return nil, err
-		}
-		out = append(out, sp)
+	return collectSpaces(rows)
+}
+
+func collectSpaces(rows pgx.Rows) ([]ORPSpace, error) {
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[ORPSpace])
+}
+
+const withdrawSpace = `
+UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
+WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`
+
+func saveSpace(ctx context.Context, tx pgx.Tx, space ORPSpace, now time.Time) error {
+	if _, err := tx.Exec(ctx, `
+INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
+VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
+ON CONFLICT (owner_id, id) DO UPDATE
+SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, space.ID, space.OwnerID, space.Party, space.Space, space.Listed, now); err != nil {
+		return err
 	}
-	return out, rows.Err()
+	return ensureSlot(ctx, tx, space)
+}
+
+// SaveORPSpace creates a space or replaces the owner's one with the same id.
+// allow sees the owner's spaces as they are, withdrawn ones included, and none
+// of them changes before the space is saved.
+func (d *DB) SaveORPSpace(ctx context.Context, space ORPSpace, allow func(current []ORPSpace) bool, now time.Time) error {
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM owners WHERE id=$1::uuid FOR NO KEY UPDATE`, space.OwnerID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, ownerSpaces+` FOR UPDATE`, space.OwnerID)
+		if err != nil {
+			return err
+		}
+		current, err := collectSpaces(rows)
+		if err != nil || !allow(current) {
+			return err
+		}
+		return saveSpace(ctx, tx, space, now)
+	})
+}
+
+// WithdrawORPSpace takes a space down. It reports false when the owner has no
+// such space.
+func (d *DB) WithdrawORPSpace(ctx context.Context, ownerID, id string, now time.Time) (bool, error) {
+	tag, err := d.Pool.Exec(ctx, withdrawSpace, ownerID, id, now)
+	return tag.RowsAffected() == 1, err
 }
 
 // ListORPSpaceOwner marks one space listed after the owner's ask-step approval.
@@ -1793,10 +1652,10 @@ WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL AND space=$3::jsonb`,
 	return tag.RowsAffected() == 1, err
 }
 
-// OwnerSiteDomain is the claimed site's bare domain for one owner.
-func (d *DB) OwnerSiteDomain(ctx context.Context, ownerID string) (string, error) {
+// ProvedSiteDomain is the bare domain that one owner's site has proved.
+func (d *DB) ProvedSiteDomain(ctx context.Context, ownerID string) (string, error) {
 	var domain string
-	err := d.Pool.QueryRow(ctx, `SELECT s.domain FROM sites s JOIN owners o ON o.site_id=s.id WHERE o.id=$1::uuid`, ownerID).Scan(&domain)
+	err := d.Pool.QueryRow(ctx, `SELECT s.domain FROM sites s JOIN owners o ON o.site_id=s.id WHERE o.id=$1::uuid AND s.verified_at IS NOT NULL`, ownerID).Scan(&domain)
 	return domain, err
 }
 

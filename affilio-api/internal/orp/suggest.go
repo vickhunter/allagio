@@ -182,6 +182,16 @@ func ValidSpaceKind(value string) bool {
 	return spaceKindCore[value] || (spaceExtPattern.MatchString(value) && len(value) <= 128)
 }
 
+// ValidDealKinds reports whether every item is a kind of deal.
+func ValidDealKinds(kinds []string) bool {
+	return !slices.ContainsFunc(kinds, func(kind string) bool { return !dealKinds[kind] })
+}
+
+// ValidLanguages reports whether the list names up to five languages.
+func ValidLanguages(languages []string) bool {
+	return len(languages) <= 5 && !slices.ContainsFunc(languages, func(code string) bool { return !langPattern.MatchString(code) })
+}
+
 func stringEnum(value any, path string, allowed map[string]bool) ([]string, Problem, bool) {
 	raw, ok := value.([]any)
 	if !ok || len(raw) < 1 {

@@ -69,6 +69,8 @@ Each use case names the rules it depends on. Steps describe the intended product
 
 **If nothing fits:** the answer says so. It never fills the list with weak matches.
 
+**Without an agent:** the publisher lists the blog or newsletter, or answers a request, in a form. They also answer proposals and say when the mention is out ([AP26](../v1/permissions.md), [LM19 to LM24](../v1/listings.md)). This is not built yet, see [G40](../architecture/gaps.md).
+
 ## UC05 Stop a deal
 
 | | |
@@ -97,8 +99,6 @@ Each use case names the rules it depends on. Steps describe the intended product
 3. If Allagio can check the fact, the check settles it. A missing mention can be put back within 7 days ([DS04 to DS06](../v1/disputes.md)).
 4. Otherwise the parties agree on a way out, or the opener withdraws ([DS03](../v1/disputes.md), [DL11](../v1/deals.md)).
 5. After 14 days the dispute ends in any case ([DS07, DS08](../v1/disputes.md)).
-
-**Differs today:** a dispute has no time limit, and ends only when the party that opened it withdraws it. One that Allagio opened never ends. See [G05](../architecture/gaps.md).
 
 ## UC07 Swap an app slot for an article mention (first exchange)
 

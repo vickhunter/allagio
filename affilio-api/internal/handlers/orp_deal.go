@@ -27,9 +27,11 @@ func mountORPDeals(h *ORPHost, r gin.IRouter) {
 	r.GET("/orp/inbox", h.Inbox)
 	r.GET("/orp/deals", h.ListDeals)
 	r.GET("/orp/deals/:id", h.Deal)
+	r.GET("/orp/deals/:id/disputes", h.Disputes)
 	r.POST("/orp/deals/:id/activate", h.Activate)
 	mountORPOfferBoard(h, r)
 	mountRequests(h, r)
+	h.mountSpaces(r)
 	mountSlots(h, r)
 	r.GET("/orp/proof/:id", h.Proof)
 	r.GET("/orp/proof/:id/test/:obligation", h.TestProof)
@@ -218,7 +220,7 @@ func (h *ORPHost) TestProof(c *gin.Context) {
 // the credential is valid and belongs to someone else.
 func (h *ORPHost) fixtureAccess(c *gin.Context, deal database.ORPDeal) int {
 	if h.Entry != nil {
-		grant, err := h.Entry.JoinGrant(c)
+		grant, err := h.Entry.DealGrant(c)
 		if err == nil && grant != nil && grant.OwnerID != "" {
 			if dealHasOwner(deal, grant.OwnerID) {
 				return http.StatusOK
@@ -271,12 +273,8 @@ func stripPrivateObligationFields(value any) {
 	for _, item := range rows {
 		row, ok := item.(map[string]any)
 		if ok {
-			delete(row, "test_fixture")
-			delete(row, "slot")
-			delete(row, "gone_since")
-			delete(row, "confirm_by")
-			delete(row, "verified_at")
-			delete(row, "verified_by")
+			clearKeys(row, "test_fixture", "slot", "gone_since", "unread_since", "repaired", "removed_at", "over", "again_at", "unsettled",
+				"confirm_by", "verified_at", "verified_by")
 		}
 	}
 }
@@ -532,11 +530,16 @@ func (h *ORPHost) writeOwnerForm(c *gin.Context, deal database.ORPDeal, terms ma
 			return false
 		}
 	}
-	h.writeApprovalForm(c, ownerID, terms, deal.TermsHash, string(deal.Terms))
+	warning, err := dealWarning(deal, party)
+	if err != nil {
+		writeHTML(c, http.StatusInternalServerError, "unavailable")
+		return true
+	}
+	h.writeApprovalForm(c, ownerID, terms, deal.TermsHash, string(deal.Terms), warning)
 	return true
 }
 
-func (h *ORPHost) writeApprovalForm(c *gin.Context, ownerID string, terms map[string]any, termsHash, rawTerms string) {
+func (h *ORPHost) writeApprovalForm(c *gin.Context, ownerID string, terms map[string]any, termsHash, rawTerms, warning string) {
 	if purposePreview(c) {
 		writePreview(c)
 		return
@@ -562,7 +565,7 @@ func (h *ORPHost) writeApprovalForm(c *gin.Context, ownerID string, terms map[st
 		})
 		return
 	}
-	writeHTML(c, http.StatusOK, orp.OwnerApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), "/orp/approve/"+c.Param("id"), owner.CSRF, termsHash, rawTerms))
+	writeHTML(c, http.StatusOK, orp.OwnerApprovePage(orp.TermsTitle(terms), orp.DisclosureLabel(terms), "/orp/approve/"+c.Param("id"), owner.CSRF, termsHash, rawTerms, warning))
 }
 
 // approveOwnerPost records approved_by owner. The caller has no agent bearer.
@@ -1422,9 +1425,9 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.finish(c, msg, hash, http.StatusNotFound, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such deal for this sender."}), database.ORPEffect{})
 		return
 	}
-	// Execute is a claim. Verification is a receipt, and only an active deal
+	// Execute is a claim. Verification is a receipt, and only a running deal
 	// can be claimed. awaiting (step_ask, claims_unchecked) stays untouched.
-	if deal.State != "active" {
+	if deal.State != "active" && deal.State != "disputed" {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}), database.ORPEffect{})
 		return
 	}
@@ -1475,6 +1478,10 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 			h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, stepOff("share", "The owner has turned off data sharing, so this agent cannot claim a share.")), database.ORPEffect{})
 			return
 		}
+		if share == database.ModeAsk && deal.State == "disputed" {
+			h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, *conflict("Your owner has to say yes to this, and can only be asked once the dispute in this deal has ended.")), database.ORPEffect{})
+			return
+		}
 		if share == database.ModeAsk {
 			now := h.now()
 			origin, _ := h.origin(c)
@@ -1496,6 +1503,22 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		}
 	}
 	now := h.now()
+	w, err := h.loadDisputeWork(c.Request.Context(), &deal, dns, now)
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return
+	}
+	switch row := w.row(obligationID); {
+	case row["state"] == "revoked", row["state"] == "failed" && row["over"] == true:
+		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, *conflict("This part of the deal is over.")), database.ORPEffect{})
+		return
+	case row["state"] == "failed" && w.openOn(obligationID) != nil && w.openOn(obligationID).RepairBy != nil:
+		h.repair(c, w, msg, hash, party, obligation)
+		if trade != nil {
+			h.liftPause(c.Request.Context(), deal.ID)
+		}
+		return
+	}
 	obligations, err := markClaimed(deal.Obligations, obligationID)
 	if err != nil {
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
@@ -1541,10 +1564,11 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 	if saved && asked {
 		h.askConfirmers(c.Request.Context(), deal, obligationID)
 	}
+	if saved {
+		h.advanceDisputes(c.Request.Context(), dns, deal.ID)
+	}
 	if trade != nil {
-		if err := h.settleTrade(c.Request.Context(), deal.ID); err != nil {
-			log.Printf("orp trade %s: %v", deal.ID, err)
-		}
+		h.liftPause(c.Request.Context(), deal.ID)
 	}
 }
 
@@ -1754,8 +1778,16 @@ func pendingOutcome(deal database.ORPDeal) (string, json.RawMessage, error) {
 	return "active", nil, nil
 }
 
+const dealsNotAllowedMessage = "This app may not make deals. Ask the person who owns the account to connect it again and allow deals."
+
+var dealsNotAllowed = orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: dealsNotAllowedMessage}
+
 func (h *ORPHost) bearer(c *gin.Context, dns string) (*database.AgentGrant, bool) {
-	grant, err := h.Entry.JoinGrant(c)
+	grant, err := h.Entry.DealGrant(c)
+	if errors.Is(err, database.ErrDealsScope) {
+		h.writeProblem(c, dns, "", "", dealsNotAllowed, false)
+		return nil, false
+	}
 	if err != nil {
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "No credential or a bad credential."}, false)
 		return nil, false
@@ -1807,14 +1839,6 @@ func (h *ORPHost) finishRaw(c *gin.Context, msg orp.Message, hash string, status
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "This offer has opened all its deals."}, false)
 			return false
 		}
-		if errors.Is(err, database.ErrORPNotOpener) {
-			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the opener may withdraw."}, false)
-			return false
-		}
-		if errors.Is(err, database.ErrORPOpenerUnknown) {
-			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The host cannot tell who opened this dispute."}, false)
-			return false
-		}
 		if errors.Is(err, database.ErrORPNotObligor) {
 			h.writeProblem(c, dns, msg.From, msg.ID, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the obligor may revoke this obligation."}, false)
 			return false
@@ -1858,6 +1882,21 @@ func (h *ORPHost) errorDoc(dns string, msg orp.Message, problem orp.Problem) map
 }
 
 func (h *ORPHost) dealMessage(dns, viewer, re string, deal database.ORPDeal, now time.Time) (map[string]any, error) {
+	doc, err := h.dealSnapshot(dns, viewer, re, deal, now)
+	if err != nil {
+		return nil, err
+	}
+	warning, err := dealWarning(deal, viewer)
+	if err != nil {
+		return nil, err
+	}
+	if warning != "" {
+		doc["ext"] = map[string]any{warningExt: warning}
+	}
+	return doc, nil
+}
+
+func (h *ORPHost) dealSnapshot(dns, viewer, re string, deal database.ORPDeal, now time.Time) (map[string]any, error) {
 	if len(deal.Parties) > 0 {
 		return h.manySnapshot(dns, viewer, re, deal, now)
 	}
@@ -1866,6 +1905,29 @@ func (h *ORPHost) dealMessage(dns, viewer, re string, deal database.ORPDeal, now
 		return nil, err
 	}
 	return orp.DealMessage(dns, viewer, re, deal.ID, orp.DealView(body, viewer), now), nil
+}
+
+// dealWarning is what a party should know about its own part before the deal
+// starts (DS15).
+func dealWarning(deal database.ORPDeal, party string) (string, error) {
+	if deal.State != "proposed" && deal.State != "awaiting" && deal.State != "pending" {
+		return "", nil
+	}
+	terms, err := decodeObject(deal.Terms)
+	if err != nil {
+		return "", err
+	}
+	return orp.ConfirmWarning(terms, func(by string) bool { return performs(deal, by, party) }), nil
+}
+
+func performs(deal database.ORPDeal, by, party string) bool {
+	switch by {
+	case "offerer":
+		return deal.OffererParty == party
+	case "acceptor":
+		return deal.AcceptorParty == party
+	}
+	return obligorBy(deal, by) == party
 }
 
 func (h *ORPHost) dealInbox(dns, re string, deal database.ORPDeal, now time.Time) []database.ORPInboxItem {
@@ -1905,6 +1967,7 @@ func markClaimed(raw json.RawMessage, obligationID string) (json.RawMessage, err
 		if row["id"] == obligationID {
 			if row["state"] == "pending" || row["state"] == "" {
 				row["state"] = "claimed"
+				delete(row, "unsettled")
 			}
 			found = true
 		}

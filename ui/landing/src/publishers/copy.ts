@@ -47,7 +47,7 @@ export const payment = {
     { name: 'They pay you', detail: 'Directly, with a service you both use. Allagio never holds it and takes 0%.' },
     { name: 'You say it arrived', detail: 'It is never marked as paid on their word alone.' },
   ],
-  note: 'If you earn a share of sales, each one waits until the time for refunds has passed: 30 days, unless the offer says otherwise. Allagio is in test mode today, so no money moves yet.',
+  note: 'If you earn a share of sales, each one waits until the time for refunds has passed: 30 days, unless the offer says otherwise. For now a maker can only connect Stripe in test mode, so shares of sales can be tried but not paid.',
 }
 
 export const wordpress = {

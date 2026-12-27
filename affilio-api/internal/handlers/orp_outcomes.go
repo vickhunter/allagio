@@ -8,7 +8,6 @@ import (
 
 	"affilio-api/internal/database"
 	"affilio-api/internal/orp"
-	"affilio-api/internal/services"
 )
 
 // OutcomeStats is one sweep's tally for the worker's log line.
@@ -29,8 +28,18 @@ type OutcomeStats struct {
 // commit in one transaction, so a repeated or crashed sweep sends nothing
 // twice.
 func SweepORPOutcomes(ctx context.Context, db *database.DB, publicBaseURL string, now time.Time, fetch ...proofFetchFunc) (OutcomeStats, error) {
+	host := &ORPHost{Entry: &AgentEntry{DB: db, BaseURL: publicBaseURL}}
+	if len(fetch) > 0 {
+		host.FetchProof = fetch[0]
+	}
+	return host.SweepOutcomes(ctx, now)
+}
+
+// SweepOutcomes is SweepORPOutcomes for a host that also reaches its owners.
+func (h *ORPHost) SweepOutcomes(ctx context.Context, now time.Time) (OutcomeStats, error) {
 	var stats OutcomeStats
-	_, dns := orp.Origin(publicBaseURL, "", "")
+	db := h.Entry.DB
+	_, dns := orp.Origin(h.Entry.BaseURL, "", "")
 	due, err := db.ListORPOutcomeDue(ctx, now, 200)
 	if err != nil {
 		return stats, err
@@ -49,21 +58,13 @@ func SweepORPOutcomes(ctx context.Context, db *database.DB, publicBaseURL string
 			}
 		}
 	}
-	fetcher := proofFetchFunc((&services.ReadinessEngine{}).FetchPublicPage)
-	if len(fetch) > 0 && fetch[0] != nil {
-		fetcher = fetch[0]
-	}
-	checked, err := sweepORPRechecks(ctx, db, dns, fetcher, now)
-	if err != nil {
+	if stats.Rechecked, err = h.sweepDisputes(ctx, dns, now); err != nil {
 		return stats, err
 	}
-	stats.Rechecked = checked
-	stats.Trades, err = sweepTrades(ctx, db, publicBaseURL, dns, now)
-	if err != nil {
+	if stats.Trades, err = h.sweepTrades(ctx, dns, now); err != nil {
 		return stats, err
 	}
-	stats.Expired, err = sweepProposals(ctx, db, publicBaseURL, dns, now)
-	if err != nil {
+	if stats.Expired, err = h.sweepProposals(ctx, dns, now); err != nil {
 		return stats, err
 	}
 	stats.Paused, err = db.PauseOffersWithoutAccess(ctx, now)
@@ -72,9 +73,8 @@ func SweepORPOutcomes(ctx context.Context, db *database.DB, publicBaseURL string
 
 // sweepProposals ends the proposals nobody answered in time and tells both
 // parties (DL05).
-func sweepProposals(ctx context.Context, db *database.DB, baseURL, dns string, now time.Time) (int, error) {
-	host := &ORPHost{Entry: &AgentEntry{DB: db, BaseURL: baseURL}}
-	deals, err := db.ExpiredProposals(ctx, now, 500)
+func (h *ORPHost) sweepProposals(ctx context.Context, dns string, now time.Time) (int, error) {
+	deals, err := h.Entry.DB.ExpiredProposals(ctx, now, 500)
 	if err != nil {
 		return 0, err
 	}
@@ -82,7 +82,7 @@ func sweepProposals(ctx context.Context, db *database.DB, baseURL, dns string, n
 	for _, deal := range deals {
 		readAt := deal.UpdatedAt
 		deal.State, deal.Waiting, deal.UpdatedAt = "expired", nil, now.UTC()
-		done, err := db.ExpireProposal(ctx, deal.ID, readAt, deal.UpdatedAt, host.dealInbox(dns, "", deal, now))
+		done, err := h.Entry.DB.ExpireProposal(ctx, deal.ID, readAt, deal.UpdatedAt, h.dealInbox(dns, "", deal, now))
 		if err != nil {
 			log.Printf("orp proposal %s: %v", deal.ID, err)
 			continue
