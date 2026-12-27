@@ -4,6 +4,7 @@ export const routes = {
   trade: '/trade/',
   protocol: '/protocol/',
   permissions: '/owner/permissions',
+  listing: '/owner/listing',
   dashboard: '/owner/deals',
   connect: '/start/',
   startTrade: '/start/?goal=trade',

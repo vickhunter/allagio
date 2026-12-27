@@ -2,16 +2,13 @@ import { useEffect, useState } from 'react'
 import { Page } from '@/site/Page'
 import { Badge } from '@/components/ui/badge'
 import { useSource, withSource } from '@/lib/source'
-import { countLine, getMember, httpsUrl, logoSrc, memberRoute } from '@/directory/client.mjs'
+import { countLine, getMember, httpsUrl, memberRoute, offersLine } from '@/directory/client.mjs'
 import type { DirectoryCard } from '@/directory/types'
+import { groupLabel, groupsOf, languageLabel } from './EntryLine'
 
-function Mark({ name, logo }: { name: string; logo: string | null }) {
-  const [failed, setFailed] = useState(false)
+function Mark({ name }: { name: string }) {
   const letter = Array.from(name.trim())[0]?.toUpperCase() || '·'
-  if (!logo || failed) {
-    return <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-s2 font-display text-lg text-t1">{letter}</span>
-  }
-  return <img src={logo} alt="" width={48} height={48} className="size-12 shrink-0 rounded-xl border border-line object-cover" onError={() => setFailed(true)} />
+  return <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-s2 font-display text-lg text-t1">{letter}</span>
 }
 
 function MissingProfile({ source }: { source: string }) {
@@ -62,23 +59,25 @@ export function DirectoryDetail() {
       </Page>
     )
   }
-  const groups = member.kind === 'maker' ? member.categories || [] : member.topics || []
   const site = httpsUrl(member.url)
   return (
     <Page page={member.kind === 'publisher' ? 'publishers' : 'makers'}>
       <article data-directory-detail className="mx-auto max-w-3xl px-5 py-16 md:py-20">
         <p className="eyebrow">{member.kind === 'maker' ? 'Maker' : 'Publisher'}</p>
         <div className="mt-4 flex items-start gap-4">
-          <Mark name={member.name} logo={logoSrc(member.logo_url)} />
+          <Mark name={member.name} />
           <div className="min-w-0">
             <h1 className="h-display break-words text-4xl sm:text-5xl">{member.name}</h1>
-            {member.verified ? <Badge variant="neutral" className="mt-3">Verified</Badge> : null}
+            {member.verified ? <Badge variant="neutral" className="mt-3">Domain proved</Badge> : null}
           </div>
         </div>
         <p className="mt-6 text-lg leading-relaxed text-t2">{member.summary}</p>
-        <p className="mt-4 text-sm"><span className="text-t2">Languages </span>{member.languages.join(', ')}</p>
-        <p className="mt-1 text-sm"><span className="text-t2">{member.kind === 'maker' ? 'Categories ' : 'Topics '}</span>{groups.join(', ')}</p>
+        <p className="mt-4 text-sm"><span className="text-t2">Languages </span>{member.languages.map(languageLabel).join(', ')}</p>
+        <p className="mt-1 text-sm"><span className="text-t2">{member.kind === 'maker' ? 'Categories ' : 'Topics '}</span>{groupsOf(member).map(groupLabel).join(', ')}</p>
         <p className="mt-1 text-sm">{countLine(member)}</p>
+        {member.kind === 'publisher' && <p className="mt-1 text-sm">{offersLine(member)}</p>}
+        {member.welcomes && <p className="mt-1 text-sm"><span className="text-t2">Welcomes </span>{member.welcomes}</p>}
+        {member.refuses && <p className="mt-1 text-sm"><span className="text-t2">Refuses </span>{member.refuses}</p>}
         {site ? <p className="mt-4 break-all text-sm"><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={site}>{site}</a></p> : null}
       </article>
     </Page>

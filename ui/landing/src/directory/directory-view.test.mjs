@@ -14,7 +14,7 @@ async function openDirectory(t, address, answer, viewport = phone) {
   return page
 }
 
-test('a failed list is an error, and an empty list says that nobody can join it yet', { timeout: 60_000 }, async (t) => {
+test('a failed list is an error, and an empty list says how to join it', { timeout: 60_000 }, async (t) => {
   let fail = true
   const page = await openDirectory(t, 'makers/', () => (fail ? { status: 503, json: { error: 'unavailable' } } : { json: { items: [], next_cursor: null, total: 0 } }))
   const empty = page.getByRole('heading', { name: 'No makers are listed yet.' })
@@ -25,7 +25,7 @@ test('a failed list is an error, and an empty list says that nobody can join it 
   await empty.waitFor()
   assert.equal(await page.getByRole('alert').count(), 0)
   assert.equal(await page.getByRole('searchbox', { name: 'Search' }).count(), 0)
-  assert.match(await page.locator('#directory').getByRole('link', { name: 'Connect your agent' }).getAttribute('href'), /^\/start\//)
+  assert.match(await page.locator('#directory').getByRole('link', { name: 'Add yours' }).getAttribute('href'), /^\/owner\/listing\?as=maker/)
 })
 
 test('a list shows audience as a range and narrows by subject', { timeout: 60_000 }, async (t) => {

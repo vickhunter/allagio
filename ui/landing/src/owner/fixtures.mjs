@@ -92,3 +92,10 @@ export const members = [
   { owner_id: 'owner_app', party: 'orp:allagio.example/app', name: 'Tidy Ledger', publisher: false, maker: true, current: true },
   { owner_id: 'owner_blog', party: 'orp:allagio.example/blog', name: '', publisher: true, maker: false, current: false },
 ]
+
+const entryText = { name: 'Field Journal', summary: 'Notes on running a small shop alone.', website: 'https://journal.example', groups: ['ecommerce'], languages: ['en'], audience: '1k-10k', welcomes: 'Tools I use', refuses: 'Gambling' }
+
+export const listingEntry = {
+  kind: 'publisher', listed: false, text: entryText,
+  shown: { kind: 'publisher', slug: '', name: entryText.name, summary: entryText.summary, url: entryText.website, verified: true, topics: entryText.groups, languages: entryText.languages, open_offers: 1, audience: entryText.audience, welcomes: entryText.welcomes, refuses: entryText.refuses },
+}

@@ -65,20 +65,6 @@ export function httpsUrl(value) {
   }
 }
 
-export function logoSrc(value) {
-  if (typeof value !== 'string' || value.length === 0 || CONTROL.test(value)) return null
-  if (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) {
-    try {
-      const resolved = new URL(value, 'https://offer-rails.local')
-      if (resolved.origin !== 'https://offer-rails.local' || resolved.username || resolved.password) return null
-      return value
-    } catch {
-      return null
-    }
-  }
-  return httpsUrl(value)
-}
-
 export function memberRoute(pathname) {
   const match = String(pathname || '').match(/^\/(makers|publishers)\/([^/]+)\/?$/)
   if (!match) return null
@@ -96,7 +82,7 @@ function strings(value) {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
-const audienceRanges = new Map([
+export const audienceRanges = new Map([
   ['<1k', 'Under 1,000'],
   ['1k-10k', '1,000 to 10,000'],
   ['10k-100k', '10,000 to 100,000'],
@@ -104,8 +90,12 @@ const audienceRanges = new Map([
   ['>1m', 'Over 1 million'],
 ])
 
+export function offersLine({ open_offers: open }) {
+  return `${open} open ${open === 1 ? 'offer' : 'offers'}`
+}
+
 export function countLine(item) {
-  if (item.kind === 'maker') return `${item.open_offers} open ${item.open_offers === 1 ? 'offer' : 'offers'}`
+  if (item.kind === 'maker') return offersLine(item)
   return `${audienceRanges.get(item.audience)} readers a month`
 }
 
@@ -116,16 +106,14 @@ function requireString(item, key) {
 export function parseItem(value, kind) {
   if (!value || typeof value !== 'object') throw new DirectoryFailure(502, 'item')
   const item = value
-  for (const key of ['id', 'slug', 'name', 'url', 'summary', 'joined_at']) requireString(item, key)
+  for (const key of ['slug', 'name', 'url', 'summary']) requireString(item, key)
   if (item.kind !== kind) throw new DirectoryFailure(502, 'kind')
-  if (item.summary.length > 200) throw new DirectoryFailure(502, 'summary')
-  if (item.logo_url !== null && typeof item.logo_url !== 'string') throw new DirectoryFailure(502, 'logo_url')
+  if ([...item.summary].length > 200) throw new DirectoryFailure(502, 'summary')
   if (!strings(item.languages)) throw new DirectoryFailure(502, 'languages')
   if (typeof item.verified !== 'boolean') throw new DirectoryFailure(502, 'verified')
-  if (Number.isNaN(Date.parse(item.joined_at))) throw new DirectoryFailure(502, 'joined_at')
+  if (typeof item.open_offers !== 'number') throw new DirectoryFailure(502, 'open_offers')
   if (kind === 'maker') {
     if (!strings(item.categories)) throw new DirectoryFailure(502, 'categories')
-    if (typeof item.open_offers !== 'number') throw new DirectoryFailure(502, 'open_offers')
   } else {
     if (!strings(item.topics)) throw new DirectoryFailure(502, 'topics')
     if (!audienceRanges.has(item.audience)) throw new DirectoryFailure(502, 'audience')

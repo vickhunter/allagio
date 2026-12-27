@@ -553,6 +553,9 @@ SELECT EXISTS(SELECT 1 FROM owners WHERE account_id=$1)
 	if _, err := tx.Exec(ctx, `UPDATE owner_sessions SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {
 		return err
 	}
+	if err := moveDirectoryEntries(ctx, tx, headID, agentID, agentID); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `UPDATE owners SET issuer=$2, subject=$3, email=$4, name=$5,
 site_id=COALESCE(site_id,$6), maker_id=COALESCE(maker_id,$7) WHERE id=$1`, agentID, o.Issuer, o.Subject, o.Email, o.Name, siteID, makerID)
 	return err

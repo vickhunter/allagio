@@ -220,5 +220,13 @@ const missingShell = `<div id="static-landing">
     </main>
   </div>`
 writeFileSync(resolve(assets, 'not-found/index.html'), stamp(resolve(dist, 'not-found/index.html'), missingShell))
-writeFileSync(resolve(assets, 'profile/index.html'), stamp(resolve(dist, 'profile/index.html'), missingShell))
+const whenListed = (listed, missing) => `{{with .Listed}}${listed}{{else}}${missing}{{end}}`
+const missingTitle = 'Allagio · Page not found'
+const missingHeading = 'That page is not on Allagio.'
+const missingText = 'The address does not match a page on this site.'
+writeFileSync(resolve(assets, 'profile/index.html'), stamp(resolve(dist, 'profile/index.html'), missingShell)
+  .replaceAll(missingTitle, whenListed('{{.Name}} on Allagio', missingTitle))
+  .replace(`<h1>${missingHeading}</h1>`, `<h1>${whenListed('{{.Name}}', missingHeading)}</h1>`)
+  .replaceAll(`content="${missingHeading}"`, `content="${whenListed('{{.Summary}}', missingHeading)}"`)
+  .replace(missingText, whenListed('{{.Summary}}', missingText)))
 console.log('stamped landing v9 into affilio-wp/admin/build')

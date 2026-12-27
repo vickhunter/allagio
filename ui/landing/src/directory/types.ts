@@ -1,19 +1,18 @@
 export type DirectoryKind = 'maker' | 'publisher'
 
 export type DirectoryCard = {
-  id: string
   slug: string
   kind: DirectoryKind
   name: string
   url: string
-  logo_url: string | null
   summary: string
   languages: string[]
   categories?: string[]
   topics?: string[]
-  open_offers?: number
+  open_offers: number
   audience?: string
-  joined_at: string
+  welcomes?: string
+  refuses?: string
   verified: boolean
 }
 

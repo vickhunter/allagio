@@ -1,6 +1,7 @@
 import { AskPage } from './AskPage'
 import { DayPage } from './DayPage'
 import { DealPage } from './DealPage'
+import { ListingPage } from './ListingPage'
 import { PermissionsPage } from './PermissionsPage'
 
 export function App() {
@@ -9,6 +10,7 @@ export function App() {
   const ask = query.get('ask')
   const ownerId = query.get('owner') ?? undefined
   if (page === 'permissions') return <PermissionsPage />
+  if (page === 'listing') return <ListingPage />
   if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} />
   if (ask) return <AskPage id={ask} ownerId={ownerId} />
   return <DayPage />

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
 import { askedDeals, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, members, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, listingEntry, members, permissions, slots, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
@@ -304,8 +304,8 @@ test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t
 })
 
 test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
-  const open = await signIn(t, { ...tradeAnswers, approvals: { approvals: [approval, tradeApproval] } })
-  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/permissions']) {
+  const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval] } })
+  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/permissions', '/owner/listing?as=publisher']) {
     for (const viewport of everyScreen) {
       const { page } = await open(path, viewport)
       assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)
@@ -313,4 +313,35 @@ test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (
       await page.context().close()
     }
   }
+})
+
+test('nobody is listed before they have seen what it shows', { timeout: 60_000 }, async (t) => {
+  const answers = { listing: { entries: [] } }
+  const open = await signIn(t, answers)
+  const { page, sent } = await open('/owner/listing?as=publisher')
+  const show = page.getByRole('button', { name: 'Show this to everyone' })
+  await page.getByLabel('Public name').fill('Field Journal')
+  await page.getByLabel('What you publish, in one sentence').fill('Notes on running a small shop alone.')
+  await page.getByLabel('Website, starting with https://').fill('https://journal.example')
+  await page.getByLabel('Ecommerce').check()
+  await page.getByLabel('English').check()
+  await page.getByLabel('Readers a month').selectOption('1k-10k')
+  assert.equal(await show.count(), 0)
+
+  answers.listing.entries = [listingEntry]
+  await page.getByRole('button', { name: 'See what it will show' }).click()
+  await show.waitFor()
+  assert.match(await page.getByRole('region', { name: 'What everyone sees' }).innerText(), /Domain proved[\s\S]*1,000 to 10,000 readers a month[\s\S]*journal\.example[\s\S]*1 open offer[\s\S]*Refuses: Gambling/)
+  await page.getByLabel('Public name').fill('Journal')
+  assert.ok(await show.isDisabled())
+  await page.getByRole('button', { name: 'See what it will show' }).click()
+  await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => button.disabled))
+
+  answers.listing.entries = [{ ...listingEntry, listed: true }]
+  await show.click()
+  await page.getByRole('button', { name: 'Leave the list' }).click()
+  await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => button.textContent === 'Leave the list' && button.disabled))
+  assert.deepEqual(sent.map(([method, path, body]) => [method, path, body && JSON.parse(body).listed]), [
+    ['PUT', 'listing/publisher', false], ['PUT', 'listing/publisher', false], ['PUT', 'listing/publisher', true], ['DELETE', 'listing/publisher', null],
+  ])
 })

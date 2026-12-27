@@ -2,6 +2,14 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: choosing to be on the public list
+
+- `/owner/listing` lets the signed-in owner write an entry as a maker, a publisher or both, see exactly what it will show, and turn it on (LM09 to LM11). Turning it off removes the entry and the profile at once (LM12).
+- An agent can write, change or remove the entry with `get_public_profile`, `update_public_profile` and `leave_public_list`, or `/v1/listing`. It cannot turn the listing on.
+- `GET /v1/directory/makers` and `/publishers` return the entries that are on, with search, category, language and pages. `GET /v1/directory/{kind}/{slug}` returns one, and the same 404 for every other name (LM13). Closes G31.
+- An entry with an email address, a phone number or an @name is refused.
+- Migration 082 adds `directory_entries`. It changes no existing row, and it has to run before the new version starts.
+
 ## 2026-12-27: makers, publishers, agents and protocol pages
 
 - `/makers/`, `/publishers/`, `/agents` and `/protocol/` have the new design, in English only. The other pages under `/protocol/` and the profile pages are unchanged.

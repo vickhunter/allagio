@@ -94,6 +94,9 @@ func joinAccount(ctx context.Context, tx pgx.Tx, headID, agentID string) error {
 UPDATE owners o SET account_id=h.id, email=h.email FROM owners h WHERE o.id=$2::uuid AND h.id=$1::uuid`, headID, agentID); err != nil {
 		return err
 	}
+	if err := moveDirectoryEntries(ctx, tx, headID, agentID, headID); err != nil {
+		return err
+	}
 	var headSite, agentSite string
 	if err := tx.QueryRow(ctx, `
 SELECT COALESCE(h.site_id::text,''), COALESCE(o.site_id::text,'') FROM owners o, owners h
