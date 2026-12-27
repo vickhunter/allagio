@@ -13,6 +13,13 @@ Add a dated note at the top for each behavior change.
 
 - The section on payments in `/terms` says that the two sides pay each other directly and that Allagio records what they report (PF02, PF04). Only the Stripe connection that counts sales works in test mode.
 
+## 2026-12-27: the WordPress plugin offers to list the blog
+
+- Allagio, Settings has a section for listing the blog, so that sponsors can find it (WP16, WP17). It is off until the owner fills in the form and sends it. The owner's yes in Allagio is still asked for, unless listing is set to run alone.
+- The same section changes the listing or takes it down. A site without a linked account is sent to connect one first.
+- Before it sends the listing, the plugin asks Allagio to check the file that proves the domain. If that fails, the section offers to try again, because sponsors see an unproved blog as such.
+- It uses `/v1/spaces` with the site's own key, and stays hidden if the service does not have that address. Closes G41.
+
 ## 2026-12-27: owners make a deal without an agent
 
 - `POST /owner/api/marketplace/requests/:id/answers` sends the signed-in owner's own answer to a request: where, which day, for what price or what in return (LM24). A place that isn't listed is kept for the deal and listed only if the owner says so.

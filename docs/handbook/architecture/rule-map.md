@@ -121,6 +121,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | WP13 | `affilio-wp/includes/class-affilio-changes.php` `PERMISSIONS_OPTION` |
 | WP14 | `affilio-wp/includes/class-affilio-changes.php` `public static function undo` |
 | WP15 | `affilio-wp/includes/class-affilio-portability.php` `release_links` |
+| WP16 | `affilio-wp/includes/class-affilio-listing.php` `private function render_form` |
+| WP17 | `affilio-wp/includes/class-affilio-listing.php` `private function render_listing` |
 | SI01 | `handlers/sign_in.go` `func (h *HostedHandler) SendEmailCode` |
 | SI02 | `services/owner_login.go` `func NewOIDCLogin` |
 | SI03 | `services/owner_login.go` `a verified email is required` |

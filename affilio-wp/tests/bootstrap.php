@@ -142,6 +142,8 @@ if (!function_exists('add_action')) {
     function get_comments($args = array()) { return $GLOBALS['comments']; }
     function wp_json_encode($value) { return json_encode($value); }
     function trailingslashit($value) { return rtrim($value, '/\\') . '/'; }
+    function untrailingslashit($value) { return rtrim($value, '/\\'); }
+    function sanitize_title($value) { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower((string) $value)), '-'); }
     function wp_remote_retrieve_response_code($response) { return isset($response['response']['code']) ? $response['response']['code'] : 0; }
     function wp_remote_retrieve_body($response) { return isset($response['body']) ? $response['body'] : ''; }
     function wp_remote_request($url, $args = array()) {
@@ -187,7 +189,7 @@ if (!function_exists('add_action')) {
     function absint($value) { return abs((int) $value); }
     function wp_strip_all_tags($value) { return strip_tags((string) $value); }
     function wp_slash($value) { return is_array($value) ? array_map('wp_slash', $value) : (is_string($value) ? addslashes($value) : $value); }
-    function wp_unslash($value) { return stripslashes((string) $value); }
+    function wp_unslash($value) { return is_array($value) ? array_map('wp_unslash', $value) : stripslashes((string) $value); }
     function wp_kses_post($value) { return (string) $value; }
     function wp_update_post($values, $error = false) {
         $post = get_post($values['ID']);
