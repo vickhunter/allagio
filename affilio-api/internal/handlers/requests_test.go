@@ -36,7 +36,7 @@ func (f *permissionFixture) request(p party04, method, path string, payload any,
 func (f *permissionFixture) listed(p party04, title string) string {
 	f.t.Helper()
 	f.listAlone(p)
-	return f.list(p, title)
+	return f.listRequest(p, title)
 }
 
 func (f *permissionFixture) listAlone(p party04) {
@@ -44,7 +44,7 @@ func (f *permissionFixture) listAlone(p party04) {
 	f.permit(p, map[string]any{"steps": map[string]any{"list": "auto", "publish": "auto"}})
 }
 
-func (f *permissionFixture) list(p party04, title string) string {
+func (f *permissionFixture) listRequest(p party04, title string) string {
 	f.t.Helper()
 	reply := f.request(p, http.MethodPost, "", lookingFor(title), http.StatusCreated)
 	if reply["status"] != "listed" {
@@ -163,7 +163,7 @@ func TestAccountHasThreeOpenRequests(t *testing.T) {
 	second := f.takeOver(f.payer)
 	first := f.listed(f.payer, "One")
 	f.listed(f.payer, "Two")
-	f.list(second, "Three")
+	f.listRequest(second, "Three")
 	if refused := f.request(second, http.MethodPost, "", lookingFor("Four"), http.StatusConflict); !strings.Contains(mustJSON(refused), "3 open requests") {
 		t.Fatalf("fourth request %v", refused)
 	}
@@ -172,7 +172,7 @@ func TestAccountHasThreeOpenRequests(t *testing.T) {
 	}
 	f.request(second, http.MethodPost, "/"+first+"/answers", map[string]any{"terms": placementAnswer()}, http.StatusForbidden)
 	f.expire(first)
-	f.list(second, "Four")
+	f.listRequest(second, "Four")
 	f.request(f.payer, http.MethodPost, "/"+first+"/renew", nil, http.StatusConflict)
 }
 
