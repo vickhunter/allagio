@@ -27,7 +27,7 @@ test('use case tabs separate live marketing cases from protocol examples and kee
     await page.goto(base, { waitUntil: 'networkidle' })
     const tabs = page.getByRole('tab')
     assert.equal(await tabs.count(), 2)
-    await page.getByRole('tab', { name: /Live in test mode/ }).waitFor()
+    await page.getByRole('tab', { name: /Works today/ }).waitFor()
     await page.getByRole('tab', { name: /Protocol horizon/ }).waitFor()
     assert.equal(await page.locator('#affiliate-marketing').count(), 1)
     assert.equal(await page.locator('#ai-procurement').isHidden(), true)
@@ -36,7 +36,7 @@ test('use case tabs separate live marketing cases from protocol examples and kee
       return { left: rect.left, right: rect.right }
     }))
     assert.ok(boxes.every((box) => box.left >= 0 && box.right <= 390), JSON.stringify(boxes))
-    await page.getByRole('tab', { name: /Live in test mode/ }).focus()
+    await page.getByRole('tab', { name: /Works today/ }).focus()
     await page.keyboard.press('ArrowRight')
     await page.getByRole('tab', { name: /Protocol horizon/ }).waitFor({ state: 'visible' })
     assert.equal(await page.getByRole('tab', { name: /Protocol horizon/ }).getAttribute('data-selected'), 'true')
@@ -51,7 +51,7 @@ test('use case tabs separate live marketing cases from protocol examples and kee
     assert.equal(await deep.locator('#ai-procurement').isVisible(), true)
     assert.equal(await deep.locator('#affiliate-marketing').isHidden(), true)
 
-    await deep.getByRole('tab', { name: /Live in test mode/ }).click()
+    await deep.getByRole('tab', { name: /Works today/ }).click()
     assert.equal(await deep.evaluate(() => window.location.hash), '')
     await deep.getByRole('link', { name: /Use cases/ }).first().hover()
     const procurementLink = deep.getByRole('link', { name: 'AI procurement' })
