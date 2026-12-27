@@ -90,7 +90,7 @@ export function App() {
             <CodeLine label={setup.keyLabel} code={joinCommand} />
             <ClientSetup />
             <p>{setup.check}</p>
-            <p className={styles.notice}>{setup.dealsNeedKey}</p>
+            <p className={styles.notice}>{setup.browserAgents}</p>
           </section>
           <section id="device" aria-labelledby="device-h">
             <h3 id="device-h">{device.title}</h3>

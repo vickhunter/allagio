@@ -29,6 +29,8 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP23** `Confirmed` After that, an agent stays connected while it is used. Its access ends after 30 days without use, and each use starts the 30 days again.
 - **AP24** `Confirmed` The owner can disconnect an agent at any time. If access has run out, the owner can let the same agent back in with one click, and it keeps its deals.
 - **AP25** `Confirmed` Disconnecting is final. An agent that the owner disconnected is not let back in, and has to join again as a new agent.
+- **AP26** `Recommended` An app that the owner connects by signing in can make deals only if the owner allows it on the page where they connect it. It then follows the same choices and limits as an agent that joined by itself.
+- **AP27** `Recommended` A connected app cannot hand the account to someone else: it cannot make the link that takes over an account, and it cannot add a signing key to it.
 
 ## The steps
 

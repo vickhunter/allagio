@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: connected apps can make deals
+
+- An app that a person connects through the sign-in (OAuth) can use `/orp`, `/orp/monetize`, `/v1/step-modes` and `/a2a` for its owner, when its scope has `deals`. The owner's permissions, limits, approvals and standing authority apply to it as to a joined agent. Disconnecting it ends its access at once.
+- `deals` is a new OAuth scope next to `publisher` and `maker`. An app that names no scope is offered `deals` with its side, and the consent page says that it can make deals.
+- Without `deals` these routes answer 403 and say how to allow it. Apps connected before this change keep their old scope, so their owners have to connect them again.
+- A connected app cannot make an account claim link or bind a signing key (AP27).
+
 ## 2026-12-27: listings pause when an app loses its access
 
 - `pause_on_disconnect: true` on `POST` or `PATCH /v1/maker/offers` ties the offer to the access of the OAuth app that sends it. When the owner disconnects the app, or a used refresh token ends the access, the listing pauses at once. When the access runs out, the daily `affilio outcomes` pass pauses it.
@@ -173,7 +180,7 @@ Add a dated note at the top for each behavior change.
 - Permissions lists the owner's app slots from `/owner/api/slots`, and empties or fills one.
 - `/start` has a trade path: a spot in an app, or a mention in an article, and up to three pieces for one mention. `/start/?goal=trade` opens it. `/trade` and the home page no longer say "Planned".
 - Approvals of the kinds `step` and `placement` show what the owner agrees to: product, page, text, disclosure, amount and what they earn.
-- Only an agent that joined with `POST /v1/agent-tokens` can trade. A connected (OAuth) agent cannot make deals yet, so the trade path offers no other way to connect.
+- The trade path offers only an agent that joined with `POST /v1/agent-tokens`, because a connected (OAuth) agent could not make deals then.
 - Open: the trade path covers an app slot for an article only. Product emails and Instagram posts, both in the design, are not in it.
 
 ## 2026-12-25: the payee confirms a USDC payment
@@ -282,7 +289,7 @@ Add a dated note at the top for each behavior change.
 - An offer opens only the number of deals its `limit` names, and an expired offer opens none.
 - A message for another host leaves only when the agent may send it alone. Payments and accepts to another host are refused.
 - Migration `078_deal_permissions.sql` runs before the new binary. Existing rows copy `placement_publish` into `list` and start with `accept` on `ask`, so owners who let agents commit alone choose that again.
-- Open: a new site still starts `link_change` on `auto`. A connected (OAuth) agent cannot call `/orp`, so only a joined agent with a live token negotiates.
+- Open: a new site still starts `link_change` on `auto`.
 
 ## 2026-12-24: WordPress plugin 0.2.0
 

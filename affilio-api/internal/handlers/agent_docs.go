@@ -605,7 +605,7 @@ Allagio speaks MCP so an agent can work the whole flow with tools instead of raw
 
 - Transport: streamable HTTP at ` + "`/mcp`" + `. The legacy JSON-RPC transport stays at ` + "`/v1/mcp`" + ` for older clients.
 - Join: POST ` + "`/v1/agent-tokens`" + ` with ` + "`{}`" + ` and no key returns an ` + "`access_token`" + `. Send it as ` + "`Authorization: Bearer <token>`" + ` on ` + "`/mcp`" + `.
-- OAuth: MCP clients that support OAuth and dynamic client registration sign in at ` + "`/mcp`" + ` with no manual key; the resource document is ` + "`/.well-known/oauth-protected-resource/mcp`" + `.
+- OAuth: MCP clients that support OAuth and dynamic client registration sign in at ` + "`/mcp`" + ` with no manual key; the resource document is ` + "`/.well-known/oauth-protected-resource/mcp`" + `. The scopes are ` + "`publisher`" + `, ` + "`maker`" + ` and ` + "`deals`" + `. With ` + "`deals`" + ` the same token works on ` + "`/orp`" + ` and acts for the owner's party, under the owner's permissions. Without it ` + "`/orp`" + ` answers 403.
 - A publisher or maker key (` + "`X-API-Key`" + ` / ` + "`X-Maker-Key`" + `) from the owner dashboard or ` + "`/v1/agent-accounts`" + ` also works; it scopes the tool surface to that side.
 
 ## Tools

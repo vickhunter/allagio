@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,9 +42,17 @@ type AgentGrant struct {
 	MakerID    string    `json:"maker_id,omitempty"`
 	ExpiresAt  time.Time `json:"expires_at"`
 	// OwnerID is set for OAuth grants and for self-serve join tokens.
-	// Join is true only for a token from POST /v1/agent-tokens.
+	// Join is true only for a token from POST /v1/agent-tokens. An OAuth grant
+	// makes deals only with DealsScope.
 	OwnerID string `json:"-"`
 	Join    bool   `json:"-"`
+}
+
+// DealsScope lets a connected app act for its owner's party.
+const DealsScope = "deals"
+
+func (g *AgentGrant) HasScope(scope string) bool {
+	return slices.Contains(strings.Fields(g.Scope), scope)
 }
 
 func (d *DB) SaveLoginAttempt(ctx context.Context, hash string, a LoginAttempt) error {

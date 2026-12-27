@@ -217,6 +217,27 @@ AND (o.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers m WHERE m.id = o.maker_id
 	return &g, d.keepAgentConnected(ctx, &g)
 }
 
+// ErrDealsScope is a live connected app that its owner did not allow to make
+// deals.
+var ErrDealsScope = errors.New("deals scope required")
+
+// DealBearer loads a grant that may act for its owner's party: a joined agent,
+// or a connected app that its owner allowed to make deals.
+func (d *DB) DealBearer(ctx context.Context, hash, resource string) (*AgentGrant, error) {
+	g, err := d.AgentJoinToken(ctx, hash, resource)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return g, err
+	}
+	g, err = d.AgentToken(ctx, hash, resource)
+	if err != nil {
+		return nil, err
+	}
+	if !g.HasScope(DealsScope) {
+		return nil, ErrDealsScope
+	}
+	return g, nil
+}
+
 // ResolveBearer checks an OAuth access token, then a join token, then an
 // agent-account key. The first match wins.
 func (d *DB) ResolveBearer(ctx context.Context, hash, raw, resource string) (*AgentGrant, error) {
