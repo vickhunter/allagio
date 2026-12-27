@@ -1,6 +1,6 @@
 # Rule map
 
-Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, unless it starts with `affilio-wp` or `packages`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
+Where each rule that is built today lives. The second column is a file under `affilio-api/internal`, unless it starts with `affilio-wp`, `packages` or `cli`, then a name to search for in it. The check in `test/` fails when the name is no longer there.
 
 Rules tagged `Recommended` are not listed unless part of them is built. Differences are in [gaps](gaps.md).
 
@@ -95,3 +95,9 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | SH05 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH06 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH07 | `packages/shopify/app/listings.server.ts` `MAX_REFUND_WINDOW_DAYS` |
+| NL01 | `cli/lib/ghost.mjs` `async function addPlacement` |
+| NL02 | `cli/lib/ghost.mjs` `savePost(post, content)` |
+| NL03 | `cli/lib/ghost.mjs` `GHOST_ADMIN_API_KEY` |
+| NL04 | `cli/lib/ghost.mjs` `node.type === 'paywall'` |
+| NL05 | `cli/lib/ghost.mjs` `async function removePlacement` |
+| NL06 | `cli/lib/ghost.mjs` `post.status !== 'published'` |

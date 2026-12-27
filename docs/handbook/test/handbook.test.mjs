@@ -55,11 +55,11 @@ test("every rule taken from the code is in the rule map", () => {
 
 test("every pointer to code still finds its target", () => {
   const pointers = ["architecture/rule-map.md", "architecture/gaps.md"].flatMap((page) =>
-    [...read(page).matchAll(/`([\w/.-]+\.(?:go|php|ts|tsx))` `([^`]+)`/g)].map(([, file, name]) => ({ file, name })),
+    [...read(page).matchAll(/`([\w/.-]+\.(?:go|php|ts|tsx|mjs))` `([^`]+)`/g)].map(([, file, name]) => ({ file, name })),
   );
   assert.ok(pointers.length > 0);
   const stale = pointers.filter(({ file, name }) => {
-    const path = join(/^(affilio-wp|packages)\//.test(file) ? repo : code, file);
+    const path = join(/^(affilio-wp|packages|cli)\//.test(file) ? repo : code, file);
     return !existsSync(path) || !readFileSync(path, "utf8").includes(name);
   });
   assert.deepEqual(stale, []);
