@@ -180,7 +180,7 @@ var ORPTools = []Tool{
 		Description: "List your owner's blog, newsletter, social profile or other place, so that sponsors and partners find it with find_partners. Ask your owner for the details and never guess the audience. Listing starts on ask, so it waits until the owner says yes: send them waiting.url. The title is public. The address stays out of the search.",
 		InputSchema: schema([]string{"title", "kind"}, spaceFields),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return postORPAction(c, "/v1/spaces", args)
+			return spaceAction(c, http.MethodPost, "/v1/spaces", args)
 		},
 	},
 	{
@@ -188,7 +188,7 @@ var ORPTools = []Tool{
 		Description: "Read the places you listed, each with its status: listed, waiting for the owner's yes, or withdrawn. verified is empty until the place is proved: put proof_line on its page, then call verify_space.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return c.Do(http.MethodGet, "/v1/spaces", nil)
+			return c.DoListing(http.MethodGet, "/v1/spaces", nil)
 		},
 	},
 	{
@@ -202,7 +202,7 @@ var ORPTools = []Tool{
 			}
 			changes := maps.Clone(args)
 			delete(changes, "space")
-			return orpAction(c, http.MethodPatch, "/v1/spaces/"+url.PathEscape(id), changes)
+			return spaceAction(c, http.MethodPatch, "/v1/spaces/"+url.PathEscape(id), changes)
 		},
 	},
 	{
@@ -216,7 +216,7 @@ var ORPTools = []Tool{
 			if err != nil {
 				return nil, err
 			}
-			return postORPAction(c, "/v1/spaces/"+url.PathEscape(id)+"/verify", nil)
+			return spaceAction(c, http.MethodPost, "/v1/spaces/"+url.PathEscape(id)+"/verify", nil)
 		},
 	},
 	{
@@ -230,7 +230,7 @@ var ORPTools = []Tool{
 			if err != nil {
 				return nil, err
 			}
-			return postORPAction(c, "/v1/spaces/"+url.PathEscape(id)+"/withdraw", nil)
+			return spaceAction(c, http.MethodPost, "/v1/spaces/"+url.PathEscape(id)+"/withdraw", nil)
 		},
 	},
 	{
@@ -493,11 +493,14 @@ func findPartners(c *Client, args map[string]interface{}) (map[string]interface{
 }
 
 func postORPAction(c *Client, path string, payload map[string]interface{}) (map[string]interface{}, error) {
-	return orpAction(c, http.MethodPost, path, payload)
+	return orpReply(c.Do(http.MethodPost, path, payload))
 }
 
-func orpAction(c *Client, method, path string, payload map[string]interface{}) (map[string]interface{}, error) {
-	out, err := c.Do(method, path, payload)
+func spaceAction(c *Client, method, path string, payload map[string]interface{}) (map[string]interface{}, error) {
+	return orpReply(c.DoListing(method, path, payload))
+}
+
+func orpReply(out map[string]interface{}, err error) (map[string]interface{}, error) {
 	if err != nil && out["type"] == "error" {
 		body, _ := out["body"].(map[string]interface{})
 		code, _ := body["code"].(string)

@@ -178,6 +178,8 @@ func TestSpaceSaysWhatIsWrong(t *testing.T) {
 		{"title", " "},
 		{"title", "Write to me@notes.example"},
 		{"title", "https://notes.example"},
+		{"title", "Notes.example, about AI"},
+		{"title", nil},
 		{"kind", "blog"},
 		{"url", "http://notes.example"},
 		{"url", "https://user:secret@notes.example"},
@@ -232,12 +234,13 @@ func TestOwnerListsABlogWithoutAnAgent(t *testing.T) {
 	if code, body := f.owner(f.payer, http.MethodPost, "/spaces", blog()); code != http.StatusConflict || body["field"] != "url" {
 		t.Fatalf("listed twice %d %v", code, body)
 	}
-	if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+id, map[string]any{"audience": "4200"}); code != http.StatusBadRequest || body["field"] != "audience" || body["error"] == "" {
+	version := f.version(f.payer, id)
+	if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+id, map[string]any{"version": version, "audience": "4200"}); code != http.StatusBadRequest || body["field"] != "audience" || body["error"] == "" {
 		t.Fatalf("wrong audience %d %v", code, body)
 	}
 
 	theirs := f.spaces(second, http.MethodPost, "", with(blog(), "url", "https://second.example"), http.StatusCreated)["space"].(map[string]any)["id"].(string)
-	if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+theirs, map[string]any{"title": "Second blog"}); code != http.StatusOK || body["space"].(map[string]any)["status"] != "listed" {
+	if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+theirs, map[string]any{"version": f.version(f.payer, theirs), "title": "Second blog"}); code != http.StatusOK || body["space"].(map[string]any)["status"] != "listed" {
 		t.Fatalf("change what an agent sent %d %v", code, body)
 	}
 	_, body = f.owner(f.payer, http.MethodGet, "/spaces", nil)
@@ -259,6 +262,89 @@ func TestOwnerListsABlogWithoutAnAgent(t *testing.T) {
 	}
 	if code, _ := f.owner(f.payer, http.MethodPost, "/spaces/"+id+"/withdraw", nil); code != http.StatusOK || strings.Contains(f.partners(f.publisher, "AI blog"), id) {
 		t.Fatalf("withdraw %d", code)
+	}
+}
+
+func (f *permissionFixture) version(p party04, id string) string {
+	f.t.Helper()
+	_, body := f.owner(p, http.MethodGet, "/spaces", nil)
+	for _, item := range body["spaces"].([]any) {
+		if space := item.(map[string]any); space["id"] == id {
+			return space["version"].(string)
+		}
+	}
+	f.t.Fatalf("no space %s in %v", id, body)
+	return ""
+}
+
+func TestOwnerListsOnlyWhatTheySaw(t *testing.T) {
+	f := setupPermissions(t)
+	id := f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusCreated)["space"].(map[string]any)["id"].(string)
+	seen := f.version(f.payer, id)
+	f.spaces(f.payer, http.MethodPatch, "/"+id, map[string]any{"title": "Changed by the agent"}, http.StatusOK)
+	for _, change := range []map[string]any{{"version": seen, "audience": "<1k"}, {"audience": "<1k"}, nil} {
+		if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+id, change); code != http.StatusConflict || body["field"] != "version" {
+			t.Fatalf("%v: %d %v", change, code, body)
+		}
+	}
+	if strings.Contains(f.partners(f.publisher, "AI blog"), id) {
+		t.Fatal("listed without the owner's yes")
+	}
+}
+
+func TestSlowCheckDoesNotUndoAWithdrawal(t *testing.T) {
+	f := setupPermissions(t)
+	_, body := f.owner(f.payer, http.MethodPost, "/spaces", blog())
+	id := body["space"].(map[string]any)["id"].(string)
+	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) {
+		if code, body := f.owner(f.payer, http.MethodPost, "/spaces/"+id+"/withdraw", nil); code != http.StatusOK {
+			t.Errorf("withdraw %d %v", code, body)
+		}
+		return "", true
+	}
+	f.spaces(f.payer, http.MethodPost, "/"+id+"/verify", nil, http.StatusConflict)
+	if strings.Contains(f.partners(f.publisher, "AI blog"), id) {
+		t.Fatal("the check listed it again")
+	}
+}
+
+func TestRetryWhileThePageLoadsListsOnce(t *testing.T) {
+	f := setupPermissions(t)
+	again := true
+	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) {
+		if again {
+			again = false
+			f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusCreated)
+		}
+		return "", true
+	}
+	f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusConflict)
+}
+
+func TestTwoAgentsWithTheSameSpaceID(t *testing.T) {
+	f := setupPermissions(t)
+	second := f.takeOver(f.payer)
+	for _, p := range []party04{f.payer, second} {
+		if _, err := f.db.Pool.Exec(context.Background(), `INSERT INTO orp_spaces(id, owner_id, party, space, listed) VALUES('sp_1', $1, $2, $3, true)`,
+			p.owner, p.party, mustJSON(map[string]any{"id": "sp_1", "kind": "newsletter.issue", "platform": "newsletter", "title": p.owner})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, body := f.owner(f.payer, http.MethodPost, "/spaces/sp_1/withdraw", nil); code != http.StatusConflict || body["field"] != "owner_id" {
+		t.Fatalf("which one %d %v", code, body)
+	}
+	if code, body := f.owner(f.payer, http.MethodPost, "/spaces/sp_1/withdraw?owner_id="+second.owner, nil); code != http.StatusOK {
+		t.Fatalf("withdraw %d %v", code, body)
+	}
+	if found := f.partners(f.publisher, "newsletter"); !strings.Contains(found, f.payer.owner) || strings.Contains(found, second.owner) {
+		t.Fatalf("search %s", found)
+	}
+}
+
+func TestOwnerSpaceRefusesMarkup(t *testing.T) {
+	f := setupPermissions(t)
+	if code, body := f.owner(f.payer, http.MethodPost, "/spaces", with(blog(), "title", "Notes <b>")); code != http.StatusBadRequest || body["field"] != "title" {
+		t.Fatalf("markup %d %v", code, body)
 	}
 }
 

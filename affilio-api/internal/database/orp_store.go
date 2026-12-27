@@ -1763,24 +1763,21 @@ func (d *DB) ListORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpa
 	return slices.DeleteFunc(spaces, func(space ORPSpace) bool { return space.WithdrawnAt != nil }), err
 }
 
+const ownerSpaces = `
+SELECT id, owner_id::text, party, space, listed, withdrawn_at FROM orp_spaces
+WHERE owner_id=$1::uuid ORDER BY updated_at DESC`
+
 // AllORPSpacesByOwner returns one owner's spaces, the withdrawn ones included.
 func (d *DB) AllORPSpacesByOwner(ctx context.Context, ownerID string) ([]ORPSpace, error) {
-	rows, err := d.Pool.Query(ctx, `
-SELECT id, owner_id::text, party, space, listed, withdrawn_at FROM orp_spaces
-WHERE owner_id=$1::uuid ORDER BY updated_at DESC`, ownerID)
+	rows, err := d.Pool.Query(ctx, ownerSpaces, ownerID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []ORPSpace
-	for rows.Next() {
-		var sp ORPSpace
-		if err = rows.Scan(&sp.ID, &sp.OwnerID, &sp.Party, &sp.Space, &sp.Listed, &sp.WithdrawnAt); err != nil {
-			return nil, err
-		}
-		out = append(out, sp)
-	}
-	return out, rows.Err()
+	return collectSpaces(rows)
+}
+
+func collectSpaces(rows pgx.Rows) ([]ORPSpace, error) {
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[ORPSpace])
 }
 
 const withdrawSpace = `
@@ -1799,8 +1796,23 @@ SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, space.ID, space.Owne
 }
 
 // SaveORPSpace creates a space or replaces the owner's one with the same id.
-func (d *DB) SaveORPSpace(ctx context.Context, space ORPSpace, now time.Time) error {
-	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error { return saveSpace(ctx, tx, space, now) })
+// allow sees the owner's spaces as they are, withdrawn ones included, and none
+// of them changes before the space is saved.
+func (d *DB) SaveORPSpace(ctx context.Context, space ORPSpace, allow func(current []ORPSpace) bool, now time.Time) error {
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM owners WHERE id=$1::uuid FOR NO KEY UPDATE`, space.OwnerID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, ownerSpaces+` FOR UPDATE`, space.OwnerID)
+		if err != nil {
+			return err
+		}
+		current, err := collectSpaces(rows)
+		if err != nil || !allow(current) {
+			return err
+		}
+		return saveSpace(ctx, tx, space, now)
+	})
 }
 
 // WithdrawORPSpace takes a space down. It reports false when the owner has no

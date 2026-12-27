@@ -48,7 +48,7 @@ type spaceForm struct {
 }
 
 // spaceCard is what the owner's side reads of a space. The host looks for
-// ProofLine on the page.
+// ProofLine on the page. Version is what the signed-in owner looked at.
 type spaceCard struct {
 	ID          string     `json:"id"`
 	OwnerID     string     `json:"owner_id,omitempty"`
@@ -56,6 +56,7 @@ type spaceCard struct {
 	WithdrawnAt *time.Time `json:"withdrawn_at,omitempty"`
 	Verified    []string   `json:"verified,omitempty"`
 	ProofLine   string     `json:"proof_line,omitempty"`
+	Version     string     `json:"version,omitempty"`
 	spaceForm
 }
 
@@ -83,6 +84,14 @@ func (f spaceForm) problem() (orp.Problem, bool) {
 		return orp.Invalid("label is the word readers see next to a paid mention, from 2 to 80 characters.", "/label"), true
 	case utf8.RuneCountInString(f.Rules) > houseRulesLength || showsContact(f.Rules):
 		return orp.Invalid("house_rules takes at most 500 characters, without contact details or web addresses.", "/house_rules"), true
+	}
+	if address, err := url.Parse(f.URL); err == nil && address.Hostname() != "" {
+		host := strings.TrimPrefix(strings.ToLower(address.Hostname()), "www.")
+		for _, public := range []struct{ field, text string }{{"title", f.Title}, {"label", f.Label}, {houseRules, f.Rules}} {
+			if strings.Contains(strings.ToLower(public.text), host) {
+				return orp.Invalid("Everyone reads this, and the web address is only for sponsors with a deal. Leave the address out here.", "/"+public.field), true
+			}
+		}
 	}
 	return orp.Problem{}, false
 }
@@ -186,35 +195,90 @@ func spaceWithID(spaces []database.ORPSpace, id string) (database.ORPSpace, bool
 }
 
 // changedForm reads the fields to change over the ones the space has.
-func changedForm(stored database.ORPSpace, change json.RawMessage) (spaceForm, bool, error) {
-	card, err := cardOf(stored)
-	if err != nil {
-		return spaceForm{}, false, err
-	}
-	form := card.spaceForm
-	decoder := json.NewDecoder(bytes.NewReader(change))
-	decoder.DisallowUnknownFields()
-	return form, decoder.Decode(&form) == nil, nil
-}
-
-// saveSpace stores the form over the space and checks who controls its
-// address. An id that is new to the owner creates a space.
-func (h *ORPHost) saveSpace(c *gin.Context, space database.ORPSpace, form spaceForm, listed bool) (database.ORPSpace, error) {
-	_, dns := h.origin(c)
-	space.Party, space.Listed, space.WithdrawnAt = orp.MemberParty(dns, space.OwnerID), listed, nil
-	fields := map[string]any{}
-	if len(space.Space) > 0 {
-		if err := json.Unmarshal(space.Space, &fields); err != nil {
-			return space, err
+func changedForm(stored database.ORPSpace, sent map[string]any) (spaceForm, *orp.Problem, error) {
+	for field, value := range sent {
+		if value == nil {
+			problem := orp.Invalid("Send an empty value to remove a field, not null.", "/"+field)
+			return spaceForm{}, &problem, nil
 		}
 	}
-	form.onto(fields, space.ID)
+	form := spaceForm{}
+	if len(stored.Space) > 0 {
+		card, err := cardOf(stored)
+		if err != nil {
+			return spaceForm{}, nil, err
+		}
+		form = card.spaceForm
+	}
+	decoder := json.NewDecoder(bytes.NewReader(rawJSON(sent)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&form); err != nil {
+		problem := orp.Invalid("The listing has a field that is unknown or has the wrong type.", "")
+		return spaceForm{}, &problem, nil
+	}
+	return form, nil, nil
+}
+
+// saveSpace stores the form over the space that was read. A space without
+// content is a new one.
+func (h *ORPHost) saveSpace(c *gin.Context, read database.ORPSpace, form spaceForm, listed bool) (database.ORPSpace, *orp.Problem, error) {
+	if problem, bad := form.problem(); bad {
+		return database.ORPSpace{}, &problem, nil
+	}
+	fields, err := spaceContent(read)
+	if err != nil {
+		return database.ORPSpace{}, nil, err
+	}
+	form.onto(fields, read.ID)
+	return h.storeSpace(c, read, fields, listed, func(current []database.ORPSpace) *orp.Problem { return listedTwice(read.ID, form, current) })
+}
+
+// lookAgain checks the space's page once more and changes nothing else.
+func (h *ORPHost) lookAgain(c *gin.Context, read database.ORPSpace) (database.ORPSpace, *orp.Problem, error) {
+	fields, err := spaceContent(read)
+	if err != nil {
+		return database.ORPSpace{}, nil, err
+	}
+	return h.storeSpace(c, read, fields, read.Listed, func([]database.ORPSpace) *orp.Problem { return nil })
+}
+
+func spaceContent(space database.ORPSpace) (map[string]any, error) {
+	fields := map[string]any{}
+	if len(space.Space) == 0 {
+		return fields, nil
+	}
+	return fields, json.Unmarshal(space.Space, &fields)
+}
+
+// storeSpace checks who controls the address, which can take a while, and
+// saves only if the space is still the one that was read.
+func (h *ORPHost) storeSpace(c *gin.Context, read database.ORPSpace, fields map[string]any, listed bool, check func([]database.ORPSpace) *orp.Problem) (database.ORPSpace, *orp.Problem, error) {
+	_, dns := h.origin(c)
+	space := database.ORPSpace{ID: read.ID, OwnerID: read.OwnerID, Party: orp.MemberParty(dns, read.OwnerID), Listed: listed}
 	delete(fields, "verified")
 	if verified := h.spaceVerified(c, space.OwnerID, space.Party, fields); len(verified) > 0 {
 		fields["verified"] = verified
 	}
 	space.Space = rawJSON(fields)
-	return space, h.Entry.DB.SaveORPSpace(c.Request.Context(), space, h.now().UTC())
+	var problem *orp.Problem
+	err := h.Entry.DB.SaveORPSpace(c.Request.Context(), space, func(current []database.ORPSpace) bool {
+		if problem = changedSince(read, current); problem == nil {
+			problem = check(current)
+		}
+		return problem == nil
+	}, h.now().UTC())
+	if err != nil || problem != nil {
+		return database.ORPSpace{}, problem, err
+	}
+	return space, nil, nil
+}
+
+func changedSince(read database.ORPSpace, current []database.ORPSpace) *orp.Problem {
+	now, _ := spaceWithID(current, read.ID)
+	if bytes.Equal(now.Space, read.Space) && now.Listed == read.Listed && (now.WithdrawnAt == nil) == (read.WithdrawnAt == nil) {
+		return nil
+	}
+	return &spaceChangedProblem
 }
 
 func (h *ORPHost) mountSpaces(r gin.IRouter) {
@@ -269,23 +333,17 @@ func (h *ORPHost) mySpaces(c *gin.Context) {
 
 func (h *ORPHost) createSpace(c *gin.Context) {
 	_, dns := h.origin(c)
-	var form spaceForm
-	ownerID, ok := h.spaceCaller(c, dns, "space", &form)
-	if !ok {
-		return
+	var sent map[string]any
+	ownerID, ok := h.spaceCaller(c, dns, "space", &sent)
+	if ok {
+		h.listAgentSpace(c, dns, database.ORPSpace{ID: orp.LocalID(spacePrefix), OwnerID: ownerID}, sent, http.StatusCreated)
 	}
-	spaces, err := h.Entry.DB.ListORPSpacesByOwner(c.Request.Context(), ownerID)
-	if err != nil {
-		h.writeProblem(c, dns, "", "", internalProblem(), false)
-		return
-	}
-	h.listAgentSpace(c, dns, database.ORPSpace{ID: orp.LocalID(spacePrefix), OwnerID: ownerID}, spaces, form, http.StatusCreated)
 }
 
 func (h *ORPHost) changeSpace(c *gin.Context) {
 	_, dns := h.origin(c)
-	var change json.RawMessage
-	ownerID, ok := h.spaceCaller(c, dns, "space", &change)
+	var sent map[string]any
+	ownerID, ok := h.spaceCaller(c, dns, "space", &sent)
 	if !ok {
 		return
 	}
@@ -299,28 +357,12 @@ func (h *ORPHost) changeSpace(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", noSpaceProblem, false)
 		return
 	}
-	form, valid, err := changedForm(space, change)
-	switch {
-	case err != nil:
-		h.writeProblem(c, dns, "", "", internalProblem(), false)
-	case !valid:
-		h.writeProblem(c, dns, "", "", spaceFieldsProblem, false)
-	default:
-		h.listAgentSpace(c, dns, space, spaces, form, http.StatusOK)
-	}
+	h.listAgentSpace(c, dns, space, sent, http.StatusOK)
 }
 
 // listAgentSpace saves what an agent sent. It waits for the owner unless the
 // step list is auto.
-func (h *ORPHost) listAgentSpace(c *gin.Context, dns string, space database.ORPSpace, others []database.ORPSpace, form spaceForm, status int) {
-	problem, bad := form.problem()
-	if !bad {
-		problem, bad = listedTwice(space.ID, form, others)
-	}
-	if bad {
-		h.writeProblem(c, dns, "", "", problem, false)
-		return
-	}
+func (h *ORPHost) listAgentSpace(c *gin.Context, dns string, space database.ORPSpace, sent map[string]any, status int) {
 	mode, err := h.listMode(c, space.OwnerID)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), false)
@@ -330,24 +372,38 @@ func (h *ORPHost) listAgentSpace(c *gin.Context, dns string, space database.ORPS
 		h.writeProblem(c, dns, "", "", stepOff("list", "The owner has turned off this step, so this agent cannot list a space."), false)
 		return
 	}
-	saved, err := h.saveSpace(c, space, form, mode == database.ModeAuto)
-	if err != nil {
-		h.writeProblem(c, dns, "", "", internalProblem(), false)
+	form, problem, err := changedForm(space, sent)
+	if err == nil && problem == nil {
+		space, problem, err = h.saveSpace(c, space, form, mode == database.ModeAuto)
+	}
+	if h.refusedSpace(c, dns, problem, err) {
 		return
 	}
-	card, err := cardOf(saved)
+	card, err := cardOf(space)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), false)
 		return
 	}
 	reply := gin.H{"space": card}
-	if !saved.Listed {
-		if reply["waiting"], err = h.waitingForOwner(c, saved.OwnerID, saved.ID); err != nil {
+	if !space.Listed {
+		if reply["waiting"], err = h.waitingForOwner(c, space.OwnerID, space.ID); err != nil {
 			h.writeProblem(c, dns, "", "", internalProblem(), false)
 			return
 		}
 	}
 	writeORP(c, status, reply, false)
+}
+
+func (h *ORPHost) refusedSpace(c *gin.Context, dns string, problem *orp.Problem, err error) bool {
+	switch {
+	case err != nil:
+		h.writeProblem(c, dns, "", "", internalProblem(), false)
+	case problem != nil:
+		h.writeProblem(c, dns, "", "", *problem, false)
+	default:
+		return false
+	}
+	return true
 }
 
 // waitingForOwner says how to reach the person who decides on a listing.
@@ -375,14 +431,14 @@ func (f spaceForm) samePlace(other spaceForm) bool {
 }
 
 // listedTwice refuses a second listing of one place, such as after a retry.
-func listedTwice(id string, form spaceForm, spaces []database.ORPSpace) (orp.Problem, bool) {
+func listedTwice(id string, form spaceForm, spaces []database.ORPSpace) *orp.Problem {
 	for _, space := range spaces {
 		card, err := cardOf(space)
 		if err == nil && card.ID != id && card.WithdrawnAt == nil && card.samePlace(form) {
-			return orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Field: "/url", Message: "You already have this place as " + card.ID + ". Change that one instead."}, true
+			return &orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Field: "/url", Message: "You already listed this place. Change that listing instead."}
 		}
 	}
-	return orp.Problem{}, false
+	return nil
 }
 
 func (h *ORPHost) verifyMySpace(c *gin.Context) {
@@ -401,25 +457,16 @@ func (h *ORPHost) verifyMySpace(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", noSpaceProblem, false)
 		return
 	}
-	card, err := h.lookAgain(c, space)
+	space, problem, err := h.lookAgain(c, space)
+	if h.refusedSpace(c, dns, problem, err) {
+		return
+	}
+	card, err := cardOf(space)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), false)
 		return
 	}
 	writeORP(c, http.StatusOK, gin.H{"space": card}, false)
-}
-
-// lookAgain checks the space's page once more and changes nothing else.
-func (h *ORPHost) lookAgain(c *gin.Context, space database.ORPSpace) (spaceCard, error) {
-	card, err := cardOf(space)
-	if err != nil {
-		return spaceCard{}, err
-	}
-	saved, err := h.saveSpace(c, space, card.spaceForm, space.Listed)
-	if err != nil {
-		return spaceCard{}, err
-	}
-	return cardOf(saved)
 }
 
 func (h *ORPHost) withdrawMySpace(c *gin.Context) {
@@ -441,8 +488,8 @@ func (h *ORPHost) withdrawMySpace(c *gin.Context) {
 }
 
 var (
-	noSpaceProblem     = orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such listing."}
-	spaceFieldsProblem = orp.Invalid("The listing has a field that is unknown or has the wrong type.", "")
+	noSpaceProblem      = orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such listing."}
+	spaceChangedProblem = orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Field: "/version", Message: "This listing changed since you opened it. Look at it again."}
 )
 
 // writerGettingStarted is the recipe for an owner with a blog or newsletter.
@@ -516,27 +563,76 @@ func (h *HostedHandler) ownerSpaces(c *gin.Context) {
 			c.Status(http.StatusInternalServerError)
 			return
 		}
-		cards, err := cardsOf(spaces)
-		if err != nil {
-			c.Status(http.StatusInternalServerError)
-			return
-		}
-		for _, card := range cards {
-			card.OwnerID = member.ID
+		for _, space := range spaces {
+			card, err := ownerCard(space)
+			if err != nil {
+				c.Status(http.StatusInternalServerError)
+				return
+			}
 			out = append(out, card)
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"spaces": out})
 }
 
-func (h *HostedHandler) createOwnerSpace(c *gin.Context) {
-	h.saveOwnerSpace(c, database.ORPSpace{ID: orp.LocalID(spacePrefix), OwnerID: ownerFrom(c).ID}, http.StatusCreated)
+func ownerCard(space database.ORPSpace) (spaceCard, error) {
+	card, err := cardOf(space)
+	card.OwnerID, card.Version = space.OwnerID, spaceHash(space.Space)
+	return card, err
 }
 
-func (h *HostedHandler) changeOwnerSpace(c *gin.Context) {
-	if space, ok := h.ownedSpace(c); ok {
-		h.saveOwnerSpace(c, space, http.StatusOK)
+func (h *HostedHandler) createOwnerSpace(c *gin.Context) {
+	if sent, ok := ownerSent(c); ok {
+		h.saveOwnerSpace(c, database.ORPSpace{ID: orp.LocalID(spacePrefix), OwnerID: ownerFrom(c).ID}, sent, http.StatusCreated)
 	}
+}
+
+// changeOwnerSpace lists the changed space at once, so the owner names the
+// version they looked at: an agent may have changed it since.
+func (h *HostedHandler) changeOwnerSpace(c *gin.Context) {
+	sent, ok := ownerSent(c)
+	if !ok {
+		return
+	}
+	space, ok := h.ownedSpace(c)
+	if !ok {
+		return
+	}
+	if sent["version"] != spaceHash(space.Space) {
+		writeOwnerSpaceProblem(c, spaceChangedProblem)
+		return
+	}
+	delete(sent, "version")
+	h.saveOwnerSpace(c, space, sent, http.StatusOK)
+}
+
+func ownerSent(c *gin.Context) (map[string]any, bool) {
+	raw, problem, ok := readORPBody(c)
+	if !ok {
+		writeOwnerSpaceProblem(c, problem)
+		return nil, false
+	}
+	value, problem, ok := orp.DecodeJSON(raw)
+	if !ok {
+		writeOwnerSpaceProblem(c, problem)
+		return nil, false
+	}
+	sent, ok := value.(map[string]any)
+	if field := orp.DirtyPointer(value); !ok || field != "" {
+		writeOwnerSpaceProblem(c, orp.Invalid("Write plain text, without HTML or hidden characters.", field))
+		return nil, false
+	}
+	return sent, true
+}
+
+// saveOwnerSpace lists what the signed-in owner sent. Their click is the yes
+// that an agent would have to wait for.
+func (h *HostedHandler) saveOwnerSpace(c *gin.Context, space database.ORPSpace, sent map[string]any, status int) {
+	form, problem, err := changedForm(space, sent)
+	if err == nil && problem == nil {
+		space, problem, err = h.Deals.saveSpace(c, space, form, true)
+	}
+	writeOwnerSpace(c, space, problem, err, status)
 }
 
 func (h *HostedHandler) verifyOwnerSpace(c *gin.Context) {
@@ -548,83 +644,59 @@ func (h *HostedHandler) verifyOwnerSpace(c *gin.Context) {
 		writeOwnerSpaceProblem(c, noSpaceProblem)
 		return
 	}
-	card, err := h.Deals.lookAgain(c, space)
+	space, problem, err := h.Deals.lookAgain(c, space)
+	writeOwnerSpace(c, space, problem, err, http.StatusOK)
+}
+
+func writeOwnerSpace(c *gin.Context, space database.ORPSpace, problem *orp.Problem, err error, status int) {
+	if problem != nil {
+		writeOwnerSpaceProblem(c, *problem)
+		return
+	}
+	var card spaceCard
+	if err == nil {
+		card, err = ownerCard(space)
+	}
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	card.OwnerID = space.OwnerID
-	c.JSON(http.StatusOK, gin.H{"space": card})
+	c.JSON(status, gin.H{"space": card})
 }
 
 // ownedSpace finds the space in the path among those of the account's agents,
-// the withdrawn ones included. It answers when there is none.
+// the withdrawn ones included. It answers when there is none, or when two
+// agents use the same id and the call doesn't say which one it means.
 func (h *HostedHandler) ownedSpace(c *gin.Context) (database.ORPSpace, bool) {
 	members, err := h.members(c)
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
 		return database.ORPSpace{}, false
 	}
+	var found []database.ORPSpace
 	for _, member := range members {
+		if ownerID := c.Query("owner_id"); ownerID != "" && ownerID != member.ID {
+			continue
+		}
 		spaces, err := h.DB.AllORPSpacesByOwner(c.Request.Context(), member.ID)
 		if err != nil {
 			c.Status(http.StatusInternalServerError)
 			return database.ORPSpace{}, false
 		}
-		if space, found := spaceWithID(spaces, c.Param("id")); found {
-			return space, true
+		if space, ok := spaceWithID(spaces, c.Param("id")); ok {
+			found = append(found, space)
 		}
 	}
-	writeOwnerSpaceProblem(c, noSpaceProblem)
-	return database.ORPSpace{}, false
-}
-
-// saveOwnerSpace lists what the signed-in owner sent. Their click is the yes
-// that an agent would have to wait for.
-func (h *HostedHandler) saveOwnerSpace(c *gin.Context, space database.ORPSpace, status int) {
-	var sent json.RawMessage
-	if bindBoundedJSON(c, &sent) != nil {
-		writeOwnerSpaceProblem(c, spaceFieldsProblem)
-		return
+	switch len(found) {
+	case 0:
+		writeOwnerSpaceProblem(c, noSpaceProblem)
+		return database.ORPSpace{}, false
+	case 1:
+		return found[0], true
+	default:
+		writeOwnerSpaceProblem(c, orp.Problem{Status: http.StatusConflict, Message: "Two of your agents have a listing with this id. Add owner_id to say which one you mean.", Field: "/owner_id"})
+		return database.ORPSpace{}, false
 	}
-	if len(space.Space) == 0 {
-		space.Space = json.RawMessage(`{}`)
-	}
-	form, valid, err := changedForm(space, sent)
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	if !valid {
-		writeOwnerSpaceProblem(c, spaceFieldsProblem)
-		return
-	}
-	if problem, bad := form.problem(); bad {
-		writeOwnerSpaceProblem(c, problem)
-		return
-	}
-	others, err := h.DB.ListORPSpacesByOwner(c.Request.Context(), space.OwnerID)
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	if problem, bad := listedTwice(space.ID, form, others); bad {
-		problem.Message = "You already listed this one. Change that listing instead."
-		writeOwnerSpaceProblem(c, problem)
-		return
-	}
-	saved, err := h.Deals.saveSpace(c, space, form, true)
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	card, err := cardOf(saved)
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	card.OwnerID = saved.OwnerID
-	c.JSON(status, gin.H{"space": card})
 }
 
 func writeOwnerSpaceProblem(c *gin.Context, problem orp.Problem) {
@@ -632,7 +704,17 @@ func writeOwnerSpaceProblem(c *gin.Context, problem orp.Problem) {
 }
 
 func (h *HostedHandler) withdrawOwnerSpace(c *gin.Context) {
-	h.changeOwned(c, func(ownerID string) (bool, error) {
-		return h.DB.WithdrawORPSpace(c.Request.Context(), ownerID, c.Param("id"), h.Deals.now().UTC())
-	})
+	space, ok := h.ownedSpace(c)
+	if !ok {
+		return
+	}
+	withdrawn, err := h.DB.WithdrawORPSpace(c.Request.Context(), space.OwnerID, space.ID, h.Deals.now().UTC())
+	switch {
+	case err != nil:
+		c.Status(http.StatusInternalServerError)
+	case !withdrawn:
+		writeOwnerSpaceProblem(c, noSpaceProblem)
+	default:
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+	}
 }

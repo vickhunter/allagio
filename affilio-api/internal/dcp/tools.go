@@ -77,7 +77,7 @@ var Tools = []Tool{
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			if args["goal"] == "content" {
-				return c.Do(http.MethodGet, "/v1/spaces/getting-started", nil)
+				return c.DoListing(http.MethodGet, "/v1/spaces/getting-started", nil)
 			}
 			return c.Do(http.MethodGet, "/v1/maker/getting-started", nil)
 		},
