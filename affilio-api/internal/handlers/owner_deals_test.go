@@ -139,7 +139,7 @@ func TestOwnerDealPayReadsPartyIDs(t *testing.T) {
 }
 
 func TestOwnerDealObligationsKeepOnlyWhatTheOwnerReads(t *testing.T) {
-	rows := ownerDealObligations(json.RawMessage(`[{"id":"place","state":"verified","url":"https://blog.example/post","verified_at":"2026-12-24T09:00:00Z","verified_by":"orp:x/1","receipt":"m_1"},{"id":"pay","state":"pending"}]`))
+	rows := ownerDealObligations(json.RawMessage(`[{"id":"place","state":"verified","url":"https://blog.example/post","verified_at":"2026-12-24T09:00:00Z","verified_by":"orp:x/1","receipt":"m_1"},{"id":"pay","state":"pending"}]`), nil)
 	if len(rows) != 2 || rows[0]["url"] != "https://blog.example/post" || rows[1]["state"] != "pending" {
 		t.Fatalf("rows = %v", rows)
 	}

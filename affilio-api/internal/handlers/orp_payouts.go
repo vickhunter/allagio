@@ -7,7 +7,6 @@ import (
 	"html/template"
 	"log"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -337,34 +336,70 @@ func twoDigits(n int64) string {
 	return itoa64(n)
 }
 
-// SendORPPayout is the owner's settle action on a payable payout: the rail
-// is manual, so sent is a record that the transfer went out.
+// SendORPPayout is the payer's settle action from the settings page.
 func (h *HostedHandler) SendORPPayout(c *gin.Context) {
-	o := ownerFrom(c)
-	ctx := c.Request.Context()
-	p, found, err := h.DB.GetORPPayout(ctx, c.Param("id"))
+	p, found, err := h.DB.GetORPPayout(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	chain := chainpay.IsChainRail(p.Rail)
-	if !found || p.PayerOwner != o.ID || !p.AwaitsPayer() {
+	if !found || p.PayerOwner != ownerFrom(c).ID || !p.AwaitsPayer() {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	ref := strings.TrimSpace(c.PostForm("ref"))
-	if chain && ref == "" {
+	redirectPayout(c, h.sendPayout(c.Request.Context(), p, c.PostForm("ref")))
+}
+
+// AnswerORPPayout is the payee's answer to a sent payout from the settings
+// page.
+func (h *HostedHandler) AnswerORPPayout(c *gin.Context) {
+	answer := c.PostForm("answer")
+	if answer != "confirm" && answer != "not_received" {
 		c.Status(http.StatusBadRequest)
 		return
 	}
-	chainTx, payTo, message, err := refProblem(ctx, h.DB, p, ref)
+	p, found, err := h.DB.GetORPPayout(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	if message != "" {
-		c.String(http.StatusBadRequest, message)
+	if !found || p.PayeeOwner != ownerFrom(c).ID {
+		c.Status(http.StatusNotFound)
 		return
+	}
+	redirectPayout(c, h.answerPayout(c.Request.Context(), p, c.PostForm("ref"), answer))
+}
+
+func redirectPayout(c *gin.Context, problem *payoutProblem) {
+	switch {
+	case problem == nil:
+		c.Redirect(http.StatusSeeOther, "/owner/settings")
+	case problem.message == "":
+		c.Status(problem.status)
+	default:
+		c.String(problem.status, problem.message)
+	}
+}
+
+// payoutProblem is why a payout did not change. An empty message is a fault of
+// the server.
+type payoutProblem struct {
+	status  int
+	message string
+}
+
+// sendPayout records that the payer sent the money. The host moves none.
+func (h *HostedHandler) sendPayout(ctx context.Context, p database.ORPPayout, ref string) *payoutProblem {
+	ref = strings.TrimSpace(ref)
+	if chainpay.IsChainRail(p.Rail) && ref == "" {
+		return &payoutProblem{http.StatusBadRequest, "Give the transaction hash."}
+	}
+	chainTx, payTo, message, err := refProblem(ctx, h.DB, p, ref)
+	if err != nil {
+		return &payoutProblem{status: http.StatusInternalServerError}
+	}
+	if message != "" {
+		return &payoutProblem{http.StatusBadRequest, message}
 	}
 	now := time.Now().UTC()
 	var sent database.ORPPayout
@@ -375,58 +410,35 @@ func (h *HostedHandler) SendORPPayout(c *gin.Context) {
 		sent, ok, err = h.DB.RecordORPPayoutRef(ctx, p.ID, ref, chainTx, payTo, now)
 	}
 	if errors.Is(err, database.ErrORPRefUsed) {
-		c.String(http.StatusConflict, "This transaction already settles another payout.")
-		return
+		return &payoutProblem{http.StatusConflict, "This transaction already settles another payout."}
 	}
-	if err != nil || !ok {
-		c.Status(http.StatusInternalServerError)
-		return
+	if err != nil {
+		return &payoutProblem{status: http.StatusInternalServerError}
 	}
-	base, err := url.Parse(strings.TrimRight(h.BaseURL, "/"))
-	if err == nil {
-		insertPayoutRecords(ctx, h.DB, base.Host, sent, now)
-		checkChainPayout(ctx, h.DB, h.Chain, base.Host, sent, now)
+	if !ok {
+		return &payoutProblem{http.StatusConflict, "The payment has just changed. Load the page again."}
 	}
-	c.Redirect(http.StatusSeeOther, "/owner/settings")
+	insertPayoutRecords(ctx, h.DB, h.host(), sent, now)
+	checkChainPayout(ctx, h.DB, h.Chain, h.host(), sent, now)
+	return nil
 }
 
-// AnswerORPPayout is the payee's answer to a sent payout from the settings
-// page.
-func (h *HostedHandler) AnswerORPPayout(c *gin.Context) {
-	o := ownerFrom(c)
-	ctx := c.Request.Context()
-	answer := c.PostForm("answer")
-	if answer != "confirm" && answer != "not_received" {
-		c.Status(http.StatusBadRequest)
-		return
-	}
-	p, found, err := h.DB.GetORPPayout(ctx, c.Param("id"))
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	if !found || p.PayeeOwner != o.ID {
-		c.Status(http.StatusNotFound)
-		return
-	}
+// answerPayout records whether the money reached the payee. ref is the one the
+// payee saw.
+func (h *HostedHandler) answerPayout(ctx context.Context, p database.ORPPayout, ref, answer string) *payoutProblem {
 	now := time.Now().UTC()
-	updated, err := h.DB.AnswerORPPayout(ctx, p.ID, c.PostForm("ref"), answer, now)
+	updated, err := h.DB.AnswerORPPayout(ctx, p.ID, ref, answer, now)
 	if errors.Is(err, database.ErrORPRefUsed) {
-		c.String(http.StatusConflict, "This transaction already settles another payout.")
-		return
+		return &payoutProblem{http.StatusConflict, "This transaction already settles another payout."}
 	}
 	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		return
+		return &payoutProblem{status: http.StatusInternalServerError}
 	}
 	if len(updated) == 0 {
-		c.String(http.StatusConflict, "The payout changed. Go back and reload the page.")
-		return
+		return &payoutProblem{http.StatusConflict, "The payment has just changed. Load the page again."}
 	}
-	if base, err := url.Parse(strings.TrimRight(h.BaseURL, "/")); err == nil {
-		for _, changed := range updated {
-			insertPayoutRecords(ctx, h.DB, base.Host, changed, now)
-		}
+	for _, changed := range updated {
+		insertPayoutRecords(ctx, h.DB, h.host(), changed, now)
 	}
-	c.Redirect(http.StatusSeeOther, "/owner/settings")
+	return nil
 }
