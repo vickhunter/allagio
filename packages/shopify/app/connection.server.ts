@@ -123,6 +123,18 @@ export async function allagioFor(shop: string, refused?: string): Promise<Allagi
   return new AllagioClient(token);
 }
 
+export async function renewIdleConnections(): Promise<void> {
+  const { rows } = await db.query<{ shop: string }>(
+    `SELECT shop FROM allagio_connections
+     WHERE NOT needs_sign_in AND NOT uninstalled AND expires_at < NOW() - INTERVAL '7 days' ORDER BY expires_at LIMIT 20`,
+  );
+  for (const { shop } of rows) {
+    await allagioFor(shop).catch((error) => {
+      if (!(error instanceof SignInNeeded)) console.error(`sign-in not renewed shop=${shop}`, error);
+    });
+  }
+}
+
 export async function withAllagio<T>(shop: string, run: (allagio: AllagioClient) => Promise<T>): Promise<T> {
   const allagio = await allagioFor(shop);
   try {
