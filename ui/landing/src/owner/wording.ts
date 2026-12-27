@@ -42,11 +42,11 @@ function duration(value: string) {
   return `${match[1]} ${unit}${match[1] === '1' ? '' : 's'}`
 }
 
-function day(value: string) {
+export function day(value: string) {
   return new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
-function deadline(due?: string) {
+export function deadline(due?: string) {
   if (!due) return ''
   const wait = duration(due)
   if (wait) return ` within ${wait}`
@@ -80,6 +80,21 @@ export function promise(obligation: Obligation) {
   if (action === 'credit') return `Give ${credits?.toLocaleString('en') ?? ''} credits`
   if (action === 'share') return `Share totals, never personal data${deadline(due)}`
   return `Do “${action}”${deadline(due)}`
+}
+
+export function promiseDetails({ action, content = {} }: Obligation, label?: string) {
+  const { brief, copy, must_include: mustInclude = [] } = content
+  return [
+    action === 'place' && label && `Marked “${label}”`,
+    brief,
+    copy && `“${copy}”`,
+    mustInclude.length > 0 && `Must include ${mustInclude.map((text) => `“${text}”`).join(', ')}`,
+  ].filter((detail): detail is string => Boolean(detail))
+}
+
+export const cannotLook = ({ space }: Partial<Obligation> = {}) => {
+  const place = space?.kinds?.map((kind) => placeNames[kind]).find(Boolean)
+  return place ? `Allagio can’t look inside ${place}` : 'Allagio couldn’t check it'
 }
 
 export function askHeadline(step: string, side?: Deal['side'], pay?: Pay) {

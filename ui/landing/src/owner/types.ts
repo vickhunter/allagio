@@ -13,6 +13,7 @@ export type Obligation = Pay & {
   count?: number
   clicks?: number
   credits?: number
+  after?: string
   due?: string
   keep?: string
   proof?: string[]
@@ -20,7 +21,7 @@ export type Obligation = Pay & {
 
 export type Terms = { title?: string; disclosure?: { label?: string }; obligations?: Obligation[] }
 
-export type ObligationProgress = { id: string; state: string; method?: string; url?: string; verified_at?: string; test_fixture?: boolean }
+export type ObligationProgress = { id: string; state: string; method?: string; url?: string; verified_at?: string; reported_at?: string; answered_at?: string; answered_by_you?: boolean; test_fixture?: boolean }
 
 export type Confirmation = { obligation: string; by: string; yours: boolean }
 
@@ -40,7 +41,21 @@ export type Deal = {
   updated_at: string
 }
 
-export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[] }
+export type Payout = {
+  id: string
+  obligation: string
+  state: 'held' | 'payable' | 'sent' | 'paid'
+  amount: Money
+  pays: boolean
+  waits_for_you: boolean
+  ref?: string
+  not_arrived?: boolean
+  hold_until?: string
+  needs_transaction?: boolean
+  pay_to?: { network: string; address: string; ref: string }[]
+}
+
+export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[] }
 
 export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string; method?: string }
 
