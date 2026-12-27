@@ -42,7 +42,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	for _, path := range []string{"/products", "/placements", "/earnings", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
 	}
-	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing"} {
+	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing", "/requests"} {
 		owner.GET(path, h.OwnerApp)
 	}
 	owner.POST("/step-modes", h.SaveStepModesForm)
@@ -54,12 +54,12 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	owner.POST("/spaces/:id/list", h.ListSpaceForm)
 	owner.POST("/products/:id/listed", h.SetProductListed)
 	owner.POST("/offers/:id/list", h.ListOfferForm)
-	owner.POST("/requests/:id/close", h.CloseRequestForm)
 	api := owner.Group("/api")
 	api.GET("/deals", h.OwnerDeals)
 	api.GET("/deals/:id", h.OwnerDeal)
 	if h.Deals != nil {
 		api.POST("/deals/:id/confirm", h.confirmObligation)
+		api.POST("/deals/:id/payouts/:payout", h.answerDealPayout)
 	}
 	api.GET("/deal-performance", h.ownerDealPerformance)
 	api.GET("/human-approval", h.GetHumanApproval)
@@ -76,6 +76,9 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.POST("/approvals/:id/decline", h.declineApproval)
 	api.POST("/approvals/:id/change", h.changeApproval)
 	h.mountTrades(api)
+	api.GET("/requests", h.ownerRequests)
+	api.POST("/requests/:id/renew", h.renewOwnerRequest)
+	api.POST("/requests/:id/close", h.closeOwnerRequest)
 	api.GET("/listing", h.ownerListing)
 	api.PUT("/listing/:kind", h.putOwnerListing)
 	api.DELETE("/listing/:kind", h.leaveOwnerListing)

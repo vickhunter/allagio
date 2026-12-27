@@ -23,8 +23,10 @@ const newsletterTerms = {
 const reported = (yours, by) => ({ title: newsletterTerms.title, terms: newsletterTerms, confirm: [{ obligation: 'place', by, yours }], ...(yours ? {} : { role: 'acceptor', side: 'earning' }) })
 const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
+const payout = (state, pays) => ({ id: 'payout_1', obligation: 'pay', state, amount: pay.amount, pays, waits_for_you: true })
+
 export const toConfirm = deal('deal_confirm', 'active', reported(true, nextWeek))
-export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined })]
+export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_accepted', 'active', { ...reported(true, lastWeek), confirm: undefined, payouts: [payout('payable', true)] }), deal('deal_sent', 'active', { ...reported(false, lastWeek), confirm: undefined, payouts: [payout('sent', false)] }), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined })]
 
 export const waitingDeal = deal('deal_waiting', 'awaiting', { waiting_on_you: true, waiting_step: 'accept' })
 export const deals = [
@@ -38,12 +40,14 @@ export const deals = [
 
 const progress = {
   deal_agreed: [{ id: 'place', state: 'verified', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
-  deal_confirm: [{ id: 'place', state: 'claimed' }],
-  deal_reported: [{ id: 'place', state: 'claimed' }],
-  deal_silent: [{ id: 'place', state: 'claimed' }],
-  deal_denied: [{ id: 'place', state: 'failed', method: 'attestation' }],
-  deal_mixed: [{ id: 'place', state: 'claimed' }, { id: 'extra', state: 'failed', method: 'attestation' }],
-  deal_contested: [{ id: 'place', state: 'failed', method: 'attestation' }],
+  deal_confirm: [{ id: 'place', state: 'claimed', reported_at: lately }],
+  deal_reported: [{ id: 'place', state: 'claimed', reported_at: lately }],
+  deal_silent: [{ id: 'place', state: 'claimed', reported_at: lately }],
+  deal_denied: [{ id: 'place', state: 'failed', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
+  deal_accepted: [{ id: 'place', state: 'verified', method: 'attestation', answered_by_you: true, reported_at: lastWeek, answered_at: lately }],
+  deal_sent: [{ id: 'place', state: 'verified', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
+  deal_mixed: [{ id: 'place', state: 'claimed', reported_at: lately }, { id: 'extra', state: 'failed', method: 'attestation' }],
+  deal_contested: [{ id: 'place', state: 'failed', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
   deal_missing: [{ id: 'place', state: 'failed', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
 }
 
@@ -52,10 +56,11 @@ export const events = [
   { type: 'counter', from: 'orp:allagio.example/them', ts: lately },
   { type: 'deal', from: 'orp:allagio.example/host', ts: lately, state: 'awaiting' },
 ]
+const signed = { type: 'deal', from: 'orp:allagio.example/host', ts: lastWeek, state: 'active' }
 
 export const dealAnswer = (id) => {
   const found = [...deals, ...reportedDeals].find((candidate) => candidate.id === id)
-  return found && { deal: { terms, ...found, terms_hash: 'sha256:abc', obligations: progress[id] }, events }
+  return found && { deal: { terms, ...found, terms_hash: 'sha256:abc', obligations: progress[id] }, events: reportedDeals.includes(found) ? [...events, signed] : events }
 }
 
 const euros = (amount) => ({ amount_minor: amount * 100, currency: 'EUR' })
@@ -75,6 +80,18 @@ export const heldOffer = { ...approval, id: 'ask_2', kind: 'proposal', step: 'pr
 export const heldPlacement = { id: 'ask_4', kind: 'placement', step: 'placement_publish', title: 'Placement: CodeLens', terms: { offer_id: 'offer_1', product: 'CodeLens', surface_url: 'https://blog.example/post', copy: 'CodeLens finds bugs before you merge.', disclosure: 'Contains an affiliate link.', terms: { commission_type: 'percentage', commission_value_minor: 3000, currency: 'EUR' }, expires_at: '2027-01-08T00:00:00Z' }, terms_hash: 'sha256:ghi', reasons: ['step_ask'] }
 export const heldPayout = { id: 'ask_5', kind: 'step', step: 'payout', title: 'This payout action', terms: { action: 'confirm_received', payout_id: 'payout_1', amount: 40, currency: 'USD' }, terms_hash: 'sha256:jkl', reasons: ['step_ask'], since: lately }
 export const heldSpace = { id: 'ask_3', kind: 'space', step: 'list', title: 'Indie Stack Weekly', terms: { title: 'Indie Stack Weekly', kind: 'newsletter.issue', locator: 'https://indiestack.example/issues' }, terms_hash: 'sha256:def', reasons: ['step_ask'] }
+
+const inDays = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+const asks = { title: 'A short video about getting paid on time', looking_for: 'One minute on how freelancers chase late invoices.', gives: 'A free year of the app.', space_kinds: ['video.segment'], topics: ['work.freelancing'], price: { amount_minor: 25000, currency: 'EUR' } }
+const request = (id, title, status, days, changes = {}) => ({ id, owner_id: 'owner_app', asks: { ...asks, title }, status, waiting: false, expires_at: inDays(days), answers: [], ...changes })
+
+export const heldRequest = { id: 'req_waiting', kind: 'request', step: 'list', title: asks.title, terms: asks, terms_hash: 'sha256:req', reasons: ['step_ask'], since: lately }
+export const requests = [
+  request('req_answered', asks.title, 'listed', 27, { answers: [deal('deal_waiting', 'awaiting', { title: 'Studio tips channel' }), deal('deal_talking', 'proposed', { title: 'Freelance life channel' })] }),
+  request('req_ending', 'A mention in a newsletter for designers', 'listed', 3),
+  request('req_stopped', 'An article that compares invoicing apps', 'expired', -3),
+]
+export const waitingRequest = request('req_waiting', asks.title, 'waiting', 0, { waiting: true, expires_at: undefined })
 
 const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 const card = (id, title, state, changes = {}) => ({

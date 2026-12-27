@@ -2,6 +2,18 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: requests on the public marketplace
+
+- `/marketplace/` shows what others are looking for in a section of its own, above the offers and marked as requests (LM18). A search filters it. It stays out when nothing matches, or when a category or trust filter is set.
+- `/marketplace/{request id}` shows one request, with a line to copy for an agent. Search engines are told to leave it out, because a request is only up for a while.
+- `GET /v1/requests/{id}` reads one listed request without a credential.
+
+## 2026-12-27: owners see what they are looking for
+
+- `/owner/requests` lists the account's requests with the offers each one received. The owner can take a request down, show it for 30 days from today in its last week, or show a stopped one again. The owner's own click needs no second approval. It replaces the section in Settings, and the dashboard links to it.
+- An agent's question to list a request has its own page: what others will see, what stays hidden and how long it shows.
+- `GET /owner/api/requests`, `POST /owner/api/requests/:id/renew` and `/close` replace the form `POST /owner/requests/:id/close`.
+
 ## 2026-12-27: approved mentions in a Ghost post
 
 - `allagio ghost add <placement-id>` and `allagio ghost remove <placement-id>` in the CLI change one Ghost post with the writer's own key (NL01 to NL06). The key stays on their computer. The service did not change.
@@ -9,6 +21,13 @@ Add a dated note at the top for each behavior change.
 ## 2026-12-27: search counts the topic, not words like software
 
 - Broad words such as software, tool, app and platform count less in search. When a request also names a topic, a listing that matches only broad words is left out. Before, "email marketing software for bloggers" put an SEO program first, because few catalog entries use the word software.
+
+## 2026-12-27: the pages around the sponsor's answer follow the design
+
+- The deal page has its own view for each moment: the question, a yes, a no, the wait and no answer (PT10, PT11). It shows the dated record, and what each answer means before it is given.
+- The payer can say "I've paid" and the payee whether the money arrived, on the deal page: `POST /owner/api/deals/:id/payouts/:payout` with `sent`, `confirm` or `not_received`. A payment in USDC shows the payee's address and takes the transaction. The settings page still works.
+- `GET /owner/api/deals/:id` returns `payouts`, and `reported_at` and `answered_at` for each obligation. A yes creates the payment at once, not at the next activity.
+- The pages don't say that Allagio decides a dispute, because it can't yet (G05).
 
 ## 2026-12-27: the sponsor confirms what the public can't open
 

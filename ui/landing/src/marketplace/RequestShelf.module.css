@@ -1,0 +1,44 @@
+.shelf {
+  padding-bottom: 0;
+}
+
+.shelf > h2 {
+  font: 700 34px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.shelf > p {
+  margin: 10px 0 28px;
+  font-size: 19px;
+}
+
+.shelf h3 {
+  font: 700 27px/1.08 var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.shelf h3 a:not(:hover) {
+  text-decoration: none;
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin-top: auto;
+}
+
+.shelf .hull {
+  fill: var(--color-gold);
+}
+
+.price > b {
+  display: inline-block;
+}
+
+.price > b::first-letter {
+  text-transform: uppercase;
+}

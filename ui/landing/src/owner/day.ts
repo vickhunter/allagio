@@ -2,7 +2,7 @@ import { needsYou, tradeNews, type Trade } from './trades.ts'
 import type { Approval, Deal } from './types'
 import { askHeadline, isOverdue, whyItAsks } from './wording.ts'
 
-const openStates = ['proposed', 'pending', 'awaiting', 'active', 'disputed']
+export const openStates = ['proposed', 'pending', 'awaiting', 'active', 'disputed']
 const dayInMs = 24 * 60 * 60 * 1000
 
 export type Ask = { href: string; ownerId?: string; headline: string; title: string; why: string }

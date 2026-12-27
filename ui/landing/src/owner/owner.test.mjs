@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
+import { isSettled, whatIsDue } from './confirmed.ts'
 import { askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, listingEntry, members, permissions, reportedDeals, slots, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, members, permissions, reportedDeals, requests, slots, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
+import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
 import { askHeadline, eventLine, money, price, progressNews, promise, speaker } from './wording.ts'
@@ -13,7 +15,7 @@ const agents = { grants: [{ client_name: 'Claude' }] }
 
 async function signIn(t, answers = {}) {
   const visit = await openLanding(t)
-  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, trades: { trades: [] }, slots: { slots }, session: { members: members.slice(0, 1) }, ...answers }
+  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, trades: { trades: [] }, requests: { requests: [] }, slots: { slots }, session: { members: members.slice(0, 1) }, ...answers }
   return async (path, viewport = desktop) => {
     const sent = []
     const page = await visit('live/', viewport)
@@ -156,7 +158,7 @@ test('the sponsor says whether a newsletter mention ran', { timeout: 60_000 }, a
   assert.match(await text(), /One thing needs you/)
   await page.getByRole('link', { name: 'Read it and decide' }).click()
   await page.getByRole('button', { name: 'Yes, it’s done' }).waitFor()
-  assert.match(await text(), /They say they did this: Publish a mention in a newsletter issue/)
+  assert.match(await text(), /They reported it on .*\. Allagio can’t look inside a newsletter issue[\s\S]*What they promised[\s\S]*Publish a mention in a newsletter issue[\s\S]*Marked “Sponsored”[\s\S]*You owe €260 by Sunday,? 10 January, straight to them[\s\S]*Please answer by/)
   await page.getByRole('button', { name: 'Yes, it’s done' }).click()
   await page.waitForFunction(() => !document.querySelector('button[disabled]'))
   assert.deepEqual(sent, [['POST', 'deals/deal_confirm/confirm', '{"obligation":"place","ran":true}']])
@@ -168,11 +170,63 @@ test('an answer that is still open, or a dispute, comes before an earlier no', {
   assert.match(await (await open('/owner/deals/deal_contested')).text(), /One side says something is wrong/)
 })
 
+test('what a yes costs depends on which payment waits for it', () => {
+  const euros = (amount) => ({ amount_minor: amount * 100, currency: 'EUR' })
+  const mention = (id) => ({ id, by: 'acceptor', action: 'place' })
+  const pay = (changes) => ({ id: 'pay', by: 'offerer', action: 'pay', per: 'deal', amount: euros(100), ...changes })
+  const deal = (obligations, changes = {}) => ({ role: 'offerer', parties: [], terms: { obligations }, obligations: [{ id: 'letter', state: 'claimed' }, { id: 'post', state: 'pending' }], ...changes })
+  const both = [mention('letter'), mention('post')]
+  assert.deepEqual(whatIsDue(deal([mention('letter'), pay({ due: 'P7D' })]), 'letter'), { sum: '€100', by: ' within 7 days', allDone: true })
+  assert.equal(whatIsDue(deal([...both, pay()]), 'letter').allDone, false)
+  assert.equal(whatIsDue(deal([...both, pay({ after: 'post' })]), 'letter'), undefined)
+  assert.equal(whatIsDue(deal([...both, pay({ after: 'post' }), pay({ id: 'second', after: 'letter', amount: euros(60) })]), 'letter').sum, '€60')
+  assert.equal(whatIsDue(deal([mention('letter'), pay({ per: 'conversion', amount: undefined, rate_bps: 1000 })]), 'letter'), undefined)
+
+  const paid = { obligation: 'pay', state: 'paid' }
+  assert.equal(isSettled(deal([mention('letter'), pay()], { payouts: [paid] })), true)
+  assert.equal(isSettled(deal([...both, pay({ per: 'placement' })], { payouts: [paid] })), false)
+  assert.equal(isSettled(deal([mention('letter'), pay(), pay({ id: 'share', per: 'conversion', rate_bps: 1000 })], { payouts: [paid] })), false)
+})
+
+test('a payment by transaction says where it goes', { timeout: 60_000 }, async (t) => {
+  const answer = dealAnswer('deal_accepted')
+  const payout = { ...answer.deal.payouts[0], needs_transaction: true, pay_to: [{ network: 'eip155:8453', address: '0x00000000000000000000000000000000000000Ab', ref: '<tx hash>' }] }
+  const open = await signIn(t, { approvals: { approvals: [] }, 'deals/deal_accepted': { ...answer, deal: { ...answer.deal, payouts: [payout] } } })
+  const { page, sent, text } = await open('/owner/deals/deal_accepted', phone)
+  assert.match(await text(), /In USDC on Base, to 0x0+Ab/)
+  assert.equal(await sidewaysScroll(page), 0)
+  await page.getByLabel('Transaction').fill('0x22')
+  await page.getByRole('button', { name: 'I’ve paid' }).click()
+  await page.getByRole('button', { name: 'I’ve paid' }).and(page.locator(':enabled')).waitFor()
+  assert.equal(sent[0][2], '{"answer":"sent","ref":"0x22"}')
+})
+
 test('the publisher sees where a reported mention stands', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t, { approvals: { approvals: [] } })
-  assert.match(await (await open('/owner/deals/deal_reported')).text(), /They can confirm it until/)
-  assert.match(await (await open('/owner/deals/deal_silent')).text(), /They didn’t confirm it\.[\s\S]*open a dispute on deal deal_silent/)
-  assert.match(await (await open('/owner/deals/deal_denied', phone)).text(), /They say it didn’t happen\.[\s\S]*open a dispute/)
+  const waiting = await open('/owner/deals/deal_reported')
+  assert.match(await waiting.text(), /Your part is done\. Now they confirm it\.[\s\S]*Both sides agreed to €260[\s\S]*Last day for their answer[\s\S]*€260 is due by[\s\S]*Visits through your tracked link/)
+  assert.deepEqual(await accessibilityProblems(waiting.page), [])
+  assert.match(await (await open('/owner/deals/deal_silent')).text(), /They never answered\.[\s\S]*No answer from them[\s\S]*open a dispute on deal deal_silent/)
+  const denied = await open('/owner/deals/deal_denied', phone)
+  assert.match(await denied.text(), /They say it didn’t happen\.[\s\S]*They say it didn’t happen[\s\S]*open a dispute/)
+  assert.equal(await sidewaysScroll(denied.page), 0)
+})
+
+test('after a yes, the sponsor pays and the publisher says it arrived', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [] } })
+  const sponsor = await open('/owner/deals/deal_accepted')
+  assert.match(await sponsor.text(), /You confirmed it\. €260 is due\.[\s\S]*not as something Allagio checked[\s\S]*Pay €260 by/)
+  assert.deepEqual(await accessibilityProblems(sponsor.page), [])
+  await sponsor.page.getByRole('button', { name: 'I’ve paid' }).click()
+  await sponsor.page.getByRole('button', { name: 'I’ve paid' }).and(sponsor.page.locator(':enabled')).waitFor()
+  assert.deepEqual(sponsor.sent, [['POST', 'deals/deal_accepted/payouts/payout_1', '{"answer":"sent"}']])
+
+  const publisher = await open('/owner/deals/deal_sent', phone)
+  assert.match(await publisher.text(), /They confirmed it\.[\s\S]*Has it arrived\?/)
+  assert.equal(await sidewaysScroll(publisher.page), 0)
+  await publisher.page.getByRole('button', { name: 'It isn’t here yet' }).click()
+  await publisher.page.getByRole('button', { name: 'Yes, €260 arrived' }).and(publisher.page.locator(':enabled')).waitFor()
+  assert.deepEqual(publisher.sent, [['POST', 'deals/deal_sent/payouts/payout_1', '{"answer":"not_received"}']])
 })
 
 test('the owner can also ask for a change or say no', { timeout: 60_000 }, async (t) => {
@@ -364,8 +418,8 @@ test('a new account is asked to connect an agent', { timeout: 60_000 }, async (t
 })
 
 test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
-  const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval] } })
-  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher']) {
+  const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval, heldRequest] }, requests: { requests: [...requests, waitingRequest] } })
+  for (const path of [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher', '/owner/requests', '/owner/deals?ask=req_waiting']) {
     for (const viewport of everyScreen) {
       const { page } = await open(path, viewport)
       assert.ok(await sidewaysScroll(page) <= 0, `${path} at ${viewport.width}`)
@@ -373,6 +427,50 @@ test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (
       await page.context().close()
     }
   }
+})
+
+test('requests say how many are open, and when they stop', () => {
+  const now = Date.now()
+  assert.equal(requestsHeadline(requests), 'You’re looking for two things.')
+  assert.equal(requestsNews(requests), 'Two requests, two offers')
+  assert.equal(requestsHeadline([requests[2]]), 'You’re not looking for anything.')
+  assert.equal(requestsNews([]), 'Nothing right now')
+  const ended = { ...requests[0], answers: requests[0].answers.map((deal) => ({ ...deal, state: 'declined' })) }
+  assert.equal(requestsNews([ended]), 'One request, no offers')
+  assert.equal(offersTitle(ended), 'No open offers')
+  assert.deepEqual(requests.map((request) => stopsSoon(request, now)), ['', 'It stops in three days.', ''])
+  assert.match(requestStatus(requests[2]), /^Stopped on /)
+  assert.equal(requestStatus(waitingRequest), 'Not shown yet')
+})
+
+test('an owner reads a request before it is listed', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { approvals: { approvals: [heldRequest] } })
+  const { page, sent, text } = await open('/owner/deals?ask=req_waiting')
+  assert.match(await text(), /ask around for this[\s\S]*What others will see[\s\S]*Price to discuss\s*€250[\s\S]*What stays hidden/)
+  assert.equal(await page.getByText('Read everything').count(), 0)
+  await page.getByRole('button', { name: 'Yes, list it' }).click()
+  await page.getByRole('heading', { name: 'Done. Others can answer it now.' }).waitFor()
+  assert.deepEqual(sent, [['POST', 'approvals/req_waiting/approve', '{"terms_hash":"sha256:req"}']])
+})
+
+test('an owner sees the offers for a request, shows it longer and takes it down', { timeout: 60_000 }, async (t) => {
+  const answers = { requests: { requests } }
+  const open = await signIn(t, answers)
+  const day = await open('/owner/deals')
+  assert.match(await day.page.getByRole('link', { name: /What you’re looking for/ }).innerText(), /Two requests, two offers/)
+  const { page, sent, text } = await open('/owner/requests')
+  assert.match(await text(), /Two offers[\s\S]*Studio tips channel[\s\S]*Waiting for you[\s\S]*Freelance life channel[\s\S]*No offers yet[\s\S]*It got no offers/)
+  await page.getByRole('button', { name: 'Show it for 30 days from today' }).click()
+  await page.getByText('Done. It shows for 30 days from today.').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'status')
+  await page.getByRole('button', { name: 'Show it again' }).click()
+  await page.getByText('Take it down').first().click()
+  assert.equal(sent.length, 2)
+  answers.requests.requests = []
+  await page.getByRole('button', { name: 'Yes, take it down' }).click()
+  await page.getByRole('heading', { name: 'You’re not looking for anything.' }).waitFor()
+  assert.match(await text(), /list a request for me/)
+  assert.deepEqual(sent.map(([, path]) => path), ['requests/req_ending/renew', 'requests/req_stopped/renew', 'requests/req_answered/close'])
 })
 
 test('nobody is listed before they have seen what it shows', { timeout: 60_000 }, async (t) => {
