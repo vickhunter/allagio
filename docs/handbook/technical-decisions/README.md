@@ -7,6 +7,7 @@ One page per choice that is hard to reverse, so that nobody has to guess why. Pr
 | [0001 The protocol has its own repository](0001-protocol-repository.md) | Accepted |
 | [0002 Protocol 0.3 is frozen](0002-frozen-protocol-version.md) | Accepted |
 | [0003 Where the handbook lives](0003-handbook-home.md) | Accepted |
+| [0004 How owners sign in](0004-owner-sign-in.md) | Accepted |
 
 ## Template
 
