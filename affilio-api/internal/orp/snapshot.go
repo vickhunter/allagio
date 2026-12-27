@@ -3,6 +3,7 @@ package orp
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -29,6 +30,21 @@ func ProofURL(origin, dealID string) string {
 // the form there, and only when that owner opted in.
 func ApproveURL(origin, escalation string) string {
 	return strings.TrimRight(origin, "/") + "/orp/approve/" + escalation
+}
+
+// OwnerAskPath is the signed-in owner's page for one open question.
+func OwnerAskPath(ownerID, id string) string {
+	return "/owner/deals?" + askQuery(ownerID, id)
+}
+
+// ListingApproveURL is the approval link of an offer or a space. It names the
+// question, because no deal carries the escalation yet.
+func ListingApproveURL(origin, escalation, ownerID, id string) string {
+	return ApproveURL(origin, escalation) + "?" + askQuery(ownerID, id)
+}
+
+func askQuery(ownerID, id string) string {
+	return url.Values{"ask": {id}, "owner": {ownerID}}.Encode()
 }
 
 // OwnerFromParty returns the agent-account id carried in a member party id.
