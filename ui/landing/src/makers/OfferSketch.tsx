@@ -1,16 +1,10 @@
-import { hullPath } from '@/overnight/Boat'
+import { CargoBoat } from '@/overnight/CargoBoat'
 import styles from './OfferSketch.module.css'
 
 export function OfferSketch() {
   return (
     <figure className={styles.offer}>
-      <div className={styles.cargo}>
-        <small>Wants an article mention</small>
-        <p className={styles.name}>Tidy Ledger, invoices for freelancers</p>
-        <p>Looking for readers who work for themselves</p>
-        <p className={styles.price}><b>offers €250</b><span>January</span></p>
-      </div>
-      <svg viewBox="0 0 400 92" aria-hidden="true"><path d={hullPath} /></svg>
+      <CargoBoat label="Wants an article mention" title="Tidy Ledger, invoices for freelancers" detail="Looking for readers who work for themselves" price="offers €250" when="January" />
       <figcaption>An example offer</figcaption>
     </figure>
   )

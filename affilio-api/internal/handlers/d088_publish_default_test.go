@@ -149,7 +149,7 @@ func TestLLMsAndDocsStateNewSitePublishDefault(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
 	for _, path := range []string{
 		filepath.Join(root, "affilio-wp", "admin", "build", "landing-v9", "llms-full.txt"),
-		filepath.Join(root, "ui", "landing", "src", "publishers", "setup", "App.tsx"),
+		filepath.Join(root, "ui", "landing", "src", "publishers", "setup", "copy.ts"),
 	} {
 		body, err := os.ReadFile(path)
 		if err != nil {

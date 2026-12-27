@@ -570,6 +570,9 @@ SELECT EXISTS(SELECT 1 FROM owners WHERE account_id=$1)
 	if _, err := tx.Exec(ctx, `UPDATE owner_sessions SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {
 		return err
 	}
+	if err := moveDirectoryEntries(ctx, tx, headID, agentID, agentID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE owner_identities SET owner_id=$2 WHERE owner_id=$1`, headID, agentID); err != nil {
 		return err
 	}

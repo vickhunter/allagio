@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PermissionSteps } from '@/overnight/PermissionSteps'
 import type { Permissions } from '@/overnight/permissions'
+import { routes } from '@/overnight/routes'
 import { AgentAccess } from './AgentAccess'
 import { ownerApi, useOwnerData } from './api'
 import { memberName, type Member } from './members'
@@ -102,6 +103,7 @@ export function PermissionsPage() {
           </div>
         </fieldset>
         <Slots />
+        <p className={styles.listing}>Your name appears on Allagio’s public list only if you choose it. <a href={routes.listing}>See your entry</a></p>
         <section className={styles.bottom}>
           <p><b>“Ask me” always means you.</b> Your agent can’t answer for you, and silence is never a yes. The other side never sees your limits. Stopping your agents does not stop the plugin on your site.</p>
           <button type="button" className={data.paused ? styles.start : styles.stop} disabled={saving} onClick={() => save('/permissions/paused', { paused: !data.paused })}>

@@ -83,14 +83,14 @@ func TestLandingV9RoutesStayOnTheGoApp(t *testing.T) {
 	setup := httptest.NewRecorder()
 	r.ServeHTTP(setup, httptest.NewRequest(http.MethodGet, "/publishers/setup?source=cursor", nil))
 	setupBody := setup.Body.String()
-	if !strings.Contains(setupBody, "Allagio · Publisher setup") || !strings.Contains(setupBody, "Install the plugin") {
+	if !strings.Contains(setupBody, "<title>Set up WordPress with Allagio</title>") || !strings.Contains(setupBody, "Install it") {
 		t.Fatal("publisher setup page is missing its title or first step")
 	}
 	if !strings.Contains(setupBody, `href="/downloads/offer-rails.zip"`) && !strings.Contains(setupBody, `href="/downloads/`+pluginZipName+`"`) {
 		t.Fatal("publisher setup is missing the plugin download")
 	}
-	if !strings.Contains(setupBody, `/auth/login?`) || !strings.Contains(setupBody, `return_to=%2Fowner%2Fconnect-site`) || !strings.Contains(setupBody, `source=cursor`) {
-		t.Fatal("publisher setup connect link dropped the owner flow or the source")
+	if !strings.Contains(setupBody, `/auth/login?`) || !strings.Contains(setupBody, `return_to=%2Fowner%2Fpermissions`) || !strings.Contains(setupBody, `source=cursor`) {
+		t.Fatal("publisher setup permissions link dropped the owner page or the source")
 	}
 
 	owner := httptest.NewRecorder()

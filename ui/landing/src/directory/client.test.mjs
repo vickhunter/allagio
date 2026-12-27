@@ -1,36 +1,31 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { countLine, DirectoryFailure, fixtureHeaders, getMember, httpsUrl, listDirectory, logoSrc, makersUrl, memberRoute, memberUrl, parseItem, parseList, publishersUrl, wantsFixtures } from './client.mjs'
+import { countLine, DirectoryFailure, fixtureHeaders, getMember, httpsUrl, listDirectory, makersUrl, memberRoute, memberUrl, parseItem, parseList, publishersUrl, wantsFixtures } from './client.mjs'
 import { fixtureList, fixtureMember, testMakers, testPublishers } from './fixtures.mjs'
 
 const maker = {
-  id: '11111111-1111-4111-8111-111111111111',
   slug: 'vibesales',
   kind: 'maker',
   name: 'Vibe Sales',
   url: 'https://vibesales.example',
-  logo_url: null,
   summary: 'A product an agent can offer.',
   languages: ['en', 'it'],
   categories: ['ai-coding'],
   open_offers: 2,
-  joined_at: '2026-10-18T00:00:00Z',
   verified: true,
 }
 
 const publisher = {
-  id: '22222222-2222-4222-8222-222222222222',
   slug: 'field-journal',
   kind: 'publisher',
   name: 'Field Journal',
   url: 'https://journal.example',
-  logo_url: 'https://journal.example/logo.png',
   summary: 'A journal.',
   languages: ['en'],
   topics: ['ai', 'dev-tools'],
   audience: '1k-10k',
-  joined_at: '2026-10-18T00:00:00Z',
+  open_offers: 1,
   verified: true,
 }
 
@@ -56,12 +51,6 @@ test('list URLs match the directory contract', () => {
   assert.equal(httpsUrl('data:text/html,hi'), null)
   assert.equal(httpsUrl('https://good.example\n@evil.example'), null)
   assert.equal(httpsUrl('https://user:pass@journal.example/a'), null)
-  assert.equal(logoSrc('https://journal.example/logo.png'), 'https://journal.example/logo.png')
-  assert.equal(logoSrc('/landing-v9/favicon.svg'), '/landing-v9/favicon.svg')
-  assert.equal(logoSrc('//evil.example/a.png'), null)
-  assert.equal(logoSrc('javascript:alert(1)'), null)
-  assert.equal(logoSrc('/\t/evil.example/a.png'), null)
-  assert.equal(logoSrc('/\n/evil.example/a.png'), null)
   assert.equal(wantsFixtures(), false)
   assert.deepEqual(fixtureHeaders(), {})
 })
@@ -90,6 +79,7 @@ test('empty, results, and 404 follow the contract', async () => {
 })
 
 test('the client rejects a body the contract does not allow', () => {
+  assert.ok(parseItem({ ...maker, summary: '🛶'.repeat(200) }, 'maker'))
   assert.throws(() => parseItem({ ...maker, summary: 'x'.repeat(201) }, 'maker'), (error) => error.status === 502)
   assert.throws(() => parseItem({ ...maker, open_offers: '2' }, 'maker'), (error) => error.status === 502)
   assert.throws(() => parseItem({ ...publisher, audience: 4200 }, 'publisher'), (error) => error.status === 502)

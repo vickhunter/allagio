@@ -17,7 +17,7 @@ var stepModeTools = []Tool{
 		Description: "Read this owner or site's step modes. Each of site_signup, offer_match, placement_publish, link_change, payout, share, revoke, list, propose, counter, and accept is auto, ask, or off. " + entry.NewSitePublishDefault + " " + entry.MissingRowPublishAsk,
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return callStepModes(c, http.MethodGet, nil)
+			return callAsOwner(c, http.MethodGet, "/v1/step-modes", nil)
 		},
 	},
 	{
@@ -37,17 +37,17 @@ var stepModeTools = []Tool{
 			"accept":            str("auto, ask, or off"),
 		}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
-			return callStepModes(c, http.MethodPut, args)
+			return callAsOwner(c, http.MethodPut, "/v1/step-modes", args)
 		},
 	},
 }
 
-func callStepModes(c *Client, method string, payload interface{}) (map[string]interface{}, error) {
+func callAsOwner(c *Client, method, path string, payload interface{}) (map[string]interface{}, error) {
 	if c.SiteKey != "" || c.Bearer != "" {
-		return c.DoSite(method, "/v1/step-modes", payload)
+		return c.DoSite(method, path, payload)
 	}
 	if c.MakerKey != "" {
-		return c.Do(method, "/v1/step-modes", payload)
+		return c.Do(method, path, payload)
 	}
-	return nil, fmt.Errorf("step modes need a site key or a maker key")
+	return nil, fmt.Errorf("this needs a site key or a maker key")
 }

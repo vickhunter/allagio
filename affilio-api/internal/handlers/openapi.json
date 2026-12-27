@@ -3790,6 +3790,308 @@
         ]
       }
     },
+    "/owner/api/listing": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "What the owner wrote for the public list",
+        "responses": {
+          "200": {
+            "description": "entries, each with kind, listed, text and shown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/listing/{kind}": {
+      "put": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Save an entry; listed true shows it to everyone",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "maker",
+                "publisher"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "Acme",
+                "summary": "Invoices for freelancers.",
+                "website": "https://acme.example",
+                "groups": [
+                  "finance-invoicing"
+                ],
+                "languages": [
+                  "en"
+                ],
+                "listed": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "entries, each with kind, listed, text and shown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is not valid"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Leave the public list at once",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "maker",
+                "publisher"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "entries, each with kind, listed, text and shown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The kind is not valid"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/listing": {
+      "get": {
+        "tags": [
+          "Marketplace & directory"
+        ],
+        "summary": "What the owner wrote for the public list",
+        "responses": {
+          "200": {
+            "description": "entries, each with kind, listed, text and shown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/listing/{kind}": {
+      "put": {
+        "tags": [
+          "Marketplace & directory"
+        ],
+        "summary": "Write or change an entry; only the signed-in owner can list it",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "maker",
+                "publisher"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "Acme",
+                "summary": "Invoices for freelancers.",
+                "website": "https://acme.example",
+                "groups": [
+                  "finance-invoicing"
+                ],
+                "languages": [
+                  "en"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "entries, each with kind, listed, text and shown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is not valid"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Marketplace & directory"
+        ],
+        "summary": "Leave the public list at once",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "maker",
+                "publisher"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "entries, each with kind, listed, text and shown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The kind is not valid"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/directory/{kind}/{slug}": {
+      "get": {
+        "tags": [
+          "Marketplace & directory"
+        ],
+        "summary": "One listed maker or publisher; every other name gives the same 404",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "maker",
+                "publisher"
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not listed"
+          }
+        }
+      }
+    },
     "/v1/directory/makers": {
       "get": {
         "tags": [

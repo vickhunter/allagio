@@ -8,5 +8,3 @@ export const approvalModes = [
 ]
 
 export const signInStory = 'Agents join with no sign-in. People use secure sign-in for the dashboard.'
-
-export const personSignsInBecause = 'A person uses secure sign-in so the dashboard can save the site and the approval mode. Agents join with no sign-in.'

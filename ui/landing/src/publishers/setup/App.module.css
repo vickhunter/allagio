@@ -1,0 +1,242 @@
+.hero {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 5vw;
+  align-items: center;
+  padding: 44px var(--gutter) 88px;
+}
+
+.hero > *,
+.steps li > * {
+  min-width: 0;
+}
+
+.hero h1 {
+  font: 800 112px/0.94 var(--font-display);
+  letter-spacing: -0.05em;
+}
+
+.hero h1 + p {
+  max-width: 540px;
+  margin: 28px 0 32px;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.42;
+}
+
+.hero small {
+  display: block;
+  max-width: 430px;
+  margin-top: 18px;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.improve {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 6vw;
+  padding: 96px var(--gutter);
+  background: var(--color-day);
+  font-size: 21px;
+  line-height: 1.45;
+}
+
+.improve ul {
+  margin: 30px 0 22px;
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.improve li {
+  padding: 16px 0;
+  border-top: 2px solid var(--color-ink);
+  font: 700 25px/1.2 var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.steps {
+  padding: 96px var(--gutter) 64px;
+  background: var(--color-gold);
+}
+
+.steps ol {
+  margin-top: 52px;
+  counter-reset: step;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 110px 1fr 1.05fr;
+  gap: 0 3vw;
+  align-items: start;
+  padding: 34px 0 48px;
+  border-top: 2px solid var(--color-ink);
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  font: 800 88px/0.8 var(--font-display);
+  letter-spacing: -0.05em;
+}
+
+.steps h3 {
+  font: 700 36px/1.05 var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+.steps h3 + p {
+  max-width: 480px;
+  margin-top: 14px;
+  font-size: 20px;
+  line-height: 1.48;
+}
+
+.steps li a {
+  margin-top: 24px;
+}
+
+.privacy {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: var(--color-on-night);
+}
+
+.privacy > div {
+  padding: 80px var(--gutter);
+  background: var(--color-night);
+}
+
+.privacy > div + div {
+  background: var(--color-water);
+}
+
+.privacy h2 {
+  font: 800 50px/1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+
+.privacy p {
+  margin-top: 14px;
+  font-size: 20px;
+}
+
+.privacy ul {
+  margin-top: 28px;
+}
+
+.privacy li {
+  padding: 16px 0;
+  border-top: 2px solid var(--color-on-night);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+@media (max-width: 1100px) {
+  .hero h1 {
+    font-size: 80px;
+  }
+}
+
+@media (max-width: 820px) {
+  .hero {
+    display: block;
+    padding: 24px 20px 44px;
+  }
+
+  .hero h1 {
+    font-size: 62px;
+  }
+
+  .hero h1 + p {
+    margin: 20px 0 24px;
+    font-size: 19px;
+  }
+
+  .hero a {
+    width: 100%;
+  }
+
+  .hero > div + div {
+    margin-top: 34px;
+  }
+
+  .improve {
+    display: block;
+    padding: 56px 20px;
+    font-size: 18px;
+  }
+
+  .improve > div {
+    margin-top: 18px;
+  }
+
+  .improve ul {
+    margin-top: 22px;
+  }
+
+  .improve li {
+    padding: 14px 0;
+    font-size: 22px;
+  }
+
+  .steps {
+    padding: 56px 20px 24px;
+  }
+
+  .steps ol {
+    margin-top: 30px;
+  }
+
+  .steps li {
+    grid-template-columns: 52px 1fr;
+    gap: 0;
+    padding: 24px 0 34px;
+  }
+
+  .steps li::before {
+    font-size: 54px;
+  }
+
+  .steps li > * + * {
+    grid-column: 1 / -1;
+    margin-top: 22px;
+  }
+
+  .steps h3 {
+    font-size: 29px;
+  }
+
+  .steps h3 + p {
+    margin-top: 10px;
+    font-size: 18px;
+  }
+
+  .privacy {
+    grid-template-columns: 1fr;
+  }
+
+  .privacy > div {
+    padding: 48px 20px;
+  }
+
+  .privacy h2 {
+    font-size: 38px;
+  }
+
+  .privacy p {
+    font-size: 18px;
+  }
+
+  .privacy li {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 350px) {
+  .hero h1 {
+    font-size: 48px;
+  }
+}

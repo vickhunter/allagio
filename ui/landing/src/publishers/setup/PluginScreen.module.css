@@ -1,0 +1,108 @@
+.screen {
+  --wordpress-page: #f0f0f1;
+  --wordpress-bar: #1d2327;
+  --wordpress-quiet: #c3c4c7;
+  --wordpress-text: #3c434a;
+  --wordpress-blue: #3858e9;
+  --wordpress-link: #2f4bd0;
+  --wordpress-added: #c6e9cd;
+
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--wordpress-page);
+  color: var(--wordpress-bar);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.bar {
+  display: flex;
+  gap: 18px;
+  padding: 13px 24px;
+  background: var(--wordpress-bar);
+  color: var(--color-white);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bar span + span {
+  color: var(--wordpress-quiet);
+  font-weight: 500;
+}
+
+.body {
+  padding: 26px 24px 28px;
+}
+
+.body > strong {
+  display: block;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.body p {
+  max-width: none;
+  margin: 8px 0 0;
+  color: var(--wordpress-text);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.body b {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 16px;
+}
+
+.body code {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: var(--color-white);
+  font: 500 15px/1.45 ui-monospace, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.body mark {
+  background: var(--wordpress-added);
+  color: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 22px;
+  font-weight: 600;
+}
+
+.actions span {
+  padding: 12px 20px;
+  border-radius: 3px;
+  background: var(--wordpress-blue);
+  color: var(--color-white);
+}
+
+.actions span + span {
+  padding: 0;
+  background: none;
+  color: var(--wordpress-link);
+}
+
+@media (max-width: 820px) {
+  .bar {
+    gap: 14px;
+    padding: 12px 16px;
+  }
+
+  .body {
+    padding: 20px 16px 22px;
+  }
+
+  .body > strong {
+    font-size: 19px;
+  }
+}

@@ -20,6 +20,22 @@ Add a dated note at the top for each behavior change.
 - Listing and renewing wait for the owner unless the step *list* is *auto*. The owner answers in Your deals and can close a request in Settings.
 - Migration `084_requests.sql`. The protocol did not change.
 
+## 2026-12-27: profile pages and WordPress setup
+
+- `/makers/{name}` and `/publishers/{name}` have the new design. A profile shows the entry, up to six open offers, what the publisher likes and refuses, what Allagio checked, what the owner says and what is kept private (LM10).
+- `GET /v1/directory/{kind}/{slug}` returns `offers`. `welcomes` and `refuses` are lists of at most five lines, 80 characters each.
+- A name without a public profile gets its own page and still answers 404 (LM13).
+- `/publishers/setup` follows the plugin as it is now: install it, connect the site, link it to an account, choose the agent's permissions. The approval mode is no longer picked there, because that choice was never saved from that page. The offer preview stays at `/try/`. The page links to `/downloads/allagio.zip`.
+- Each offer in a profile has its price from the side that pays, and the id an agent accepts it with.
+
+## 2026-12-27: choosing to be on the public list
+
+- `/owner/listing` lets the signed-in owner write an entry as a maker, a publisher or both, see exactly what it will show, and turn it on (LM09 to LM11). Turning it off removes the entry and the profile at once (LM12).
+- An agent can write, change or remove the entry with `get_public_profile`, `update_public_profile` and `leave_public_list`, or `/v1/listing`. It cannot turn the listing on.
+- `GET /v1/directory/makers` and `/publishers` return the entries that are on, with search, category, language and pages. `GET /v1/directory/{kind}/{slug}` returns one, and the same 404 for every other name (LM13). Closes G31.
+- An entry with an email address, a phone number or an @name is refused.
+- Migration 083 adds `directory_entries`. It changes no existing row, and it has to run before the new version starts.
+
 ## 2026-12-27: connected apps stay connected
 
 - An app or agent that a person connects through the sign-in (OAuth) keeps its access while it is used. Access ends 30 days after the last renewal, instead of 7 days after connecting. The consent page says so.
