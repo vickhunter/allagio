@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Maker struct {
@@ -264,12 +265,18 @@ ORDER BY o.created_at DESC`, makerID)
 	return out, rows.Err()
 }
 
+// GetOfferForMaker returns pgx.ErrNoRows for any id that names no offer of this
+// maker, including one that is not a UUID.
 func (d *DB) GetOfferForMaker(ctx context.Context, makerID, offerID string) (*Offer, error) {
+	var id pgtype.UUID
+	if err := id.Scan(offerID); err != nil {
+		return nil, pgx.ErrNoRows
+	}
 	row := d.Pool.QueryRow(ctx, `
 SELECT `+offerColumns+`
 FROM offers o
 JOIN products p ON p.id = o.product_id
-WHERE o.id=$1 AND p.maker_id=$2`, offerID, makerID)
+WHERE o.id=$1 AND p.maker_id=$2`, id, makerID)
 	return scanOffer(row)
 }
 
