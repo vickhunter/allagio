@@ -656,8 +656,8 @@ test('a publication day is the same day in every time zone', () => {
 test('an offer made by hand tells its owner what happens now', () => {
   assert.deepEqual(offersByHand.map(({ deal, events: said }) => offerMoment(deal, said)), ['sent', 'refused', 'taken_back', 'your_turn', undefined])
   const [sent, , , countered, toRun] = offersByHand
-  const theirs = [{ ...sent.events[0], from: 'orp:allagio.example/them' }]
-  assert.equal(offerMoment(sent.deal, theirs), undefined)
+  assert.equal(offerMoment({ ...sent.deal, role: 'acceptor' }, sent.events), undefined)
+  assert.equal(offerMoment({ ...sent.deal, state: 'declined' }, [{ type: 'deal', state: 'declined', from: 'orp:allagio.example/host' }]), undefined)
   assert.deepEqual(workToReport(toRun.deal).map(({ id }) => id), ['place'])
   assert.deepEqual(workToReport({ ...toRun.deal, confirm: [{ obligation: 'place', by: sent.deal.answer_by, yours: false }] }), [])
   assert.deepEqual(workToReport({ ...toRun.deal, obligations: [{ id: 'place', state: 'verified' }] }), [])

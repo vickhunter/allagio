@@ -6,7 +6,7 @@ import { reportedWork } from './confirmed'
 import { DealRecord, RecordCard } from './DealRecord'
 import { TextField, type FieldProblem } from './FormParts'
 import { Moment, Panel } from './Moment'
-import { isPublic, offeredFacts, offeredPrice, onlyTheyConfirm, waysToCount, workToReport } from './offerMoments'
+import { isPublic, lastNo, offeredFacts, offeredPrice, onlyTheyConfirm, waysToCount, workToReport } from './offerMoments'
 import type { DealDetail, DealEvent, Obligation } from './types'
 import { cannotLook, day, promise } from './wording'
 import confirm from './Confirm.module.css'
@@ -100,12 +100,11 @@ export function OfferRefused({ deal, events }: { deal: DealDetail; events: DealE
   const request = deal.request ?? ''
   const { data: isOpen } = useOwnerData(useCallback(async () => Boolean(await fetchRequest(request)), [request]))
   const offered = offeredPrice(deal)
-  const said = (type: string) => events.findLast((event) => event.type === type)?.ts
   return (
     <Moment
       headline="They said no this time."
       text="Nobody owes anything. A sponsor doesn’t have to say why."
-      aside={<DealRecord caption="What happened" lines={[{ on: said('offer'), text: `You offered a mention${offered && ` for ${offered}`}` }, { on: said('decline'), text: 'The sponsor said no', tone: 'bad' }]} />}
+      aside={<DealRecord caption="What happened" lines={[{ on: events[0]?.ts, text: `You offered a mention${offered && ` for ${offered}`}` }, { on: lastNo(events)?.ts, text: 'The sponsor said no', tone: 'bad' }]} />}
     >
       <div className={confirm.choices}>
         {isOpen && (

@@ -235,8 +235,9 @@ export function eventLine({ type, state = '', result, method }: DealEvent) {
 }
 
 export function speaker(event: DealEvent, deal: Pick<Deal, 'counterparty' | 'parties'>) {
-  if (event.from?.endsWith('/host')) return 'Allagio'
-  const seat = deal.parties?.find(({ id }) => id === event.from)
-  const theirs = seat ? !seat.you : event.from === deal.counterparty
+  const from = event.by ?? event.from
+  if (from?.endsWith('/host')) return 'Allagio'
+  const seat = deal.parties?.find(({ id }) => id === from)
+  const theirs = seat ? !seat.you : from === deal.counterparty
   return theirs ? 'They' : 'You'
 }

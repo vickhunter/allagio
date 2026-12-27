@@ -8,16 +8,16 @@ const reportable = ['place', 'repost', 'comment']
 
 export type OfferMoment = 'your_turn' | 'sent' | 'refused' | 'taken_back'
 
+export const lastNo = (events: DealEvent[]) => events.findLast(({ state }) => state === 'declined')
+
 export function offerMoment(deal: DealDetail, events: DealEvent[]): OfferMoment | undefined {
   const open = openToAnswer.includes(deal.state)
   if (open && deal.your_turn) return 'your_turn'
-  const offer = events.find(({ type }) => type === 'offer')
-  if (!deal.request || !offer || speaker(offer, deal) !== 'You') return undefined
+  if (!deal.request || deal.role !== 'offerer') return undefined
   if (open) return 'sent'
-  if (deal.state !== 'declined') return undefined
-  const no = events.findLast(({ type }) => type === 'decline')
-  if (!no) return undefined
-  return speaker(no, deal) === 'They' ? 'refused' : 'taken_back'
+  const no = lastNo(events)
+  if (deal.state !== 'declined' || !no?.by) return undefined
+  return speaker(no, deal) === 'You' ? 'taken_back' : 'refused'
 }
 
 const mention = (terms?: Terms) => terms?.obligations?.find(({ action }) => action === 'place')

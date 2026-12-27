@@ -53,15 +53,15 @@ const progress = {
 
 const letterOffer = { title: newsletterTerms.title, terms: newsletterTerms, role: 'offerer', side: 'earning', request: 'req_open', answer_by: nextWeek, parties: [{ id: 'orp:allagio.example/me', role: 'offerer', you: true }, { id: 'orp:allagio.example/them', role: 'acceptor', you: false }] }
 const offeredTerms = { ...newsletterTerms, obligations: [{ ...newsletterTerms.obligations[0], by: 'offerer' }, { ...newsletterTerms.obligations[1], by: 'acceptor', due: 'P2D' }] }
-const said = (type, from) => ({ type, from: `orp:allagio.example/${from}`, ts: lately })
-const byHand = (id, state, changes, ...said) => ({ deal: { ...deal(id, state, { ...letterOffer, terms: offeredTerms, places: [{ obligation: 'place', title: 'The Self-Employed Letter', kind: 'newsletter.issue' }], ...changes }), terms_hash: 'sha256:abc' }, events: [{ type: 'offer', from: 'orp:allagio.example/me', ts: lastWeek, note: 'I can move the day if you need to.' }, ...said] })
+const fromHost = (state, by, ts = lately) => ({ type: 'deal', from: 'orp:allagio.example/host', by: `orp:allagio.example/${by}`, state, ts })
+const byHand = (id, state, changes, ...later) => ({ deal: { ...deal(id, state, { ...letterOffer, terms: offeredTerms, places: [{ obligation: 'place', title: 'The Self-Employed Letter', kind: 'newsletter.issue' }], ...changes }), terms_hash: 'sha256:abc' }, events: [{ ...fromHost('proposed', 'me', lastWeek), note: 'I can move the day if you need to.' }, ...later] })
 
 export const offersByHand = [
   byHand('deal_offered', 'proposed'),
-  byHand('deal_refused', 'declined', {}, said('decline', 'them')),
-  byHand('deal_taken_back', 'declined', {}, said('decline', 'me')),
-  byHand('deal_countered', 'proposed', { your_turn: true, waiting_on_you: true }, said('counter', 'them')),
-  byHand('deal_to_run', 'active', { obligations: [{ id: 'place', state: 'pending' }, { id: 'pay', state: 'pending' }] }, said('accept', 'them')),
+  byHand('deal_refused', 'declined', {}, fromHost('declined', 'them')),
+  byHand('deal_taken_back', 'declined', {}, fromHost('declined', 'me')),
+  byHand('deal_countered', 'proposed', { your_turn: true, waiting_on_you: true }, fromHost('proposed', 'them')),
+  byHand('deal_to_run', 'active', { obligations: [{ id: 'place', state: 'pending' }, { id: 'pay', state: 'pending' }] }, fromHost('active', 'them')),
 ]
 
 export const events = [
