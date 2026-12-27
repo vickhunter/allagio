@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
+import { isSettled, whatIsDue } from './confirmed.ts'
 import { askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
 import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldSpace, listingEntry, members, permissions, reportedDeals, slots, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
@@ -168,6 +169,37 @@ test('an answer that is still open, or a dispute, comes before an earlier no', {
   assert.match(await (await open('/owner/deals/deal_contested')).text(), /One side says something is wrong/)
 })
 
+test('what a yes costs depends on which payment waits for it', () => {
+  const euros = (amount) => ({ amount_minor: amount * 100, currency: 'EUR' })
+  const mention = (id) => ({ id, by: 'acceptor', action: 'place' })
+  const pay = (changes) => ({ id: 'pay', by: 'offerer', action: 'pay', per: 'deal', amount: euros(100), ...changes })
+  const deal = (obligations, changes = {}) => ({ role: 'offerer', parties: [], terms: { obligations }, obligations: [{ id: 'letter', state: 'claimed' }, { id: 'post', state: 'pending' }], ...changes })
+  const both = [mention('letter'), mention('post')]
+  assert.deepEqual(whatIsDue(deal([mention('letter'), pay({ due: 'P7D' })]), 'letter'), { sum: '€100', by: ' within 7 days', allDone: true })
+  assert.equal(whatIsDue(deal([...both, pay()]), 'letter').allDone, false)
+  assert.equal(whatIsDue(deal([...both, pay({ after: 'post' })]), 'letter'), undefined)
+  assert.equal(whatIsDue(deal([...both, pay({ after: 'post' }), pay({ id: 'second', after: 'letter', amount: euros(60) })]), 'letter').sum, '€60')
+  assert.equal(whatIsDue(deal([mention('letter'), pay({ per: 'conversion', amount: undefined, rate_bps: 1000 })]), 'letter'), undefined)
+
+  const paid = { obligation: 'pay', state: 'paid' }
+  assert.equal(isSettled(deal([mention('letter'), pay()], { payouts: [paid] })), true)
+  assert.equal(isSettled(deal([...both, pay({ per: 'placement' })], { payouts: [paid] })), false)
+  assert.equal(isSettled(deal([mention('letter'), pay(), pay({ id: 'share', per: 'conversion', rate_bps: 1000 })], { payouts: [paid] })), false)
+})
+
+test('a payment by transaction says where it goes', { timeout: 60_000 }, async (t) => {
+  const answer = dealAnswer('deal_accepted')
+  const payout = { ...answer.deal.payouts[0], needs_transaction: true, pay_to: [{ network: 'eip155:8453', address: '0x00000000000000000000000000000000000000Ab', ref: '<tx hash>' }] }
+  const open = await signIn(t, { approvals: { approvals: [] }, 'deals/deal_accepted': { ...answer, deal: { ...answer.deal, payouts: [payout] } } })
+  const { page, sent, text } = await open('/owner/deals/deal_accepted', phone)
+  assert.match(await text(), /In USDC on Base, to 0x0+Ab/)
+  assert.equal(await sidewaysScroll(page), 0)
+  await page.getByLabel('Transaction').fill('0x22')
+  await page.getByRole('button', { name: 'I’ve paid' }).click()
+  await page.getByRole('button', { name: 'I’ve paid' }).and(page.locator(':enabled')).waitFor()
+  assert.equal(sent[0][2], '{"answer":"sent","ref":"0x22"}')
+})
+
 test('the publisher sees where a reported mention stands', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t, { approvals: { approvals: [] } })
   const waiting = await open('/owner/deals/deal_reported')
@@ -175,7 +207,7 @@ test('the publisher sees where a reported mention stands', { timeout: 60_000 }, 
   assert.deepEqual(await accessibilityProblems(waiting.page), [])
   assert.match(await (await open('/owner/deals/deal_silent')).text(), /They never answered\.[\s\S]*No answer from them[\s\S]*open a dispute on deal deal_silent/)
   const denied = await open('/owner/deals/deal_denied', phone)
-  assert.match(await denied.text(), /They say it didn’t happen\.[\s\S]*They said it didn’t happen[\s\S]*open a dispute/)
+  assert.match(await denied.text(), /They say it didn’t happen\.[\s\S]*They say it didn’t happen[\s\S]*open a dispute/)
   assert.equal(await sidewaysScroll(denied.page), 0)
 })
 

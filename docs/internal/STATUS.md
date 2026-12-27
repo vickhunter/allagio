@@ -13,7 +13,7 @@ Add a dated note at the top for each behavior change.
 ## 2026-12-27: the pages around the sponsor's answer follow the design
 
 - The deal page has its own view for each moment: the question, a yes, a no, the wait and no answer (PT10, PT11). It shows the dated record, and what each answer means before it is given.
-- The payer can say "I've paid" and the payee whether the money arrived, on the deal page: `POST /owner/api/deals/:id/payouts/:payout` with `sent`, `confirm` or `not_received`. Payments that need a transaction still use the settings page.
+- The payer can say "I've paid" and the payee whether the money arrived, on the deal page: `POST /owner/api/deals/:id/payouts/:payout` with `sent`, `confirm` or `not_received`. A payment in USDC shows the payee's address and takes the transaction. The settings page still works.
 - `GET /owner/api/deals/:id` returns `payouts`, and `reported_at` and `answered_at` for each obligation. A yes creates the payment at once, not at the next activity.
 - The pages don't say that Allagio decides a dispute, because it can't yet (G05).
 

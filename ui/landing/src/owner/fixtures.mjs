@@ -23,7 +23,7 @@ const newsletterTerms = {
 const reported = (yours, by) => ({ title: newsletterTerms.title, terms: newsletterTerms, confirm: [{ obligation: 'place', by, yours }], ...(yours ? {} : { role: 'acceptor', side: 'earning' }) })
 const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
-const payout = (state, pays) => ({ id: 'payout_1', state, amount: pay.amount, pays })
+const payout = (state, pays) => ({ id: 'payout_1', obligation: 'pay', state, amount: pay.amount, pays, waits_for_you: true })
 
 export const toConfirm = deal('deal_confirm', 'active', reported(true, nextWeek))
 export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_accepted', 'active', { ...reported(true, lastWeek), confirm: undefined, payouts: [payout('payable', true)] }), deal('deal_sent', 'active', { ...reported(false, lastWeek), confirm: undefined, payouts: [payout('sent', false)] }), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined })]
@@ -44,7 +44,7 @@ const progress = {
   deal_reported: [{ id: 'place', state: 'claimed', reported_at: lately }],
   deal_silent: [{ id: 'place', state: 'claimed', reported_at: lately }],
   deal_denied: [{ id: 'place', state: 'failed', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
-  deal_accepted: [{ id: 'place', state: 'verified', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
+  deal_accepted: [{ id: 'place', state: 'verified', method: 'attestation', answered_by_you: true, reported_at: lastWeek, answered_at: lately }],
   deal_sent: [{ id: 'place', state: 'verified', method: 'attestation', reported_at: lastWeek, answered_at: lately }],
   deal_mixed: [{ id: 'place', state: 'claimed', reported_at: lately }, { id: 'extra', state: 'failed', method: 'attestation' }],
   deal_contested: [{ id: 'place', state: 'failed', method: 'attestation', reported_at: lastWeek, answered_at: lately }],

@@ -2,18 +2,18 @@ import { useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { CopyLine } from '@/overnight/CopyLine'
 import { ownerApi } from './api'
-import { isYours, recordOf, reportedWork, whatIsDue } from './confirmed'
+import { isSettled, isYours, recordOf, reportedWork, whatIsDue } from './confirmed'
 import { Moment } from './Moment'
-import { Payments } from './Payments'
+import { AgreedPay, openPayouts } from './Payments'
 import { DealRecord } from './DealRecord'
 import type { Confirmation, DealDetail, DealEvent, ObligationProgress } from './types'
 import { cannotLook, day, isOverdue, money, promise, promiseDetails } from './wording'
 import styles from './Confirm.module.css'
 
-type MomentProps = { deal: DealDetail; events: DealEvent[]; onAnswered: () => void }
+type MomentProps = { deal: DealDetail; events: DealEvent[] }
 type AskedProps = MomentProps & { asked: Confirmation }
 
-export function AskConfirm({ deal, asked, onAnswered }: AskedProps) {
+export function AskConfirm({ deal, asked, onAnswered }: { deal: DealDetail; asked: Confirmation; onAnswered: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const { work, progress } = reportedWork(deal, asked.obligation)
@@ -45,7 +45,7 @@ export function AskConfirm({ deal, asked, onAnswered }: AskedProps) {
       <div className={styles.choices}>
         <div className={styles.there}>
           <h2>It’s there</h2>
-          <p>{!due ? 'It counts as done.' : due.allDone ? `You owe ${due.sum}${due.by}, straight to them.` : `It counts as done. You owe ${due.sum} once the rest is done too.`}</p>
+          <p>{!due ? `It counts as done.${deal.pay ? ' What is paid, and when, follows the terms below.' : ''}` : due.allDone ? `You owe ${due.sum}${due.by}, straight to them.` : `It counts as done. You owe ${due.sum} once the rest is done too.`}</p>
           <button type="button" className={styles.button} disabled={busy} onClick={() => answer(true)}>Yes, it’s done</button>
         </div>
         <div className={styles.missing}>
@@ -60,36 +60,46 @@ export function AskConfirm({ deal, asked, onAnswered }: AskedProps) {
   )
 }
 
-export function Confirmed({ deal, events, onAnswered, confirmed }: MomentProps & { confirmed: ObligationProgress }) {
-  const { work } = reportedWork(deal, confirmed.id)
-  const mine = isYours(deal, work)
-  const open = deal.payouts?.filter(({ state }) => state !== 'paid') ?? []
-  const paid = open.length === 0 && Boolean(deal.payouts?.length)
-  const [only] = open.length === 1 ? open : []
-  const start = mine ? 'They confirmed it.' : 'You confirmed it.'
-  const headline = paid ? 'Done, and paid.' : only?.state === 'payable' ? `${start} ${money(only.amount)} is due.` : start
-  const text = mine
-    ? `They looked for themselves and said yes${confirmed.answered_at ? ` on ${day(confirmed.answered_at)}` : ''}.`
-    : 'They know. It’s on the record as your word, not as something Allagio checked.'
-  const lines = recordOf(deal, events, confirmed.id, { on: confirmed.answered_at, text: start.slice(0, -1), tone: 'now' })
+type Voice = 'you' | 'they' | 'others'
+
+const voiceOf = (deal: DealDetail, { id, answered_by_you: byYou }: ObligationProgress): Voice => {
+  if (byYou) return 'you'
+  return isYours(deal, reportedWork(deal, id).work) ? 'they' : 'others'
+}
+
+const yesWords: Record<Voice, { said: string; text: string }> = {
+  you: { said: 'You confirmed it', text: 'They know. It’s on the record as your word, not as something Allagio checked.' },
+  they: { said: 'They confirmed it', text: 'They looked for themselves and said yes.' },
+  others: { said: 'It’s confirmed', text: 'The side it was done for said yes. It’s on the record as their word, not as something Allagio checked.' },
+}
+
+const noWords: Record<Voice, { said: string; text: string }> = {
+  you: { said: 'You said it didn’t happen', text: 'They know, and can dispute your answer.' },
+  they: { said: 'They say it didn’t happen', text: 'Allagio couldn’t look for itself, and this doesn’t count against your reputation.' },
+  others: { said: 'One side says it didn’t happen', text: 'Allagio couldn’t look for itself. Whoever did the work can dispute the answer.' },
+}
+
+export function Confirmed({ deal, events, confirmed }: MomentProps & { confirmed: ObligationProgress }) {
+  const { said, text } = yesWords[voiceOf(deal, confirmed)]
+  const open = openPayouts(deal)
+  const due = open.length === 1 && open[0].state === 'payable' ? ` ${money(open[0].amount)} is due.` : ''
+  const lines = recordOf(deal, events, confirmed.id, { on: confirmed.answered_at, text: said, tone: 'now' })
   return (
-    <Moment headline={headline} text={`${deal.title}. ${text}`} aside={<DealRecord lines={lines} />}>
-      {open.length > 0 && <Payments deal={deal} onAnswered={onAnswered} />}
+    <Moment headline={isSettled(deal) ? 'Done, and paid.' : `${said}.${due}`} text={`${deal.title}. ${text}`} aside={<DealRecord lines={lines} />}>
+      <AgreedPay deal={deal} />
     </Moment>
   )
 }
 
 export function Denied({ deal, events, denied }: MomentProps & { denied: ObligationProgress }) {
-  const { work } = reportedWork(deal, denied.id)
+  const voice = voiceOf(deal, denied)
+  const { said, text } = noWords[voice]
   const due = whatIsDue(deal, denied.id)
-  const mine = isYours(deal, work)
-  const lines = recordOf(deal, events, denied.id, { on: denied.answered_at, text: mine ? 'They said it didn’t happen' : 'You said it didn’t happen', tone: 'bad' })
-  const text = mine
-    ? `${due ? `So ${due.sum} isn’t due for now` : 'So it doesn’t count as done for now'}. Allagio couldn’t look for itself, and this doesn’t count against your reputation.`
-    : `${due ? 'You owe nothing for it now' : 'It doesn’t count as done'}. They know, and can dispute your answer.`
+  const effect = { you: due ? 'You owe nothing for it now' : 'It doesn’t count as done', they: due ? `So ${due.sum} isn’t due for now` : 'So it doesn’t count as done for now', others: 'So it doesn’t count as done for now' }[voice]
+  const lines = recordOf(deal, events, denied.id, { on: denied.answered_at, text: said, tone: 'bad' })
   return (
-    <Moment headline={mine ? 'They say it didn’t happen.' : 'You said it didn’t happen.'} text={`${deal.title}. ${text}`} aside={<DealRecord lines={lines} />}>
-      {mine ? <Dispute deal={deal} obligation={denied.id} /> : (
+    <Moment headline={`${said}.`} text={`${deal.title}. ${effect}. ${text}`} aside={<DealRecord lines={lines} />}>
+      {voice === 'they' ? <Dispute deal={deal} obligation={denied.id} /> : (
         <div className={styles.finish}>
           <h2>Finished with this one?</h2>
           <p>To call the deal off, paste this into your agent. If you do nothing, it stays open.</p>
@@ -131,7 +141,7 @@ export function WaitingForConfirm({ deal, events, asked }: AskedProps) {
         <div className={styles.next}>
           <div>
             <h3>They say yes</h3>
-            <p>{!due ? 'It counts as done.' : due.allDone ? `${due.sum} is due${due.by}, straight to you.` : `It counts as done. ${due.sum} is due once the rest is done too.`}</p>
+            <p>{!due ? `It counts as done.${deal.pay ? ' What is paid, and when, follows the terms below.' : ''}` : due.allDone ? `${due.sum} is due${due.by}, straight to you.` : `It counts as done. ${due.sum} is due once the rest is done too.`}</p>
           </div>
           <div>
             <h3>They say no</h3>

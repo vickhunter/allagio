@@ -298,7 +298,7 @@ func TestBothSidesFollowThePaymentOnTheDeal(t *testing.T) {
 		t.Fatalf("confirm: %d %v", code, body)
 	}
 	row := body["deal"].(map[string]any)["obligations"].([]any)[0].(map[string]any)
-	if row["reported_at"] == nil || row["answered_at"] == nil {
+	if row["reported_at"] == nil || row["answered_at"] == nil || row["answered_by_you"] != true {
 		t.Fatalf("the record has no dates: %v", row)
 	}
 	due := f.payment(f.payer, id)
@@ -331,5 +331,42 @@ func TestBothSidesFollowThePaymentOnTheDeal(t *testing.T) {
 		if payment["state"] != step.state || payment["pays"] != false || (payment["not_arrived"] == true) != (step.answer == "not_received") {
 			t.Fatalf("%s: %v", step.name, payment)
 		}
+	}
+	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE orp_payouts SET state='reversed' WHERE deal_id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, body := f.owner(f.payer, http.MethodGet, "/deals/"+id, nil); body["deal"].(map[string]any)["payouts"] != nil {
+		t.Fatal("a cancelled payment is still shown")
+	}
+}
+
+func TestAPaymentByTransactionSaysWhereToSendIt(t *testing.T) {
+	f := setupPermissions(t)
+	ctx := context.Background()
+	if err := f.db.SetORPPayoutWallet(ctx, f.publisher.owner, "eip155:8453", chainTestWallet); err != nil {
+		t.Fatal(err)
+	}
+	terms := newsletterTerms(t)
+	for _, raw := range terms["obligations"].([]any) {
+		if obligation := raw.(map[string]any); obligation["action"] == "pay" {
+			obligation["rail"] = "usdc.base"
+		}
+	}
+	id := f.runningDeal(terms)
+	f.report(id, map[string]any{})
+	if code, body := f.owner(f.payer, http.MethodPost, "/deals/"+id+"/confirm", map[string]any{"obligation": "placement", "ran": true}); code != http.StatusOK {
+		t.Fatalf("confirm: %d %v", code, body)
+	}
+	due := f.payment(f.payer, id)
+	payTo, _ := due["pay_to"].([]any)
+	if due["needs_transaction"] != true || due["waits_for_you"] != true || len(payTo) != 1 || f.payment(f.publisher, id)["pay_to"] != nil {
+		t.Fatalf("payment %v", due)
+	}
+	path := "/deals/" + id + "/payouts/" + due["id"].(string)
+	if code, _ := f.owner(f.payer, http.MethodPost, path, map[string]any{"answer": "sent"}); code != http.StatusBadRequest {
+		t.Fatalf("sent without a transaction: %d", code)
+	}
+	if code, body := f.owner(f.payer, http.MethodPost, path, map[string]any{"answer": "sent", "ref": chainTestTx}); code != http.StatusOK {
+		t.Fatalf("sent: %d %v", code, body)
 	}
 }

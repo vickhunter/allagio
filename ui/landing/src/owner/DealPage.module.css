@@ -48,26 +48,6 @@
   word-spacing: 0.1em;
 }
 
-.pay {
-  max-width: 440px;
-  padding: 28px;
-  border-radius: var(--radius-lg);
-  background: var(--color-gold);
-  color: var(--color-ink);
-  font-size: 18px;
-}
-
-.pay h2 {
-  margin-bottom: 8px;
-  font: 700 32px/1.1 var(--font-display);
-  letter-spacing: -0.03em;
-}
-
-.payments {
-  padding: 60px var(--gutter);
-  background: var(--color-white);
-}
-
 .missing,
 .trade {
   padding: 26px var(--gutter) 60px;
@@ -115,10 +95,6 @@
 
   .facts > p > b {
     font-size: 54px;
-  }
-
-  .payments {
-    padding: 42px 20px;
   }
 
   .missing,

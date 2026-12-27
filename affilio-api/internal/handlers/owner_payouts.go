@@ -11,17 +11,19 @@ import (
 )
 
 // ownerPayout is one payment of a deal, as the side that pays or is paid sees
-// it. InSettings says that paying it needs a transaction, which the settings
-// page takes.
+// it. PayTo is where a payment that needs a transaction goes.
 type ownerPayout struct {
-	ID         string     `json:"id"`
-	State      string     `json:"state"`
-	Amount     gin.H      `json:"amount"`
-	Pays       bool       `json:"pays"`
-	Ref        string     `json:"ref,omitempty"`
-	NotArrived bool       `json:"not_arrived,omitempty"`
-	HoldUntil  *time.Time `json:"hold_until,omitempty"`
-	InSettings bool       `json:"in_settings,omitempty"`
+	ID               string     `json:"id"`
+	Obligation       string     `json:"obligation"`
+	State            string     `json:"state"`
+	Amount           gin.H      `json:"amount"`
+	Pays             bool       `json:"pays"`
+	WaitsForYou      bool       `json:"waits_for_you"`
+	Ref              string     `json:"ref,omitempty"`
+	NotArrived       bool       `json:"not_arrived,omitempty"`
+	HoldUntil        *time.Time `json:"hold_until,omitempty"`
+	NeedsTransaction bool       `json:"needs_transaction,omitempty"`
+	PayTo            []any      `json:"pay_to,omitempty"`
 }
 
 func (h *HostedHandler) ownerDealPayouts(ctx context.Context, dealID, ownerID string) ([]ownerPayout, error) {
@@ -31,12 +33,19 @@ func (h *HostedHandler) ownerDealPayouts(ctx context.Context, dealID, ownerID st
 	}
 	var out []ownerPayout
 	for _, p := range payouts {
-		if p.PayerOwner != ownerID && p.PayeeOwner != ownerID {
+		pays := p.PayerOwner == ownerID
+		if !pays && p.PayeeOwner != ownerID || p.State == "reversed" || p.State == "failed" {
 			continue
 		}
 		view := ownerPayout{
-			ID: p.ID, State: p.State, Amount: gin.H{"amount_minor": p.AmountMinor, "currency": p.Currency}, Pays: p.PayerOwner == ownerID,
-			Ref: p.Ref, NotArrived: p.State == "sent" && p.Answer == "not_received", InSettings: chainpay.IsChainRail(p.Rail),
+			ID: p.ID, Obligation: p.Obligation, State: p.State, Amount: gin.H{"amount_minor": p.AmountMinor, "currency": p.Currency}, Pays: pays,
+			WaitsForYou: pays && p.AwaitsPayer() || !pays && p.State == "sent",
+			Ref:         p.Ref, NotArrived: p.State == "sent" && p.Answer == "not_received", NeedsTransaction: chainpay.IsChainRail(p.Rail),
+		}
+		if pays {
+			if view.PayTo, err = payToFor(ctx, h.DB, p); err != nil {
+				return nil, err
+			}
 		}
 		if p.State == "held" {
 			view.HoldUntil = p.HoldUntil
