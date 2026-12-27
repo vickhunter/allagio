@@ -10,7 +10,7 @@ import { offerMoment, workToReport } from './offerMoments.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
-import { aboutLine, formProblem, readyToSend, spaceState, textOf, topicSlug } from './spaces.ts'
+import { aboutLine, formProblem, readyToSend, spacePage, spaceState, textOf, topicSlug } from './spaces.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
 import { askHeadline, eventLine, money, price, progressNews, promise, speaker } from './wording.ts'
 
@@ -555,7 +555,7 @@ test('an owner lists a newsletter without an agent', { timeout: 60_000 }, async 
   answers.spaces.spaces = [newsletter]
   await list.click()
   await page.getByRole('heading', { name: 'Sponsors can find you now.' }).waitFor()
-  assert.match(page.url(), /\/owner\/spaces\/sp_letter$/)
+  assert.match(page.url(), /\/owner\/spaces\/sp_letter\?owner=owner_app$/)
   assert.deepEqual(sent.map(([method, path, body]) => [method, path, JSON.parse(body)]), [['POST', 'spaces', {
     title: 'The Self-Employed Letter', kind: 'newsletter.issue', url: '', topics: ['freelancing'], languages: ['nl'], audience: '1k-10k', welcomes: ['sponsored', 'swap'], label: 'Sponsored', house_rules: '',
   }]])
@@ -638,6 +638,21 @@ test('an owner answers a request without an agent, unless it closed meanwhile', 
   assert.deepEqual(sent, [{ space: 'sp_letter', price: { amount_minor: 30000, currency: 'GBP' }, publish_on: '2099-01-15', label: 'Sponsored' }])
 })
 
+test('two agents can have a listing with the same id', () => {
+  assert.equal(spacePage({ id: 'blog', owner_id: 'owner_blog' }), '/owner/spaces/blog?owner=owner_blog')
+})
+
+test('a publication day is the same day in every time zone', () => {
+  const zone = process.env.TZ
+  process.env.TZ = 'America/New_York'
+  try {
+    assert.match(offerLine({ ...emptyAnswer(marketRequest, [newsletter]), day: '2027-01-15' }, [newsletter]), /15 January/)
+  } finally {
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
+  }
+})
+
 test('an offer made by hand tells its owner what happens now', () => {
   assert.deepEqual(offersByHand.map(({ deal, events: said }) => offerMoment(deal, said)), ['sent', 'refused', 'taken_back', 'your_turn', undefined])
   const [sent, , , countered, toRun] = offersByHand
@@ -646,6 +661,8 @@ test('an offer made by hand tells its owner what happens now', () => {
   assert.deepEqual(workToReport(toRun.deal).map(({ id }) => id), ['place'])
   assert.deepEqual(workToReport({ ...toRun.deal, confirm: [{ obligation: 'place', by: sent.deal.answer_by, yours: false }] }), [])
   assert.deepEqual(workToReport({ ...toRun.deal, obligations: [{ id: 'place', state: 'verified' }] }), [])
+  const checked = (state, method, proof = ['proof_url']) => workToReport({ ...toRun.deal, obligations: [{ id: 'place', state, method }], terms: { ...toRun.deal.terms, obligations: [{ ...toRun.deal.terms.obligations[0], proof }] } }).length
+  assert.deepEqual([checked('failed'), checked('failed', 'attestation'), checked('claimed'), checked('claimed', undefined, ['link'])], [1, 0, 1, 0])
   assert.deepEqual(answerAsks([countered.deal, sent.deal], []).map(({ href, headline }) => [href, headline]), [['/owner/deals/deal_countered', 'They’ll pay you €260.']])
   assert.deepEqual(answerAsks([countered.deal], [{ ...approval, deal_id: 'deal_countered' }]), [])
 })

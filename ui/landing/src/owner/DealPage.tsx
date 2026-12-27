@@ -183,6 +183,7 @@ function MissingDeal({ deal, events, onAnswered }: LoadedDeal & { onAnswered: ()
         <CopyLine text={`On Allagio, deal ${deal.id} is missing something. Ask them to put it back.`} />
         <CopyLine text={`On Allagio, call off deal ${deal.id}.`} />
       </section>
+      <ReportWork deal={deal} onAnswered={onAnswered} />
       <Payments deal={deal} onAnswered={onAnswered} />
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>

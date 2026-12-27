@@ -1,12 +1,12 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { fetchRequest } from '@/marketplace/requests'
 import { ButtonLink } from '@/overnight/ButtonLink'
-import { ownerApi, useOwnerData } from './api'
+import { ownerApi, useOwnerData, type ApiError } from './api'
+import { reportedWork } from './confirmed'
 import { DealRecord, RecordCard } from './DealRecord'
 import { TextField, type FieldProblem } from './FormParts'
 import { Moment, Panel } from './Moment'
-import { canCheck, isPublic, offeredFacts, offeredPrice, onlyTheyConfirm, workToReport } from './offerMoments'
-import type { ApiError } from './api'
+import { isPublic, offeredFacts, offeredPrice, onlyTheyConfirm, waysToCount, workToReport } from './offerMoments'
 import type { DealDetail, DealEvent, Obligation } from './types'
 import { cannotLook, day, promise } from './wording'
 import confirm from './Confirm.module.css'
@@ -23,7 +23,7 @@ function useAnswer({ deal, onAnswered }: OfferProps) {
     setBusy(true)
     setProblem(undefined)
     try {
-      await ownerApi(`/deals/${encodeURIComponent(deal.id)}/${path}`, 'POST', body)
+      await ownerApi(`/deals/${encodeURIComponent(deal.id)}/${path}${deal.owner_id ? `?${new URLSearchParams({ owner: deal.owner_id })}` : ''}`, 'POST', body)
       onAnswered()
     } catch (failure) {
       const { field, message } = failure as ApiError
@@ -126,15 +126,18 @@ export function OfferRefused({ deal, events }: { deal: DealDetail; events: DealE
 }
 
 function howItCounts(work: Obligation) {
-  if (!work.proof?.includes('attestation')) return 'Allagio opens the page and looks for what you agreed.'
-  return canCheck(work) ? 'If the public can open it, Allagio checks the page. If not, the sponsor has 7 days to confirm it.' : 'The sponsor has 7 days to look and confirm it.'
+  const { allagioLooks, otherSideConfirms } = waysToCount(work)
+  if (allagioLooks && otherSideConfirms) return 'If the public can open it, Allagio checks the page. If not, the sponsor has 7 days to confirm it.'
+  if (allagioLooks) return 'Allagio opens the page and looks for what you agreed.'
+  return otherSideConfirms ? 'The sponsor has 7 days to look and confirm it.' : 'It counts as done once people visit through your tracked link.'
 }
 
 function ReportForm({ work, ...props }: OfferProps & { work: Obligation }) {
   const { busy, problem, answer } = useAnswer(props)
   const [url, setUrl] = useState('')
-  const inPublic = isPublic(work)
-  const canConfirm = work.proof?.includes('attestation')
+  const { allagioLooks, otherSideConfirms } = waysToCount(work)
+  const needsUrl = otherSideConfirms ? isPublic(work) : allagioLooks
+  const isBack = reportedWork(props.deal, work.id).progress?.state === 'failed'
 
   function send(event: FormEvent) {
     event.preventDefault()
@@ -145,13 +148,13 @@ function ReportForm({ work, ...props }: OfferProps & { work: Obligation }) {
   return (
     <form className={styles.report} aria-busy={busy} onSubmit={send}>
       <div>
-        <h2>Is it out?</h2>
+        <h2>{isBack ? 'Is it there now?' : 'Is it out?'}</h2>
         <p className={styles.work}>{promise(work)}</p>
         <p>{howItCounts(work)} Your word alone doesn’t count as proof.</p>
       </div>
       <div>
-        <TextField name="url" label="Its web address" hint={inPublic || !canConfirm ? undefined : 'Nobody can open it without subscribing? Leave this empty.'} problem={problem} required={inPublic || !canConfirm} inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={2000} value={url} onChange={setUrl} />
-        <button type="submit" className={form.send} disabled={busy}>Yes, it’s out</button>
+        <TextField name="url" label="Its web address" hint={needsUrl ? undefined : 'Nobody can open it without subscribing? Leave this empty.'} problem={problem} required={needsUrl} inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={2000} value={url} onChange={setUrl} />
+        <button type="submit" className={form.send} disabled={busy}>{isBack ? 'Yes, look again' : 'Yes, it’s out'}</button>
         {problem && problem.field !== 'url' && <p role="alert" className={form.problem}>{problem.message}</p>}
       </div>
     </form>

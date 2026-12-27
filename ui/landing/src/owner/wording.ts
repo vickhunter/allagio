@@ -42,8 +42,10 @@ function duration(value: string) {
   return `${match[1]} ${unit}${match[1] === '1' ? '' : 's'}`
 }
 
+const wholeDay = /^\d{4}-\d\d-\d\d(T00:00:00(\.0+)?Z)?$/
+
 export function day(value: string) {
-  return new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  return new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: wholeDay.test(value) ? 'UTC' : undefined })
 }
 
 export function deadline(due?: string) {

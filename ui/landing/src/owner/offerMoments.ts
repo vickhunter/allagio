@@ -41,7 +41,11 @@ export function offeredFacts({ terms, places, answer_by: answerBy }: DealDetail)
 
 export const isPublic = ({ action, space }: Obligation) => action !== 'place' || !space?.kinds?.length || space.kinds.some((kind) => kind.startsWith('web.'))
 
-export const canCheck = (work: Obligation) => !work.proof?.includes('attestation') || (hasLink(work) && work.proof.includes('proof_url'))
+export function waysToCount(work: Obligation) {
+  const { proof = [] } = work
+  const otherSideConfirms = proof.includes('attestation')
+  return { otherSideConfirms, allagioLooks: (proof.includes('proof_url') || proof.includes('platform_check')) && (hasLink(work) || !otherSideConfirms) }
+}
 
 export function onlyTheyConfirm(deal: DealDetail) {
   const { isYours } = sidesOf(deal)
@@ -52,8 +56,9 @@ export function workToReport(deal: DealDetail) {
   if (deal.state !== 'active') return []
   const { isYours } = sidesOf(deal)
   return (deal.terms?.obligations ?? []).filter((work) => {
-    const state = reportedWork(deal, work.id).progress?.state ?? 'pending'
+    const { state = 'pending', method } = reportedWork(deal, work.id).progress ?? {}
+    const canReport = state === 'pending' || (state === 'claimed' && waysToCount(work).allagioLooks) || (state === 'failed' && method !== 'attestation')
     const isWaiting = deal.confirm?.some(({ obligation }) => obligation === work.id)
-    return isYours(work.by) && reportable.includes(work.action) && !work.space?.kinds?.includes('app.slot') && ['pending', 'claimed'].includes(state) && !isWaiting
+    return isYours(work.by) && reportable.includes(work.action) && !work.space?.kinds?.includes('app.slot') && canReport && !isWaiting
   })
 }

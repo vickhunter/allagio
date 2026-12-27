@@ -16,7 +16,7 @@ const dayInMs = 24 * 60 * 60 * 1000
 
 async function loadAnswer(id: string) {
   const [request, { spaces }] = await Promise.all([fetchRequest(id), ownerApi<{ spaces: OwnerSpace[] }>('/spaces')])
-  return { request, spaces: spaces.filter(({ status }) => status === 'listed'), tomorrow: new Date(Date.now() + dayInMs).toISOString().slice(0, 10) }
+  return { request, spaces: spaces.filter(({ status }) => status === 'listed'), tomorrow: new Date(Date.now() + dayInMs).toLocaleDateString('sv') }
 }
 
 function Gone({ wanted }: { wanted?: [string, string][] }) {

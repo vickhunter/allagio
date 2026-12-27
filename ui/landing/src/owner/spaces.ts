@@ -87,6 +87,8 @@ export function spacePath({ id, owner_id: owner }: OwnerSpace, action = '') {
   return `/spaces/${encodeURIComponent(id)}${action}${owner ? `?${new URLSearchParams({ owner_id: owner })}` : ''}`
 }
 
+export const spacePage = (space: OwnerSpace) => `/owner${spacePath(space).replace('owner_id=', 'owner=')}`
+
 export type SpaceState = 'waiting' | 'withdrawn' | 'unproved' | 'listed'
 
 export function spaceState({ status, verified = [], proof_line: line }: OwnerSpace): SpaceState {

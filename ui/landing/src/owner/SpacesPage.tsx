@@ -6,7 +6,7 @@ import { memberName, type Member } from './members'
 import { Moment, Panel } from './Moment'
 import { Notice, OwnerPage, type Ground } from './OwnerPage'
 import { SpaceForm } from './SpaceForm'
-import { aboutLine, noun, spaceNews, spacePath, spaceState, type OwnerSpace, type SpaceState } from './spaces'
+import { aboutLine, noun, spaceNews, spacePage, spacePath, spaceState, type OwnerSpace, type SpaceState } from './spaces'
 import { day } from './wording'
 import confirm from './Confirm.module.css'
 import row from './DealRow.module.css'
@@ -14,8 +14,7 @@ import styles from './SpacesPage.module.css'
 
 const title = 'Your listings'
 const formPath = '/owner/spaces/new'
-const pathOf = (id: string) => `/owner/spaces/${encodeURIComponent(id)}`
-const open = ({ id }: OwnerSpace) => location.assign(pathOf(id))
+const open = (space: OwnerSpace) => location.assign(spacePage(space))
 
 const grounds: Record<SpaceState, Ground> = { waiting: 'day', withdrawn: 'day', unproved: 'gold', listed: 'noon' }
 
@@ -150,7 +149,7 @@ function SpaceView({ space, ownerId, reload }: { space: OwnerSpace; ownerId?: st
   )
 }
 
-export function SpacesPage({ id }: { id?: string }) {
+export function SpacesPage({ id, ownerId }: { id?: string; ownerId?: string }) {
   const { data, error, reload } = useOwnerData(loadSpaces)
 
   if (error) return <OwnerPage title={title} ground="day"><Notice>Your listings could not be loaded. {error}</Notice></OwnerPage>
@@ -159,7 +158,7 @@ export function SpacesPage({ id }: { id?: string }) {
   const { spaces, members } = data
   if (id === 'new' || (!id && spaces.length === 0)) return <OwnerPage title={title} ground="morning"><SpaceForm onSaved={open} /></OwnerPage>
   if (id) {
-    const space = spaces.find((candidate) => candidate.id === id)
+    const space = spaces.find((candidate) => candidate.id === id && (!ownerId || candidate.owner_id === ownerId))
     if (!space) return <OwnerPage title={title} ground="missing"><Notice action={<ButtonLink href="/owner/spaces" track="owner_spaces" tone="ink">See your listings</ButtonLink>}>This listing isn’t here.</Notice></OwnerPage>
     return <SpaceView space={space} ownerId={space.owner_id} reload={reload} />
   }
@@ -172,7 +171,7 @@ export function SpacesPage({ id }: { id?: string }) {
         <div>
           {spaces.map((space) => {
             const agent = memberName(members, space.owner_id)
-            return <a key={space.id} className={row.row} href={pathOf(space.id)}><b>{space.title}</b><small>{spaceNews(space)}{agent && `, for ${agent}`}</small></a>
+            return <a key={spacePage(space)} className={row.row} href={spacePage(space)}><b>{space.title}</b><small>{spaceNews(space)}{agent && `, for ${agent}`}</small></a>
           })}
         </div>
         <ButtonLink href={formPath} track="owner_list_space" tone="ink">List another one</ButtonLink>
