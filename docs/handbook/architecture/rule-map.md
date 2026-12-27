@@ -42,6 +42,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |
+| DL05 | `database/proposal_expiry.go` `func (d *DB) ExpiredProposals` |
 | DL07 | `handlers/orp_trust.go` `UpdateState: "revoked"` |
 | DL08 | `handlers/orp_trust.go` `Work already verified stays verified` |
 | DL09 | `handlers/orp_trust.go` `Only the obligor may revoke this obligation` |

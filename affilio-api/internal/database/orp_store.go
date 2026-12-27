@@ -100,6 +100,9 @@ type ORPDeal struct {
 	// RequestID is the request this proposal answers. It is written with a new
 	// deal and not read back.
 	RequestID string
+	// ExpiresAt is when an unanswered proposal ends. Nil means 7 days. It is
+	// written with a new deal and not read back.
+	ExpiresAt *time.Time
 	// WireApprovals is who approved each ask step for this 0.4 response.
 	// It is not a column. The rows already live in agent_step_approvals
 	// or in the parties document.
@@ -346,12 +349,12 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,'')::uuid)`, offer.ID, offer.OwnerI
 		if _, err := tx.Exec(ctx, `
 INSERT INTO orp_deals(
     id, offer_id, offerer_owner, acceptor_owner, offerer_party, acceptor_party,
-    terms, terms_hash, state, waiting, obligations, bound, updated_at, created_at, parties, request_id
+    terms, terms_hash, state, waiting, obligations, bound, updated_at, created_at, parties, request_id, expires_at
 ) VALUES(
     $1, NULLIF($2,''), NULLIF($3,'')::uuid, $4::uuid, $5, $6,
-    $7, $8, $9, $10, $11, $12, $13, $14, $15, NULLIF($16,'')
+    $7, $8, $9, $10, $11, $12, $13, $14, $15, NULLIF($16,''), $17
 )`, deal.ID, deal.OfferID, deal.OffererOwner, deal.AcceptorOwner, deal.OffererParty, deal.AcceptorParty,
-			deal.Terms, deal.TermsHash, deal.State, nullJSON(deal.Waiting), JSONList(deal.Obligations), JSONList(deal.Bound), deal.UpdatedAt, deal.CreatedAt, nullJSON(deal.Parties), deal.RequestID); err != nil {
+			deal.Terms, deal.TermsHash, deal.State, nullJSON(deal.Waiting), JSONList(deal.Obligations), JSONList(deal.Bound), deal.UpdatedAt, deal.CreatedAt, nullJSON(deal.Parties), deal.RequestID, deal.ExpiresAt); err != nil {
 			return err
 		}
 	}
@@ -426,6 +429,7 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 UPDATE orp_deals SET state=$2, updated_at=$3,
   waiting = CASE WHEN $5 THEN NULL ELSE COALESCE($6, waiting) END,
   terms = COALESCE($7, terms), terms_hash = COALESCE($8, terms_hash),
+  expires_at = CASE WHEN $8::text IS NULL THEN expires_at END,
   obligations = COALESCE($11, obligations),
   bound = CASE WHEN $11::jsonb IS NULL THEN bound ELSE '[]'::jsonb END
 WHERE id=$1 AND state=ANY($4)

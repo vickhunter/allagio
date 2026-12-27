@@ -105,7 +105,7 @@ func runOutcomes(cfg config.Config) {
 	if err != nil {
 		log.Fatalf("outcome sweep: %v", err)
 	}
-	log.Printf("outcome sweep done: deals=%d sent=%d finals=%d trades=%d", stats.Deals, stats.Sent, stats.Finals, stats.Trades)
+	log.Printf("outcome sweep done: deals=%d sent=%d finals=%d trades=%d expired=%d", stats.Deals, stats.Sent, stats.Finals, stats.Trades, stats.Expired)
 	verified, err := handlers.SweepORPChainPayouts(ctx, db, cfg.PublicBaseURL, chainVerifier(cfg), time.Now())
 	if err != nil {
 		log.Fatalf("chain payout sweep: %v", err)

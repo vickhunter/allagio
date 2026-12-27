@@ -9,7 +9,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G04** | PF01 | Every record says 0% | The terms of a placement record a 10% service fee | `database/placements.go` `service_fee_percent_of_commission` | Drop it |
 | **G05** | DL10 | The operator can decide a dispute | Every attempt to resolve is refused, and there is no operator action | `handlers/orp_trust.go` `resolver resolves a dispute` | Build the operator action |
 | **G06** | DL06 | A finished deal is completed | Only a trade that fills a slot is set to completed. Other deals stay active | `handlers/trades.go` `w.end("completed")` | Set it when the last obligation and payment are done |
-| **G07** | DL05 | Unanswered proposals expire | The state is read but never set | `database/orp_outcomes.go` `'expired'` | Expire on a daily pass |
 | **G08** | LM06 | Offers with a price on request can match | An agent's search shows them and says the price is still to be agreed. The search for placements still accepts only percentage and fixed prices | `database/payment_connections.go` `('percentage','flat')` | Let them match, and mark the price as open |
 | **G11** | AP12, AP06 | One set of words and one starting point | *manual, auto, yolo* exist beside *auto, ask, off*. Some ways of connecting start on *yolo* | `entry/mode.go` `DefaultMode` | Keep one set. Convert the other |
 | **G14** | PF10 | Terms that cannot be settled are refused | Prices per click or per sale are accepted, and no payment is ever planned | `orp/payouts.go` `PlanPayouts` | Refuse them when they are proposed |
@@ -26,6 +25,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G30** | SH02 | Removing the Shopify app pauses its listings | If the merchant is signed out of Allagio when they remove the app, their listings stay up | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` | Make the sign-in last longer, or let Allagio pause the listings itself |
 | **G31** | LM09 to LM13 | The public list shows only those who chose to be listed | No such choice is stored, so both lists are always empty | `handlers/directory_makers.go` `func (h *HostedHandler) DirectoryMakers` | Store the owner's choice, and read both lists from it |
 | **G32** | PT10, PT11 | The sponsor confirms a mention the public cannot open | An agent can send a confirmation if the terms allow it. By default they ask only for the tracked link, nobody is asked to confirm, and the owner's pages have no button for it | `handlers/orp_proof.go` `The obligation does not accept attestation.` | Allow it in the terms for such places, and ask the sponsor |
+| **G37** | DL05 | Unanswered proposals expire | A proposal with more than two parties never expires | `database/proposal_expiry.go` `parties IS NULL` | Expire them in the same pass |
 
 ## Closed gaps
 
@@ -36,6 +36,7 @@ Codes are never reused.
 | **G01** | AP03 | An *ask* waits for the signed-in owner. An agent cannot answer it |
 | **G02** | AP01 | Choices can be set for one agent, on Allagio and in the WordPress plugin |
 | **G03** | AP01, AP02 | The choices of both owners are checked, the payer included |
+| **G07** | DL05 | A daily pass ends a proposal between two parties that nobody answered in time, and tells both |
 | **G09** | LM05 | An offer is marked verified only after its maker proves the domain |
 | **G10** | AP11 | An owner sets an amount above which the agent always asks |
 | **G12** | AP14 | With nothing chosen, stopping is *auto* |

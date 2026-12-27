@@ -954,11 +954,9 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 	if note, _ := msg.Body["note"].(string); note != "" {
 		body["note"] = note
 	}
-	var expiresAt *time.Time
-	if expires, _ := msg.Body["expires"].(string); expires != "" {
-		body["expires"] = expires
-		at, _ := time.Parse(time.RFC3339, expires)
-		expiresAt = &at
+	expiresAt := statedEnd(msg)
+	if expiresAt != nil {
+		body["expires"] = msg.Body["expires"]
 	}
 	// A new party has no saved row, so list is ask, which is what join
 	// advertises. The offer waits and is not discoverable, and the maker is
@@ -987,6 +985,16 @@ func (h *ORPHost) offer(c *gin.Context, dns string, msg orp.Message, hash, owner
 		},
 		Inbox: []database.ORPInboxItem{{OwnerID: ownerID, Message: docRaw}},
 	})
+}
+
+// statedEnd is the date an offer or a proposal gives for its end, if any.
+func statedEnd(msg orp.Message) *time.Time {
+	expires, _ := msg.Body["expires"].(string)
+	at, err := time.Parse(time.RFC3339, expires)
+	if err != nil {
+		return nil
+	}
+	return &at
 }
 
 func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, hash, ownerID string, terms map[string]any, hashOfTerms string) {
@@ -1053,7 +1061,7 @@ func (h *ORPHost) directedOffer(c *gin.Context, dns string, msg orp.Message, has
 		bound = []any{mandate(msg.From, now)}
 	}
 	deal := newTestDeal("", ownerID, acceptorOwner, msg.From, msg.To, terms, hashOfTerms, waiting, bound, now)
-	deal.RequestID = requestID
+	deal.RequestID, deal.ExpiresAt = requestID, statedEnd(msg)
 	// SPEC opens a directed offer as proposed. awaiting starts when the
 	// counterparty accept is stored, so the offerer cannot activate alone.
 	deal.State = "proposed"
