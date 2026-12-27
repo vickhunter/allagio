@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: search counts the topic, not words like software
+
+- Broad words such as software, tool, app and platform count less in search. When a request also names a topic, a listing that matches only broad words is left out. Before, "email marketing software for bloggers" put an SEO program first, because few catalog entries use the word software.
+
 ## 2026-12-27: the sponsor confirms what the public can't open
 
 - `draft_placement_deal` lets the sponsor confirm a mention in a newsletter (`link`, `proof_url`, `attestation`) or a social post (`link`, `platform_check`, `attestation`). Other places keep `link`, and terms already agreed don't change (PT10).

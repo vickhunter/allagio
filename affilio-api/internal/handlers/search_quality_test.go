@@ -46,8 +46,25 @@ var searchRequests = []struct {
 	{"earn", "my next article compares analytics tools for small shops", map[string]any{"want": []any{"earn"}}, []string{"catalog:analytics"}},
 	{"earn", "pay me to repost on X, I have 5k followers", nil, []string{"of_repost"}},
 	{"earn", "online courses affiliate for my study tips blog", map[string]any{"want": []any{"earn"}}, []string{"catalog:education-courses", "Teachable Affiliate Program", "Thinkific Affiliate Program", "Udemy Affiliate Program"}},
+	{"earn", "email marketing software for bloggers", nil, emailPrograms},
+	{"earn", "project management tool for freelancers", nil, projectPrograms},
+	{"customers", "a newsletter about indie software", nil, []string{"sp_indie_news"}},
+	{"earn", "an app to edit videos", nil, []string{"CapCut Affiliate Program", "InVideo Affiliate Program", "Descript Affiliate Program"}},
+	{"earn", "software for accounting", nil, []string{"FreshBooks Affiliate Program", "catalog:finance-invoicing"}},
+	{"earn", "a tool to schedule social media posts", nil, []string{"Buffer Affiliate Program", "Later Affiliate Program", "Hootsuite Affiliate Program", "Sprout Social Affiliate Program", "catalog:social-media"}},
+	{"earn", "web hosting platform for WordPress", nil, []string{"Kinsta Affiliate Program", "Bluehost Affiliate Program", "SiteGround Affiliate Program"}},
+	{"earn", "password manager app", nil, []string{"1Password Affiliate Program", "catalog:vpn-security"}},
+	{"earn", "online store software", nil, []string{"Shopify Affiliate Program", "WooCommerce Affiliate Program", "catalog:ecommerce"}},
 	{"nothing", "industrial steel bearings supplier", nil, nil},
 	{"nothing", "tax lawyer in Boston with availability this week", nil, nil},
+}
+
+var emailPrograms = []string{
+	"ConvertKit Affiliate Program", "ConvertKit Creator Pro", "Mailchimp Affiliate Program", "Brevo Affiliate Program",
+}
+
+var projectPrograms = []string{
+	"ClickUp Affiliate Program", "Monday.com Affiliate Program", "Todoist Affiliate Program", "catalog:productivity-notes",
 }
 
 var searchSpaces = map[string]string{
@@ -155,8 +172,37 @@ func TestSearchFindsAGoodPartner(t *testing.T) {
 		t.Logf("hit=%-5v first=%-5v %-9s %.50q -> %s", hit, best, request.side, request.text, strings.Join(shown, " "))
 	}
 	t.Logf("in the first three: %d of %d, first: %d", found, len(searchRequests), first)
-	if found < 24 || first < 21 {
-		t.Errorf("search got worse: %d requests found a good partner in the first three and %d first, want at least 24 and 21", found, first)
+	if found < 33 || first < 30 {
+		t.Errorf("search got worse: %d requests found a good partner in the first three and %d first, want at least 33 and 30", found, first)
+	}
+}
+
+// Without spaces that use the same words, broad words such as software are rare
+// in the catalog. They must not decide the order.
+func TestCatalogSearchRanksByTopic(t *testing.T) {
+	db, _, r, cleanup := newORP04(t)
+	defer cleanup()
+	programs, _, err := seedcatalog.ParseExpansionFile(filepath.Join(repoRoot(t), "catalog", "expansion.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := seedcatalog.Apply(context.Background(), db, programs, true); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string][]string{
+		"email marketing software for bloggers":   {"ConvertKit Affiliate Program", "Mailchimp Affiliate Program", "ConvertKit Creator Pro"},
+		"project management tool for freelancers": {"ClickUp Affiliate Program", "Monday.com Affiliate Program"},
+		"a newsletter about indie software":       nil,
+	} {
+		items, _ := suggestFor(t, r, map[string]any{"text": text})["items"].([]any)
+		var names []string
+		for _, item := range items {
+			_, name, _ := searchCard(item)
+			names = append(names, name)
+		}
+		if len(names) < len(want) || !slices.Equal(names[:len(want)], want) || (want == nil && len(names) > 0) {
+			t.Errorf("%q found %v, want %v first", text, names, want)
+		}
 	}
 }
 
