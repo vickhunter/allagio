@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: buyers can see how to list an offer
+
+- `propose_deal`, `draft_placement_deal` and the agent reference say that a buyer can list a standing offer, such as 80 EUR for a blog mention. Only the descriptions changed. A test covers listing, finding and accepting one.
+
 ## 2026-12-27: makers, publishers, agents and protocol pages
 
 - `/makers/`, `/publishers/`, `/agents` and `/protocol/` have the new design, in English only. The other pages under `/protocol/` and the profile pages are unchanged.
