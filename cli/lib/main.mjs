@@ -1,5 +1,6 @@
 import readline from 'node:readline';
 import { digestCommand, killCommand, listCommand, loginCommand, scanCommand, sessionCommand, statusCommand, undoCommand } from './commands.mjs';
+import { ghostCommand } from './ghost.mjs';
 import { mcpCommand } from './mcp.mjs';
 import { SESSION_ONLY } from './session.mjs';
 import { tryCommand } from './try.mjs';
@@ -59,9 +60,10 @@ export async function run(argv, io = defaultIO()) {
   if (command === 'digest') return digestCommand(io);
   if (command === 'undo') return undoCommand(io);
   if (command === 'kill') return killCommand(io);
+  if (command === 'ghost') return ghostCommand(positionals[1], positionals[2], io);
   if (command === 'mcp') return mcpCommand(io);
   if (command === 'try') return tryCommand(positionals[1], io);
-  io.stdout(`allagio commands: try <x-post-url>, login, scan [path|url], list, status, digest, undo, kill, mcp\n`);
+  io.stdout(`allagio commands: try <x-post-url>, login, scan [path|url], list, status, digest, undo, kill, ghost add|remove <placement-id>, mcp\n`);
   io.stdout(`Session-only commands print a dashboard sign-in link: ${SESSION_ONLY.map((item) => item.command).join(', ')}\n`);
   return { exitCode: command === 'help' || flags.help ? 0 : 1 };
 }

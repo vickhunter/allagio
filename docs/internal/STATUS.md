@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: approved mentions in a Ghost post
+
+- `allagio ghost add <placement-id>` and `allagio ghost remove <placement-id>` in the CLI change one Ghost post with the writer's own key (NL01 to NL06). The key stays on their computer. The service did not change.
+
 ## 2026-12-27: connected apps stay connected
 
 - An app or agent that a person connects through the sign-in (OAuth) keeps its access while it is used. Access ends 30 days after the last renewal, instead of 7 days after connecting. The consent page says so.
