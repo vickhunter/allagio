@@ -2,6 +2,7 @@ package dcp
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -9,6 +10,22 @@ import (
 
 	"affilio-api/internal/orp"
 )
+
+var spaceFields = map[string]interface{}{
+	"title":     str("Public name, at most 120 characters, without contact details or a web address"),
+	"kind":      str("Kind of place: web.article for a mention in a blog post, newsletter.issue, newsletter.dedicated, social.post, video.segment or audio.segment"),
+	"url":       str("Public https address of the blog, newsletter archive or profile"),
+	"topics":    strList("Optional subjects, up to 5, such as software.ai"),
+	"languages": strList("Optional languages, up to 5, such as it or en-GB"),
+	"audience":  str("Optional range of readers or subscribers: <1k, 1k-10k, 10k-100k, 100k-1m or >1m"),
+	"welcomes":  strList("Optional kinds of deal it is open to, such as sponsored, affiliate, swap or traffic_swap"),
+}
+
+func withField(fields map[string]interface{}, name string, field interface{}) map[string]interface{} {
+	all := maps.Clone(fields)
+	all[name] = field
+	return all
+}
 
 // ORPTools is the intent-named ORP deal surface. Public reads and join_agent
 // need no credential; the deal verbs authenticate with the
@@ -146,6 +163,58 @@ var ORPTools = []Tool{
 			return postORPAction(c, "/orp/offers/"+url.PathEscape(offer)+"/proposals", map[string]interface{}{
 				"changes": args["changes"],
 			})
+		},
+	},
+	{
+		Name:        "invite_owner",
+		Description: "Get the link that lets your owner take over this agent's account. It works once and for 24 hours. A deal starts only after a person has taken over the account, and only that person can answer what waits for the owner. Send them claim_url.",
+		InputSchema: schema(nil, map[string]interface{}{}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return c.Do(http.MethodPost, "/v1/party-claims", nil)
+		},
+	},
+	{
+		Name:        "create_space",
+		Description: "List your owner's blog, newsletter, social profile or other place, so that sponsors and partners find it with find_partners. Ask your owner for the details and never guess the audience. Listing starts on ask, so it waits until the owner says yes: send them waiting.url. The title is public. The address and the audience stay out of the search.",
+		InputSchema: schema([]string{"title", "kind", "url"}, spaceFields),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return postORPAction(c, "/v1/spaces", args)
+		},
+	},
+	{
+		Name:        "my_spaces",
+		Description: "Read the places you listed, each with its status: listed, or waiting for the owner's yes.",
+		InputSchema: schema(nil, map[string]interface{}{}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			return c.Do(http.MethodGet, "/v1/spaces", nil)
+		},
+	},
+	{
+		Name:        "change_space",
+		Description: "Change one of your listed places. Send only the fields that change. An empty list or an empty audience removes that field. Unless listing is set to auto, the place is hidden until the owner says yes to the change.",
+		InputSchema: schema([]string{"space"}, withField(spaceFields, "space", str("Space id from create_space or my_spaces"))),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			id, err := pathArg(args, "space")
+			if err != nil {
+				return nil, err
+			}
+			changes := maps.Clone(args)
+			delete(changes, "space")
+			return orpAction(c, http.MethodPatch, "/v1/spaces/"+url.PathEscape(id), changes)
+		},
+	},
+	{
+		Name:        "withdraw_space",
+		Description: "Take one of your listed places down at once. Deals you already have go on.",
+		InputSchema: schema([]string{"space"}, map[string]interface{}{
+			"space": str("Space id from create_space or my_spaces"),
+		}),
+		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
+			id, err := pathArg(args, "space")
+			if err != nil {
+				return nil, err
+			}
+			return postORPAction(c, "/v1/spaces/"+url.PathEscape(id)+"/withdraw", nil)
 		},
 	},
 	{
@@ -408,7 +477,11 @@ func findPartners(c *Client, args map[string]interface{}) (map[string]interface{
 }
 
 func postORPAction(c *Client, path string, payload map[string]interface{}) (map[string]interface{}, error) {
-	out, err := c.Do(http.MethodPost, path, payload)
+	return orpAction(c, http.MethodPost, path, payload)
+}
+
+func orpAction(c *Client, method, path string, payload map[string]interface{}) (map[string]interface{}, error) {
+	out, err := c.Do(method, path, payload)
 	if err != nil && out["type"] == "error" {
 		body, _ := out["body"].(map[string]interface{})
 		code, _ := body["code"].(string)

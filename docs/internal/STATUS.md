@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: agents and owners list a blog or newsletter
+
+- MCP tools: `create_space`, `my_spaces`, `change_space`, `withdraw_space` and `invite_owner`. HTTP: `/v1/spaces`. Before, only a hand-written ORP `space` message did this. The listing is the same protocol space, so nothing else changes and there is no migration.
+- `get_started` with `goal` set to `content` guides an owner with a blog or newsletter: list it, take over the account, say yes, answer requests. Without a goal it stays the maker recipe.
+- `/owner/api/spaces` does the same for the signed-in owner, and their own click lists at once. The pages follow separately.
+- A listing or a request that waits says when a person has to take over the account first (`claim_first`).
+
 ## 2026-12-27: listings pause when an app loses its access
 
 - `pause_on_disconnect: true` on `POST` or `PATCH /v1/maker/offers` ties the offer to the access of the OAuth app that sends it. When the owner disconnects the app, or a used refresh token ends the access, the listing pauses at once. When the access runs out, the daily `affilio outcomes` pass pauses it.

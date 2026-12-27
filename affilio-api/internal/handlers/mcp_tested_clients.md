@@ -57,7 +57,7 @@ The hosted MCP server lists its live tools with `tools/list`. This table follows
 | `get_digest` | Coming soon. Not on the hosted MCP server yet. |
 | `get_balance` | Reads the publisher balance. |
 | `get_payout_history` | Reads this site's payouts and recent commission entries. |
-| `get_started` | Returns the ordered maker recipe, the steps already done and the next tool to call. |
+| `get_started` | Returns the ordered recipe for a maker, or for a writer when `goal` is `content`, with the steps already done and the next tool to call. |
 | `register_maker` | Creates a maker account from an email and returns maker_id and api_key. Not on hosted `/mcp`, where the first `register_product` call makes the token a maker. |
 | `register_product` | Adds a product with a name and a live website URL. |
 | `list_products` | Lists this maker's products and whether each one is ready. |

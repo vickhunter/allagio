@@ -1,0 +1,211 @@
+package handlers
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func blog() map[string]any {
+	return map[string]any{
+		"title": "Notes on building with AI", "kind": "web.article", "url": "https://notes.example/blog", "topics": []any{"software.ai"},
+		"languages": []any{"it"}, "audience": "1k-10k", "welcomes": []any{"sponsored", "swap"},
+	}
+}
+
+func with(fields map[string]any, name string, value any) map[string]any {
+	fields[name] = value
+	return fields
+}
+
+func (f *permissionFixture) spaces(p party04, method, path string, payload any, want int) map[string]any {
+	f.t.Helper()
+	rec, body := postJSON(f.t, f.r, method, "/v1/spaces"+path, payload, bearerHeader(p.token))
+	if rec.Code != want {
+		f.t.Fatalf("%s /v1/spaces%s: got %d, want %d: %s", method, path, rec.Code, want, rec.Body)
+	}
+	return body
+}
+
+func (f *permissionFixture) partners(p party04, text string) string {
+	f.t.Helper()
+	rec, _ := postJSON(f.t, f.r, http.MethodPost, "/orp/suggest", map[string]any{"text": text}, bearerHeader(p.token))
+	if rec.Code != http.StatusOK {
+		f.t.Fatalf("suggest %d %s", rec.Code, rec.Body)
+	}
+	return rec.Body.String()
+}
+
+func TestBlogIsFoundOnceItsOwnerSaysYes(t *testing.T) {
+	f := setupPermissions(t)
+	reply := f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusCreated)
+	space := reply["space"].(map[string]any)
+	id := space["id"].(string)
+	waiting := reply["waiting"].(map[string]any)
+	if space["status"] != "waiting" || waiting["claim_first"] != nil || !strings.HasSuffix(waiting["url"].(string), "/owner/deals?ask="+id+"&owner="+f.payer.owner) {
+		t.Fatalf("reply %v", reply)
+	}
+	if found := f.partners(f.publisher, "AI blog"); strings.Contains(found, id) {
+		t.Fatalf("shown before the owner's yes: %s", found)
+	}
+	if item := f.onlyApproval(f.payer); item["kind"] != "space" || item["id"] != id {
+		t.Fatalf("question %v", item)
+	}
+	if code, body := f.decide(f.payer, "approve"); code != http.StatusOK {
+		t.Fatalf("approve %d %v", code, body)
+	}
+	found := f.partners(f.publisher, "AI blog")
+	if !strings.Contains(found, id) || strings.Contains(found, "notes.example") || strings.Contains(found, "1k-10k") {
+		t.Fatalf("search %s", found)
+	}
+
+	f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusConflict)
+	changed := f.spaces(f.payer, http.MethodPatch, "/"+id, map[string]any{"audience": "10k-100k", "welcomes": []any{}}, http.StatusOK)["space"].(map[string]any)
+	if changed["status"] != "waiting" || changed["audience"] != "10k-100k" || changed["welcomes"] != nil || changed["title"] != "Notes on building with AI" {
+		t.Fatalf("changed %v", changed)
+	}
+	f.spaces(f.publisher, http.MethodPatch, "/"+id, map[string]any{"title": "Mine now"}, http.StatusNotFound)
+	f.spaces(f.publisher, http.MethodPost, "/"+id+"/withdraw", nil, http.StatusNotFound)
+	f.spaces(f.payer, http.MethodPost, "/"+id+"/withdraw", nil, http.StatusOK)
+	f.spaces(f.payer, http.MethodPost, "/"+id+"/withdraw", nil, http.StatusNotFound)
+	if mine := f.spaces(f.payer, http.MethodGet, "", nil, http.StatusOK)["spaces"].([]any); len(mine) != 0 {
+		t.Fatalf("withdrawn space is still there: %v", mine)
+	}
+}
+
+func TestSpaceSaysWhatIsWrong(t *testing.T) {
+	f := setupPermissions(t)
+	for _, tt := range []struct {
+		field string
+		value any
+	}{
+		{"title", " "},
+		{"title", "Write to me@notes.example"},
+		{"title", "https://notes.example"},
+		{"kind", "blog"},
+		{"url", "http://notes.example"},
+		{"url", "https://user:secret@notes.example"},
+		{"url", "https://localhost"},
+		{"topics", []any{"Building with AI"}},
+		{"languages", []any{"Italian"}},
+		{"audience", "4200"},
+		{"welcomes", []any{"money"}},
+	} {
+		body := f.spaces(f.payer, http.MethodPost, "", with(blog(), tt.field, tt.value), http.StatusBadRequest)
+		if got := body["body"].(map[string]any)["field"]; got != "/"+tt.field {
+			t.Errorf("%s %v: field %v", tt.field, tt.value, got)
+		}
+	}
+	f.spaces(f.payer, http.MethodPost, "", with(blog(), "subscribers", 4200), http.StatusBadRequest)
+	f.permit(f.payer, map[string]any{"steps": map[string]any{"list": "off"}})
+	f.spaces(f.payer, http.MethodPost, "", blog(), http.StatusForbidden)
+}
+
+func TestSpaceKeepsWhatTheFormDoesNotShow(t *testing.T) {
+	space := map[string]any{
+		"platform": "ghost", "kind": "newsletter.issue", "rules": map[string]any{"max_per_week": 2.0},
+		"audience": map[string]any{"size": "1k-10k", "k_min": 50.0, "source": "platform"},
+	}
+	spaceForm{Title: "Weekly", Kind: "newsletter.issue", URL: "https://notes.example", Audience: "1k-10k"}.onto(space, "sp_1")
+	want := map[string]any{
+		"id": "sp_1", "title": "Weekly", "locator": "https://notes.example", "platform": "ghost", "kind": "newsletter.issue",
+		"rules": map[string]any{"max_per_week": 2.0}, "audience": map[string]any{"size": "1k-10k", "k_min": 50.0, "source": "platform"},
+	}
+	if !reflect.DeepEqual(space, want) {
+		t.Fatalf("space %v", space)
+	}
+}
+
+func TestOwnerListsABlogWithoutAnAgent(t *testing.T) {
+	f := setupPermissions(t)
+	second := f.takeOver(f.payer)
+	code, body := f.owner(f.payer, http.MethodPost, "/spaces", blog())
+	if code != http.StatusCreated {
+		t.Fatalf("create %d %v", code, body)
+	}
+	id := body["space"].(map[string]any)["id"].(string)
+	if !strings.Contains(f.partners(f.publisher, "AI blog"), id) {
+		t.Fatal("the owner's own listing waits")
+	}
+	if code, body := f.owner(f.payer, http.MethodPost, "/spaces", blog()); code != http.StatusConflict || body["field"] != "url" {
+		t.Fatalf("listed twice %d %v", code, body)
+	}
+	if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+id, map[string]any{"audience": "4200"}); code != http.StatusBadRequest || body["field"] != "audience" || body["error"] == "" {
+		t.Fatalf("wrong audience %d %v", code, body)
+	}
+
+	theirs := f.spaces(second, http.MethodPost, "", with(blog(), "url", "https://second.example"), http.StatusCreated)["space"].(map[string]any)["id"].(string)
+	if code, body := f.owner(f.payer, http.MethodPatch, "/spaces/"+theirs, map[string]any{"title": "Second blog"}); code != http.StatusOK || body["space"].(map[string]any)["status"] != "listed" {
+		t.Fatalf("change what an agent sent %d %v", code, body)
+	}
+	_, body = f.owner(f.payer, http.MethodGet, "/spaces", nil)
+	owners := []any{}
+	for _, item := range body["spaces"].([]any) {
+		owners = append(owners, item.(map[string]any)["owner_id"])
+	}
+	if len(owners) != 2 || !slices.Contains(owners, any(second.owner)) {
+		t.Fatalf("spaces %v", body)
+	}
+	for _, path := range []string{"/spaces/" + id, "/spaces/" + id + "/withdraw"} {
+		method := http.MethodPost
+		if path == "/spaces/"+id {
+			method = http.MethodPatch
+		}
+		if code, body := f.owner(f.publisher, method, path, map[string]any{}); code != http.StatusNotFound || body["error"] == nil {
+			t.Fatalf("another account %s: %d %v", path, code, body)
+		}
+	}
+	if code, _ := f.owner(f.payer, http.MethodPost, "/spaces/"+id+"/withdraw", nil); code != http.StatusOK || strings.Contains(f.partners(f.publisher, "AI blog"), id) {
+		t.Fatalf("withdraw %d", code)
+	}
+}
+
+func TestWriterIsGuidedToAListing(t *testing.T) {
+	f := setupPermissions(t)
+	srv := httptest.NewServer(f.r)
+	t.Cleanup(srv.Close)
+	f.hosted.LoopbackURL = srv.URL
+	mcp := httptest.NewServer(f.owners)
+	t.Cleanup(mcp.Close)
+	ctx := context.Background()
+	writer := joinDefault(t, f.r)
+	session := connectMCP(t, ctx, mcp.URL+"/mcp", writer.token)
+	t.Cleanup(func() { _ = session.Close() })
+	next := func(want string) map[string]any {
+		t.Helper()
+		step := callSessionTool(t, ctx, session, "get_started", map[string]any{"goal": "content"})["next_step"].(map[string]any)
+		if step["tool"] != want {
+			t.Fatalf("next step %v, want %s", step, want)
+		}
+		return step
+	}
+
+	next("create_space")
+	created := callSessionTool(t, ctx, session, "create_space", blog())
+	if created["waiting"].(map[string]any)["claim_first"] == nil {
+		t.Fatalf("created %v", created)
+	}
+	next("invite_owner")
+	if link, _ := callSessionTool(t, ctx, session, "invite_owner", map[string]any{})["claim_url"].(string); !strings.Contains(link, "/claim/") {
+		t.Fatalf("claim link %q", link)
+	}
+	claimOwner(t, f.db, writer.owner)
+	id := created["space"].(map[string]any)["id"].(string)
+	if why := next("my_spaces")["why"].(string); !strings.Contains(why, "ask="+id) {
+		t.Fatalf("why %q", why)
+	}
+	if listed, err := listSpaceAs(f.db, writer.owner, id); err != nil || !listed {
+		t.Fatalf("list %v %v", listed, err)
+	}
+	next("find_partners")
+	callSessionTool(t, ctx, session, "change_space", map[string]any{"space": id, "title": "Notes on AI"})
+	if mine := mustJSON(callSessionTool(t, ctx, session, "my_spaces", map[string]any{})); !strings.Contains(mine, "Notes on AI") || !strings.Contains(mine, "waiting") {
+		t.Fatalf("my spaces %s", mine)
+	}
+	callSessionTool(t, ctx, session, "withdraw_space", map[string]any{"space": id})
+	next("create_space")
+}

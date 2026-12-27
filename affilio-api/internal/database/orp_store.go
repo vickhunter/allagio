@@ -445,22 +445,12 @@ WHERE id=$1 AND state=ANY($4)
 		}
 	}
 	if effect.Space != nil {
-		sp := effect.Space
-		if _, err := tx.Exec(ctx, `
-INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
-VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
-ON CONFLICT (owner_id, id) DO UPDATE
-SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, sp.ID, sp.OwnerID, sp.Party, sp.Space, sp.Listed, effect.UpdatedAt); err != nil {
-			return err
-		}
-		if err := ensureSlot(ctx, tx, *sp); err != nil {
+		if err := saveSpace(ctx, tx, *effect.Space, effect.UpdatedAt); err != nil {
 			return err
 		}
 	}
 	if effect.SpaceWithdraw != nil {
-		if _, err := tx.Exec(ctx, `
-UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
-WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`, effect.SpaceWithdraw.OwnerID, effect.SpaceWithdraw.ID, effect.UpdatedAt); err != nil {
+		if _, err := tx.Exec(ctx, withdrawSpace, effect.SpaceWithdraw.OwnerID, effect.SpaceWithdraw.ID, effect.UpdatedAt); err != nil {
 			return err
 		}
 	}
@@ -1782,6 +1772,33 @@ WHERE owner_id=$1::uuid AND withdrawn_at IS NULL ORDER BY updated_at DESC`, owne
 		out = append(out, sp)
 	}
 	return out, rows.Err()
+}
+
+const withdrawSpace = `
+UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
+WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`
+
+func saveSpace(ctx context.Context, tx pgx.Tx, space ORPSpace, now time.Time) error {
+	if _, err := tx.Exec(ctx, `
+INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
+VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
+ON CONFLICT (owner_id, id) DO UPDATE
+SET space=$4, listed=$5, withdrawn_at=NULL, updated_at=$6`, space.ID, space.OwnerID, space.Party, space.Space, space.Listed, now); err != nil {
+		return err
+	}
+	return ensureSlot(ctx, tx, space)
+}
+
+// SaveORPSpace creates a space or replaces the owner's one with the same id.
+func (d *DB) SaveORPSpace(ctx context.Context, space ORPSpace, now time.Time) error {
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error { return saveSpace(ctx, tx, space, now) })
+}
+
+// WithdrawORPSpace takes a space down. It reports false when the owner has no
+// such space.
+func (d *DB) WithdrawORPSpace(ctx context.Context, ownerID, id string, now time.Time) (bool, error) {
+	tag, err := d.Pool.Exec(ctx, withdrawSpace, ownerID, id, now)
+	return tag.RowsAffected() == 1, err
 }
 
 // ListORPSpaceOwner marks one space listed after the owner's ask-step approval.

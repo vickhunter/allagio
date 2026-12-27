@@ -81,7 +81,7 @@ func (h *HostedHandler) requestAnswers(c *gin.Context, request database.Request)
 }
 
 func (h *HostedHandler) closeOwnerRequest(c *gin.Context) {
-	h.changeOwnerRequest(c, func(ownerID string) (bool, error) {
+	h.changeOwned(c, func(ownerID string) (bool, error) {
 		return h.DB.CloseRequest(c.Request.Context(), ownerID, c.Param("id"), time.Now().UTC())
 	})
 }
@@ -89,14 +89,14 @@ func (h *HostedHandler) closeOwnerRequest(c *gin.Context) {
 // renewOwnerRequest shows a request for another 30 days. The owner asks for it
 // in person, so nothing waits for a yes.
 func (h *HostedHandler) renewOwnerRequest(c *gin.Context) {
-	h.changeOwnerRequest(c, func(ownerID string) (bool, error) {
+	h.changeOwned(c, func(ownerID string) (bool, error) {
 		return h.DB.RenewRequest(c.Request.Context(), ownerID, c.Param("id"), false, time.Now().UTC())
 	})
 }
 
-// changeOwnerRequest changes the request for the owner row of the account that
-// holds it.
-func (h *HostedHandler) changeOwnerRequest(c *gin.Context, change func(ownerID string) (bool, error)) {
+// changeOwned makes a change for the owner row of the account that holds the
+// listing.
+func (h *HostedHandler) changeOwned(c *gin.Context, change func(ownerID string) (bool, error)) {
 	members, err := h.members(c)
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
@@ -116,5 +116,5 @@ func (h *HostedHandler) changeOwnerRequest(c *gin.Context, change func(ownerID s
 			return
 		}
 	}
-	c.JSON(http.StatusNotFound, gin.H{"error": "This request is no longer there."})
+	c.JSON(http.StatusNotFound, gin.H{"error": "This is no longer there."})
 }

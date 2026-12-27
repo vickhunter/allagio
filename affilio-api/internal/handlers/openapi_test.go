@@ -35,6 +35,7 @@ var openapiReceiverPrefix = map[string]map[string]string{
 	"internal/handlers/orp_deal.go":        {"r": ""},
 	"internal/handlers/orp_offer_board.go": {"r": ""},
 	"internal/handlers/requests.go":        {"r": ""},
+	"internal/handlers/spaces.go":          {"r": ""},
 	"internal/handlers/a2a.go":             {"r": ""},
 }
 

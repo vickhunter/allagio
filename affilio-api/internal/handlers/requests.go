@@ -53,7 +53,7 @@ func (b requestBody) problem() (orp.Problem, bool) {
 		if strings.TrimSpace(field.text) == "" || utf8.RuneCountInString(field.text) > field.max {
 			return orp.Invalid(field.name+" is required, with at most "+strconv.Itoa(field.max)+" characters.", "/"+field.name), true
 		}
-		if requestAddress.MatchString(field.text) || services.StripDraftPII(field.text) != strings.Join(strings.Fields(field.text), " ") {
+		if showsContact(field.text) {
 			return orp.Invalid("A request shows no contact details or web addresses. Put them in the deal.", "/"+field.name), true
 		}
 	}
@@ -67,6 +67,11 @@ func (b requestBody) problem() (orp.Problem, bool) {
 		return orp.Invalid("price takes amount_minor above zero and a three-letter currency.", "/price"), true
 	}
 	return orp.Problem{}, false
+}
+
+// showsContact reports text that names a web address or how to reach a person.
+func showsContact(text string) bool {
+	return requestAddress.MatchString(text) || services.StripDraftPII(text) != strings.Join(strings.Fields(text), " ")
 }
 
 func mountRequests(h *ORPHost, r gin.IRouter) {
@@ -188,12 +193,16 @@ func (h *ORPHost) requestListing(c *gin.Context, dns, ownerID string) (waiting, 
 	return mode != database.ModeAuto, true
 }
 
-func (h *ORPHost) writeRequestState(c *gin.Context, status int, id string, waiting bool) {
+func (h *ORPHost) writeRequestState(c *gin.Context, status int, ownerID, id string, waiting bool) {
 	reply := gin.H{"id": id, "status": "listed"}
 	if waiting {
-		origin, _ := h.origin(c)
-		reply["status"] = "waiting"
-		reply["waiting"] = gin.H{"step": database.StepList, "reasons": []string{"step_ask"}, "url": origin + "/owner/deals?ask=" + id}
+		question, err := h.waitingForOwner(c, ownerID, id)
+		if err != nil {
+			_, dns := h.origin(c)
+			h.writeRequestError(c, dns, err)
+			return
+		}
+		reply["status"], reply["waiting"] = "waiting", question
 	}
 	writeORP(c, status, reply, false)
 }
@@ -222,7 +231,7 @@ func (h *ORPHost) createRequest(c *gin.Context) {
 		h.writeRequestError(c, dns, err)
 		return
 	}
-	h.writeRequestState(c, http.StatusCreated, id, waiting)
+	h.writeRequestState(c, http.StatusCreated, ownerID, id, waiting)
 }
 
 func (h *ORPHost) renewRequest(c *gin.Context) {
@@ -245,7 +254,7 @@ func (h *ORPHost) renewRequest(c *gin.Context) {
 		h.writeNoRequest(c, dns)
 		return
 	}
-	h.writeRequestState(c, http.StatusOK, id, waiting)
+	h.writeRequestState(c, http.StatusOK, ownerID, id, waiting)
 }
 
 func (h *ORPHost) closeRequest(c *gin.Context) {
