@@ -6,6 +6,7 @@ Add a dated note at the top for each behavior change.
 
 - Chrome blocked the "Allow access" button when an app on another address asked for access, because the consent page only allowed forms to lead back to Allagio. The page no longer sets that limit. Its other protections stay.
 - Shopify app: `npm run dev` takes the app's address from Shopify's tool. The README warns that `shopify app config link` removes the order events.
+- Shopify app: opening the return page twice, as Shopify does, no longer shows a failed connection.
 
 ## 2026-12-25: first Shopify app
 
