@@ -28,8 +28,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP23 | `database/agent_access.go` `func (d *DB) keepAgentConnected` |
 | AP24 | `database/agent_access.go` `func (d *DB) ReconnectAgent` |
 | AP25 | `database/agent_access.go` `func (d *DB) DisconnectAgent` |
-| AP26 | `database/agent_join.go` `func (d *DB) DealBearer` |
-| AP27 | `handlers/orp_claim.go` `if !grant.Join` |
+| AP27 | `database/agent_join.go` `func (d *DB) DealBearer` |
+| AP28 | `handlers/orp_claim.go` `if !grant.Join` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
 | LM02 | `services/readiness.go` `Assess` |
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
@@ -110,6 +110,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | SH05 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH06 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH07 | `packages/shopify/app/listings.server.ts` `MAX_REFUND_WINDOW_DAYS` |
+| SH08 | `packages/shopify/app/secrets.server.ts` `export function orderCode` |
 | NL01 | `cli/lib/ghost.mjs` `async function addPlacement` |
 | NL02 | `cli/lib/ghost.mjs` `savePost(post, content)` |
 | NL03 | `cli/lib/ghost.mjs` `GHOST_ADMIN_API_KEY` |

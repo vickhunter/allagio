@@ -34,7 +34,8 @@ The owner gave a general go-ahead on 24 December 2026, and extended it to later 
 | **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other recommended rules of the Shopify app are SH01 to SH03 and SH07 to SH09 |
 | **Q32** | An approved mention can be added to a Ghost post from the writer's own computer, and the key to the publication stays there ([NL01 to NL06](v1/newsletters.md)) |
 | **Q33** | Where the public cannot open a mention, 10 visits by different visitors prove it without the sponsor ([PT12](v1/proof.md)) |
-| **Q34** | An app connected by signing in makes deals only if the owner allows it when connecting, and it cannot hand the account to someone else ([AP26, AP27](v1/permissions.md)) |
+| **Q35** | The WordPress plugin offers to list the blog and never does it by itself. Deleting the plugin leaves the listing up ([WP16, WP17](v1/wordpress.md)) |
+| **Q36** | An app connected by signing in makes deals only if the owner allows it when connecting, and it cannot hand the account to someone else ([AP27, AP28](v1/permissions.md)) |
 
 ## Still a proposal
 

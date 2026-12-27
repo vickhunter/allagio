@@ -63,12 +63,12 @@ test("refunding only the shipping does not lower the commission", () => {
 test("a sale is reported once for the latest known click, with its refund", async () => {
   const allagio = recorder([CLICK]);
   const order = paidOrder({ displayFinancialStatus: "PARTIALLY_REFUNDED", totalRefundedSet: money("60.00") });
-  assert.equal(await syncOrder("77", order, allagio), "sent");
+  assert.equal(await syncOrder("order-code", order, allagio), "sent");
   assert.deepEqual(allagio.sales, [
     {
       click_id: OLDER_CLICK,
-      event_id: "shopify-order-77",
-      object_id: "shopify-order-77",
+      event_id: "order-code",
+      object_id: "order-code",
       amount_minor: 10_000,
       currency: "EUR",
       occurred_at: "2026-12-20T10:00:00Z",
@@ -76,8 +76,8 @@ test("a sale is reported once for the latest known click, with its refund", asyn
   ]);
   assert.deepEqual(allagio.refunds, [
     {
-      event_id: "shopify-order-77-refunded-5000",
-      object_id: "shopify-order-77",
+      event_id: "order-code-refunded-5000",
+      object_id: "order-code",
       amount_refunded_minor: 5_000,
       currency: "EUR",
     },
@@ -96,7 +96,7 @@ test("orders that must not count are not reported", async () => {
   };
   for (const [name, order] of Object.entries(skipped)) {
     const allagio = recorder();
-    assert.equal(await syncOrder("77", order, allagio), "not_linked", name);
+    assert.equal(await syncOrder("order-code", order, allagio), "not_linked", name);
     assert.equal(allagio.sales.length, 0, name);
   }
 });
@@ -105,5 +105,5 @@ test("an order waits until Shopify has worked out the visits", async () => {
   const order = paidOrder({
     customerJourneySummary: { ready: false, firstVisit: null, lastVisit: visit(CLICK, "2026-12-18T10:00:00Z"), moments: null },
   });
-  assert.equal(await syncOrder("77", order, recorder()), "not_ready");
+  assert.equal(await syncOrder("order-code", order, recorder()), "not_ready");
 });

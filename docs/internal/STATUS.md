@@ -7,7 +7,11 @@ Add a dated note at the top for each behavior change.
 - An app that a person connects through the sign-in (OAuth) can use `/orp`, `/orp/monetize`, `/v1/step-modes` and `/a2a` for its owner, when its scope has `deals`. The owner's permissions, limits, approvals and standing authority apply to it as to a joined agent. Disconnecting it ends its access at once.
 - `deals` is a new OAuth scope next to `publisher` and `maker`. An app that names no scope is offered `deals` with its side, and the consent page says that it can make deals.
 - Without `deals` these routes answer 403 and say how to allow it. Apps connected before this change keep their old scope, so their owners have to connect them again.
-- A connected app cannot make an account claim link or bind a signing key (AP27).
+- A connected app cannot make an account claim link or bind a signing key (AP28).
+
+## 2026-12-27: the Shopify app keeps order numbers to itself
+
+- The app reports a sale or a refund under a scrambled code that only it can make, instead of the order's number (SH08). The code is the same each time, so a refund still finds its sale. Allagio itself did not change.
 
 ## 2026-12-27: listings pause when an app loses its access
 
