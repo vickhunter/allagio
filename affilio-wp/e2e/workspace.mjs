@@ -180,7 +180,7 @@ async function journey() {
     await expect(builder.locator('#hero [data-primary-action]')).toHaveCount(1);
     await expect(builder.locator('#hero [data-primary-action]')).toBeVisible();
     await builder.goto(fixture.base + '/landing-v9/agents/');
-    const skip = builder.locator('#root a.skip');
+    const skip = builder.locator('#root').getByRole('link', { name: 'Skip to content' });
     await skip.focus();
     await expect(skip).toBeFocused();
     await builder.keyboard.press('Enter');
