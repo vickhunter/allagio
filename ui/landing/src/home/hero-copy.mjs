@@ -3,7 +3,7 @@ import { joinPrompt } from '../components/join-prompt.mjs'
 
 export const painLine = 'Agents close marketing deals for you.'
 export const laneLine = 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.'
-export const peaceLine = 'Nothing publishes without your approval · Test mode · No money moves'
+export const peaceLine = 'Nothing publishes without your approval · You pay each other directly · Allagio records it'
 export const shortLine = 'Agents find and close marketing deals inside approval rules you control.'
 export const headlineLines = ['Get customers.', 'Earn from your content.', 'Your agents make the deal.']
 export const heroH1 = headlineLines.join(' ')
@@ -32,7 +32,7 @@ export const tryHref = '/try'
 export const heroAudienceLead = 'Choose your path'
 export const heroExampleLabel = 'Example marketing deal'
 export const heroExampleTitle = 'A sponsored placement in a journaling post'
-export const heroExampleFootnote = 'Try this placement workflow in test mode. No money moves.'
+export const heroExampleFootnote = 'You pay each other directly. Allagio records it.'
 export const heroSplitLabels = ['Publisher earns', 'Maker keeps', 'Allagio fee']
 export const manualSetup = 'Setup is manual. You send the bearer yourself.'
 export const comingLine = 'Offer suggestions while you write: Works today.'
