@@ -2,6 +2,7 @@
 
 ```mermaid
 flowchart LR
+  S[Signing in SI] --> P
   P[Permissions AP] --> D[Deals DL]
   L[Listings and matching LM] --> D
   D --> W[Placements and proof PT]
@@ -18,6 +19,7 @@ flowchart LR
 
 | Module | In short |
 |---|---|
+| [Signing in](../v1/sign-in.md) | How a person gets into their account |
 | [Permissions](../v1/permissions.md) | What the agent may do alone, must ask for, or may never do |
 | [Listings and matching](../v1/listings.md) | What is on offer, and which offers fit a piece of content |
 | [Deals](../v1/deals.md) | From proposal to end, including stops and disputes |

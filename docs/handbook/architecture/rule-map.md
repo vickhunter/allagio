@@ -75,6 +75,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | WP13 | `affilio-wp/includes/class-affilio-changes.php` `PERMISSIONS_OPTION` |
 | WP14 | `affilio-wp/includes/class-affilio-changes.php` `public static function undo` |
 | WP15 | `affilio-wp/includes/class-affilio-portability.php` `release_links` |
+| SI02 | `services/owner_login.go` `func NewOIDCLogin` |
+| SI03 | `services/owner_login.go` `a verified email is required` |
 | SH02 | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops` |
 | SH03 | `packages/shopify/app/order.ts` `COUNTED_STATUSES` |
 | SH04 | `packages/shopify/app/order.ts` `export function clickIds` |

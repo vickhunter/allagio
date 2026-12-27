@@ -25,6 +25,8 @@ The owner decides once what their agent may do. After that the agent works alone
 - **AP19** `Recommended` A choice for one agent beats the choice for one site, which beats the owner's general choice. A *never* at any level always wins.
 - **AP20** `Recommended` Before a person has taken over the account, an agent may look for matches, propose and counter.
 - **AP21** `Confirmed` One owner can have several agents. Taking over another agent adds it to the same account, and each agent keeps its own choices.
+- **AP22** `Proposal` An agent that joined by itself keeps its access for 7 days while it waits for a person to take over the account. This would replace the 24 hours in AP08.
+- **AP23** `Proposal` After that, access lasts longer than a day without joining again, so the agent keeps its place in its deals. How long, and who renews it, is still open. The owner can disconnect an agent, or let it back in, at any time.
 
 ## The steps
 
