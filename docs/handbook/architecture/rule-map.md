@@ -30,6 +30,11 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM04 | `services/site_profiler.go` `RelevanceFloor` |
 | LM05 | `database/product_verification.go` `refreshOfferTrust` |
 | LM06 | `orp/suggest.go` `func openPriceCard` |
+| LM14 | `handlers/requests.go` `func (h *ORPHost) answerRequest` |
+| LM15 | `handlers/requests.go` `func (b requestBody) problem` |
+| LM16 | `handlers/requests.go` `func (h *ORPHost) requestListing` |
+| LM17 | `database/requests.go` `MaxOpenRequests` |
+| LM18 | `orp/suggest.go` `func RequestListing` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |

@@ -620,3 +620,37 @@ func TestTwoOwnersAreAskedInTurn(t *testing.T) {
 		t.Fatalf("both owners said yes and the deal is %s", state)
 	}
 }
+
+func TestAgentListsItsDeals(t *testing.T) {
+	f := setupPermissions(t)
+	older, _ := f.agreed(1500)
+	code, newer := f.propose(paidMention(1600))
+	if code != http.StatusOK {
+		t.Fatalf("propose: %d %v", code, newer)
+	}
+	list := func(p party04) []any {
+		t.Helper()
+		rec, body := postJSON(t, f.r, http.MethodGet, "/orp/deals", nil, bearerHeader(p.token))
+		deals, _ := body["deals"].([]any)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("deals: %d %s", rec.Code, rec.Body)
+		}
+		return deals
+	}
+	for _, p := range []party04{f.payer, f.publisher} {
+		deals := list(p)
+		if len(deals) != 2 {
+			t.Fatalf("deals %v", deals)
+		}
+		first, second := deals[0].(map[string]any), deals[1].(map[string]any)
+		if first["deal"] != newer["deal"] || first["state"] != "proposed" || second["deal"] != older {
+			t.Fatalf("deals %v", deals)
+		}
+	}
+	if deals := list(joinAuto(t, f.db, f.r)); len(deals) != 0 {
+		t.Fatalf("a stranger sees %v", deals)
+	}
+	if rec, _ := postJSON(t, f.r, http.MethodGet, "/orp/deals", nil, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("no bearer: %d", rec.Code)
+	}
+}

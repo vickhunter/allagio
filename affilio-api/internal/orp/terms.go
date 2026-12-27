@@ -821,7 +821,7 @@ func optionalSpace(obj map[string]any, path string) (Problem, bool) {
 		seen := map[string]bool{}
 		for i, item := range raw {
 			text, ok := item.(string)
-			if !ok || seen[text] || !validSpaceKind(text) {
+			if !ok || seen[text] || !ValidSpaceKind(text) {
 				return Invalid("The message is not valid ORP 0.3.", path+"/space/kinds/"+itoa(i)), true
 			}
 			seen[text] = true

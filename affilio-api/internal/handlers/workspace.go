@@ -54,6 +54,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	owner.POST("/spaces/:id/list", h.ListSpaceForm)
 	owner.POST("/products/:id/listed", h.SetProductListed)
 	owner.POST("/offers/:id/list", h.ListOfferForm)
+	owner.POST("/requests/:id/close", h.CloseRequestForm)
 	api := owner.Group("/api")
 	api.GET("/deals", h.OwnerDeals)
 	api.GET("/deals/:id", h.OwnerDeal)

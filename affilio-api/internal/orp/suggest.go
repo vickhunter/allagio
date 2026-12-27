@@ -110,7 +110,7 @@ func ParseSuggest(value any) (SuggestRequest, Problem, bool) {
 	}
 	text, _ := obj["text"].(string)
 	if text == "" || utf8.RuneCountInString(text) > 4000 {
-		return SuggestRequest{}, Invalid("The suggest request is not valid.", "/text"), false
+		return SuggestRequest{}, Invalid("text is required: say what you are looking for, in at most 4000 characters.", "/text"), false
 	}
 	req := SuggestRequest{Text: text, Limit: 3}
 	if platform, present := obj["platform"]; present {
@@ -121,7 +121,7 @@ func ParseSuggest(value any) (SuggestRequest, Problem, bool) {
 	}
 	if kind, present := obj["space_kind"]; present {
 		text, ok := kind.(string)
-		if !ok || !validSpaceKind(text) {
+		if !ok || !ValidSpaceKind(text) {
 			return SuggestRequest{}, Invalid("The suggest request is not valid.", "/space_kind"), false
 		}
 	}
@@ -177,7 +177,8 @@ func ParseJoin(value any, prefix string) (JoinRequest, Problem, bool) {
 	return JoinRequest{}, Invalid(first.Rule, first.Field), false
 }
 
-func validSpaceKind(value string) bool {
+// ValidSpaceKind reports whether a place kind is a core kind or an extension.
+func ValidSpaceKind(value string) bool {
 	return spaceKindCore[value] || (spaceExtPattern.MatchString(value) && len(value) <= 128)
 }
 
@@ -286,6 +287,19 @@ func SpaceListing(space map[string]any, party string) Listing {
 			"party": party,
 			"pitch": clipRunes("Open to deals: "+title+".", 280),
 		}, true
+	}}
+}
+
+// RequestListing is what an owner looks for, ready to be ranked. words holds
+// its text and places its kinds of space.
+func RequestListing(card map[string]any, title string, words, places []string) Listing {
+	parts := append([]string{title}, words...)
+	for _, place := range places {
+		parts = append(parts, place, spaceKindWords[place])
+	}
+	return Listing{Text: strings.Join(parts, " "), Card: func() (map[string]any, bool) {
+		card["pitch"] = clipRunes("Request, not an offer: "+title+". Answer it with a proposal.", 280)
+		return card, true
 	}}
 }
 

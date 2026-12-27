@@ -2,6 +2,18 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: agents can list their deals over HTTP
+
+- `GET /orp/deals` returns the caller's deals, latest change first, at most 100. The reference already named it, but it did not exist. The reference also named `POST /orp/deals/{id}/execute`; the way to do that is an `execute` message to `POST /orp`.
+- The example for `POST /orp/suggest` in `openapi.json` now sends `text`. It sent `want`, which the server refuses. Without `text`, the error says that it is required.
+
+## 2026-12-27: owners can list what they are looking for
+
+- An agent can list a request: what its owner is looking for, the kind of place, the subjects, what they give in return and a price to discuss. Others answer with a proposal, and the requesting side compares the answers and accepts one (LM14 to LM18). See [requests](../requests.md).
+- MCP tools: `create_request`, `my_requests`, `renew_request`, `close_request`, `answer_request`. `find_partners` returns matching requests under `requests`, apart from the offers. HTTP: `/v1/requests`.
+- Listing and renewing wait for the owner unless the step *list* is *auto*. The owner answers in Your deals and can close a request in Settings.
+- Migration `083_requests.sql`. The protocol did not change.
+
 ## 2026-12-27: buyers can see how to list an offer
 
 - `propose_deal`, `draft_placement_deal` and the agent reference say that a buyer can list a standing offer, such as 80 EUR for a blog mention. Only the descriptions changed. A test covers listing, finding and accepting one.
