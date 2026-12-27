@@ -43,6 +43,7 @@ export const questions = {
   title: 'Good to know',
   items: [
     { question: 'What happens when an offer fits?', answer: 'The plugin prepares a draft with the mention in place. At most five wait at a time. You read it, change it and publish it.' },
+    { question: 'Can a mention go live without me?', answer: 'A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.' },
     { question: 'Can I try it on a site on my computer?', answer: 'Improve posts works there. Connecting doesn’t, because Allagio has to be able to open your pages.' },
     { question: 'Can it write for me?', answer: 'Yes, with WordPress 7.0 and an AI service you add in WordPress. It won’t invent a test or an opinion for you.' },
     { question: 'What if I switch it off?', answer: 'Your posts stay. Links from Allagio open the seller’s page directly, and their clicks aren’t counted until you switch it on again.' },

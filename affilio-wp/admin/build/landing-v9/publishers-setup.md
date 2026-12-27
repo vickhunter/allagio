@@ -30,6 +30,8 @@ Your WordPress password
 Good to know
 What happens when an offer fits?
 The plugin prepares a draft with the mention in place. At most five wait at a time. You read it, change it and publish it.
+Can a mention go live without me?
+A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available.
 Can I try it on a site on my computer?
 Improve posts works there. Connecting doesn’t, because Allagio has to be able to open your pages.
 Can it write for me?
