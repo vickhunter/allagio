@@ -198,6 +198,8 @@ func (d *DB) PartyKeys(ctx context.Context, ownerID string) ([]map[string]any, e
 	return out, rows.Err()
 }
 
+const ownerMakerActive = `(o.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers m WHERE m.id = o.maker_id AND m.status = 'active'))`
+
 // AgentJoinToken loads a live join grant. The resource must match the server
 // that minted the token. A revoked, expired, or unknown hash is not a grant.
 func (d *DB) AgentJoinToken(ctx context.Context, hash, resource string) (*AgentGrant, error) {
@@ -208,13 +210,40 @@ FROM agent_join_tokens t
 JOIN owners o ON o.id = t.owner_id
 WHERE t.token_hash=$1 AND t.resource=$2 AND t.expires_at > NOW() AND t.revoked_at IS NULL
 AND o.agent_only
-AND (o.maker_id IS NULL OR EXISTS(SELECT 1 FROM makers m WHERE m.id = o.maker_id AND m.status = 'active'))`, hash, resource).Scan(
+AND `+ownerMakerActive, hash, resource).Scan(
 		&g.ID, &g.ClientID, &g.ClientName, &g.Resource, &g.Scope, &g.SiteID, &g.MakerID, &g.ExpiresAt, &g.OwnerID)
 	if err != nil {
 		return nil, err
 	}
 	g.Join = true
 	return &g, d.keepAgentConnected(ctx, &g)
+}
+
+// ErrDealsScope is a live connected app that its owner did not allow to make
+// deals.
+var ErrDealsScope = errors.New("deals scope required")
+
+// DealBearer loads a grant that may act for its owner's party: a joined agent,
+// or a connected app that its owner allowed to make deals. Both carry the
+// owner's site and maker, whose choices and limits bind the deal.
+func (d *DB) DealBearer(ctx context.Context, hash, resource string) (*AgentGrant, error) {
+	g, err := d.AgentJoinToken(ctx, hash, resource)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return g, err
+	}
+	g, err = d.AgentToken(ctx, hash, resource)
+	if err != nil {
+		return nil, err
+	}
+	if !g.HasScope(DealsScope) {
+		return nil, ErrDealsScope
+	}
+	err = d.Pool.QueryRow(ctx, `SELECT COALESCE(o.site_id::text, ''), COALESCE(o.maker_id::text, '')
+FROM owners o WHERE o.id=$1::uuid AND `+ownerMakerActive, g.OwnerID).Scan(&g.SiteID, &g.MakerID)
+	if err != nil {
+		return nil, err
+	}
+	return g, nil
 }
 
 // ResolveBearer checks an OAuth access token, then a join token, then an
