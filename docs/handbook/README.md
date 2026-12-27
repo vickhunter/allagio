@@ -1,6 +1,6 @@
 # Allagio handbook
 
-> **Version of 24 December 2026.** The owner gave a general go-ahead to build from these rules. Only rules marked `Confirmed` were decided one by one.
+> **Version of 27 December 2026.** On 24 December the owner gave a general go-ahead to build from these rules. Only rules marked `Confirmed` were decided one by one.
 
 This folder says what Allagio does and why. When the code disagrees with a `Confirmed` or `Recommended` rule, change the code. The known differences are in [gaps](architecture/gaps.md).
 

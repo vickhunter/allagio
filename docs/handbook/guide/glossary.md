@@ -12,6 +12,7 @@ Use the word in the first column, in the product, the code and the docs. The las
 | **Publisher** | An owner who has an audience | Creator, site |
 | **Offer** | Terms anyone suitable may accept | Listing, program |
 | **Space** | A place where a mention can go: a post, a newsletter, a video description | Surface |
+| **Public list** | Makers and publishers who chose to be shown to everyone | Directory |
 | **Slot** | A labelled space in an app or on a site that a deal fills | Widget, banner |
 | **Exchange** | A deal where both sides give something other than money | Barter |
 | **Deal** | One agreement between parties, with fixed terms | Campaign, contract |

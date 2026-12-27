@@ -40,4 +40,4 @@ These came after the go-ahead. Code that relies on them is not merged before the
 |---|---|
 | **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other rules of the Shopify app are SH01 to SH03 and SH07 to SH09 |
 
-Questions 1, 11, 14 and 19 to 21 were answered and are in [decisions](decisions.md). Codes are never reused.
+Questions 1, 11, 14, 19 to 21 and 23 to 26 were answered and are in [decisions](decisions.md). Codes are never reused.
