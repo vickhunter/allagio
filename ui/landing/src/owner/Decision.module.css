@@ -12,6 +12,11 @@
   font-weight: 700;
 }
 
+.warning {
+  max-width: 60ch;
+  margin-top: 16px;
+}
+
 .answers {
   display: flex;
   align-items: center;
