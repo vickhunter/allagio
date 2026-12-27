@@ -16,7 +16,7 @@ const { allagioFor, connectionState, finishConnection, renewIdleConnections, Sig
   "../app/connection.server.ts"
 );
 const { orderQueue, processDueOrders } = await import("../app/jobs.server.ts");
-const { changeStatus, findListing, listProduct, parseTerms } = await import("../app/listings.server.ts");
+const { changeStatus, findListing, listProduct, parseTerms, tieListingsToConnection } = await import("../app/listings.server.ts");
 const { closeUninstalledShops } = await import("../app/shop-data.server.ts");
 const { sessionStorage } = await import("../app/shopify.server.ts");
 const callback = await import("../app/routes/allagio-callback.ts");
@@ -253,6 +253,7 @@ test("a ready product is listed with the chosen terms", async () => {
   assert.deepEqual(offer, {
     product_id: PRODUCT_ID,
     commission_type: "percentage",
+    pause_on_disconnect: true,
     commission_value: 12.5,
     commission_currency: "EUR",
     cookie_duration_days: 30,
@@ -408,6 +409,22 @@ test("removing the app pauses the listings and deletes the access", async () => 
 
   await webhooks.privacy(webhook("shop/redact", {}));
   assert.equal(await findListing(SHOP, PRODUCT), undefined);
+});
+
+test("listings end with the connection they were made or renewed with", async () => {
+  await connect();
+  await listProduct(SHOP, PRODUCT, MUG, TERMS);
+  const created = allagio.requests.find(({ path, body }) => path === "/v1/maker/offers" && body)!;
+  assert.equal(created.body.pause_on_disconnect, true);
+
+  allagio.offers.push({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", product_id: PRODUCT_ID, status: "listed" });
+  await connect();
+  await tieListingsToConnection(SHOP);
+  const tied = allagio.requests.filter(({ body }) => body?.pause_on_disconnect && !body.product_id);
+  assert.deepEqual(tied.map(({ path, token }) => [path, token]), [
+    [`/v1/maker/offers/${allagio.offers[0]!.id}`, "Bearer access-2"],
+  ]);
+  assert.equal(allagio.offers[0]!.status, "listed");
 });
 
 test("an uninstall while Allagio is down is finished later, and reinstalling cancels it", async () => {

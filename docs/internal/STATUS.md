@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: listings pause when an app loses its access
+
+- `pause_on_disconnect: true` on `POST` or `PATCH /v1/maker/offers` ties the offer to the access of the OAuth app that sends it. When the owner disconnects the app, or a used refresh token ends the access, the listing pauses at once. When the access runs out, the daily `affilio outcomes` pass pauses it.
+- The tie ends with the pause, so the owner can list the offer again. Offers that did not ask for this stay up, as before.
+- The Shopify app sends it for each product, and again after each new connection (SH02). Closes G30.
+- Migration `086_pause_on_disconnect.sql`.
+
 ## 2026-12-27: approved mentions in a Ghost post
 
 - `allagio ghost add <placement-id>` and `allagio ghost remove <placement-id>` in the CLI change one Ghost post with the writer's own key (NL01 to NL06). The key stays on their computer. The service did not change.

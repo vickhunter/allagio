@@ -59,3 +59,33 @@ WHERE id=$2::uuid AND owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AN
 	}
 	return d.RevokeOwnerGrant(ctx, ownerID, agentID)
 }
+
+// PauseOffersWithoutAccess pauses the listings of connected apps whose access
+// ended. The link to the app is dropped, so an owner can list them again.
+func (d *DB) PauseOffersWithoutAccess(ctx context.Context, now time.Time) (int, error) {
+	return pauseOffers(ctx, d.Pool, `g.revoked_at IS NOT NULL OR g.expires_at<=$1`, now)
+}
+
+func pauseGrantOffers(ctx context.Context, tx pgx.Tx, grantID string) error {
+	_, err := pauseOffers(ctx, tx, `g.id=$1::uuid`, grantID)
+	return err
+}
+
+func pauseOffers(ctx context.Context, q rowsQuerier, ended string, arg any) (int, error) {
+	rows, err := q.Query(ctx, `
+WITH bound AS (SELECT o.id, o.status FROM offers o JOIN oauth_grants g ON g.id=o.pause_grant_id WHERE (`+ended+`) FOR UPDATE OF o)
+UPDATE offers o SET status=CASE WHEN bound.status='listed' THEN 'paused' ELSE o.status END, pause_grant_id=NULL, updated_at=NOW()
+FROM bound WHERE o.id=bound.id
+RETURNING bound.status='listed'`, arg)
+	if err != nil {
+		return 0, err
+	}
+	listed, err := pgx.CollectRows(rows, pgx.RowTo[bool])
+	paused := 0
+	for _, was := range listed {
+		if was {
+			paused++
+		}
+	}
+	return paused, err
+}

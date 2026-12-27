@@ -128,6 +128,15 @@ export async function pauseAll(shop: string): Promise<void> {
   });
 }
 
+export async function tieListingsToConnection(shop: string): Promise<void> {
+  const offerIds = new Set((await listings(shop)).map(({ offerId }) => offerId));
+  if (offerIds.size === 0) return;
+  await withAllagio(shop, async (allagio) => {
+    const known = (await allagio.offers()).filter(({ id }) => offerIds.has(id));
+    await Promise.all(known.map(({ id }) => allagio.updateOffer(id, { pause_on_disconnect: true })));
+  });
+}
+
 async function saveProduct(allagio: AllagioClient, id: string | undefined, details: ProductDetails) {
   if (!id) return allagio.createProduct(details);
   try {
