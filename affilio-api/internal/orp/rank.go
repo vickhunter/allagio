@@ -14,7 +14,9 @@ const (
 	exactScore   = 100
 	// fullFit is how many rare words make a full fit, so that a long draft
 	// does not need every word matched.
-	fullFit      = 4
+	fullFit = 4
+	// broadWeight is how much a broad word counts, compared with a topic word.
+	broadWeight  = 0.3
 	citedWords   = 4
 	defaultLimit = 3
 )
@@ -38,7 +40,9 @@ type rankedListing struct {
 }
 
 // Rank returns the cards that fit the request, best first. A word counts more
-// the fewer listings contain it, so "vpn" decides and "affiliate" does not.
+// the fewer listings contain it, so "vpn" decides and "affiliate" does not. A
+// broad word such as "software" counts little, and is not enough by itself when
+// the request also names a topic.
 // Listings that fit far less than the best one are left out. Equal fits keep
 // the given order. The score says how much of the request a listing covers. An
 // empty request returns every listing with a neutral fit.
@@ -85,19 +89,29 @@ func rankByWords(request string, listings []Listing) []rankedListing {
 		}
 	}
 	asked := 0.0
-	for _, with := range listingsWith {
-		asked += rarity(with, len(listings))
+	weights := make([]float64, len(words))
+	isTopic := func(word string) bool { return !broad[word] && !broad[singular(word)] }
+	for w, word := range words {
+		weights[w] = rarity(listingsWith[w], len(listings))
+		if !isTopic(word) {
+			weights[w] *= broadWeight
+		}
+		asked += weights[w]
 	}
 	asked = min(asked, fullFit)
+	hasTopic := slices.ContainsFunc(words, isTopic)
 	var ranked []rankedListing
 	best := 0.0
 	for i, listing := range listings {
 		one := rankedListing{Listing: listing, exact: listing.Name != "" && strings.EqualFold(strings.TrimSpace(listing.Name), strings.TrimSpace(request))}
 		for w, strength := range strengths[i] {
 			if strength > 0 {
-				one.weight += strength * rarity(listingsWith[w], len(listings))
+				one.weight += strength * weights[w]
 				one.matched = append(one.matched, words[w])
 			}
+		}
+		if hasTopic && !slices.ContainsFunc(one.matched, isTopic) {
+			one.weight, one.matched = 0, nil
 		}
 		if one.weight > 0 {
 			one.covered = min(one.weight/asked, 1)
