@@ -195,8 +195,9 @@ const progressNames: Record<string, string> = {
   waived: 'No longer needed',
 }
 
-export function progressNews({ state, method, unsettled }: Pick<ObligationProgress, 'state' | 'method' | 'unsettled'>, isYours: boolean, confirm?: Confirmation, now = Date.now()) {
+export function progressNews({ state, method, unsettled, gone_since: gone }: Pick<ObligationProgress, 'state' | 'method' | 'unsettled' | 'gone_since'>, isYours: boolean, confirm?: Confirmation, now = Date.now()) {
   if (unsettled) return 'Not settled'
+  if (gone && state === 'verified') return 'Found before, but not at the last look'
   if (method === 'attestation' && state === 'verified') return isYours ? 'They confirmed it' : 'Confirmed, without a check by Allagio'
   if (method === 'attestation' && state === 'failed') return isYours ? 'They say it didn’t happen' : 'Reported, then answered with a no'
   if (state !== 'claimed' || !confirm) return progressNames[state] ?? ''

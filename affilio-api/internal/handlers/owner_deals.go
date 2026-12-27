@@ -33,6 +33,7 @@ type ownerDeal struct {
 	// Confirm lists reported work that only a counterparty can vouch for.
 	Confirm     []ownerConfirmation `json:"confirm,omitempty"`
 	Disputes    []disputeView       `json:"disputes,omitempty"`
+	Claims      map[string][]string `json:"claims,omitempty"`
 	WaitingStep string              `json:"waiting_step,omitempty"`
 	ApproveURL  string              `json:"approve_url,omitempty"`
 	UpdatedAt   time.Time           `json:"updated_at"`
@@ -66,6 +67,12 @@ func (h *HostedHandler) OwnerDeals(c *gin.Context) {
 		for _, deal := range deals {
 			view := ownerDealView(deal, member.ID, dns)
 			view.Confirm = h.Deals.ownerConfirmations(deal, member.ID)
+			if deal.State == "disputed" || leftUnsettled(deal) {
+				if err := h.ownerDisputes(c.Request.Context(), &deal, &view); err != nil {
+					c.Status(500)
+					return
+				}
+			}
 			out = append(out, view)
 		}
 	}
@@ -90,9 +97,8 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		c.Status(500)
 		return
 	}
-	asked := c.Query("owner")
 	if !h.actForMember(c, func(ownerID string) (bool, error) {
-		return found && dealHasOwner(deal, ownerID) && (asked == "" || asked == ownerID), nil
+		return found && dealHasOwner(deal, ownerID) && openedFor(c, ownerID), nil
 	}) {
 		return
 	}
@@ -129,7 +135,7 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 	}
 	view.Obligations = ownerDealObligations(deal.Obligations, func(party string) bool { return h.Deals.ownerOf(deal, party) == o.ID })
 	view.Confirm = h.Deals.ownerConfirmations(deal, o.ID)
-	if view.Disputes, err = h.ownerDealDisputes(c.Request.Context(), &deal, o.ID); err != nil {
+	if err := h.ownerDisputes(c.Request.Context(), &deal, &view); err != nil {
 		c.Status(500)
 		return
 	}
@@ -138,6 +144,16 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		return
 	}
 	c.JSON(200, gin.H{"deal": view, "events": events})
+}
+
+// leftUnsettled reports whether a dispute ended without a result that the
+// parties can still agree on.
+func leftUnsettled(deal database.ORPDeal) bool {
+	var rows []map[string]any
+	if deal.State != "active" || json.Unmarshal(deal.Obligations, &rows) != nil {
+		return false
+	}
+	return slices.ContainsFunc(rows, func(row map[string]any) bool { return row["unsettled"] == true })
 }
 
 // dealHasOwner reports whether the owner sits on this deal —
@@ -254,7 +270,7 @@ func ownerDealObligations(raw json.RawMessage, isYours func(party string) bool) 
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		view := pickKeys(row, "id", "state", "method", "url", "verified_at", "test_fixture", "unsettled", "unread_since")
+		view := pickKeys(row, "id", "state", "method", "url", "verified_at", "test_fixture", "unsettled", "unread_since", "gone_since", "keep_until")
 		if by, err := time.Parse(time.RFC3339, str(row["confirm_by"])); err == nil {
 			view["reported_at"] = by.Add(-confirmWindow)
 		}

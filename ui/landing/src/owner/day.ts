@@ -1,3 +1,4 @@
+import { disputeAsks } from './disputes.ts'
 import { needsYou, tradeNews, type Trade } from './trades.ts'
 import type { Approval, Deal } from './types'
 import { askHeadline, isOverdue, whyItAsks } from './wording.ts'
@@ -30,7 +31,7 @@ export function tradeAsks(trades: Trade[]): Ask[] {
 }
 
 export function confirmAsks(deals: Deal[], now: number): Ask[] {
-  return deals.flatMap(({ id, owner_id: ownerId, title, confirm = [] }) => {
+  return deals.filter((deal) => disputeAsks([deal]).length === 0).flatMap(({ id, owner_id: ownerId, title, confirm = [] }) => {
     const ask = { href: `/owner/deals/${id}${ownerId ? `?${new URLSearchParams({ owner: ownerId })}` : ''}`, ownerId, title }
     if (confirm.some(({ yours }) => yours)) return { ...ask, headline: 'Did they do it?', why: 'They say it’s done, and Allagio couldn’t check it. Only you can confirm it.' }
     if (confirm.some((asked) => isOverdue(asked, now))) return { ...ask, headline: 'They didn’t confirm your work.', why: 'They had 7 days. No answer isn’t a yes, and you can open a dispute.' }
@@ -39,7 +40,7 @@ export function confirmAsks(deals: Deal[], now: number): Ask[] {
 }
 
 export function askedDeals(deals: Deal[], approvals: Approval[], trades: Trade[], now: number) {
-  const toConfirm = deals.filter((deal) => confirmAsks([deal], now).length > 0).map(({ id }) => id)
+  const toConfirm = deals.filter((deal) => confirmAsks([deal], now).length > 0 || disputeAsks([deal]).length > 0).map(({ id }) => id)
   return [...toConfirm, ...approvals.filter(({ kind }) => kind === 'deal').map(({ deal_id: id }) => id), ...trades.filter(needsYou).map(({ id }) => id)]
 }
 

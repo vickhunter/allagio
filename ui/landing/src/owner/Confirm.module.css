@@ -125,6 +125,10 @@
   line-height: 1.45;
 }
 
+.open {
+  margin-top: 24px;
+}
+
 .finish button {
   margin-top: 24px;
   background: var(--color-day);

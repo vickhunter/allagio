@@ -61,7 +61,6 @@ export const missing = {
   title: 'Not there yet',
   lead: 'We would rather tell you here than let you find out.',
   items: [
-    { name: 'Deciding a dispute', detail: 'Allagio can record one, and both sides can answer. No one can decide it yet.' },
     { name: 'Changing agent halfway', detail: 'Planned. It works in our own test, not on the live service.' },
     { name: 'The name', detail: 'The protocol is called ORP while we work on it. That name will change.' },
   ],

@@ -21,9 +21,37 @@ export type Obligation = Pay & {
 
 export type Terms = { title?: string; disclosure?: { label?: string }; obligations?: Obligation[] }
 
-export type ObligationProgress = { id: string; state: string; method?: string; url?: string; verified_at?: string; reported_at?: string; answered_at?: string; answered_by_you?: boolean; unsettled?: boolean; test_fixture?: boolean }
+export type ObligationProgress = { id: string; state: string; method?: string; url?: string; verified_at?: string; reported_at?: string; answered_at?: string; answered_by_you?: boolean; unsettled?: boolean; unread_since?: string; gone_since?: string; keep_until?: string; test_fixture?: boolean }
 
 export type Confirmation = { obligation: string; by: string; yours: boolean }
+
+export type Speaker = 'you' | 'them' | 'allagio'
+
+export type WayOut = 'redo' | 'pay' | 'void' | 'none'
+
+export type CheckReview = { asked_by: Speaker; reason: string; asked_at: string; answer_by: string; answered_at?: string; corrected?: boolean; answer?: string }
+
+export type Dispute = {
+  id: string
+  obligation: string
+  opened_by: Speaker
+  claim: string
+  notes: { by: Speaker; at: string; text?: string; evidence?: { url?: string }[] }[]
+  opened_at: string
+  answer_by?: string
+  answered_at?: string
+  repair_by?: string
+  ends_at: string
+  way_out?: WayOut
+  suggested?: WayOut
+  agreed_by: Speaker[]
+  ended_at?: string
+  outcome?: 'settled' | 'checked' | 'withdrawn' | 'not_settled'
+  found?: boolean
+  reviews?: CheckReview[]
+  can: ('respond' | 'withdraw' | 'review')[]
+  ways_out: WayOut[]
+}
 
 export type Deal = {
   id: string
@@ -38,6 +66,8 @@ export type Deal = {
   waiting_on_you: boolean
   waiting_step?: string
   confirm?: Confirmation[]
+  disputes?: Dispute[]
+  claims?: Record<string, string[]>
   updated_at: string
 }
 

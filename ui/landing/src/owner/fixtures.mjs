@@ -20,13 +20,14 @@ const newsletterTerms = {
   title: 'A mention in the January issue',
   obligations: [{ ...terms.obligations[0], space: { kinds: ['newsletter.issue'] }, proof: ['link', 'proof_url', 'attestation'] }, terms.obligations[1]],
 }
+const dispute = { id: 'dispute_1', obligation: 'place', opened_by: 'them', claim: 'not_done', notes: [{ by: 'them', at: lately, text: 'We can’t find it.' }], opened_at: lately, ends_at: '2099-01-10T00:00:00Z', answer_by: '2099-01-03T00:00:00Z', agreed_by: [], can: ['respond'], ways_out: ['pay', 'redo', 'void', 'none'] }
 const reported = (yours, by) => ({ title: newsletterTerms.title, terms: newsletterTerms, confirm: [{ obligation: 'place', by, yours }], ...(yours ? {} : { role: 'acceptor', side: 'earning' }) })
 const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
 const payout = (state, pays) => ({ id: 'payout_1', obligation: 'pay', state, amount: pay.amount, pays, waits_for_you: true })
 
 export const toConfirm = deal('deal_confirm', 'active', reported(true, nextWeek))
-export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_accepted', 'active', { ...reported(true, lastWeek), confirm: undefined, payouts: [payout('payable', true)] }), deal('deal_sent', 'active', { ...reported(false, lastWeek), confirm: undefined, payouts: [payout('sent', false)] }), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined })]
+export const reportedDeals = [toConfirm, deal('deal_reported', 'active', reported(false, nextWeek)), deal('deal_silent', 'active', reported(false, lastWeek)), deal('deal_denied', 'active', { ...reported(false, lastWeek), confirm: undefined }), deal('deal_mixed', 'active', reported(true, nextWeek)), deal('deal_accepted', 'active', { ...reported(true, lastWeek), confirm: undefined, payouts: [payout('payable', true)] }), deal('deal_sent', 'active', { ...reported(false, lastWeek), confirm: undefined, payouts: [payout('sent', false)] }), deal('deal_contested', 'disputed', { ...reported(true, lastWeek), confirm: undefined, disputes: [dispute] })]
 
 export const waitingDeal = deal('deal_waiting', 'awaiting', { waiting_on_you: true, waiting_step: 'accept' })
 export const deals = [
@@ -34,7 +35,7 @@ export const deals = [
   deal('deal_talking', 'proposed', { waiting_on_you: true, title: 'Freelance designer on Instagram', updated_at: lately }),
   deal('deal_agreed', 'active', { title: 'Bookkeeping blog' }),
   deal('deal_missing', 'disputed', { title: 'Small business newsletter' }),
-  deal('deal_disputed', 'disputed', { title: 'A podcast' }),
+  deal('deal_disputed', 'disputed', { title: 'A podcast', disputes: [{ ...dispute, opened_by: 'you', can: ['respond', 'withdraw'] }] }),
   deal('deal_ended', 'declined', { title: 'A video', side: 'earning', role: 'acceptor' }),
 ]
 
@@ -118,6 +119,7 @@ const tradeTerms = {
   ],
 }
 
+export const tradeDispute = { ...dispute, obligation: 'mention' }
 export const tradeDeals = Object.keys(trades).map((id) => ({ ...deal(id, id === 'trade_waiting' ? 'awaiting' : id === 'trade_ended' ? 'completed' : 'active', { title: tradeTerms.title, side: undefined, pay: undefined }), terms: tradeTerms }))
 export const tradeApproval = { ...approval, id: 'ask_6', deal_id: 'trade_waiting', title: tradeTerms.title, terms: tradeTerms, reasons: ['new_counterparty'] }
 export const slots = [{ id: 'slot_1', space_id: 'space_1', name: 'Tidy Ledger', listed: true, empty: false, loaded_at: lately, showing: { deal_id: 'trade_running', title: 'Five clauses I put in every contract' }, snippet: '' }]

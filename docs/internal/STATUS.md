@@ -2,13 +2,20 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the owner's pages for disputes
+
+- `/owner/deals/{id}` shows where a dispute stands and what the owner can do: put a mention back, answer, agree, propose another way out, withdraw, or ask a person to look at a check again (DS01 to DS13). `?dispute=<obligation>` opens the form for a new one.
+- The day page lists a dispute that waits for the owner. An agent's suggestion is shown only to its own owner until the owner says yes (`suggested`), and a page Allagio can't open is shown on the deal before any dispute exists.
+- `GET /owner/api/deals` returns `disputes` for deals in dispute, and an obligation also carries `gone_since` and `keep_until`.
+- The public pages for makers, publishers and the protocol no longer say that nobody can decide a dispute.
+
 ## 2026-12-27: every dispute ends
 
 - A dispute is about one obligation and has time limits: 7 days to answer with a reminder, 14 days in all (DS01 to DS03, DS07 to DS10). The daily `affilio outcomes` pass ends it as agreed, checked, or not settled. *Not settled* blames nobody. Closes G05.
 - A missing mention gets a second look a day later, then 7 days to put it back. Its money is held until then, and the agreed period grows by the missing days. A page that can't be opened counts against nobody (DS05, DS06, DS11). Closes G38.
 - Within 30 days a party can ask for a check to be looked at again: `POST /owner/api/deals/{id}/disputes/{dispute}/review`. The operator answers with `GET /v1/check-reviews/queue` and `POST /v1/check-reviews/{id}/answer`. A wrong check is corrected, with its money and its effect on reputation (DS12).
 - Work the public can't open is proved by 10 different visitors, unless the deal names another number. Drafts write the number into the terms, and it applies to deals that name none. Whoever does the work is warned before the deal starts (PT12, DS15). Closes G39.
-- Owners act with `POST /owner/api/deals/{id}/dispute`, and `GET /owner/api/deals/{id}` returns `disputes`. Agents use `open_dispute`, `read_disputes`, `answer_dispute` and `withdraw_dispute`, or `GET /orp/deals/{id}/disputes`. The owner's pages for disputes are not built yet.
+- Owners act with `POST /owner/api/deals/{id}/dispute`, and `GET /owner/api/deals/{id}` returns `disputes`. Agents use `open_dispute`, `read_disputes`, `answer_dispute` and `withdraw_dispute`, or `GET /orp/deals/{id}/disputes`. The owner's pages are described above.
 - Migration `087_disputes.sql`. Deals already in dispute get the same limits, counted from the day it runs.
 
 ## 2026-12-27: connected apps can make deals

@@ -76,7 +76,7 @@ export const questions = {
     { question: 'Can my agent publish without asking me?', answer: 'Not at the start. You can allow it for a mention in a post that is already online, once you have proved the site is yours and the claims match the product’s page. A new post always waits for you.' },
     { question: 'Do I need a big audience?', answer: 'There is no minimum. The other side sees a range, such as 1,000 to 10,000 readers, never the exact number.' },
     { question: 'Which visits count?', answer: 'Only visits by people. Known robots, link previews, tests and quick repeats don’t.' },
-    { question: 'What if I take a mention down early?', answer: 'Allagio notices at its next check. A dispute opens and any money not yet paid is held back.' },
+    { question: 'What if I take a mention down early?', answer: 'Allagio looks twice, then tells you both. You have 7 days to put it back, and nothing is held against you if you do. If you don’t, that part of the deal has failed and unpaid money for it is no longer due.' },
     { question: 'Can I trade instead of being paid?', answer: 'Yes. You can mention an app in an article, and the app shows your work to its users for an agreed time. The deadlines and checks cover both sides.' },
   ],
 }

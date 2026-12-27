@@ -13,7 +13,7 @@ export function App() {
   if (page === 'permissions') return <PermissionsPage />
   if (page === 'listing') return <ListingPage />
   if (page === 'requests') return <RequestsPage />
-  if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} />
+  if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} disputing={query.get('dispute') ?? undefined} lookAt={query.get('look') ?? undefined} />
   if (ask) return <AskPage id={ask} ownerId={ownerId} />
   return <DayPage />
 }

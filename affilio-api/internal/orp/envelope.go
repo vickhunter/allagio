@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -518,6 +519,9 @@ var (
 	disputeRemedies     = map[string]bool{"redo": true, "pay": true, "refund": true, "void": true, "none": true}
 	disputeEvidenceKeys = map[string]bool{"url": true, "hash": true, "note": true}
 )
+
+// DisputeClaims lists what a dispute can be about.
+func DisputeClaims() []string { return slices.Sorted(maps.Keys(disputeClaims)) }
 
 // checkDisputeBody validates the DisputeBody shape. A body without the id of
 // the dispute passes, because the host finds the only open one.
