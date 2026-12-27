@@ -2,6 +2,13 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-27: an owner can do a deal without an agent
+
+- `/owner/spaces` lists a blog or newsletter, shows how to prove the page, and changes it or takes it down (LM19 to LM23). `/owner/answer/<request>` answers a request on the marketplace (LM24).
+- The deal page lets the owner say yes or no to an offer after reading the full terms, take their own offer back, and report that a mention is out (AP26). The report starts the check and proves nothing by itself. Where only the sponsor can confirm the mention, the page says so before the yes (DS15).
+- The start page, the marketplace, a request and `/publishers/` say where to do this by hand.
+- Not built: opening a dispute or calling a deal off without an agent.
+
 ## 2026-12-27: the site says how money moves
 
 - The public pages no longer say that Allagio is in test mode and that no money moves. In a deal with a fixed price the two sides pay each other directly, and Allagio records it (PF02, PF04).
