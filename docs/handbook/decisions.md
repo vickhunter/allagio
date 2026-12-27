@@ -4,6 +4,7 @@ Only the owner's decisions go here. Newer rows win over older ones. A rule marke
 
 | Date | Who | Rules | Decision | Source |
 |---|---|---|---|---|
+| 2026-12-27 | Victor | SI01 | Replace the current sign-in with Google, plus a code by email, because most users are not technical | Written, project conversation. [Record](technical-decisions/0004-owner-sign-in.md) |
 | 2026-12-27 | Victor | LM10, LM11, LM12, LM13, PT11 | The rest of the public list is approved: how an owner joins, what is shown, how they leave, and what a missing profile says. A sponsor who does not answer within 7 days has not confirmed | Decision card, project conversation |
 | 2026-12-27 | Victor | LM09, PT10, PV03 | The public list shows only makers and publishers who chose to be listed. For newsletters and Instagram posts the public can't open, the sponsor confirms they ran. Audience size is always shown as a range, on the older screens too | Written, project conversation |
 | 2026-12-25 | Victor | SH04, SH05 | The direction of the Shopify app is right: commission on the whole order, credited to the last creator link followed within 30 days | Written, project conversation |

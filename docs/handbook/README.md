@@ -27,6 +27,7 @@ The structure follows the [arc42](https://arc42.org) template for architecture, 
 | [Use cases](guide/use-cases.md) | What does each actor do, step by step? |
 | [Decision tables](guide/decision-tables.md) | What happens for each combination of conditions? |
 | [Quality scenarios](guide/quality.md) | How good must it be, and how do we check? |
+| [Signing in](v1/sign-in.md) `SI` | How does a person get into their account? |
 | [Permissions](v1/permissions.md) `AP` | What may an agent do alone? |
 | [Listings and matching](v1/listings.md) `LM` | What can be listed and who sees it? |
 | [Deals](v1/deals.md) `DL` | How does a deal start, change and end? |
