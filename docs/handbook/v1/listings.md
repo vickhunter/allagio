@@ -38,7 +38,7 @@ A space is a blog, a newsletter or anywhere else a mention can go. The owner lis
 - **LM19** `Recommended` To list a space, its kind and its name are enough. The subject, language, audience, what the owner is open to, the disclosure and house rules are optional. The owner sees what others will see before it is listed. When an agent lists it, the step *list* applies ([Permissions](permissions.md)).
 - **LM20** `Recommended` A listed space shows its name as the owner wrote it. The web address is shown only to a party that has a deal with the owner. The audience is a range and is marked as the owner's own count.
 - **LM21** `Recommended` A space is called *proved* only after Allagio found the owner's line on its page, or if the page is on a domain the owner already proved. Until then it can be found, marked as not proved yet.
-- **LM22** `Recommended` The owner can change a space or take it down at any time. Nobody finds it after that. Proposals and deals go on as before.
+- **LM22** `Recommended` The owner can change a space or take it down at any time. Once it is down, nobody finds it. Proposals and deals go on as before.
 - **LM23** `Recommended` Listing a space and appearing on the public list are two separate choices (LM10). Answering a request does not list the space either, unless the owner says so.
 
 ## Requests
