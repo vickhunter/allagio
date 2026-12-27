@@ -124,8 +124,16 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 				}
 			}
 		}
-		if extensions, ok := doc["ext"].(map[string]any); ok && str(extensions[noteExtension]) != "" {
-			event["note"] = extensions[noteExtension]
+		extensions, _ := doc["ext"].(map[string]any)
+		if note := str(extensions[noteExtension]); note != "" {
+			event["note"] = note
+		}
+		by := str(doc["from"])
+		if by == orp.HostParty(h.host()) {
+			by = str(extensions[byExtension])
+		}
+		if by != "" {
+			event["by"] = by
 		}
 		events = append(events, event)
 	}

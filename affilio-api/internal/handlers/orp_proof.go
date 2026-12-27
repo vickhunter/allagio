@@ -530,7 +530,7 @@ func (h *ORPHost) receipt(c *gin.Context, dns string, msg orp.Message, hash, own
 		UpdateObligations: deal.Obligations,
 		ExpectUpdatedAt:   prior,
 		UpdatedAt:         now.UTC(),
-		Inbox:             h.dealInbox(dns, msg.ID, deal, now),
+		Inbox:             causedBy(h.dealInbox(dns, msg.ID, deal, now), party, nil),
 	}
 	effect.Inbox = append(effect.Inbox, h.forwardInbox(msg, deal)...)
 	if rawMsg, err := json.Marshal(msg); err == nil && ownerID != "" {

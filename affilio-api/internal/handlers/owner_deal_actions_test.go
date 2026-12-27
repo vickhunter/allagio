@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,18 @@ func (f *permissionFixture) do(p party04, method, path string, payload any, want
 func (f *permissionFixture) deal(p party04, id string) map[string]any {
 	f.t.Helper()
 	return f.do(p, http.MethodGet, "/deals/"+id, nil, http.StatusOK)["deal"].(map[string]any)
+}
+
+func (f *permissionFixture) lastEvent(p party04, id string) map[string]any {
+	f.t.Helper()
+	events := f.do(p, http.MethodGet, "/deals/"+id, nil, http.StatusOK)["events"].([]any)
+	for _, event := range slices.Backward(events) {
+		if event := event.(map[string]any); event["type"] == "deal" {
+			return event
+		}
+	}
+	f.t.Fatalf("no deal event: %v", events)
+	return nil
 }
 
 func (f *permissionFixture) byHand() {
@@ -58,6 +71,9 @@ func TestTwoOwnersFinishADealByHand(t *testing.T) {
 	if mine["request"] != request || mine["your_turn"] != false || mine["answer_by"] == nil || theirs["your_turn"] != true {
 		t.Fatalf("publisher %v\nsponsor %v", mine, theirs)
 	}
+	if sent := f.lastEvent(f.payer, id); sent["by"] != f.publisher.party || sent["note"] != "My readers ask me which app to use." {
+		t.Fatalf("who sent it: %v", sent)
+	}
 	place := theirs["places"].([]any)[0].(map[string]any)
 	if place["title"] != "Working for yourself" || place["url"] != nil {
 		t.Fatalf("the address is out before the deal: %v", place)
@@ -76,6 +92,9 @@ func TestTwoOwnersFinishADealByHand(t *testing.T) {
 	if started["state"] != "active" || started["your_turn"] != false || started["places"].([]any)[0].(map[string]any)["url"] != "https://working.example" {
 		t.Fatalf("started %v", started)
 	}
+	if agreed := f.lastEvent(f.publisher, id); agreed["by"] != f.payer.party || agreed["state"] != "active" {
+		t.Fatalf("who said yes: %v", agreed)
+	}
 	f.do(f.payer, http.MethodPost, "/deals/"+id+"/accept", yes, http.StatusConflict)
 	f.do(f.payer, http.MethodPost, "/deals/"+id+"/decline", nil, http.StatusConflict)
 	f.do(f.payer, http.MethodPost, "/deals/"+id+"/decline?owner="+f.publisher.owner, nil, http.StatusNotFound)
@@ -89,6 +108,13 @@ func TestTwoOwnersFinishADealByHand(t *testing.T) {
 	}
 	if reported := seen["obligations"].([]any)[0].(map[string]any); reported["url"] != done["url"] {
 		t.Fatalf("the sponsor can't open the post: %v", reported)
+	}
+	if reported := f.lastEvent(f.payer, id); reported["by"] != f.publisher.party {
+		t.Fatalf("who reported it: %v", reported)
+	}
+	f.do(f.payer, http.MethodPost, "/deals/"+id+"/confirm", map[string]any{"obligation": "placement", "ran": true}, http.StatusOK)
+	if confirmed := f.lastEvent(f.publisher, id); confirmed["by"] != f.payer.party {
+		t.Fatalf("who confirmed it: %v", confirmed)
 	}
 }
 
@@ -106,10 +132,17 @@ func TestOwnerTakesAnAnswerBack(t *testing.T) {
 	if back["state"] != "declined" || back["request"] != request || back["answer_by"] != nil {
 		t.Fatalf("taken back %v", back)
 	}
+	if ended := f.lastEvent(f.payer, id); ended["by"] != f.publisher.party || ended["state"] != "declined" {
+		t.Fatalf("who took it back: %v", ended)
+	}
 	swap := handAnswer(f, map[string]any{"place": nil, "price": nil, "space": space["id"], "return": "A line about my blog in your newsletter"})
 	id = f.do(f.publisher, http.MethodPost, path, swap, http.StatusCreated)["deal"].(map[string]any)["id"].(string)
 	if deal := f.deal(f.payer, id); deal["kind"] != "swap" || deal["your_turn"] != true {
 		t.Fatalf("swap %v", deal)
+	}
+	f.do(f.payer, http.MethodPost, "/deals/"+id+"/decline", nil, http.StatusOK)
+	if ended := f.lastEvent(f.publisher, id); ended["by"] != f.payer.party {
+		t.Fatalf("who refused it: %v", ended)
 	}
 }
 

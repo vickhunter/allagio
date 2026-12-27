@@ -429,7 +429,7 @@ func (h *ORPHost) Activate(c *gin.Context) {
 		h.writeProblem(c, dns, party, "", internalProblem(), false)
 		return
 	}
-	activation.Inbox = h.dealInbox(dns, "", deal, now)
+	activation.Inbox = causedBy(h.dealInbox(dns, "", deal, now), party, nil)
 	if spending {
 		for i := range activation.Spend {
 			activation.Spend[i].MonthCap = nil
@@ -801,7 +801,7 @@ func (h *ORPHost) finishOwner03(c *gin.Context, dns string, deal database.ORPDea
 		}
 		if open := undecidedSides(sides); len(open) > 0 {
 			origin, _ := h.origin(c)
-			moved, err := h.passDeal(c, dns, &deal, "awaiting", waitingOn(open[0].Party, "accept", holdReasons(open[0].Reasons), origin, now), record, now)
+			moved, err := h.passDeal(c, dns, party, &deal, "awaiting", waitingOn(open[0].Party, "accept", holdReasons(open[0].Reasons), origin, now), record, now)
 			h.writePassed(c, dns, party, deal, moved, err)
 			return
 		}
@@ -898,7 +898,7 @@ func (h *ORPHost) writeActive03(c *gin.Context, dns, viewer string, deal databas
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
-	activation.Inbox = h.dealInbox(dns, "", deal, deal.UpdatedAt)
+	activation.Inbox = causedBy(h.dealInbox(dns, "", deal, deal.UpdatedAt), viewer, nil)
 	changed, err := h.Entry.DB.ActivateORPDeal(c.Request.Context(), activation)
 	if errors.Is(err, database.ErrSlotTaken) {
 		writeTradeProblem(c, slotTaken)
@@ -1280,7 +1280,7 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	effect.Inbox = h.dealInbox(dns, msg.ID, deal, now)
+	effect.Inbox = causedBy(h.dealInbox(dns, msg.ID, deal, now), party, nil)
 	h.finishRaw(c, msg, hash, http.StatusOK, raw, effect)
 }
 
@@ -1416,7 +1416,7 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 		ExpectWaiting:    expectedWaiting,
 		ResetObligations: deal.Obligations,
 		UpdatedAt:        deal.UpdatedAt,
-		Inbox:            h.dealInbox(dns, msg.ID, deal, now),
+		Inbox:            causedBy(h.dealInbox(dns, msg.ID, deal, now), party, msg.Body["note"]),
 		Approvals:        ownerSaidYes(c, ownerID, party, "negotiate", hashOfTerms),
 	})
 }
@@ -1546,7 +1546,7 @@ func (h *ORPHost) execute(c *gin.Context, dns string, msg orp.Message, hash, own
 		UpdateObligations: obligations,
 		ExpectUpdatedAt:   prior,
 		UpdatedAt:         now.UTC(),
-		Inbox:             append(withNote(h.dealInbox(dns, msg.ID, deal, now), msg), receipts...),
+		Inbox:             append(causedBy(h.dealInbox(dns, msg.ID, deal, now), msg.From, msg.Body["note"]), receipts...),
 	})
 	if saved && asked {
 		h.askConfirmers(c.Request.Context(), deal, obligationID)
@@ -1570,7 +1570,7 @@ func (h *ORPHost) commitDeal(c *gin.Context, dns string, msg orp.Message, hash s
 		return
 	}
 	effect.Deal, effect.DealID = &deal, deal.ID
-	effect.Inbox = withNote(h.dealInbox(dns, msg.ID, deal, now), msg)
+	effect.Inbox = causedBy(h.dealInbox(dns, msg.ID, deal, now), msg.From, msg.Body["note"])
 	saved, err := h.store(c, msg, hash, http.StatusOK, raw, effect)
 	if err != nil {
 		if errors.Is(err, database.ErrORPState) {
@@ -1888,15 +1888,16 @@ func (h *ORPHost) dealInbox(dns, re string, deal database.ORPDeal, now time.Time
 	}
 }
 
-// withNote adds the sender's note to what each party reads about the message.
-func withNote(inbox []database.ORPInboxItem, msg orp.Message) []database.ORPInboxItem {
-	note, _ := msg.Body["note"].(string)
-	if note == "" {
-		return inbox
+// causedBy names, in what each party reads, the party that moved the deal and
+// the note it left.
+func causedBy(inbox []database.ORPInboxItem, party string, note any) []database.ORPInboxItem {
+	extensions := map[string]any{byExtension: party}
+	if str(note) != "" {
+		extensions[noteExtension] = note
 	}
 	for i, item := range inbox {
 		if doc, err := decodeObject(item.Message); err == nil && doc != nil {
-			doc["ext"] = map[string]any{noteExtension: note}
+			doc["ext"] = extensions
 			inbox[i].Message = rawJSON(doc)
 		}
 	}

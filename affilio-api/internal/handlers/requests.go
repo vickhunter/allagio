@@ -22,6 +22,7 @@ import (
 const (
 	requestExtension = "dev.allagio.request"
 	noteExtension    = "dev.allagio.note"
+	byExtension      = "dev.allagio.by"
 	requestResults   = 20
 	requestPrefix    = "req_"
 )

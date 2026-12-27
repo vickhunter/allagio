@@ -264,7 +264,7 @@ func (h *ORPHost) undecided(c *gin.Context, dns, caller string, deal database.OR
 		origin, _ := h.origin(c)
 		now := h.now()
 		next := waitingOn(side.Party, "accept", holdReasons(side.Reasons), origin, now)
-		moved, err := h.passDeal(c, dns, &deal, "awaiting", next, nil, now)
+		moved, err := h.passDeal(c, dns, "", &deal, "awaiting", next, nil, now)
 		if err != nil {
 			h.writeProblem(c, dns, caller, "", internalProblem(), false)
 			return
@@ -284,14 +284,18 @@ func (h *ORPHost) undecided(c *gin.Context, dns, caller string, deal database.OR
 	spendingApproval(c, origin, waiting)
 }
 
-func (h *ORPHost) passDeal(c *gin.Context, dns string, deal *database.ORPDeal, state string, waiting map[string]any, approval *database.DealApproval, now time.Time, notes ...database.ORPInboxItem) (bool, error) {
+func (h *ORPHost) passDeal(c *gin.Context, dns, by string, deal *database.ORPDeal, state string, waiting map[string]any, approval *database.DealApproval, now time.Time, notes ...database.ORPInboxItem) (bool, error) {
 	expect := deal.Waiting
 	raw, err := json.Marshal(waiting)
 	if err != nil {
 		return false, err
 	}
 	deal.State, deal.Waiting, deal.UpdatedAt = state, raw, now.UTC()
-	moved, err := h.Entry.DB.PassORPDeal(c.Request.Context(), *deal, expect, approval, append(h.dealInbox(dns, "", *deal, now), notes...))
+	inbox := h.dealInbox(dns, "", *deal, now)
+	if by != "" {
+		inbox = causedBy(inbox, by, nil)
+	}
+	moved, err := h.Entry.DB.PassORPDeal(c.Request.Context(), *deal, expect, approval, append(inbox, notes...))
 	if moved {
 		h.notifyWaiting(c, database.ORPEffect{UpdateDealID: deal.ID, UpdateWaiting: raw})
 	}

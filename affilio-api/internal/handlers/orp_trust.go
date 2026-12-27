@@ -196,7 +196,7 @@ func (h *ORPHost) dispute(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.finish(c, msg, hash, http.StatusBadRequest, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusBadRequest, Code: "invalid_message", Message: "action must be open, respond, withdraw or resolve."}), database.ORPEffect{})
 		return
 	}
-	effect.Inbox = append(h.dealInbox(dns, msg.ID, deal, now), h.forwardInbox(msg, deal)...)
+	effect.Inbox = append(causedBy(h.dealInbox(dns, msg.ID, deal, now), party, nil), h.forwardInbox(msg, deal)...)
 	// A counterparty with no owner (a catalog offerer, or a 0.4 seat) gets no
 	// forwardInbox row. The sender's own copy is the durable opener record.
 	if rawMsg, err := json.Marshal(msg); err == nil && ownerID != "" {
@@ -373,7 +373,7 @@ func (h *ORPHost) finishDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		return
 	}
 	if len(effect.Inbox) == 0 {
-		effect.Inbox = h.dealInbox(dns, msg.ID, deal, now)
+		effect.Inbox = causedBy(h.dealInbox(dns, msg.ID, deal, now), party, msg.Body["note"])
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {

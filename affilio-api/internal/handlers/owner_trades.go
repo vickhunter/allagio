@@ -285,7 +285,7 @@ func (h *HostedHandler) tradeAction(action string) gin.HandlerFunc {
 			if err := w.save(); err != nil {
 				return nil, err
 			}
-			return h.Deals.dealInbox(dns, "", *deal, now), nil
+			return causedBy(h.Deals.dealInbox(dns, "", *deal, now), orp.MemberParty(dns, ownerID), nil), nil
 		})
 		switch {
 		case errors.Is(err, database.ErrORPState):

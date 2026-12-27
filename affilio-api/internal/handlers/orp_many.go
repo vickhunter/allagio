@@ -789,7 +789,7 @@ func (h *ORPHost) insertMany(c *gin.Context, dns string, msg orp.Message, hash s
 		return
 	}
 	effect.Deal, effect.DealID = &deal, deal.ID
-	effect.Inbox = h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), now)
+	effect.Inbox = causedBy(h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), now), msg.From, msg.Body["note"])
 	saved, err := h.store(c, msg, hash, http.StatusOK, raw, effect)
 	if err != nil {
 		if errors.Is(err, database.ErrORPOfferFull) {
@@ -823,7 +823,7 @@ func (h *ORPHost) publishMany(c *gin.Context, dns string, msg orp.Message, hash 
 		ManyExpectAt:   expectAt,
 		DealID:         deal.ID,
 		Spend:          spend,
-		Inbox:          h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), h.now()),
+		Inbox:          causedBy(h.manyInbox(dns, msg.ID, deal, msg.From, ownerOf(msg.From, dns), h.now()), msg.From, msg.Body["note"]),
 	})
 }
 

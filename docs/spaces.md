@@ -35,7 +35,7 @@ The signed-in owner can take a deal from start to end. Errors have `error` and `
 | Step | Call |
 |---|---|
 | Answer a request | `POST /owner/api/marketplace/requests/{id}/answers` with `space` (a listing) or `place` (`kind`, `title`, `url`), `price` or `return`, and `publish_on`. Optional: `list`, `keep`, `label`, `message`. Replies `deal.id` |
-| Read a proposal | `GET /owner/api/deals/{id}`: `your_turn`, `answer_by`, `request`, `places` |
+| Read a proposal | `GET /owner/api/deals/{id}`: `your_turn`, `answer_by`, `request`, `places`. Each of the `events` has `by`, the party that caused it, unless Allagio did |
 | Say yes | `POST /owner/api/deals/{id}/accept` with the `terms_hash` that was read |
 | Say no, or take an offer back | `POST /owner/api/deals/{id}/decline` |
 | Say the mention is out | `POST /owner/api/deals/{id}/done` with `obligation`, and `url` if there is one |
