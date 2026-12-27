@@ -2,6 +2,12 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the pages by hand follow their drawings
+
+- `/owner/spaces` shows each place with what it needs from its owner, and what waits for a yes comes first.
+- An owner who refused an offer sees that they said no and that nobody owes anything. With "it's out" they can send the sponsor a word.
+- The warning that only the other side can confirm a mention also says that enough visits through the tracked link count (PT12, DS15).
+
 ## 2026-12-28: an owner can do a deal without an agent
 
 - `/owner/spaces` lists a blog or newsletter, shows how to prove the page, and changes it or takes it down (LM19 to LM23). `/owner/answer/<request>` answers a request on the marketplace (LM24).

@@ -10,7 +10,7 @@ import { offerMoment, workToReport } from './offerMoments.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
-import { aboutLine, formProblem, readyToSend, spacePage, spaceState, textOf, topicSlug } from './spaces.ts'
+import { aboutLine, formProblem, listHeadline, readyToSend, spacePage, spaceState, textOf, topicSlug } from './spaces.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
 import { askHeadline, eventLine, money, price, progressNews, promise, speaker } from './wording.ts'
 
@@ -456,6 +456,14 @@ test('the pages for an owner without an agent fit and are accessible', { timeout
   await fitsEverywhere(await signIn(t, { spaces: { spaces } }), ['/owner/answer/req_open', '/owner/answer/req_gone', '/owner/spaces', '/owner/spaces/new', ...offersByHand.map(({ deal: { id } }) => `/owner/deals/${id}`), ...spaces.map(({ id }) => `/owner/spaces/${id}`)])
 })
 
+test('the listings say what each one needs from its owner', { timeout: 60_000 }, async (t) => {
+  const { page, text } = await (await signIn(t, { spaces: { spaces } }))('/owner/spaces')
+  assert.match(await text(), /One listing waits for your yes[\s\S]*Is it right\?[\s\S]*Page proved[\s\S]*Not proved yet[\s\S]*Nobody finds it now/)
+  assert.equal(await page.getByRole('link', { name: 'Read it and decide' }).getAttribute('href'), '/owner/deals?ask=sp_waiting&owner=owner_app')
+  assert.equal(listHeadline(spaces.slice(0, 2)).headline, 'Sponsors can find two of your places.')
+  assert.equal(listHeadline(spaces.slice(2, 3)).headline, 'Sponsors can’t find you now.')
+})
+
 test('requests say how many are open, and when they stop', () => {
   const now = Date.now()
   assert.equal(requestsHeadline(requests), 'You’re looking for two things.')
@@ -564,7 +572,7 @@ test('an owner lists a newsletter without an agent', { timeout: 60_000 }, async 
   await page.getByRole('button', { name: 'Another', exact: true }).click()
   await page.getByLabel('Another language').selectOption('nl')
   await page.getByRole('checkbox', { name: 'Swaps without money' }).check()
-  assert.match(await page.getByRole('complementary', { name: 'What sponsors see' }).innerText(), /The Self-Employed Letter\s*Newsletter in Dutch, about freelancing\s*Readers a month\s*1,000 to 10,000, by their own count\s*Open to\s*Paid mentions, swaps without money/)
+  assert.match(await page.getByRole('complementary', { name: 'What sponsors see' }).innerText(), /The Self-Employed Letter\s*Newsletter in Dutch, about freelancing\s*Readers a month\s*1,000 to 10,000, by their own count\s*Open to\s*Paid mentions and swaps without money/)
   assert.deepEqual(sent, [])
   answers.spaces.spaces = [newsletter]
   await list.click()
@@ -668,8 +676,8 @@ test('a publication day is the same day in every time zone', () => {
 })
 
 test('an offer made by hand tells its owner what happens now', () => {
-  assert.deepEqual(offersByHand.map(({ deal, events: said }) => offerMoment(deal, said)), ['sent', 'refused', 'taken_back', 'your_turn', undefined])
-  const [sent, , , countered, toRun] = offersByHand
+  assert.deepEqual(offersByHand.map(({ deal, events: said }) => offerMoment(deal, said)), ['sent', 'refused', 'taken_back', 'your_turn', 'said_no', undefined])
+  const [sent, , , countered, , toRun] = offersByHand
   assert.equal(offerMoment({ ...sent.deal, role: 'acceptor' }, sent.events), undefined)
   assert.equal(offerMoment({ ...sent.deal, state: 'declined' }, [{ type: 'deal', state: 'declined', from: 'orp:allagio.example/host' }]), undefined)
   assert.deepEqual(workToReport(toRun.deal).map(({ id }) => id), ['place'])
@@ -686,7 +694,7 @@ test('an owner without an agent sends, answers and finishes a deal by hand', { t
   const inbox = await open('/owner/deals')
   await inbox.page.getByRole('link', { name: 'Read it and decide' }).click()
   await inbox.page.getByRole('button', { name: 'Yes, make the deal' }).waitFor()
-  assert.match(await inbox.text(), /Read the full terms[\s\S]*Only the sponsor can confirm this one/)
+  assert.match(await inbox.text(), /Read the full terms[\s\S]*Only they can confirm this one/)
   await inbox.page.getByRole('button', { name: 'Yes, make the deal' }).click()
   await inbox.page.getByRole('button', { name: 'No, thanks' }).and(inbox.page.locator(':enabled')).click()
   await inbox.page.getByRole('button', { name: 'No, thanks' }).and(inbox.page.locator(':enabled')).waitFor()
@@ -701,10 +709,12 @@ test('an owner without an agent sends, answers and finishes a deal by hand', { t
   const refused = await open('/owner/deals/deal_refused')
   assert.equal(await refused.page.getByRole('link', { name: 'Change my offer' }).getAttribute('href'), '/owner/answer/req_open')
   assert.match(await (await open('/owner/deals/deal_taken_back')).text(), /You took your offer back/)
+  assert.match(await (await open('/owner/deals/deal_said_no')).text(), /You said no\.[\s\S]*Nobody owes anything[\s\S]*See who’s there/)
 
   const running = await open('/owner/deals/deal_to_run')
   await running.page.getByLabel('Its web address').fill('letter.example/12')
+  await running.page.getByLabel('A word to them, if you like').fill('It opens the issue.')
   await running.page.getByRole('button', { name: 'Yes, it’s out' }).click()
   await running.page.getByRole('button', { name: 'Yes, it’s out' }).and(running.page.locator(':enabled')).waitFor()
-  assert.deepEqual(running.sent, [['POST', 'deals/deal_to_run/done', '{"obligation":"place","url":"https://letter.example/12"}']])
+  assert.deepEqual(running.sent, [['POST', 'deals/deal_to_run/done', '{"obligation":"place","url":"https://letter.example/12","note":"It opens the issue."}']])
 })

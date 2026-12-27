@@ -61,6 +61,7 @@ export const offersByHand = [
   byHand('deal_refused', 'declined', {}, fromHost('declined', 'them')),
   byHand('deal_taken_back', 'declined', {}, fromHost('declined', 'me')),
   byHand('deal_countered', 'proposed', { your_turn: true, waiting_on_you: true }, fromHost('proposed', 'them')),
+  byHand('deal_said_no', 'declined', { role: 'acceptor' }, fromHost('declined', 'me')),
   byHand('deal_to_run', 'active', { obligations: [{ id: 'place', state: 'pending' }, { id: 'pay', state: 'pending' }] }, fromHost('active', 'them')),
 ]
 

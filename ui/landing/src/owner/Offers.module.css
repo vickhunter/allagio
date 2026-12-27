@@ -1,6 +1,21 @@
 .warning {
-  max-width: 860px;
-  padding: 48px var(--gutter) 0;
+  margin: 48px var(--gutter) 0;
+  padding: 32px;
+  border-radius: var(--radius-lg);
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.warning h2 {
+  font: 700 36px/1.08 var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+.warning p {
+  max-width: 900px;
+  margin-top: 10px;
+  font-size: 19px;
+  line-height: 1.45;
 }
 
 .takeBack {
@@ -44,13 +59,28 @@
   overflow-wrap: anywhere;
 }
 
+.report > div {
+  display: grid;
+  align-content: start;
+}
+
+.report > div > div + div {
+  margin-top: 24px;
+}
+
 .report button {
+  justify-self: start;
   margin-top: 20px;
 }
 
 @media (max-width: 820px) {
   .warning {
-    padding: 36px 20px 0;
+    margin: 36px 20px 0;
+    padding: 24px 22px;
+  }
+
+  .warning h2 {
+    font-size: 30px;
   }
 
   .reports {
@@ -60,5 +90,9 @@
   .report {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
+  }
+
+  .report button {
+    justify-self: stretch;
   }
 }

@@ -6,18 +6,20 @@ import { day, deadline, hasLink, money, placeName, price, speaker } from './word
 const openToAnswer = ['proposed', 'pending', 'awaiting']
 const reportable = ['place', 'repost', 'comment']
 
-export type OfferMoment = 'your_turn' | 'sent' | 'refused' | 'taken_back'
+export type OfferMoment = 'your_turn' | 'sent' | 'refused' | 'taken_back' | 'said_no'
 
 export const lastNo = (events: DealEvent[]) => events.findLast(({ state }) => state === 'declined')
 
 export function offerMoment(deal: DealDetail, events: DealEvent[]): OfferMoment | undefined {
   const open = openToAnswer.includes(deal.state)
   if (open && deal.your_turn) return 'your_turn'
+  const no = lastNo(events)
+  const saidNo = deal.state === 'declined' && no?.by ? speaker(no, deal) : undefined
+  if (deal.role === 'acceptor' && saidNo === 'You') return 'said_no'
   if (!deal.request || deal.role !== 'offerer') return undefined
   if (open) return 'sent'
-  const no = lastNo(events)
-  if (deal.state !== 'declined' || !no?.by) return undefined
-  return speaker(no, deal) === 'You' ? 'taken_back' : 'refused'
+  if (!saidNo) return undefined
+  return saidNo === 'You' ? 'taken_back' : 'refused'
 }
 
 const mention = (terms?: Terms) => terms?.obligations?.find(({ action }) => action === 'place')

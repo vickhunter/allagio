@@ -8,7 +8,7 @@ import { TextField, type FieldProblem } from './FormParts'
 import { Moment, Panel } from './Moment'
 import { isPublic, lastNo, offeredFacts, offeredPrice, onlyTheyConfirm, waysToCount, workToReport } from './offerMoments'
 import type { DealDetail, DealEvent, Obligation } from './types'
-import { cannotLook, day, promise } from './wording'
+import { cannotLook, day, hasLink, promise } from './wording'
 import confirm from './Confirm.module.css'
 import decision from './Decision.module.css'
 import form from './FormParts.module.css'
@@ -41,9 +41,10 @@ export function YourAnswer(props: OfferProps) {
   return (
     <>
       {theirsToConfirm && (
-        <div className={styles.warning}>
-          <p className={form.warning}><b>Only the sponsor can confirm this one.</b> {cannotLook(theirsToConfirm)}. When you say it’s out, the sponsor has 7 days to confirm it. If they don’t, it doesn’t count as done, and you can open a dispute.</p>
-        </div>
+        <section className={styles.warning}>
+          <h2>Only they can confirm this one.</h2>
+          <p>{cannotLook(theirsToConfirm)}. When you say it’s out, they have 7 days to confirm it. If they say no, or don’t answer, it doesn’t count as done{hasLink(theirsToConfirm) && ' until enough people visit through your tracked link'}. You can open a dispute.</p>
+        </section>
       )}
       <section className={decision.decision}>
         <div>
@@ -124,6 +125,21 @@ export function OfferRefused({ deal, events }: { deal: DealDetail; events: DealE
   )
 }
 
+export function SaidNo({ deal, events }: { deal: DealDetail; events: DealEvent[] }) {
+  const offered = offeredPrice(deal)
+  return (
+    <Moment
+      headline="You said no."
+      text="They know. Nobody owes anything."
+      aside={<DealRecord caption="What happened" lines={[{ on: events[0]?.ts, text: `They made you an offer${offered && ` for ${offered}`}` }, { on: lastNo(events)?.ts, text: 'You said no', tone: 'now' }]} />}
+    >
+      <Panel headline="Somebody else may suit you better." text="Look at who else is on the marketplace.">
+        <ButtonLink href="/marketplace/" track="owner_marketplace" primary>See who’s there</ButtonLink>
+      </Panel>
+    </Moment>
+  )
+}
+
 function howItCounts(work: Obligation) {
   const { allagioLooks, otherSideConfirms } = waysToCount(work)
   if (allagioLooks && otherSideConfirms) return 'If the public can open it, Allagio checks the page. If not, the sponsor has 7 days to confirm it.'
@@ -134,6 +150,7 @@ function howItCounts(work: Obligation) {
 function ReportForm({ work, ...props }: OfferProps & { work: Obligation }) {
   const { busy, problem, answer } = useAnswer(props)
   const [url, setUrl] = useState('')
+  const [note, setNote] = useState('')
   const { allagioLooks, otherSideConfirms } = waysToCount(work)
   const needsUrl = otherSideConfirms ? isPublic(work) : allagioLooks
   const isBack = reportedWork(props.deal, work.id).progress?.state === 'failed'
@@ -141,7 +158,7 @@ function ReportForm({ work, ...props }: OfferProps & { work: Obligation }) {
   function send(event: FormEvent) {
     event.preventDefault()
     const address = url.trim()
-    void answer('done', { obligation: work.id, ...(address && { url: /^[a-z]+:\/\//i.test(address) ? address : `https://${address}` }) })
+    void answer('done', { obligation: work.id, ...(address && { url: /^[a-z]+:\/\//i.test(address) ? address : `https://${address}` }), ...(note.trim() && { note: note.trim() }) })
   }
 
   return (
@@ -153,8 +170,9 @@ function ReportForm({ work, ...props }: OfferProps & { work: Obligation }) {
       </div>
       <div>
         <TextField name="url" label="Its web address" hint={needsUrl ? undefined : 'Nobody can open it without subscribing? Leave this empty.'} problem={problem} required={needsUrl} inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={2000} value={url} onChange={setUrl} />
+        <TextField name="note" label="A word to them, if you like" hint="Leave out your email and phone number." problem={problem} maxLength={500} value={note} onChange={setNote} />
         <button type="submit" className={form.send} disabled={busy}>{isBack ? 'Yes, look again' : 'Yes, it’s out'}</button>
-        {problem && problem.field !== 'url' && <p role="alert" className={form.problem}>{problem.message}</p>}
+        {problem && !['url', 'note'].includes(problem.field) && <p role="alert" className={form.problem}>{problem.message}</p>}
       </div>
     </form>
   )

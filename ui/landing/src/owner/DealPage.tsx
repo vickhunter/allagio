@@ -9,7 +9,7 @@ import { attested } from './confirmed'
 import { Decision } from './Decision'
 import { History } from './History'
 import { offerMoment } from './offerMoments'
-import { OfferRefused, OfferSent, ReportWork, YourAnswer } from './Offers'
+import { OfferRefused, OfferSent, ReportWork, SaidNo, YourAnswer } from './Offers'
 import { Notice, OwnerPage, type Ground } from './OwnerPage'
 import { AgreedPay, Payments } from './Payments'
 import { sidesOf } from './sides'
@@ -58,6 +58,7 @@ export function DealPage({ id, ownerId }: { id: string; ownerId?: string }) {
   if (offer === 'your_turn') return <ProposedDeal {...data} onAnswered={reload} />
   if (offer === 'sent') return <ConfirmPage {...data} ground="day" onAnswered={reload}><OfferSent deal={deal} onAnswered={reload} /></ConfirmPage>
   if (offer === 'refused') return <ConfirmPage {...data} ground="missing" onAnswered={reload}><OfferRefused {...moment} /></ConfirmPage>
+  if (offer === 'said_no') return <ConfirmPage {...data} ground="missing" onAnswered={reload}><SaidNo {...moment} /></ConfirmPage>
   if (asked) return <ConfirmPage {...data} ground="morning" onAnswered={reload}><AskConfirm deal={deal} asked={asked} onAnswered={reload} /></ConfirmPage>
   if (unanswered) return <ConfirmPage {...data} ground="missing" onAnswered={reload}><NoAnswer {...moment} asked={unanswered} /></ConfirmPage>
   if (missing) return <MissingDeal {...data} onAnswered={reload} />

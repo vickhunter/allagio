@@ -6,10 +6,9 @@ import { memberName, type Member } from './members'
 import { Moment, Panel } from './Moment'
 import { Notice, OwnerPage, type Ground } from './OwnerPage'
 import { SpaceForm } from './SpaceForm'
-import { aboutLine, noun, spaceNews, spacePage, spacePath, spaceState, type OwnerSpace, type SpaceState } from './spaces'
+import { aboutLine, listHeadline, noun, openToLine, readersLine, spacePage, spacePath, spaceState, waitingFirst, type OwnerSpace, type SpaceState } from './spaces'
 import { day } from './wording'
 import confirm from './Confirm.module.css'
-import row from './DealRow.module.css'
 import styles from './SpacesPage.module.css'
 
 const title = 'Your listings'
@@ -96,11 +95,12 @@ function Withdrawn({ space, problem, onChange }: StateProps) {
   )
 }
 
+const askPage = (space: OwnerSpace) => `/owner/deals?${new URLSearchParams({ ask: space.id, ...(space.owner_id && { owner: space.owner_id }) })}`
+
 function Waiting({ space }: StateProps) {
-  const ask = new URLSearchParams({ ask: space.id, ...(space.owner_id && { owner: space.owner_id }) })
   return (
     <Moment headline="Your agent wants to list this." text="Nobody sees it until you say yes." aside={<SeenCard space={space}>Waits for your yes</SeenCard>}>
-      <ButtonLink href={`/owner/deals?${ask}`} track="owner_decide" tone="ink" primary>Read it and decide</ButtonLink>
+      <ButtonLink href={askPage(space)} track="owner_decide" tone="ink" primary>Read it and decide</ButtonLink>
     </Moment>
   )
 }
@@ -149,6 +149,36 @@ function SpaceView({ space, ownerId, reload }: { space: OwnerSpace; ownerId?: st
   )
 }
 
+const cards: Record<SpaceState, { news: string; headline: string; text?: string; action: string }> = {
+  waiting: { news: 'Waiting for you', headline: 'Is it right?', text: 'Say yes, and sponsors can find it at once. Nothing is agreed until you say yes to an offer.', action: 'Read it and decide' },
+  unproved: { news: 'Sponsors can find it', headline: 'Not proved yet', text: 'Put one line on the page, and sponsors read that it’s yours.', action: 'Show it’s yours' },
+  listed: { news: 'Sponsors can find it', headline: 'Listed', text: 'You can correct it or take it down at any time. Your deals go on.', action: 'Change it or take it down' },
+  withdrawn: { news: 'Taken down', headline: 'Nobody finds it now', action: 'List it again' },
+}
+
+const tones: Record<SpaceState, 'ink' | 'sun' | 'line'> = { waiting: 'ink', unproved: 'sun', listed: 'line', withdrawn: 'line' }
+
+function PlaceCard({ space, agent }: { space: OwnerSpace; agent: string }) {
+  const state = spaceState(space)
+  const { news, headline, text, action } = cards[state]
+  const readers = readersLine(space.audience)
+  return (
+    <article className={styles.place} data-state={state}>
+      <div>
+        <p className={styles.news}>{news}{agent && `, for ${agent}`}</p>
+        <h2>{space.title}</h2>
+        <p>{aboutLine(space)}.{readers && ` ${readers} readers a month, by your own count.`}</p>
+        {state !== 'withdrawn' && space.welcomes && space.welcomes.length > 0 && <p>Open to {openToLine(space.welcomes).toLowerCase()}{space.label && `, marked “${space.label}”`}.</p>}
+      </div>
+      <div className={styles.next}>
+        <h3>{space.verified?.length && state === 'listed' ? 'Page proved' : headline}</h3>
+        {text && <p>{text}</p>}
+        <ButtonLink href={state === 'waiting' ? askPage(space) : spacePage(space)} track="owner_space" tone={tones[state]}>{action}</ButtonLink>
+      </div>
+    </article>
+  )
+}
+
 export function SpacesPage({ id, ownerId }: { id?: string; ownerId?: string }) {
   const { data, error, reload } = useOwnerData(loadSpaces)
 
@@ -163,18 +193,17 @@ export function SpacesPage({ id, ownerId }: { id?: string; ownerId?: string }) {
     return <SpaceView space={space} ownerId={space.owner_id} reload={reload} />
   }
 
+  const { headline, text } = listHeadline(spaces)
   return (
     <OwnerPage title={title} ground="day">
       <section className={styles.all}>
-        <h1>What you write</h1>
-        <p>Sponsors find what is listed here. They don’t see its address or who you are.</p>
-        <div>
-          {spaces.map((space) => {
-            const agent = memberName(members, space.owner_id)
-            return <a key={spacePage(space)} className={row.row} href={spacePage(space)}><b>{space.title}</b><small>{spaceNews(space)}{agent && `, for ${agent}`}</small></a>
-          })}
+        <h1>{headline}</h1>
+        <p>{text}</p>
+        {waitingFirst(spaces).map((space) => <PlaceCard key={spacePage(space)} space={space} agent={memberName(members, space.owner_id)} />)}
+        <div className={styles.more}>
+          <h2>Do you write somewhere else too?</h2>
+          <ButtonLink href={formPath} track="owner_list_space" tone="line">List another place</ButtonLink>
         </div>
-        <ButtonLink href={formPath} track="owner_list_space" tone="ink">List another one</ButtonLink>
       </section>
     </OwnerPage>
   )

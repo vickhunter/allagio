@@ -49,7 +49,7 @@ export const noun = (kind: string) => spaceName(kind).toLowerCase()
 export const needsAddress = (kind: string) => kind.startsWith('web.')
 export const topicLabel = (slug: string) => categoryLabelOf(slug) || capital(slug.replace(/[.-]/g, ' '))
 export const dealName = (kind: string) => dealNames[kind] ?? capital(kind.replace(/_/g, ' '))
-export const openToLine = (welcomes: string[]) => welcomes.map((kind, index) => (index > 0 ? small(dealName(kind)) : dealName(kind))).join(', ')
+export const openToLine = (welcomes: string[]) => together(welcomes.map((kind, index) => (index > 0 ? small(dealName(kind)) : dealName(kind))))
 export const readersLine = (audience: string) => audienceRanges.get(audience) ?? ''
 
 export function topicSlug(words: string) {
@@ -102,9 +102,15 @@ export function spacesNews(spaces: OwnerSpace[]) {
   return spaces.length > 0 ? 'Nothing listed now' : 'List your blog or newsletter'
 }
 
-export function spaceNews(space: OwnerSpace) {
-  const state = spaceState(space)
-  if (state === 'waiting') return 'Waits for your yes'
-  if (state === 'withdrawn') return 'Not listed'
-  return state === 'unproved' ? 'Listed, not proved yet' : 'Listed'
+export const waitingFirst = (spaces: OwnerSpace[]) => spaces.toSorted((a, b) => Number(b.status === 'waiting') - Number(a.status === 'waiting'))
+
+const counts = ['', 'One', 'Two', 'Three', 'Four', 'Five']
+
+export function listHeadline(spaces: OwnerSpace[]) {
+  const waiting = spaces.filter(({ status }) => status === 'waiting').length
+  const listed = spaces.filter(({ status }) => status === 'listed').length
+  if (waiting === 1) return { headline: 'One listing waits for your yes.', text: 'Your agent wrote it. Sponsors don’t see it until you’ve looked.' }
+  if (waiting > 1) return { headline: `${counts[waiting] ?? waiting} listings wait for your yes.`, text: 'Your agent wrote them. Sponsors don’t see them until you’ve looked.' }
+  if (listed === 0) return { headline: 'Sponsors can’t find you now.', text: 'Your deals go on. List a place, and sponsors can find it again.' }
+  return { headline: `Sponsors can find ${listed === 1 ? 'one' : (counts[listed] ?? String(listed)).toLowerCase()} of your places.`, text: 'They see what each one is about. They don’t see your name or the web address.' }
 }
