@@ -5,7 +5,7 @@ import { askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } f
 import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, members, permissions, reportedDeals, requests, slots, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
-import { requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
+import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
 import { sidesOf, sidesOfUnsent } from './sides.ts'
 import { actionWords, placementNews, ratioHeadline, tradeNews } from './trades.ts'
 import { askHeadline, eventLine, money, price, progressNews, promise, speaker } from './wording.ts'
@@ -382,6 +382,9 @@ test('requests say how many are open, and when they stop', () => {
   assert.equal(requestsNews(requests), 'Two requests, two offers')
   assert.equal(requestsHeadline([requests[2]]), 'You’re not looking for anything.')
   assert.equal(requestsNews([]), 'Nothing right now')
+  const ended = { ...requests[0], answers: requests[0].answers.map((deal) => ({ ...deal, state: 'declined' })) }
+  assert.equal(requestsNews([ended]), 'One request, no offers')
+  assert.equal(offersTitle(ended), 'No open offers')
   assert.deepEqual(requests.map((request) => stopsSoon(request, now)), ['', 'It stops in three days.', ''])
   assert.match(requestStatus(requests[2]), /^Stopped on /)
   assert.equal(requestStatus(waitingRequest), 'Not shown yet')
@@ -404,7 +407,9 @@ test('an owner sees the offers for a request, shows it longer and takes it down'
   assert.match(await day.page.getByRole('link', { name: /What you’re looking for/ }).innerText(), /Two requests, two offers/)
   const { page, sent, text } = await open('/owner/requests')
   assert.match(await text(), /Two offers[\s\S]*Studio tips channel[\s\S]*Waiting for you[\s\S]*Freelance life channel[\s\S]*No offers yet[\s\S]*It got no offers/)
-  await page.getByRole('button', { name: 'Show it for 30 more days' }).click()
+  await page.getByRole('button', { name: 'Show it for 30 days from today' }).click()
+  await page.getByText('Done. It shows for 30 days from today.').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'status')
   await page.getByRole('button', { name: 'Show it again' }).click()
   await page.getByText('Take it down').first().click()
   assert.equal(sent.length, 2)

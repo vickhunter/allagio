@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { CopyLine } from '@/overnight/CopyLine'
-import { errorLine, errorNext, loadingLine, offersHomeHref } from '@/marketplace/trust.mjs'
+import { offersHomeHref } from '@/marketplace/trust.mjs'
 import { askFacts } from '@/owner/wording'
 import { fetchRequest, lastDay, requestPrice, type MarketRequest } from './requests'
 import styles from './OfferPage.module.css'
@@ -56,9 +56,9 @@ export function RequestPage({ id }: { id: string }) {
   return (
     <div>
       <p className={styles.back}><a href={offersHomeHref()}>Back to the marketplace</a></p>
-      {state === 'loading' && <p className={styles.message} role="status">{loadingLine}</p>}
+      {state === 'loading' && <p className={styles.message} role="status">Loading this request.</p>}
       {state === 'missing' && <div className={styles.message} role="status"><h1>This request is no longer listed.</h1></div>}
-      {state === 'error' && <div className={styles.message} role="alert"><h1>{errorLine}</h1><p>{errorNext}</p></div>}
+      {state === 'error' && <div className={styles.message} role="alert"><h1>This request could not load.</h1><p>Try again in a moment.</p></div>}
       {typeof state === 'object' && <RequestDetails request={state} />}
     </div>
   )

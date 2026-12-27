@@ -1,3 +1,4 @@
+import { openStates } from './day.ts'
 import type { AskFacts, Deal } from './types'
 import { money } from './wording.ts'
 
@@ -19,6 +20,8 @@ const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eig
 const counted = (count: number, one: string) => `${words[count] ?? count} ${one}${count === 1 ? '' : 's'}`
 const day = (value: string | number) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 
+export const openOffers = ({ answers }: OwnerRequest) => answers.filter(({ state }) => openStates.includes(state)).length
+
 const isOpen = ({ status }: OwnerRequest) => status !== 'expired'
 
 export const lastDay = (now: number) => day(now + showsForDays * dayInMs)
@@ -32,7 +35,7 @@ export function requestsHeadline(requests: OwnerRequest[]) {
 export function requestsNews(requests: OwnerRequest[]) {
   const open = requests.filter(isOpen)
   if (open.length === 0) return 'Nothing right now'
-  const offers = open.reduce((sum, { answers }) => sum + answers.length, 0)
+  const offers = open.reduce((sum, request) => sum + openOffers(request), 0)
   return `${counted(open.length, 'request')}, ${counted(offers, 'offer').toLowerCase()}`
 }
 
@@ -45,7 +48,12 @@ export function requestTerms({ asks: { price, gives } }: OwnerRequest) {
   return [price && `${money(price)} to discuss.`, gives].filter(Boolean).join(' ')
 }
 
-export const offersTitle = (count: number, stopped: boolean) => (count > 0 ? counted(count, 'offer') : stopped ? 'It got no offers' : 'No offers yet')
+export function offersTitle(request: OwnerRequest) {
+  const open = openOffers(request)
+  if (open > 0) return counted(open, 'offer')
+  if (request.answers.length > 0) return 'No open offers'
+  return request.status === 'expired' ? 'It got no offers' : 'No offers yet'
+}
 
 export function stopsSoon({ status, expires_at: ends }: OwnerRequest, now: number) {
   if (status !== 'listed' || !ends) return ''

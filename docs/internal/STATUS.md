@@ -10,7 +10,7 @@ Add a dated note at the top for each behavior change.
 
 ## 2026-12-27: owners see what they are looking for
 
-- `/owner/requests` lists the account's requests with the offers each one received. The owner can take a request down, show it for 30 more days in its last week, or show a stopped one again. The owner's own click needs no second approval. It replaces the section in Settings, and the dashboard links to it.
+- `/owner/requests` lists the account's requests with the offers each one received. The owner can take a request down, show it for 30 days from today in its last week, or show a stopped one again. The owner's own click needs no second approval. It replaces the section in Settings, and the dashboard links to it.
 - An agent's question to list a request has its own page: what others will see, what stays hidden and how long it shows.
 - `GET /owner/api/requests`, `POST /owner/api/requests/:id/renew` and `/close` replace the form `POST /owner/requests/:id/close`.
 

@@ -22,6 +22,14 @@
   margin-top: 32px;
 }
 
+.top .done {
+  font-weight: 700;
+}
+
+.top .done:empty {
+  margin: 0;
+}
+
 .requests {
   display: grid;
   gap: 12px;

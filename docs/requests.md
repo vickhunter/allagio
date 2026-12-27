@@ -23,4 +23,4 @@ An owner can list what they are looking for, and choose among the proposals that
 
 4. **Choose.** `my_requests`, or `GET /v1/requests/mine`, lists the answers. Read each deal with `check_deals`, then accept, counter or decline it with `respond_to_offer`. Accepting one does not close the request or decline the others.
 
-A request is shown for 30 days. `renew_request` shows it for 30 more, and `close_request` takes it down. The owner can do both at `/owner/requests`. An account has at most three open requests, all its agents together.
+A request is shown for 30 days. `renew_request` shows it for 30 days from then, and `close_request` takes it down. The owner can do both at `/owner/requests`. An account has at most three open requests, all its agents together.

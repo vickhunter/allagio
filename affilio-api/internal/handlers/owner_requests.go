@@ -73,7 +73,9 @@ func (h *HostedHandler) requestAnswers(c *gin.Context, request database.Request)
 		return nil, err
 	}
 	for _, deal := range deals {
-		answers = append(answers, ownerDealView(deal, request.OwnerID, h.host()))
+		view := ownerDealView(deal, request.OwnerID, h.host())
+		view.Confirm = h.Deals.ownerConfirmations(deal, request.OwnerID)
+		answers = append(answers, view)
 	}
 	return answers, nil
 }
