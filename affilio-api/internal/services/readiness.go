@@ -86,6 +86,7 @@ var (
 	actionTagPattern        = regexp.MustCompile(`(?is)<(a|button)\b([^>]*)>(.*?)</(a|button)>`)
 	hrefAttrPattern         = regexp.MustCompile(`(?i)\bhref\s*=\s*["']([^"']*)["']`)
 	htmlTagPattern          = regexp.MustCompile(`(?s)<script.*?</script>|<style.*?</style>|<[^>]*>`)
+	shopifyMarkerPattern    = regexp.MustCompile(`(?i)cdn\.shopify\.com|/cdn/shop/`)
 	appShellScriptPattern   = regexp.MustCompile(`(?i)<script[^>]*\bsrc\s*=`)
 )
 
@@ -104,10 +105,10 @@ func (e *ReadinessEngine) Assess(ctx context.Context, product ReadinessProduct) 
 		e.checkRefParamSurvives(ctx, product.WebsiteURL, product.PricingURL, refParam),
 		e.checkPricingPage(ctx, product),
 		e.checkDocsPresent(ctx, product.DocsURL),
-		checkBodyMarker(site, "privacy_policy", privacyMarkerPattern, true,
+		e.checkLegalPage(ctx, site, "privacy_policy", privacyMarkerPattern, "/policies/privacy-policy",
 			"Privacy Policy link found on the landing page.",
 			"Add a discoverable Privacy Policy link to the landing page."),
-		checkBodyMarker(site, "terms", termsMarkerPattern, true,
+		e.checkLegalPage(ctx, site, "terms", termsMarkerPattern, "/policies/terms-of-service",
 			"Terms link found on the landing page.",
 			"Add a discoverable Terms link to the landing page."),
 		checkBodyMarker(site, "onboarding_flow", onboardingMarkerPattern, false,
@@ -122,11 +123,11 @@ func (e *ReadinessEngine) Assess(ctx context.Context, product ReadinessProduct) 
 		// wrong reason: links exist in the browser DOM, not in the served HTML.
 		// Say so directly — the fix is prerendering, not "add a privacy link".
 		checks = append(checks, ReadinessCheck{
-			Key:    "client_rendered_shell",
-			Kind:   "probe",
-			Gate:   false,
-			Status: "warn",
-			Score:  40,
+			Key:         "client_rendered_shell",
+			Kind:        "probe",
+			Gate:        false,
+			Status:      "warn",
+			Score:       40,
 			Evidence:    "the landing page is a client-rendered app shell: script bundles load but the served HTML has almost no visible text",
 			Remediation: "Serve prerendered or static HTML for the landing page (SSR, SSG, or a prerender service) so crawlers and agents see the content without executing JavaScript.",
 		})
@@ -672,6 +673,27 @@ func checkBodyMarker(site fetchedPage, key string, pattern *regexp.Regexp, gate 
 	check.Status = "warn"
 	check.Score = 40
 	return check
+}
+
+// checkLegalPage also accepts the fixed address where Shopify publishes a shop's
+// policy, because themes often put the links beyond the body cap or in scripts.
+func (e *ReadinessEngine) checkLegalPage(ctx context.Context, site fetchedPage, key string, pattern *regexp.Regexp, shopifyPath, passEvidence, remediation string) ReadinessCheck {
+	check := checkBodyMarker(site, key, pattern, true, passEvidence, remediation)
+	if check.Status == "pass" || !site.OK || !shopifyMarkerPattern.MatchString(site.Body) {
+		return check
+	}
+	policy := e.fetchPage(ctx, site.FinalURL.ResolveReference(&url.URL{Path: shopifyPath}).String())
+	if !policy.OK || !strings.HasSuffix(policy.FinalURL.Path, shopifyPath) {
+		return check
+	}
+	return ReadinessCheck{
+		Key:      key,
+		Kind:     "probe",
+		Gate:     true,
+		Status:   "pass",
+		Score:    100,
+		Evidence: "Shopify policy page found at " + shopifyPath,
+	}
 }
 
 func scoreChecks(checks []ReadinessCheck) int {
