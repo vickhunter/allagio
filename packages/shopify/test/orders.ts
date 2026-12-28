@@ -6,7 +6,7 @@ export const OLDER_CLICK = "22222222-2222-4222-8222-222222222222";
 export const money = (amount: string, currencyCode = "EUR") => ({ shopMoney: { amount, currencyCode } });
 
 export const visit = (clickId: string, occurredAt: string) => ({
-  landingPage: `https://shop.example.com/products/mug?via=${clickId}`,
+  referralCode: clickId,
   occurredAt,
 });
 
@@ -25,7 +25,7 @@ export function paidOrder(change: Partial<ShopifyOrder> = {}): ShopifyOrder {
     customerJourneySummary: {
       ready: true,
       firstVisit: visit(OLDER_CLICK, "2026-12-10T10:00:00Z"),
-      lastVisit: { landingPage: "https://shop.example.com/", occurredAt: "2026-12-20T09:00:00Z" },
+      lastVisit: { referralCode: null, occurredAt: "2026-12-20T09:00:00Z" },
       moments: { nodes: [visit(CLICK, "2026-12-18T10:00:00Z"), {}] },
     },
     ...change,

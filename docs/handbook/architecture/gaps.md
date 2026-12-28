@@ -22,8 +22,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G37** | DL05 | Unanswered proposals expire | A proposal with more than two parties never expires | `database/proposal_expiry.go` `parties IS NULL` | Expire them in the same pass |
-| **G42** | SH10 | The check uses what the app reads when a shop refuses automated readers | The check fails every such shop, so the merchant cannot list | `services/readiness.go` `func (e *ReadinessEngine) Assess` | Let the app send those facts with the check |
-| **G43** | SH04, SH11, SH12 | A creator's link earns the commission, also when the shop was already open | The link carries the click in `via`, which Shopify removes, so no creator is credited | `packages/shopify/app/order.ts` `export function clickIds` | Carry it in `ref`, and mark the link as a campaign |
 
 ## Closed gaps
 
@@ -56,6 +54,8 @@ Codes are never reused.
 | **G39** | PT12, DS08, DS15 | Work the public cannot open is proved by 10 different visitors, or the number in the deal, also during and after a dispute. Whoever does it is warned before the deal starts. Visitors are told apart in memory only, so a restart forgets them |
 | **G40** | AP26, LM19 to LM24 | An owner lists a blog or newsletter, answers a request, says yes or no, takes an offer back and reports that the mention is out, all in pages of their own |
 | **G41** | WP16, WP17 | The plugin's settings page offers to list the blog, shows what others will see, and can change or take down the listing |
+| **G42** | SH10 | The app sends what it reads from the shop with the check, and the check uses it when the page refuses automated readers |
+| **G43** | SH04, SH11, SH12 | A creator's link carries the click in `ref`, which Shopify keeps with the visit, and is marked as a campaign from Allagio. Tried with orders in a test store |
 
 ## Documents that disagree with each other
 

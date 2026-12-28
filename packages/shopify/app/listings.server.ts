@@ -1,10 +1,11 @@
-import { AllagioError, type AllagioClient, type FixHint, type Offer, type ProductDetails } from "./allagio.server.ts";
+import { AllagioError, type AllagioClient, type FixHint, type Offer, type ProductDetails, type ShopFacts } from "./allagio.server.ts";
 import { withAllagio } from "./connection.server.ts";
 import { db } from "./db.server.ts";
 import { SUPPORTED_CURRENCIES, toMinor } from "./money.ts";
 
 const VISIT_DAYS = 30;
 const TAGLINE_BYTES = 500;
+const REF_PARAM = "ref";
 export const MAX_REFUND_WINDOW_DAYS = 45;
 
 export type Fix = Pick<FixHint, "check" | "evidence" | "fix">;
@@ -19,7 +20,11 @@ export type Listing = {
   fixes: Fix[];
 };
 export type ShopifyProduct = {
-  shop: { currencyCode: string; primaryDomain: { url: string } };
+  shop: {
+    currencyCode: string;
+    primaryDomain: { url: string };
+    shopPolicies: { type: string; url: string }[];
+  };
   product: {
     title: string;
     description: string;
@@ -32,7 +37,7 @@ export class ListingError extends Error {}
 
 export const PRODUCT_QUERY = `#graphql
   query AllagioProduct($id: ID!) {
-    shop { currencyCode primaryDomain { url } }
+    shop { currencyCode primaryDomain { url } shopPolicies { type url } }
     product(id: $id) {
       title
       description(truncateAt: 1000)
@@ -90,7 +95,7 @@ export async function listProduct(
     await save(shop, listing);
 
     const checkoutUrl = new URL("/cart", source.shop.primaryDomain.url).href;
-    const { readiness_status, fix_hints } = await allagio.assess(saved.id, checkoutUrl);
+    const { readiness_status, fix_hints } = await allagio.assess(saved.id, checkoutUrl, REF_PARAM, shopFacts(source, details));
     if (readiness_status !== "ready") {
       listing.fixes = fix_hints.filter(({ status }) => status === "fail");
       await save(shop, listing);
@@ -102,7 +107,8 @@ export async function listProduct(
       commission_currency: source.shop.currencyCode,
       cookie_duration_days: VISIT_DAYS,
       refund_window_days: terms.refundWindowDays,
-      landing_url: details.website_url,
+      landing_url: visitAddress(details.website_url),
+      ref_param: REF_PARAM,
     };
     const draft = offer
       ? await allagio.updateOffer(offer.id, offerTerms)
@@ -174,6 +180,23 @@ function productDetails({ shop, product }: ShopifyProduct): ProductDetails {
       source_url: url,
       checked_at: new Date().toISOString(),
     },
+  };
+}
+
+function visitAddress(productUrl: string): string {
+  const url = new URL(productUrl);
+  url.searchParams.set("utm_source", "allagio");
+  url.searchParams.set("utm_medium", "affiliate");
+  return url.href;
+}
+
+function shopFacts({ shop }: ShopifyProduct, { tagline, pricing }: ProductDetails): ShopFacts {
+  const policy = (type: string) => shop.shopPolicies.find((candidate) => candidate.type === type)?.url;
+  return {
+    price: `${pricing.amount_minor / 100} ${pricing.currency}`,
+    description: tagline,
+    privacy_policy_url: policy("PRIVACY_POLICY"),
+    terms_url: policy("TERMS_OF_SERVICE"),
   };
 }
 
