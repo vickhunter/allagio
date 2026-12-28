@@ -4521,6 +4521,193 @@
         ]
       }
     },
+    "/owner/api/month": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "What the account committed and received this month",
+        "responses": {
+          "200": {
+            "description": "spent and earned, each a list of amount_minor and currency. spent is what the monthly limit is compared with"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/acts": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "The latest steps the owner's agents took without asking",
+        "responses": {
+          "200": {
+            "description": "acts, each with id, owner_id, step, kind, subject, title, at, undone_at and undoable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/acts/{id}/undo": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Take back what an agent did, while nobody has agreed to it",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken back"
+          },
+          "404": {
+            "description": "No such step in the account"
+          },
+          "409": {
+            "description": "It is too late to undo this step"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/matches": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "What others list that fits the account's requests and places, and why",
+        "responses": {
+          "200": {
+            "description": "groups, one for each request or place, with looked_at, hidden and up to five matches, closest first"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/matches/{id}/hide": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Hide one match of a request or place",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "match"
+                ],
+                "properties": {
+                  "match": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hidden"
+          },
+          "400": {
+            "description": "The match to hide is missing"
+          },
+          "404": {
+            "description": "No such request or place in the account"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/owner/api/matches/{id}/show": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Bring back every hidden match of a request or place",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shown again"
+          },
+          "404": {
+            "description": "No such request or place in the account"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/owner/api/requests": {
       "get": {
         "tags": [
@@ -7642,7 +7829,7 @@
                   },
                   "keep": {
                     "type": "string",
-                    "description": "How long it stays up, such as P3M"
+                    "description": "How long it stays up, such as P3M. Required when the place is a web page"
                   },
                   "label": {
                     "type": "string"

@@ -31,6 +31,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP26 | `handlers/owner_deal_actions.go` `func (h *HostedHandler) acceptOwnerDeal`, `handlers/owner_deal_actions.go` `func (h *HostedHandler) reportOwnerWork` |
 | AP27 | `database/agent_join.go` `func (d *DB) DealBearer` |
 | AP28 | `handlers/orp_claim.go` `if !grant.Join` |
+| AP29 | `database/owner_day.go` `func (d *DB) CommittedThisMonth`, `database/owner_day.go` `func (d *DB) EarnedThisMonth` |
+| AP30 | `handlers/agent_acts.go` `func agentAct`, `handlers/agent_acts.go` `func (h *HostedHandler) undoAct` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
 | LM02 | `services/readiness.go` `Assess` |
 | LM03 | `handlers/listing_review.go` `failedListingCheck` |
@@ -53,6 +55,8 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM22 | `handlers/spaces.go` `func (h *HostedHandler) withdrawOwnerSpace` |
 | LM23 | `handlers/owner_answers.go` `func (h *HostedHandler) settlePlace` |
 | LM24 | `handlers/owner_answers.go` `func (h *HostedHandler) answerAsOwner` |
+| LM25 | `handlers/matches.go` `func (h *HostedHandler) ownerMatches` |
+| LM26 | `handlers/matches.go` `below_lowest`, `handlers/matches.go` `func (h *HostedHandler) hideMatch` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |
@@ -137,6 +141,9 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | SH06 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH07 | `packages/shopify/app/listings.server.ts` `MAX_REFUND_WINDOW_DAYS` |
 | SH08 | `packages/shopify/app/secrets.server.ts` `export function orderCode` |
+| SH10 | `services/readiness.go` `func (f *ShopFacts) apply`, `packages/shopify/app/listings.server.ts` `function shopFacts` |
+| SH11 | `packages/shopify/app/listings.server.ts` `function visitAddress` |
+| SH12 | `packages/shopify/app/listings.server.ts` `function visitAddress` |
 | NL01 | `cli/lib/ghost.mjs` `async function addPlacement` |
 | NL02 | `cli/lib/ghost.mjs` `savePost(post, content)` |
 | NL03 | `cli/lib/ghost.mjs` `GHOST_ADMIN_API_KEY` |

@@ -2,7 +2,41 @@
 
 Add a dated note at the top for each behavior change.
 
-2026-12-28 — Fixed payments survive a stop once earned. Holds start at proof, and every eligible deal is checked (DL08, DL09, PF03, DS05, PT04).
+## 2026-12-28: earned payments survive a stop
+
+- Stopping a deal keeps every payment that was already earned. A hold counts from the proof, and every deal that can still need a payment record is checked (DL08, DL09, PF03, PT04).
+
+## 2026-12-28: the Shopify app credits creators, and can list in shops that refuse automated readers
+
+- A creator's link to a shop carries the click in `ref`, and `utm_source=allagio&utm_medium=affiliate` (SH11, SH12). Before, it was in `via`, which Shopify removes, so no sale was ever credited.
+- `POST /v1/maker/products/:id/assess` takes `shop_facts` (`price`, `description`, `privacy_policy_url`, `terms_url`). When the page answers 403 or 429, the check uses them, warns that it could not open the page, and says where each fact came from (SH10). Privacy policy and terms count from there also when the page opens but shows no link.
+- The app asks for one more Shopify permission, `read_legal_policies`.
+- The check opens a page once when the website, pricing and docs address are the same.
+
+## 2026-12-28: the first run of the Shopify app in a test store
+
+- The app's forms, such as "List product", work behind a secure public address. Before, a server behind HTTPS refused every one of them. The app is built with `SHOPIFY_APP_URL` set, and built again when that address changes.
+- The app's name in Shopify's sidebar opens the app and not its public start page.
+- The message to sign in again says that listings were paused only when there are some.
+- The readiness check finds a Shopify shop's privacy policy and terms at the fixed addresses Shopify gives them, when the page itself shows no link that the check can read.
+
+## 2026-12-28: answers say how long a mention stays, and unproved places say so
+
+- An owner's answer to a request with a blog or another web page is refused without `keep`, how long the mention stays up (LM24). The owner's page always sent it. A newsletter issue needs none.
+- In search, the pitch of a place that isn't proved yet starts with "Open to deals, not proved yet" (LM21).
+
+## 2026-12-28: matches with reasons, the month's money, and undo
+
+- `/owner/matches` shows, for each request and listed place of the account, up to five that fit, how close they are and what speaks for and against them (LM25). "Not for me" hides one (LM26). It covers places and requests, not open offers. Routes: `GET /owner/api/matches`, `POST /owner/api/matches/:id/hide` and `/show`.
+- "Your deals" shows what was committed this month next to the monthly limit, and what was received (AP29, `GET /owner/api/month`).
+- It also lists what agents did without asking, and the owner can take a step back until the other side has agreed (AP30, `GET /owner/api/acts`, `POST /owner/api/acts/:id/undo`). Steps from before this change aren't listed.
+- The home page says beside its main button that nothing is published without approval, that people pay each other directly and that shares of sales are in test mode.
+- Migration 088 adds `agent_acts` and `hidden_matches`.
+
+## 2026-12-28: the live check runs every step
+
+- `scripts/mvp_release.py verify` runs all its checks and names each failure, instead of stopping at the first. It expects the `deals` scope.
+- Login must start at Google, except on allagio.dev, which still uses Pocket ID. `LOGIN_HOSTS` names that exact address. Remove the entry when allagio.dev switches to Google.
 
 ## 2026-12-28: the owner's own steps in a deal work on the live server
 

@@ -29,8 +29,8 @@ test("the most recent click comes first and other links are ignored", () => {
   const order = paidOrder({
     customerJourneySummary: {
       ready: true,
-      firstVisit: { landingPage: "https://shop.example.com/?via=someone-else", occurredAt: "2026-12-10T10:00:00Z" },
-      lastVisit: { landingPage: "not an address", occurredAt: "2026-12-11T10:00:00Z" },
+      firstVisit: { referralCode: "SPRING", occurredAt: "2026-12-10T10:00:00Z" },
+      lastVisit: { referralCode: null, occurredAt: "2026-12-11T10:00:00Z" },
       moments: null,
     },
   });

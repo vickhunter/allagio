@@ -54,7 +54,7 @@ def response(status=200, body=b"ok", **headers):
 
 def public_responses():
     origin = release.ORIGIN
-    resource = {"resource": origin + "/mcp", "authorization_servers": [origin], "scopes_supported": ["maker", "publisher"]}
+    resource = {"resource": origin + "/mcp", "authorization_servers": [origin], "scopes_supported": ["maker", "publisher", "deals"]}
     authorization = {"issuer": origin, "authorization_endpoint": origin + "/oauth/authorize", "token_endpoint": origin + "/oauth/token", "registration_endpoint": origin + "/oauth/register", "code_challenge_methods_supported": ["S256"]}
     result = {
         "/health": response(body=json.dumps({"status": "ok", "site_installation_registration": True, "native_distribution": True}).encode()),
@@ -684,7 +684,7 @@ class ReleaseTests(unittest.TestCase):
     def test_verify_accepts_any_https_base_url(self):
         origin = "https://allagio.example"
         responses = public_responses()
-        responses["/.well-known/oauth-protected-resource/mcp"] = response(body=json.dumps({"resource": origin + "/mcp", "authorization_servers": [origin], "scopes_supported": ["maker", "publisher"]}).encode())
+        responses["/.well-known/oauth-protected-resource/mcp"] = response(body=json.dumps({"resource": origin + "/mcp", "authorization_servers": [origin], "scopes_supported": ["maker", "publisher", "deals"]}).encode())
         responses["/.well-known/oauth-authorization-server"] = response(body=json.dumps({"issuer": origin, "authorization_endpoint": origin + "/oauth/authorize", "token_endpoint": origin + "/oauth/token", "registration_endpoint": origin + "/oauth/register", "code_challenge_methods_supported": ["S256"]}).encode())
         responses["/mcp"] = response(401, WWW_Authenticate='Bearer resource_metadata="' + origin + '/.well-known/oauth-protected-resource/mcp"')
         responses["/auth/provider?return_to=/owner"] = response(302, Location="https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"redirect_uri": origin + "/auth/callback", "code_challenge_method": "S256"}), Set_Cookie="__Host-dtr_login=fixture; Path=/; Secure; HttpOnly; SameSite=Lax")
@@ -712,6 +712,33 @@ class ReleaseTests(unittest.TestCase):
                 responses = public_responses() | {path: value}
                 with self.subTest(path=path), patch.object(release, "fetch", side_effect=lambda path, *args: responses[path]), self.assertRaises(release.ReleaseError):
                     release.verify()
+
+    def test_public_check_runs_every_step_and_names_each_failure(self):
+        responses = public_responses() | {
+            "/": response(503),
+            "/owner/api/spaces": response(404),
+            "/auth/provider?return_to=/owner": response(302, Location="https://accounts.google.com.wrong.example/login"),
+        }
+        with patch.object(release, "validate_plugin"), patch.object(release, "validate_installer"), patch.object(release, "fetch", side_effect=lambda path, *args: responses[path]):
+            with self.assertRaises(release.ReleaseError) as stopped:
+                release.verify()
+        for part in ("at /: HTTP 503", "/owner/api/spaces", "accounts.google.com"):
+            self.assertIn(part, str(stopped.exception))
+
+    def test_login_host_depends_on_the_site(self):
+        def login(origin, host):
+            location = f"https://{host}/authorize?" + urlencode({"redirect_uri": origin + "/auth/callback", "code_challenge_method": "S256"})
+            answer = response(302, Location=location, Set_Cookie="__Host-dtr_login=fixture; Path=/; Secure; HttpOnly; SameSite=Lax")
+            with patch.object(release, "fetch", return_value=answer):
+                release.verify_login(origin)
+
+        for origin, host in release.LOGIN_HOSTS.items():
+            login(origin, host)
+            with self.assertRaises(release.ReleaseError):
+                login(origin, "other.up.railway.app")
+            with self.assertRaises(release.ReleaseError):
+                login("https://allagio.example", host)
+        login("https://allagio.example", release.GOOGLE_LOGIN)
 
     def test_image_build_and_release_script_agree_on_the_installer(self):
         script = (release.ROOT / "image/build-image.sh").read_text()

@@ -4,7 +4,7 @@ application_url = "https://shopify.example.com"
 embedded = true
 
 [access_scopes]
-scopes = "read_products,read_orders"
+scopes = "read_products,read_orders,read_legal_policies"
 
 [auth]
 redirect_urls = ["https://shopify.example.com/auth/callback"]

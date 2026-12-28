@@ -4,8 +4,10 @@ import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewa
 import { answerOf, answerProblem, emptyAnswer, offerLine } from './answers.ts'
 import { isSettled, whatIsDue } from './confirmed.ts'
 import { answerAsks, askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, marketRequest, members, newsletter, offersByHand, permissions, reportedDeals, requests, slots, spaces, toConfirm, tradeApproval, tradeDeals, tradeDispute, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
+import { acts, approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, marketRequest, matchGroups, members, month, newsletter, offersByHand, permissions, reportedDeals, requests, slots, spaces, toConfirm, tradeApproval, tradeDeals, tradeDispute, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
+import { factsLine, lookedAt, matchesHeadline, matchesNews, reasonsLine } from './matches.ts'
 import { connectedNews, memberName } from './members.ts'
+import { meterOf, monthName } from './month.ts'
 import { offerMoment, workToReport } from './offerMoments.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
@@ -18,7 +20,7 @@ const agents = { grants: [{ client_name: 'Claude' }] }
 
 async function signIn(t, answers = {}) {
   const visit = await openLanding(t)
-  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, trades: { trades: [] }, requests: { requests: [] }, slots: { slots }, spaces: { spaces: [] }, session: { members: members.slice(0, 1) }, ...answers }
+  const known = { deals: { deals }, agents, approvals: { approvals: [approval] }, permissions, trades: { trades: [] }, requests: { requests: [] }, slots: { slots }, spaces: { spaces: [] }, matches: { groups: [] }, acts: { acts: [] }, month: { spent: [], earned: [] }, session: { members: members.slice(0, 1) }, ...answers }
   return async (path, viewport = desktop) => {
     const sent = []
     const page = await visit('live/', viewport)
@@ -449,8 +451,8 @@ async function fitsEverywhere(open, paths) {
 }
 
 test('the signed-in pages fit and are accessible', { timeout: 120_000 }, async (t) => {
-  const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval, heldRequest] }, requests: { requests: [...requests, waitingRequest] } })
-  await fitsEverywhere(open, [...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher', '/owner/requests', '/owner/deals?ask=req_waiting'])
+  const open = await signIn(t, { ...tradeAnswers, listing: { entries: [listingEntry] }, approvals: { approvals: [approval, tradeApproval, heldRequest] }, requests: { requests: [...requests, waitingRequest] }, matches: { groups: matchGroups }, acts: { acts }, month })
+  await fitsEverywhere(open, ['/owner/matches', ...Object.keys(trades).map((id) => `/owner/deals/${id}`), '/owner/deals', `/owner/deals/${waitingDeal.id}`, '/owner/deals/deal_talking', '/owner/deals/deal_agreed', '/owner/deals/deal_missing', '/owner/deals/deal_confirm', '/owner/deals/deal_silent', '/owner/deals/deal_denied', '/owner/permissions', '/owner/listing?as=publisher', '/owner/requests', '/owner/deals?ask=req_waiting'])
 })
 
 test('the pages for an owner without an agent fit and are accessible', { timeout: 120_000 }, async (t) => {
@@ -718,4 +720,72 @@ test('an owner without an agent sends, answers and finishes a deal by hand', { t
   await running.page.getByRole('button', { name: 'Yes, it’s out' }).click()
   await running.page.getByRole('button', { name: 'Yes, it’s out' }).and(running.page.locator(':enabled')).waitFor()
   assert.deepEqual(running.sent, [['POST', 'deals/deal_to_run/done', '{"obligation":"place","url":"https://letter.example/12","note":"It opens the issue."}']])
+})
+
+test('a match says what speaks for it and against it', () => {
+  const [ours, theirs] = matchGroups
+  assert.equal(matchesHeadline(matchGroups), 'Four boats could reach you.')
+  assert.equal(matchesHeadline([{ ...ours, matches: [] }]), 'No boat in sight yet.')
+  assert.equal(matchesHeadline([]), 'Nothing to match yet.')
+  assert.equal(matchesNews(matchGroups), 'Four could fit, one is very close')
+  assert.equal(matchesNews([theirs]), 'Two could fit')
+  assert.equal(lookedAt(matchGroups), 'Allagio compared 41 places and 26 requests from others with yours.')
+  assert.equal(reasonsLine('request', ours.matches[1].against), 'You want an article. Not on its list of subjects: Developer tools. It doesn’t say how many people it reaches.')
+  assert.equal(reasonsLine('space', theirs.matches[1].against), '€50 is below your lowest price. Only you see this.')
+  assert.equal(reasonsLine('space', [{ code: 'something_new' }]), '')
+  assert.equal(factsLine(ours.matches[0]), 'A mention in an article. It reaches 1,000 to 10,000 people.')
+})
+
+test('the owner sends an agent to a match, or hides it', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { matches: { groups: matchGroups } })
+  const { page, sent, text } = await open('/owner/matches')
+  assert.match(await text(), /Four boats could reach you[\s\S]*Very close[\s\S]*Blog for freelancers[\s\S]*One hidden[\s\S]*Within reach[\s\S]*Far off/)
+  const blog = page.getByRole('article').filter({ hasText: 'Blog for freelancers' })
+  await blog.getByRole('button', { name: 'Send my agent' }).click()
+  assert.match(await blog.innerText(), /make an offer to orp:allagio\.example\/a\/blog for my request “Promote an invoicing app”\. Show me the offer before you send it/)
+  const tracker = page.getByRole('article').filter({ hasText: 'A time tracker' })
+  assert.equal(await tracker.getByRole('link', { name: 'See the request' }).getAttribute('href'), '/marketplace/req_theirs')
+  await tracker.getByRole('button', { name: 'Send my agent' }).click()
+  assert.equal(await tracker.getByRole('link', { name: 'Answer it yourself' }).getAttribute('href'), '/owner/answer/req_theirs')
+  await blog.getByRole('button', { name: 'Not for me' }).click()
+  await page.getByText('“Blog for freelancers” is hidden. They aren’t told.').waitFor()
+  await page.getByRole('button', { name: 'Show it again' }).click()
+  await page.getByText('Everything you hid here is back.').waitFor()
+  assert.deepEqual(sent, [
+    ['POST', 'matches/req_open/hide?owner=owner_app', '{"match":"orp:allagio.example/a/blog"}'],
+    ['POST', 'matches/req_open/show?owner=owner_app', null],
+  ])
+})
+
+test('an owner with nothing listed is told where to start', { timeout: 60_000 }, async (t) => {
+  const { page, text } = await (await signIn(t))('/owner/matches')
+  assert.match(await text(), /Nothing to match yet/)
+  assert.equal(await page.getByRole('link', { name: 'List your blog or newsletter' }).getAttribute('href'), '/owner/spaces')
+})
+
+test('the month is measured against its limit', () => {
+  const limit = { amount_minor: 90000, currency: 'EUR' }
+  const meter = meterOf(month.spent, { max_per_month: limit })
+  assert.equal(Math.round(meter.percent), 38)
+  assert.deepEqual(meter.others, [month.spent[1]])
+  assert.equal(meterOf([{ amount_minor: 95000, currency: 'EUR' }], { max_per_month: limit }).percent, 100)
+  assert.equal(meterOf([], { max_per_month: limit }).used.amount_minor, 0)
+  assert.equal(meterOf(month.spent, {}), undefined)
+  assert.equal(monthName(new Date('2027-01-31T23:30:00Z')), 'January')
+})
+
+test('the owner takes back what the agent did alone', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { acts: { acts }, month, matches: { groups: matchGroups } })
+  const { page, sent, text } = await open('/owner/deals')
+  assert.match(await text(), /Matches\s+Four could fit, one is very close[\s\S]*€340 of [^\n]* used[\s\S]*Also agreed: \$50[\s\S]*€264 earned[\s\S]*Made an offer for Freelance designer on Instagram[\s\S]*Said no to A video\s+Can’t be undone[\s\S]*Listed your place The Self-Employed Letter\s+Undone/)
+  await page.getByText('Undo', { exact: true }).click()
+  assert.match(await text(), /the talks about this deal end/)
+  await page.getByRole('button', { name: 'Yes, take it back' }).click()
+  await page.getByText('Done. “Freelance designer on Instagram” is taken back.').waitFor()
+  assert.deepEqual(sent, [['POST', 'acts/act_offer/undo', null]])
+})
+
+test('approvals still show when the rest of the day can’t be loaded', { timeout: 60_000 }, async (t) => {
+  const { text } = await (await signIn(t, { matches: undefined, acts: undefined, month: undefined }))('/owner/deals')
+  assert.match(await text(), /One thing needs you[\s\S]*See what fits[\s\S]*could not be loaded[\s\S]*did on its own\s+This could not be loaded/)
 })

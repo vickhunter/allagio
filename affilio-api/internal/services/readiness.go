@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -48,6 +49,16 @@ type ReadinessProduct struct {
 	PaymentProvider string
 	RefParam        string
 	CheckoutURL     string
+	ShopFacts       *ShopFacts
+}
+
+// ShopFacts are what a connected shop app read from the shop itself. They stand
+// in for the product page when the shop refuses automated readers (SH10).
+type ShopFacts struct {
+	Price            string `json:"price"`
+	Description      string `json:"description"`
+	PrivacyPolicyURL string `json:"privacy_policy_url"`
+	TermsURL         string `json:"terms_url"`
 }
 
 type ReadinessCheck struct {
@@ -86,6 +97,7 @@ var (
 	actionTagPattern        = regexp.MustCompile(`(?is)<(a|button)\b([^>]*)>(.*?)</(a|button)>`)
 	hrefAttrPattern         = regexp.MustCompile(`(?i)\bhref\s*=\s*["']([^"']*)["']`)
 	htmlTagPattern          = regexp.MustCompile(`(?s)<script.*?</script>|<style.*?</style>|<[^>]*>`)
+	shopifyMarkerPattern    = regexp.MustCompile(`(?i)cdn\.shopify\.com|/cdn/shop/`)
 	appShellScriptPattern   = regexp.MustCompile(`(?i)<script[^>]*\bsrc\s*=`)
 )
 
@@ -102,12 +114,12 @@ func (e *ReadinessEngine) Assess(ctx context.Context, product ReadinessProduct) 
 		e.checkSiteReachable(site),
 		checkout,
 		e.checkRefParamSurvives(ctx, product.WebsiteURL, product.PricingURL, refParam),
-		e.checkPricingPage(ctx, product),
-		e.checkDocsPresent(ctx, product.DocsURL),
-		checkBodyMarker(site, "privacy_policy", privacyMarkerPattern, true,
+		e.checkPricingPage(ctx, product, site),
+		e.checkDocsPresent(ctx, product, site),
+		e.checkLegalPage(ctx, site, "privacy_policy", privacyMarkerPattern, "/policies/privacy-policy",
 			"Privacy Policy link found on the landing page.",
 			"Add a discoverable Privacy Policy link to the landing page."),
-		checkBodyMarker(site, "terms", termsMarkerPattern, true,
+		e.checkLegalPage(ctx, site, "terms", termsMarkerPattern, "/policies/terms-of-service",
 			"Terms link found on the landing page.",
 			"Add a discoverable Terms link to the landing page."),
 		checkBodyMarker(site, "onboarding_flow", onboardingMarkerPattern, false,
@@ -122,11 +134,11 @@ func (e *ReadinessEngine) Assess(ctx context.Context, product ReadinessProduct) 
 		// wrong reason: links exist in the browser DOM, not in the served HTML.
 		// Say so directly — the fix is prerendering, not "add a privacy link".
 		checks = append(checks, ReadinessCheck{
-			Key:    "client_rendered_shell",
-			Kind:   "probe",
-			Gate:   false,
-			Status: "warn",
-			Score:  40,
+			Key:         "client_rendered_shell",
+			Kind:        "probe",
+			Gate:        false,
+			Status:      "warn",
+			Score:       40,
 			Evidence:    "the landing page is a client-rendered app shell: script bundles load but the served HTML has almost no visible text",
 			Remediation: "Serve prerendered or static HTML for the landing page (SSR, SSG, or a prerender service) so crawlers and agents see the content without executing JavaScript.",
 		})
@@ -140,6 +152,10 @@ func (e *ReadinessEngine) Assess(ctx context.Context, product ReadinessProduct) 
 				checks[i].Remediation = "Serve prerendered or static HTML so crawlers read the links without executing JavaScript. " + checks[i].Remediation
 			}
 		}
+	}
+
+	if product.ShopFacts != nil {
+		product.ShopFacts.apply(checks, site)
 	}
 
 	result := ReadinessResult{}
@@ -355,6 +371,13 @@ func (e *ReadinessEngine) fetchPage(ctx context.Context, rawURL string) fetchedP
 	}
 }
 
+func (e *ReadinessEngine) productPage(ctx context.Context, rawURL string, product ReadinessProduct, site fetchedPage) fetchedPage {
+	if rawURL == product.WebsiteURL {
+		return site
+	}
+	return e.fetchPage(ctx, rawURL)
+}
+
 // hostAllowed blocks probes of loopback/private/link-local addresses so a maker
 // cannot point readiness checks at internal infrastructure.
 func (e *ReadinessEngine) hostAllowed(ctx context.Context, rawURL string) error {
@@ -567,7 +590,7 @@ func (e *ReadinessEngine) pricingLinkDrops(ctx context.Context, pricingURL, webs
 	return attributionLinkDrops(page.Body, page.FinalURL.String(), refParam, probeValue)
 }
 
-func (e *ReadinessEngine) checkPricingPage(ctx context.Context, product ReadinessProduct) ReadinessCheck {
+func (e *ReadinessEngine) checkPricingPage(ctx context.Context, product ReadinessProduct, site fetchedPage) ReadinessCheck {
 	check := ReadinessCheck{Key: "pricing_page", Kind: "probe", Gate: true}
 	pricingURL := product.PricingURL
 	freeProduct := declaresFreeProduct(product)
@@ -588,7 +611,7 @@ func (e *ReadinessEngine) checkPricingPage(ctx context.Context, product Readines
 		check.Remediation = "Publish a pricing page and set pricing_url; publishers convert better when the price is visible. If the product is free, set payment_provider=none instead."
 		return check
 	}
-	page := e.fetchPage(ctx, pricingURL)
+	page := e.productPage(ctx, pricingURL, product, site)
 	if page.OK && pricingMarkerPattern.MatchString(page.Body) {
 		check.Status = "pass"
 		check.Score = 100
@@ -617,15 +640,15 @@ func declaresFreeProduct(product ReadinessProduct) bool {
 	return strings.EqualFold(strings.TrimSpace(product.PaymentProvider), "none")
 }
 
-func (e *ReadinessEngine) checkDocsPresent(ctx context.Context, docsURL string) ReadinessCheck {
+func (e *ReadinessEngine) checkDocsPresent(ctx context.Context, product ReadinessProduct, site fetchedPage) ReadinessCheck {
 	check := ReadinessCheck{Key: "docs_present", Kind: "probe", Gate: true}
-	if strings.TrimSpace(docsURL) == "" {
+	if strings.TrimSpace(product.DocsURL) == "" {
 		check.Status = "fail"
 		check.Evidence = "no docs_url provided"
 		check.Remediation = "Publish documentation and set docs_url; publishers link to docs to support their recommendation."
 		return check
 	}
-	page := e.fetchPage(ctx, docsURL)
+	page := e.productPage(ctx, product.DocsURL, product, site)
 	if page.OK && len(strings.TrimSpace(stripHTML(page.Body))) > 500 {
 		check.Status = "pass"
 		check.Score = 100
@@ -672,6 +695,55 @@ func checkBodyMarker(site fetchedPage, key string, pattern *regexp.Regexp, gate 
 	check.Status = "warn"
 	check.Score = 40
 	return check
+}
+
+// checkLegalPage also accepts the fixed address where Shopify publishes a shop's
+// policy, because themes often put the links beyond the body cap or in scripts.
+func (e *ReadinessEngine) checkLegalPage(ctx context.Context, site fetchedPage, key string, pattern *regexp.Regexp, shopifyPath, passEvidence, remediation string) ReadinessCheck {
+	check := checkBodyMarker(site, key, pattern, true, passEvidence, remediation)
+	if check.Status == "pass" || !site.OK || !shopifyMarkerPattern.MatchString(site.Body) {
+		return check
+	}
+	policy := e.fetchPage(ctx, site.FinalURL.ResolveReference(&url.URL{Path: shopifyPath}).String())
+	if !policy.OK || slices.Contains([]string{"", "/", "/password"}, policy.FinalURL.Path) {
+		return check
+	}
+	return ReadinessCheck{
+		Key:      key,
+		Kind:     "probe",
+		Gate:     true,
+		Status:   "pass",
+		Score:    100,
+		Evidence: "Shopify policy page found at " + policy.FinalURL.Path,
+	}
+}
+
+func (f *ShopFacts) apply(checks []ReadinessCheck, site fetchedPage) {
+	refused := site.Status == http.StatusTooManyRequests || site.Status == http.StatusForbidden
+	told := map[string]bool{
+		"pricing_page":   refused && f.Price != "",
+		"docs_present":   refused && f.Description != "",
+		"privacy_policy": f.PrivacyPolicyURL != "",
+		"terms":          f.TermsURL != "",
+	}
+	for i := range checks {
+		check := &checks[i]
+		if check.Status != "fail" {
+			continue
+		}
+		switch {
+		case told[check.Key]:
+			check.Status = "pass"
+			check.Score = 100
+			check.Evidence = "read from the shop by its connected app, not seen on the page"
+			check.Remediation = ""
+		case refused && (check.Key == "site_reachable" || check.Key == "ref_param_survives"):
+			check.Status = "warn"
+			check.Score = 60
+			check.Evidence = fmt.Sprintf("not checked: the shop refuses automated readers (HTTP %d)", site.Status)
+			check.Remediation = ""
+		}
+	}
 }
 
 func scoreChecks(checks []ReadinessCheck) int {

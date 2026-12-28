@@ -90,7 +90,7 @@ func (h *HostedHandler) closeOwnerRequest(c *gin.Context) {
 // in person, so nothing waits for a yes.
 func (h *HostedHandler) renewOwnerRequest(c *gin.Context) {
 	h.changeOwnerRequest(c, func(ownerID string) (bool, error) {
-		return h.DB.RenewRequest(c.Request.Context(), ownerID, c.Param("id"), false, time.Now().UTC())
+		return h.DB.RenewRequest(c.Request.Context(), ownerID, "", c.Param("id"), false, time.Now().UTC())
 	})
 }
 

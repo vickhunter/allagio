@@ -31,12 +31,14 @@ The owner gave a general go-ahead on 24 December 2026, and extended it to later 
 | **Q15** | Every placement is labelled as advertising, unpaid swaps included ([EX02](v1/exchanges.md)) |
 | **Q16** | Ambassador roles and free products are disclosed too ([WP09](v1/wordpress.md)) |
 | **Q17** | A new kind of partner content starts on *ask* ([EX07](v1/exchanges.md)) |
-| **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other recommended rules of the Shopify app are SH01 to SH03 and SH07 to SH09 |
+| **Q22** | Commission is worked out on goods after discounts, before tax and shipping ([SH06](v1/shopify.md)). The other recommended rules of the Shopify app are SH01 to SH03 and SH07 to SH12 |
 | **Q32** | An approved mention can be added to a Ghost post from the writer's own computer, and the key to the publication stays there ([NL01 to NL06](v1/newsletters.md)) |
 | **Q33** | Where the public cannot open a mention, 10 visits by different visitors prove it without the sponsor ([PT12](v1/proof.md)) |
 | **Q34** | An owner can list a space, answer a request, say yes or no to a proposal and say that the mention is out, all without an agent. Their own click is the decision ([AP26](v1/permissions.md), [LM19 to LM24](v1/listings.md)) |
 | **Q35** | The WordPress plugin offers to list the blog and never does it by itself. Deleting the plugin leaves the listing up ([WP16, WP17](v1/wordpress.md)) |
 | **Q36** | An app connected by signing in makes deals only if the owner allows it when connecting, and it cannot hand the account to someone else ([AP27, AP28](v1/permissions.md)) |
+| **Q37** | An owner sees matches with what speaks for and against them, at most five for each request or space, and can hide one without the other side knowing ([LM25, LM26](v1/listings.md)) |
+| **Q38** | An owner sees what they committed and earned this month, and what an agent did alone. They can take a step back until the other side has agreed ([AP29, AP30](v1/permissions.md)) |
 
 ## Still a proposal
 

@@ -628,3 +628,84 @@ func TestReadinessDoesNotFlagStaticPageAsShell(t *testing.T) {
 		}
 	}
 }
+
+func TestReadinessFindsShopifyPoliciesAtTheirFixedAddress(t *testing.T) {
+	const themePage = `<html><body><script src="/cdn/shop/t/1/theme.js"></script>Blue mug €20</body></html>`
+	tests := []struct {
+		name    string
+		page    string
+		privacy http.HandlerFunc
+		want    string
+	}{
+		{"published", themePage, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("Privacy policy")) }, "pass"},
+		{"moved to another page", themePage, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/pages/privacy-notice", http.StatusMovedPermanently)
+		}, "pass"},
+		{"moved to the home page", themePage, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", http.StatusFound) }, "fail"},
+		{"missing", themePage, http.NotFound, "fail"},
+		{"password page", themePage, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/password", http.StatusFound) }, "fail"},
+		{"not Shopify", "<html><body>Blue mug €20</body></html>", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("Privacy policy")) }, "fail"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mux := http.NewServeMux()
+			mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(tt.page)) })
+			mux.HandleFunc("/policies/privacy-policy", tt.privacy)
+			mux.HandleFunc("/policies/terms-of-service", http.NotFound)
+			server := httptest.NewServer(mux)
+			defer server.Close()
+
+			result := testEngine().Assess(context.Background(), ReadinessProduct{Name: "Blue mug", WebsiteURL: server.URL + "/products/blue-mug"})
+			if check := findCheck(t, result.Checks, "privacy_policy"); check.Status != tt.want || !check.Gate {
+				t.Fatalf("privacy_policy = %+v, want a gate with status %s", check, tt.want)
+			}
+			if check := findCheck(t, result.Checks, "terms"); check.Status != "fail" {
+				t.Fatalf("terms = %+v, want fail", check)
+			}
+		})
+	}
+}
+
+func TestReadinessUsesShopFactsWhenTheShopRefusesReaders(t *testing.T) {
+	facts := ShopFacts{
+		Price:            "20.00 EUR",
+		Description:      "A blue ceramic mug.",
+		PrivacyPolicyURL: "https://mugs.example.com/policies/privacy-policy",
+		TermsURL:         "https://mugs.example.com/policies/terms-of-service",
+	}
+	withoutTerms := facts
+	withoutTerms.TermsURL = ""
+	tests := []struct {
+		name       string
+		pageStatus int
+		facts      *ShopFacts
+		want       string
+	}{
+		{"refused with facts", http.StatusTooManyRequests, &facts, "ready"},
+		{"refused without terms", http.StatusTooManyRequests, &withoutTerms, "failing"},
+		{"refused without facts", http.StatusTooManyRequests, nil, "failing"},
+		{"missing page", http.StatusNotFound, &facts, "failing"},
+		{"page without a price", http.StatusOK, &facts, "failing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.pageStatus)
+				w.Write([]byte(strings.Repeat("Blue mug ", 100)))
+			}))
+			defer server.Close()
+			page := server.URL + "/products/blue-mug"
+			result := testEngine().Assess(context.Background(), ReadinessProduct{
+				Name:        "Blue mug",
+				WebsiteURL:  page,
+				PricingURL:  page,
+				DocsURL:     page,
+				CheckoutURL: server.URL + "/cart",
+				ShopFacts:   tt.facts,
+			})
+			if result.Status != tt.want {
+				t.Fatalf("status = %s, want %s: %+v", result.Status, tt.want, result.Checks)
+			}
+		})
+	}
+}

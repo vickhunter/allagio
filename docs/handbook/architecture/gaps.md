@@ -1,6 +1,6 @@
 # Gaps
 
-Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, and G31 to G33 on 27 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
+Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, G31 to G33 on 27 December, and G42 and G43 on 28 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
 
 Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `packages`. G18 to G33 were read, not tested.
 
@@ -54,6 +54,8 @@ Codes are never reused.
 | **G39** | PT12, DS08, DS15 | Work the public cannot open is proved by 10 different visitors, or the number in the deal, also during and after a dispute. Whoever does it is warned before the deal starts. Visitors are told apart in memory only, so a restart forgets them |
 | **G40** | AP26, LM19 to LM24 | An owner lists a blog or newsletter, answers a request, says yes or no, takes an offer back and reports that the mention is out, all in pages of their own |
 | **G41** | WP16, WP17 | The plugin's settings page offers to list the blog, shows what others will see, and can change or take down the listing |
+| **G42** | SH10 | The app sends what it reads from the shop with the check, and the check uses it when the page refuses automated readers |
+| **G43** | SH04, SH11, SH12 | A creator's link carries the click in `ref`, which Shopify keeps with the visit, and is marked as a campaign from Allagio. Tried with orders in a test store |
 
 ## Documents that disagree with each other
 

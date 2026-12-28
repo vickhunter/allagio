@@ -1873,6 +1873,9 @@ func (h *ORPHost) store(c *gin.Context, msg orp.Message, hash string, status int
 	if status == http.StatusOK && effect.Agents == nil && msg.Deal != "" && (msg.Type == "accept" || msg.Type == "counter") {
 		effect.Agents = dealAgent(c, ownerOf(msg.From, h.hostName(c)))
 	}
+	if status == http.StatusOK {
+		effect.Act = agentAct(c, msg, effect.DealID, ownerOf(msg.From, h.hostName(c)), raw)
+	}
 	saved, err := h.Entry.DB.CommitORP(c.Request.Context(), database.ORPRecord{
 		Party: msg.From, ID: msg.ID, Hash: hash, Status: status, Reply: raw,
 	}, effect)

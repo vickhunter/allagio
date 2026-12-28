@@ -35,6 +35,18 @@
 .actions {
   display: flex;
   gap: 12px;
+  align-items: center;
+}
+
+.actions a {
+  flex: none;
+}
+
+.text .actions p {
+  max-width: 400px;
+  margin: 0 0 0 12px;
+  font-size: 17px;
+  line-height: 1.4;
 }
 
 .yours,
@@ -181,7 +193,7 @@
 @media (max-width: 820px) {
   .hero {
     --water-height: 350px;
-    height: 1330px;
+    height: 1420px;
   }
 
   .text {
@@ -203,6 +215,11 @@
 
   .actions {
     flex-wrap: wrap;
+  }
+
+  .text .actions p {
+    margin: 4px 0 0;
+    font-size: 16px;
   }
 
   .yours {
@@ -259,6 +276,12 @@
 
   .moments span {
     font-size: 16px;
+  }
+}
+
+@media (max-width: 350px) {
+  .hero {
+    height: 1650px;
   }
 }
 

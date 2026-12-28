@@ -28,6 +28,7 @@ export type OfferTerms = {
   cookie_duration_days: number;
   refund_window_days: number;
   landing_url: string;
+  ref_param: string;
 };
 export type OfferEarnings = {
   offer_id: string;
@@ -58,6 +59,13 @@ export type SaleReport = {
 };
 export type RefundReport = { event_id: string; object_id: string; amount_refunded_minor: number; currency: string };
 
+export type ShopFacts = {
+  price: string;
+  description: string;
+  privacy_policy_url?: string;
+  terms_url?: string;
+};
+
 export async function requestAllagio<T>(path: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<T> {
   const response = await fetch(config.allagioUrl + path, { ...init, signal: AbortSignal.timeout(timeout) }).catch(
     (cause: unknown) => {
@@ -82,11 +90,11 @@ export class AllagioClient {
     return this.send<{ id: string }>("PATCH", `/products/${id}`, details);
   }
 
-  assess(productId: string, checkoutUrl: string) {
+  assess(productId: string, checkoutUrl: string, refParam: string, shopFacts: ShopFacts) {
     return this.send<{ readiness_status: string; fix_hints: FixHint[] }>(
       "POST",
       `/products/${productId}/assess`,
-      { checkout_url: checkoutUrl },
+      { checkout_url: checkoutUrl, ref_param: refParam, shop_facts: shopFacts },
       ASSESS_TIMEOUT_MS,
     );
   }

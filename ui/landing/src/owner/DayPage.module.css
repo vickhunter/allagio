@@ -132,12 +132,6 @@
   margin-top: 12px;
 }
 
-.month b {
-  display: block;
-  font: 800 68px/1 var(--font-display);
-  letter-spacing: -0.05em;
-}
-
 @media (max-width: 820px) {
   .top {
     display: block;

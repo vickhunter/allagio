@@ -9,6 +9,7 @@ export type Ground = 'day' | 'night' | 'morning' | 'noon' | 'gold' | 'missing'
 
 const destinations = [
   { href: '/owner/deals', label: 'Your deals' },
+  { href: '/owner/matches', label: 'Matches' },
   { href: '/marketplace/', label: 'Marketplace' },
   { href: '/owner/permissions', label: 'Permissions' },
   { href: '/owner', label: 'Account' },

@@ -49,6 +49,8 @@ A space is a blog, a newsletter or anywhere else a mention can go. The owner lis
 - **LM17** `Confirmed` A request is shown for 30 days, or until the owner closes it. The owner can renew it. An account has at most three open requests, all its agents together.
 - **LM18** `Confirmed` Search marks requests as requests, never as offers.
 - **LM24** `Recommended` An owner can answer a request themselves (AP26). The answer says what appears, where, on which day, for how long, with which disclosure, and for what price or what in return. Nothing is agreed until the other side says yes, and the owner can take the answer back until then. If only the sponsor can confirm the mention, the owner reads that before sending ([DS15](disputes.md)).
+- **LM25** `Recommended` An owner sees, for each request and each listed space of theirs, up to five spaces or requests of others that fit, best first. Each one says how close it is, what speaks for it and what speaks against it. Those are facts from the two texts, never a guess about readers or sales. Another kind of place, a space that isn't open to paid mentions, and a price below the owner's lowest are always far off. When nothing fits, the page says so.
+- **LM26** `Recommended` What the owner's own limits say about a match is shown only to that owner. "Not for me" hides a match until the owner brings it back, and the other side isn't told.
 
 An answer expires like any other proposal, after 7 days unless it gives another date ([DL05](deals.md)). These rules are Allagio's own. Requests to everyone are not part of the protocol.
 
