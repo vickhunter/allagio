@@ -18,6 +18,11 @@ async function loadMatches() {
   return { groups, members }
 }
 
+function nothingFits({ kind, hidden }: MatchGroup) {
+  if (hidden > 0) return 'Nothing else fits yet.'
+  return kind === 'request' ? 'No listed place fits this request yet.' : 'No open request fits this place yet.'
+}
+
 export function MatchesPage() {
   const { data, error, reload } = useOwnerData(loadMatches)
   const [busy, setBusy] = useState(false)
@@ -65,7 +70,7 @@ export function MatchesPage() {
         return (
           <section key={`${group.owner_id}/${group.id}`} className={styles.group}>
             <h2>For “{group.title}”{agent && `, by ${agent}`}</h2>
-            {group.matches.length === 0 && <p>{group.kind === 'request' ? 'No listed place fits this request yet.' : 'No open request fits this place yet.'}</p>}
+            {group.matches.length === 0 && <p>{nothingFits(group)}</p>}
             {group.matches.map((match) => (
               <MatchRow key={match.id} group={group} match={match} busy={busy} onHide={() => change(group, 'hide', `“${match.title}” is hidden. They aren’t told.`, { match: match.id })} />
             ))}
