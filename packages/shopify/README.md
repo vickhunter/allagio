@@ -25,7 +25,7 @@ You need Node 22.12 or later, PostgreSQL, and a Shopify developer account with a
 2. Copy `.env.example` to `.env` and fill it in. Create `TOKEN_ENCRYPTION_KEY` with `openssl rand -base64 32`, and never change it: a new key signs every shop out, and a refund of an older order would be counted as a new sale. For `npm run dev`, Shopify's tool supplies the app's address and keys.
 3. Run `npm install`, `npm run setup`, then `npm run dev`.
 
-For a server: `npm run build`, then `npm start`, which creates the tables first. Several copies can run at once.
+For a server: `npm run build` with `SHOPIFY_APP_URL` set to the app's public address, then `npm start`, which creates the tables first. Without that address in the build, a server behind HTTPS refuses every form, such as "List product". Build again when the address changes. Several copies can run at once.
 
 ## Test it
 
