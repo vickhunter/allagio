@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: "Ask me" always wins over a budget
+
+- An agent with its own spending budget waits for the owner when accepting is on "Ask me", also when that is the general choice (AP03, AP10, DT01). Before, only "Ask me" set on that agent stopped it. A budget counts while accepting and paying are both on "Agent decides".
+
 ## 2026-12-28: public deals are only those a person stands behind
 
 - `GET /v1/deals/recent` and the `deals` count of `GET /v1/stats` read only deals between two accounts that a person signs in to (PV09). Tests, deals with an agent nobody has claimed, deals inside one account and deals with a party of another host are left out. Nothing is deleted.

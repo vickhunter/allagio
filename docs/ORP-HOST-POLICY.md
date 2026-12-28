@@ -23,6 +23,8 @@ The frozen text lets the waiting party's agent answer an ask. This host is stric
 - A many-party deal that runs cannot be declined. A party leaves it or stops it.
 - A message for another host leaves only when the agent may send it alone. A payment, or terms this host cannot read, never do, because the other host cannot ask this owner.
 
+An agent's spending budget never answers an `ask`. It counts only while `accept` and `payout` are both on `auto`.
+
 `waiting.reasons` names why: `step_ask`, `over_budget`, or `over_threshold`.
 
 ## Proposal deadlines

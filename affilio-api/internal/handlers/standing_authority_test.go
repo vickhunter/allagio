@@ -35,7 +35,7 @@ func setupStanding(t *testing.T) *standingFixture {
 	cookie, csrf := sessionForOwner(t, db, payer.owner, base)
 	other, otherCSRF := sessionForOwner(t, db, publisher.owner, base)
 	ctx := context.Background()
-	if err := db.SaveStepModes(ctx, payer.owner, "", database.StepModes{Payout: database.ModeAuto}); err != nil {
+	if err := db.SaveStepModes(ctx, payer.owner, "", database.StepModes{Accept: database.ModeAuto, Payout: database.ModeAuto}); err != nil {
 		t.Fatal(err)
 	}
 	var grant string
@@ -364,11 +364,15 @@ func TestStandingAuthorityOwnerScopeAndFallback(t *testing.T) {
 		})
 	}
 	ctx := context.Background()
-	if err := f.db.SaveStepModes(ctx, f.payer.owner, "", database.StepModes{Payout: database.ModeAsk}); err != nil {
+	if err := f.db.SaveStepModes(ctx, f.payer.owner, "", database.StepModes{Accept: database.ModeAuto, Payout: database.ModeAsk}); err != nil {
 		t.Fatal(err)
 	}
 	t.Run("payout hold", func(t *testing.T) { fallback(t, id, hash, f.payer.token) })
-	if err := f.db.SaveStepModes(ctx, f.payer.owner, "", database.StepModes{Payout: database.ModeAuto}); err != nil {
+	if err := f.db.SaveStepModes(ctx, f.payer.owner, "", database.StepModes{Accept: database.ModeAsk, Payout: database.ModeAuto}); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("accept on ask", func(t *testing.T) { fallback(t, id, hash, f.payer.token) })
+	if err := f.db.SaveStepModes(ctx, f.payer.owner, "", database.StepModes{Accept: database.ModeAuto, Payout: database.ModeAuto}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.db.Pool.Exec(ctx, `UPDATE standing_authority_policies SET expires_at=clock_timestamp()-interval '1 hour'`); err != nil {
