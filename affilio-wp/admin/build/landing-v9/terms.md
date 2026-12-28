@@ -17,5 +17,6 @@ The service is an early release. It is provided as is. There is no warranty of a
 Read the privacy notice
 Protocol
 Use cases
+Who pays whom, and who runs Allagio
 llms.txt
 Privacy
