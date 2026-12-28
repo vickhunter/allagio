@@ -36,13 +36,15 @@ type ownerDeal struct {
 	AnswerBy *time.Time  `json:"answer_by,omitempty"`
 	Places   []dealPlace `json:"places,omitempty"`
 	// Confirm lists reported work that only a counterparty can vouch for.
-	Confirm     []ownerConfirmation `json:"confirm,omitempty"`
-	Disputes    []disputeView       `json:"disputes,omitempty"`
-	Claims      map[string][]string `json:"claims,omitempty"`
-	WaitingStep string              `json:"waiting_step,omitempty"`
-	ApproveURL  string              `json:"approve_url,omitempty"`
-	UpdatedAt   time.Time           `json:"updated_at"`
-	CreatedAt   time.Time           `json:"created_at"`
+	Confirm  []ownerConfirmation `json:"confirm,omitempty"`
+	Disputes []disputeView       `json:"disputes,omitempty"`
+	Claims   map[string][]string `json:"claims,omitempty"`
+	// PublicPage is set once the deal may have a public page (DL14).
+	PublicPage  *dealPageNews `json:"public_page,omitempty"`
+	WaitingStep string        `json:"waiting_step,omitempty"`
+	ApproveURL  string        `json:"approve_url,omitempty"`
+	UpdatedAt   time.Time     `json:"updated_at"`
+	CreatedAt   time.Time     `json:"created_at"`
 }
 
 type ownerDealParty struct {
@@ -164,6 +166,10 @@ func (h *HostedHandler) OwnerDeal(c *gin.Context) {
 		return
 	}
 	if view.Payouts, err = h.ownerDealPayouts(c.Request.Context(), deal.ID, o.ID); err != nil {
+		c.Status(500)
+		return
+	}
+	if view.PublicPage, err = h.dealPageNews(c.Request.Context(), deal, o.ID); err != nil {
 		c.Status(500)
 		return
 	}

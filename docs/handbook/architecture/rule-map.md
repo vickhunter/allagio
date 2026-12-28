@@ -66,6 +66,14 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | DL09 | `handlers/orp_trust.go` `Only the obligor may revoke this obligation` |
 | DL10 | `handlers/disputes.go` `func (h *ORPHost) sweepDisputes` |
 | DL11 | `handlers/disputes.go` `Only the opener may withdraw` |
+| DL13 | `handlers/deal_pages.go` `func (h *HostedHandler) sayYesToDealPage` |
+| DL14 | `handlers/deal_pages.go` `func (h *HostedHandler) finishedFacts`, `database/deal_pages.go` `func (d *DB) CountsInPublic` |
+| DL15 | `handlers/deal_pages.go` `func (h *HostedHandler) AnswerDealPage` |
+| DL16 | `database/deal_pages.go` `func (p *DealPage) AgreedOn`, `handlers/deal_pages.go` `func clearAnswers` |
+| DL17 | `handlers/deal_pages.go` `func (f finishedFacts) page` |
+| DL18 | `handlers/deal_pages.go` `func lastLook` |
+| DL19 | `handlers/deal_pages.go` `func (h *HostedHandler) withdrawDealPage` |
+| DL20 | `handlers/deal_pages.go` `noPublishedDeals` |
 | DS01 | `handlers/disputes.go` `func (w *disputeWork) openByParty` |
 | DS02 | `handlers/disputes.go` `answerWindow` |
 | DS03 | `handlers/disputes.go` `func (w *disputeWork) propose` |

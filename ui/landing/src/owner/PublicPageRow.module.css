@@ -1,0 +1,37 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+  padding: 36px var(--gutter);
+  background: var(--color-gold);
+  color: var(--color-ink);
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.row h2 {
+  font: 700 32px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.row p {
+  margin-top: 8px;
+}
+
+.row a {
+  padding: 10px 0;
+  font-weight: 700;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 820px) {
+  .row {
+    padding: 28px 20px;
+  }
+
+  .row h2 {
+    font-size: 28px;
+  }
+}

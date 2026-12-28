@@ -1,6 +1,7 @@
 export const routes = {
   marketplace: '/marketplace/',
   liveDeals: '/live/',
+  finishedDeals: '/deals/',
   trade: '/trade/',
   protocol: '/protocol/',
   permissions: '/owner/permissions',

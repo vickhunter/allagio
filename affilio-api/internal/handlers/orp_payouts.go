@@ -56,16 +56,11 @@ func (h *ORPHost) mintPayouts(ctx context.Context, dns, dealID string, now time.
 	}
 	var mintErr error
 	for _, deal := range deals {
-		states := make([]orp.ObligationState, 0, len(deal.States))
+		states := obligationStates(deal.States)
 		verifiedAt := map[string]time.Time{}
 		keepUntil := map[string]time.Time{}
 		for _, row := range deal.States {
-			id, _ := row["id"].(string)
-			state, _ := row["state"].(string)
-			method, _ := row["method"].(string)
-			attester, _ := row["attester"].(string)
-			fixture, _ := row["test_fixture"].(bool)
-			states = append(states, orp.ObligationState{ID: id, State: state, Method: method, Attester: attester, TestFixture: fixture})
+			id := str(row["id"])
 			at, err := time.Parse(time.RFC3339, str(row["verified_at"]))
 			if err != nil {
 				at = now
@@ -467,4 +462,14 @@ func (h *HostedHandler) answerPayout(ctx context.Context, p database.ORPPayout, 
 		h.Deals.advanceDisputes(ctx, h.host(), p.DealID)
 	}
 	return nil
+}
+
+func obligationStates(rows []map[string]any) []orp.ObligationState {
+	states := make([]orp.ObligationState, 0, len(rows))
+	for _, row := range rows {
+		states = append(states, orp.ObligationState{
+			ID: str(row["id"]), State: str(row["state"]), Method: str(row["method"]), Attester: str(row["attester"]), TestFixture: row["test_fixture"] == true,
+		})
+	}
+	return states
 }

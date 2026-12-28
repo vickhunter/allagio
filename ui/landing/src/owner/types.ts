@@ -86,7 +86,7 @@ export type Payout = {
   pay_to?: { network: string; address: string; ref: string }[]
 }
 
-export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[]; request?: string; answer_by?: string; places?: { obligation: string; title: string; kind: string; url?: string }[] }
+export type DealDetail = Deal & { public_page?: { state: 'form' | 'changed' | 'waiting' | 'live' | 'down'; they_said_yes: boolean }; terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[]; request?: string; answer_by?: string; places?: { obligation: string; title: string; kind: string; url?: string }[] }
 
 export type DealEvent = { type: string; from: string; by?: string; ts: string; state?: string; result?: string; method?: string; note?: string; action?: string }
 

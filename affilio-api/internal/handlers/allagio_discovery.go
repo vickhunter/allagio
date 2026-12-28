@@ -96,12 +96,13 @@ func ServeAllagioDiscovery(publicBase string) gin.HandlerFunc {
 				"roles":          []string{"offerer", "acceptor", "curator", "facilitator", "service", "signer", "member", "consumer"},
 			},
 			"docs": gin.H{
-				"offer_schema": base + "/schemas/offer/v1/offer.schema.json",
-				"offer_feed":   base + "/v1/offers",
-				"install":      base + "/agents",
-				"llms":         base + "/llms.txt",
-				"spec":         base + "/orp/spec",
-				"openapi":      base + "/openapi.json",
+				"finished_deals": base + "/v1/deals/finished",
+				"offer_schema":   base + "/schemas/offer/v1/offer.schema.json",
+				"offer_feed":     base + "/v1/offers",
+				"install":        base + "/agents",
+				"llms":           base + "/llms.txt",
+				"spec":           base + "/orp/spec",
+				"openapi":        base + "/openapi.json",
 			},
 		})
 	}

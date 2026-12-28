@@ -14,6 +14,7 @@ import { offerMoment } from './offerMoments'
 import { OfferRefused, OfferSent, ReportWork, SaidNo, YourAnswer } from './Offers'
 import { Notice, OwnerPage, type Ground } from './OwnerPage'
 import { AgreedPay, Payments } from './Payments'
+import { PublicPageRow } from './PublicPageRow'
 import { sidesOf } from './sides'
 import { TermsColumns } from './TermsColumns'
 import { TradePage } from './TradePage'
@@ -154,6 +155,7 @@ function ConfirmPage({ deal, events, ground, onAnswered, dispute, children }: Lo
       {children}
       <ReportWork deal={deal} onAnswered={onAnswered} />
       <Payments deal={deal} onAnswered={onAnswered} />
+      <PublicPageRow deal={deal} />
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <section className={styles.records}>
         <History title="What happened" deal={deal} events={events} />
@@ -181,6 +183,7 @@ function AgreedDeal({ deal, events, onAnswered }: LoadedDeal & { onAnswered: () 
       </section>
       <ReportWork deal={deal} onAnswered={onAnswered} />
       <Payments deal={deal} onAnswered={onAnswered} />
+      <PublicPageRow deal={deal} />
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <section className={styles.records}>
         <History title="What happened" deal={deal} events={events} />
@@ -203,6 +206,7 @@ function MissingDeal({ deal, events, onAnswered }: LoadedDeal & { onAnswered: ()
       <ReportWork deal={deal} onAnswered={onAnswered} />
       <Payments deal={deal} onAnswered={onAnswered} />
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
+      <PublicPageRow deal={deal} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
     </OwnerPage>
   )
@@ -224,6 +228,7 @@ function EndedDeal({ deal, events }: LoadedDeal) {
     <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="day">
       <Notice action={<p className={styles.ended}>{deal.title}</p>}>{offerMoment(deal, events) === 'taken_back' ? 'You took your offer back.' : endings[deal.state] ?? 'This deal is over.'}</Notice>
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
+      <PublicPageRow deal={deal} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
     </OwnerPage>
   )

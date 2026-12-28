@@ -58,6 +58,7 @@ Protocol
 Agents
 Use cases
 Who pays whom, and who runs Allagio
+Finished deals
 llms.txt
 Privacy
 Terms

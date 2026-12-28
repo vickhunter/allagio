@@ -252,22 +252,32 @@ func (h *HostedHandler) writeProfile(c *gin.Context) {
 	h.writeBuiltPage(c, status, "profile", view)
 }
 
+// publicLine tidies one line that everyone can read, and refuses contact details.
+func publicLine(value *string, name string, limit int) error {
+	*value = strings.Join(strings.Fields(*value), " ")
+	switch {
+	case *value == "":
+		return errors.New(name + " is required")
+	case utf8.RuneCountInString(*value) > limit:
+		return errors.New(name + " is too long, the limit is " + strconv.Itoa(limit) + " characters")
+	case services.StripDraftPII(*value) != *value:
+		return errors.New(name + " cannot have an email address, a phone number or an @name, because everyone can read it")
+	}
+	return nil
+}
+
+func publicWebsite(address string) (string, error) {
+	website, err := url.Parse(strings.TrimSpace(address))
+	if err != nil || website.Scheme != "https" || !strings.Contains(website.Hostname(), ".") || website.User != nil || len(address) > directoryWebsiteMax {
+		return "", errors.New("website is a public https address")
+	}
+	return website.String(), nil
+}
+
 func directoryText(raw []byte, kind string) (database.DirectoryText, error) {
 	var text database.DirectoryText
 	if json.Unmarshal(raw, &text) != nil {
 		return text, errors.New("invalid listing")
-	}
-	short := func(value *string, name string, limit int) error {
-		*value = strings.Join(strings.Fields(*value), " ")
-		switch {
-		case *value == "":
-			return errors.New(name + " is required")
-		case utf8.RuneCountInString(*value) > limit:
-			return errors.New(name + " is too long, the limit is " + strconv.Itoa(limit) + " characters")
-		case services.StripDraftPII(*value) != *value:
-			return errors.New(name + " cannot have an email address, a phone number or an @name, because everyone can read it")
-		}
-		return nil
 	}
 	wishes := func(values *[]string, name string) error {
 		if len(*values) > directoryWishesMax {
@@ -275,25 +285,25 @@ func directoryText(raw []byte, kind string) (database.DirectoryText, error) {
 		}
 		*values = append([]string{}, *values...)
 		for i := range *values {
-			if err := short(&(*values)[i], name, directoryWishMax); err != nil {
+			if err := publicLine(&(*values)[i], name, directoryWishMax); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
 	if err := errors.Join(
-		short(&text.Name, "name", directoryNameMax),
-		short(&text.Summary, "summary", directorySummaryMax),
+		publicLine(&text.Name, "name", directoryNameMax),
+		publicLine(&text.Summary, "summary", directorySummaryMax),
 		wishes(&text.Welcomes, "welcomes"),
 		wishes(&text.Refuses, "refuses"),
 	); err != nil {
 		return text, err
 	}
-	website, err := url.Parse(strings.TrimSpace(text.Website))
-	if err != nil || website.Scheme != "https" || !strings.Contains(website.Hostname(), ".") || website.User != nil || len(text.Website) > directoryWebsiteMax {
-		return text, errors.New("website is a public https address")
+	website, err := publicWebsite(text.Website)
+	if err != nil {
+		return text, err
 	}
-	text.Website = website.String()
+	text.Website = website
 	if len(text.Groups) == 0 || len(text.Groups) > directoryGroupsMax {
 		return text, errors.New("groups has one to three categories")
 	}

@@ -114,6 +114,10 @@ func TestLandingStaticShellsRenderTemplates(t *testing.T) {
 		"/landing-v9/not-found/",
 		"/landing-v9/profile/index.html",
 		"/landing-v9/profile",
+		"/landing-v9/deals/index.html",
+		"/landing-v9/deals",
+		"/landing-v9/deal/index.html",
+		"/landing-v9/deal",
 	} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -153,6 +157,12 @@ func TestBuiltPagesRenderTemplates(t *testing.T) {
 func wantedHeading(path string) string {
 	if strings.HasPrefix(path, "/landing-v9/profile") {
 		return "No boat at this berth."
+	}
+	if strings.HasPrefix(path, "/landing-v9/deals") {
+		return "What has to be true"
+	}
+	if path == "/landing-v9/deal" || path == "/landing-v9/deal/index.html" {
+		return "No deal to see here."
 	}
 	return "That page is not on Allagio."
 }

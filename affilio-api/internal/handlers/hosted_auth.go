@@ -172,6 +172,8 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	r.GET("/v1/directory/makers", h.directoryList(database.DirectoryMaker))
 	r.GET("/v1/directory/publishers", h.directoryList(database.DirectoryPublisher))
 	r.GET("/v1/directory/:kind/:slug", h.directoryEntry)
+	r.GET("/v1/deals/finished", h.PublishedDeals)
+	r.GET("/v1/deals/finished/:slug", h.PublishedDeal)
 	// Gin redirects an extra trailing slash before group middleware, and it
 	// refuses a second /privacy/ route, so /privacy// never reaches headers().
 	// Serve a cleaned /privacy or /terms here. Other routes keep a one-slash redirect.
@@ -562,7 +564,7 @@ func (h *HostedHandler) ownerLogin() services.OwnerLogin {
 }
 
 var (
-	ownerDealPathPattern = regexp.MustCompile(`^/owner/deals/deal_[A-Za-z0-9_-]{1,64}$`)
+	ownerDealPathPattern = regexp.MustCompile(`^/owner/deals/deal_[A-Za-z0-9_-]{1,64}(/page)?$`)
 	ownerFormPathPattern = regexp.MustCompile(`^/owner/(spaces|answer)/[A-Za-z0-9_-]{1,64}$`)
 )
 
