@@ -7,6 +7,11 @@ Add a dated note at the top for each behavior change.
 - Saying yes or no to a deal, reporting work, confirming it, opening and answering disputes, answering a payment, answering a request and listing a space (AP26, LM19 to LM24, DS01 to DS13) answered 404 on the live server. The routes were added only if the deal service was already set, and the server sets it later. They are now always added.
 - The owner tests build the routes in the same order as the server, and `scripts/mvp_release.py verify` checks that each of these steps asks for a sign-in.
 
+## 2026-12-28: the Shopify app pauses its listings even when the uninstall message is lost
+
+- Shopify asks to erase a shop's data two days after an uninstall. If the uninstall message never came, that request now pauses the shop's listings first, and then erases them and the access (SH02). Before, they stayed up for as long as Allagio kept the unused access, up to 30 days.
+- The app and `/makers/` say that a merchant pays only after a sale, and that trading mentions is a separate deal. Two sentences in the app were out of date: Allagio gets a scrambled code and not the order number, and listings are paused when the sign-in ends.
+
 ## 2026-12-28: the terms and the privacy notice can be read without JavaScript
 
 - `/terms` and `/privacy` carry their whole text in the page, and `/terms.md` and `/privacy.md` are written from the same source at every build. Before, both held only a title, and an old extract in the case of privacy.

@@ -85,7 +85,8 @@ export default function Products() {
       {connection === "none" && connectUrl && <Connect connectUrl={connectUrl} allagioUrl={allagioUrl} />}
       {connection === "signed_out" && (
         <s-banner tone="warning" heading="Sign in to Allagio again">
-          Your listings are still live. New sales wait here and are sent after you sign in.
+          Allagio paused your listings when the sign-in ended. New sales wait here and are sent after you sign in. Then
+          resume the products you want creators to recommend.
           {connectUrl && (
             <s-button slot="secondary-actions" href={connectUrl} target="_blank">
               Sign in
@@ -133,7 +134,7 @@ export default function Products() {
 
 function Connect({ connectUrl, allagioUrl }: { connectUrl: string; allagioUrl: string }) {
   return (
-    <s-section heading="Creators recommend your products. You pay after a sale.">
+    <s-section heading="Creators recommend your products. You pay only after a sale.">
       <s-stack gap="base">
         <s-ordered-list>
           <s-list-item>Choose the products and the commission.</s-list-item>
@@ -141,8 +142,13 @@ function Connect({ connectUrl, allagioUrl }: { connectUrl: string; allagioUrl: s
           <s-list-item>You approve the deal and pay the creator directly.</s-list-item>
         </s-ordered-list>
         <s-paragraph>
-          Allagio is free. It receives the products you list, and for sales that came through a creator's link: the
-          order number, amount, date and any refund. It never receives your customers' names, emails or addresses.
+          No sale, no commission. Trading mentions with another site is a separate deal: you make it in Allagio, and it
+          involves no commission.
+        </s-paragraph>
+        <s-paragraph>
+          Allagio is free. It receives the products you list, and for sales that came through a creator's link: a
+          scrambled code for the order, its amount, currency, date and any refund. It never receives the order number, or
+          your customers' names, emails or addresses.
         </s-paragraph>
         <s-button variant="primary" href={connectUrl} target="_blank">
           Connect Allagio

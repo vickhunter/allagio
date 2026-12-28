@@ -63,7 +63,7 @@ export const checks = {
 
 export const shopify = {
   title: 'Selling on Shopify?',
-  detail: 'An app lets you choose which products pay commission, and counts the sales creators bring. It never asks for a buyer’s name, email or address.',
+  detail: 'An app lets you choose which products pay commission, and counts the sales creators bring. You pay only after a sale. Trading mentions is a separate deal, without commission. The app never asks for a buyer’s name, email or address.',
   today: 'Built, but not yet tried in a real shop.',
 }
 

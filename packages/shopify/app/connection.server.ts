@@ -86,7 +86,7 @@ export async function finishConnection(shop: string, state: string, code: string
     await client.query(
       `INSERT INTO allagio_connections (shop, access_token, refresh_token, expires_at) VALUES ($1,$2,$3,$4)
        ON CONFLICT (shop) DO UPDATE SET access_token=EXCLUDED.access_token, refresh_token=EXCLUDED.refresh_token,
-         expires_at=EXCLUDED.expires_at, needs_sign_in=FALSE, uninstalled=FALSE`,
+         expires_at=EXCLUDED.expires_at, needs_sign_in=FALSE, uninstalled=FALSE, erase=FALSE`,
       [shop, ...sealed(shop, tokens)],
     );
     await client.query("UPDATE allagio_order_jobs SET next_attempt_at=NOW() WHERE shop=$1 AND problem IS NULL", [shop]);
