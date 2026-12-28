@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-CD2PGRvA.js";import"./modulepreload-polyfill-P2Xu9kJm.js";import{i as t}from"./Page-C4cn8GX4.js";import{n,t as r}from"./Document-C3d7VpJA.js";var i=e();function a(){return(0,i.jsx)(r,{title:n.title,updated:n.updated,lede:n.lede,sections:n.sections,otherHref:`/terms`,otherLabel:`Read the terms`})}t(`privacy`,(0,i.jsx)(a,{}));

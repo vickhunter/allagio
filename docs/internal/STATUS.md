@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the terms and the privacy notice can be read without JavaScript
+
+- `/terms` and `/privacy` carry their whole text in the page, and `/terms.md` and `/privacy.md` are written from the same source at every build. Before, both held only a title, and an old extract in the case of privacy.
+- The contact address is left out of the plain text and the Markdown, and stays on the page in a browser.
+
 ## 2026-12-28: the pages by hand follow their drawings
 
 - `/owner/spaces` shows each place with what it needs from its owner, and what waits for a yes comes first.
