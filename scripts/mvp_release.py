@@ -801,6 +801,21 @@ def validate_bundle(path):
     print("Docker release package passed: hosted assets, Three.js notices, installer skills and WordPress runtime ZIP.")
 
 
+OWNER_ACTIONS = tuple("/owner/api" + path for path in (
+    "/deals/check/accept",
+    "/deals/check/decline",
+    "/deals/check/done",
+    "/deals/check/confirm",
+    "/deals/check/dispute",
+    "/deals/check/disputes/check/review",
+    "/deals/check/payouts/check",
+    "/marketplace/requests/check/answers",
+    "/spaces",
+    "/spaces/check/verify",
+    "/spaces/check/withdraw",
+))
+
+
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -846,6 +861,9 @@ def verify(origin=ORIGIN):
     require("S256" in authorization.get("code_challenge_methods_supported", []), "OAuth discovery does not advertise S256 PKCE.")
     status, headers, _ = fetch("/owner", "GET", None, origin)
     require(status == 302 and headers.get("Location", "").startswith("/auth/login?"), "Anonymous owner access did not require sign-in.")
+    for path in OWNER_ACTIONS:
+        status, _, _ = fetch(path, "POST", b"{}", origin)
+        require(status == 401, f"Owner action {path} did not ask for sign-in: HTTP {status}.")
     status, headers, _ = fetch("/mcp", "POST", b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"release-check","version":"1"}}}', origin)
     require(status == 401 and origin + "/.well-known/oauth-protected-resource/mcp" in headers.get("WWW-Authenticate", ""), "Anonymous MCP access did not require OAuth.")
     status, headers, _ = fetch("/auth/provider?return_to=/owner", "GET", None, origin)

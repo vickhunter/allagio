@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the owner's own steps in a deal work on the live server
+
+- Saying yes or no to a deal, reporting work, confirming it, opening and answering disputes, answering a payment, answering a request and listing a space (AP26, LM19 to LM24, DS01 to DS13) answered 404 on the live server. The routes were added only if the deal service was already set, and the server sets it later. They are now always added.
+- The owner tests build the routes in the same order as the server, and `scripts/mvp_release.py verify` checks that each of these steps asks for a sign-in.
+
 ## 2026-12-28: the terms and the privacy notice can be read without JavaScript
 
 - `/terms` and `/privacy` carry their whole text in the page, and `/terms.md` and `/privacy.md` are written from the same source at every build. Before, both held only a title, and an old extract in the case of privacy.
