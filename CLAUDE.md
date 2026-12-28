@@ -117,7 +117,7 @@ WP_ADMIN_USER=admin WP_ADMIN_PASS=password \
 
 ### Every check
 
-`python3 scripts/check.py` runs the steps of `.github/workflows` on your own machine. GitHub does not run them while the repository is private. Follow "Checks before a merge" in [AGENTS.md](AGENTS.md).
+`python3 scripts/check.py` runs the steps of `.github/workflows` on your own machine. GitHub runs them on every pull request while the repository is public. To know when that is enough, follow "Checks before a merge" in [AGENTS.md](AGENTS.md).
 
 ## Architecture
 
