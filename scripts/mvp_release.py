@@ -21,6 +21,10 @@ PROJECT = os.environ.get("RAILWAY_PROJECT_ID", "")
 ENVIRONMENT = os.environ.get("RAILWAY_ENVIRONMENT_ID", "")
 SERVICE = os.environ.get("RAILWAY_SERVICE_ID", "")
 ORIGIN = "https://distributoor-production.up.railway.app"
+GOOGLE_LOGIN = "accounts.google.com"
+# allagio.dev signs people in with Pocket ID until it switches to Google.
+LOGIN_HOSTS = {"https://allagio.dev": "pocket-id-production-705b01a6.up.railway.app"}
+SCOPES = {"maker", "publisher", "deals"}
 INSTALLER = "allagio-0.1.0.tgz"
 INSTALLER_PACKAGE = "allagio"
 CHECKS = {"onboarding", "affilio-api-tests", "mvp-release-package"}
@@ -835,45 +839,78 @@ def fetch(path, method="GET", data=None, origin=ORIGIN):
         return response.code, response.headers, body
 
 
-def verify(origin=ORIGIN):
-    require(https_origin(origin), "--base-url must be an https origin with no path, query, or fragment.")
+def public_page(origin, path):
+    status, headers, body = fetch(path, "GET", None, origin)
+    require(status == 200, f"Public check failed at {path}: HTTP {status}.")
+    return headers, body
 
-    def get(path):
-        status, headers, body = fetch(path, "GET", None, origin)
-        require(status == 200, f"Public check failed at {path}: HTTP {status}.")
-        return headers, body
 
-    health = json.loads(get("/health")[1])
+def verify_health(origin):
+    health = json.loads(public_page(origin, "/health")[1])
     require(health.get("status") == "ok" and health.get("site_installation_registration") is True and health.get("native_distribution") is True, "Health response does not confirm the native distribution service.")
-    headers, home = get("/")
+
+
+def verify_home(origin):
+    headers, home = public_page(origin, "/")
     require("script-src 'self'" in headers.get("Content-Security-Policy", "") and headers.get("X-Content-Type-Options") == "nosniff", "Public page security headers are missing.")
     require(INSTALLER.encode() in home and b"Download WordPress plugin" in home, "Home is not offering both packaged installation paths.")
     for name in ASSETS:
         if name not in TEMPLATE_ASSETS:
-            require(bool(get("/assets/" + name)[1]), f"Empty public asset: {name}.")
-    validate_plugin(get("/downloads/affilio.zip")[1], origin)
-    validate_installer(get("/downloads/" + INSTALLER)[1])
-    resource = json.loads(get("/.well-known/oauth-protected-resource/mcp")[1])
-    authorization = json.loads(get("/.well-known/oauth-authorization-server")[1])
-    require(resource.get("resource") == origin + "/mcp" and resource.get("authorization_servers") == [origin] and set(resource.get("scopes_supported", [])) == {"maker", "publisher"}, "MCP discovery is configured for the wrong resource or scopes.")
+            require(bool(public_page(origin, "/assets/" + name)[1]), f"Empty public asset: {name}.")
+
+
+def verify_downloads(origin):
+    validate_plugin(public_page(origin, "/downloads/affilio.zip")[1], origin)
+    validate_installer(public_page(origin, "/downloads/" + INSTALLER)[1])
+
+
+def verify_discovery(origin):
+    resource = json.loads(public_page(origin, "/.well-known/oauth-protected-resource/mcp")[1])
+    authorization = json.loads(public_page(origin, "/.well-known/oauth-authorization-server")[1])
+    require(resource.get("resource") == origin + "/mcp" and resource.get("authorization_servers") == [origin] and set(resource.get("scopes_supported", [])) == SCOPES, "MCP discovery is configured for the wrong resource or scopes.")
     for field, path in {"issuer": "", "authorization_endpoint": "/oauth/authorize", "token_endpoint": "/oauth/token", "registration_endpoint": "/oauth/register"}.items():
         require(authorization.get(field) == origin + path, "OAuth discovery is configured for the wrong origin.")
     require("S256" in authorization.get("code_challenge_methods_supported", []), "OAuth discovery does not advertise S256 PKCE.")
+
+
+def verify_owner(origin):
     status, headers, _ = fetch("/owner", "GET", None, origin)
     require(status == 302 and headers.get("Location", "").startswith("/auth/login?"), "Anonymous owner access did not require sign-in.")
     for path in OWNER_ACTIONS:
         status, _, _ = fetch(path, "POST", b"{}", origin)
         require(status == 401, f"Owner action {path} did not ask for sign-in: HTTP {status}.")
+
+
+def verify_mcp(origin):
     status, headers, _ = fetch("/mcp", "POST", b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"release-check","version":"1"}}}', origin)
     require(status == 401 and origin + "/.well-known/oauth-protected-resource/mcp" in headers.get("WWW-Authenticate", ""), "Anonymous MCP access did not require OAuth.")
+
+
+def verify_login(origin):
+    host = LOGIN_HOSTS.get(origin, GOOGLE_LOGIN)
     status, headers, _ = fetch("/auth/provider?return_to=/owner", "GET", None, origin)
     target = parse.urlsplit(headers.get("Location", ""))
     params = parse.parse_qs(target.query)
-    require(status == 302 and target.scheme == "https" and target.hostname == "accounts.google.com" and params.get("redirect_uri") == [origin + "/auth/callback"] and params.get("code_challenge_method") == ["S256"], "Google login start has the wrong callback or PKCE configuration.")
+    require(status == 302 and target.scheme == "https" and target.netloc == host, f"Login does not start at {host}.")
+    require(params.get("redirect_uri") == [origin + "/auth/callback"] and params.get("code_challenge_method") == ["S256"], "Login start has the wrong callback or PKCE configuration.")
     cookie = headers.get("Set-Cookie", "")
-    require(cookie.startswith("__Host-dtr_login=") and all(flag in cookie for flag in ("Path=/", "Secure", "HttpOnly", "SameSite=Lax")), "Google login attempt cookie is missing security attributes.")
-    print("Public delivery checks passed: health, assets, both downloads, OAuth discovery, protected owner/MCP routes and Google login redirect.")
-    print("Real Google login, operator access and merchant checkout still require verification.")
+    require(cookie.startswith("__Host-dtr_login=") and all(flag in cookie for flag in ("Path=/", "Secure", "HttpOnly", "SameSite=Lax")), "Login attempt cookie is missing security attributes.")
+
+
+def verify(origin=ORIGIN):
+    require(https_origin(origin), "--base-url must be an https origin with no path, query, or fragment.")
+    verify_health(origin)
+    failures = []
+    for check in (verify_home, verify_downloads, verify_discovery, verify_owner, verify_mcp, verify_login):
+        try:
+            check(origin)
+        except ReleaseError as exc:
+            failures.append(str(exc))
+        except (ValueError, OSError, tarfile.TarError, zipfile.BadZipFile):
+            failures.append(f"Invalid data in {check.__name__}.")
+    require(not failures, "\n".join(failures))
+    print(f"Public delivery checks passed: health, assets, both downloads, OAuth discovery, protected owner/MCP routes and login redirect to {LOGIN_HOSTS.get(origin, GOOGLE_LOGIN)}.")
+    print("Real login, operator access and merchant checkout still require verification.")
 
 
 def main():
