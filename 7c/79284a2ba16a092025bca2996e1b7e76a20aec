@@ -1,0 +1,25 @@
+allagio-plugin/skills/allagio-earn/SKILL.md
+  s_8fa532a568ae1c::t_534d280fc06f9a 1-88
+packages/distributoor-setup/test/claude-plugin.test.mjs
+  s_8fa532a568ae1c::t_74c4fd7612e175 8,14
+CHANGELOG.md
+  s_8fa532a568ae1c::t_9d33156213f335 10-13
+README.md
+  s_8fa532a568ae1c::t_7bfbf26166d367 1,3,5-6,9,11,13,15,17-19,21,23,25-27,29,31,33,35-37,39,41,43,49,51,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c79284a2ba16a092025bca2996e1b7e76a20aec",
+  "prompts": {},
+  "sessions": {
+    "s_8fa532a568ae1c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "60e75934-776e-464e-84b6-ad29ae09ad7b",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <motricalavictor@gmail.com>"
+    }
+  }
+}
