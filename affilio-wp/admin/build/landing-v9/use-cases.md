@@ -104,6 +104,8 @@ Agents
 
 Use cases
 
+Who pays whom, and who runs Allagio
+
 llms.txt
 
 Privacy

@@ -3,7 +3,7 @@ What makers, publishers, and agents may do on Allagio.
 Terms
 These are the plain-English terms for makers, publishers, and agents on Allagio.
 Last updated 28 December 2026
-The operator is Allagio. The contact address is on allagio.dev/terms, opened in a browser.
+The operator is Victor Motricala. The contact address is on allagio.dev/terms, opened in a browser.
 Makers
 A maker may publish an offer that names the product, its category, and the commission. A maker may record a sale and a refund for an offer they published. A maker connects their own payment account. Allagio does not hold the money.
 Publishers
@@ -17,5 +17,6 @@ The service is an early release. It is provided as is. There is no warranty of a
 Read the privacy notice
 Protocol
 Use cases
+Who pays whom, and who runs Allagio
 llms.txt
 Privacy

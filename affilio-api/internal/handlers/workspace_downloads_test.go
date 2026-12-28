@@ -227,7 +227,7 @@ func TestSitemapUsesConfiguredOrigin(t *testing.T) {
 			t.Fatalf("missing %s\n%s", loc, body)
 		}
 	}
-	for _, loc := range []string{"https://allagio.example/privacy/", "https://allagio.example/terms/"} {
+	for _, loc := range []string{"https://allagio.example/privacy/", "https://allagio.example/terms/", "https://allagio.example/about/", "https://allagio.example/answers/get-customers/"} {
 		if !strings.Contains(body, "<loc>"+loc+"</loc>") {
 			t.Fatalf("missing %s\n%s", loc, body)
 		}

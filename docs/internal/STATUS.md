@@ -2,6 +2,15 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: who pays whom, who runs Allagio, and plain answers for agents
+
+- `/about/` says who pays, when and through what, what Allagio does and doesn't do, what is only a test, what happens if someone doesn't pay, and who runs the service.
+- `/answers/get-customers/`, `/answers/earn-from-content/` and `/answers/agent-deals/` answer those questions with the limits, and say when another tool is the better choice.
+- Each page has a Markdown twin (`/about.md`, `/answers/….md`) and works without JavaScript. The server fills in what is listed at that moment, or says "unknown" when it can't count.
+- `GET /v1/stats` also returns `places`, `requests`, `owner_offers` and `programs`. The first three fields are unchanged.
+- `llms.txt` starts with a short summary and links to these pages.
+- The terms, the privacy notice, `/about/` and `llms.txt` name the person who runs Allagio. The name is `operatorName` in `ui/landing/src/legal/copy.ts`; a test keeps `llms.txt` the same.
+
 ## 2026-12-28: an app can give back its access
 
 - `POST /oauth/revoke` (RFC 7009) ends the access that a token belongs to, and pauses the listings tied to it. Only the client that holds the token can do it. The server's sign-in metadata names it as `revocation_endpoint`.

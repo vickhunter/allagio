@@ -43,3 +43,9 @@ for (const page of ['privacy', 'terms']) {
     }
   })
 }
+
+test('llms.txt names the same operator as the legal pages', () => {
+  for (const file of ['ui/landing/public/llms.txt', 'affilio-api/internal/handlers/agent_docs.go']) {
+    assert.ok(readFileSync(join(repo, file), 'utf8').includes(`Allagio is run by ${legal.operatorName}.`), file)
+  }
+})

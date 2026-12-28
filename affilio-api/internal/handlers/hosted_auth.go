@@ -468,7 +468,7 @@ func markdownPage(cleaned string) bool {
 		"/protocol.md", "/you.md", "/privacy.md", "/terms.md", "/agents.md", "/use-cases.md", "/reference.md":
 		return true
 	default:
-		return false
+		return plainPageText(cleaned)
 	}
 }
 

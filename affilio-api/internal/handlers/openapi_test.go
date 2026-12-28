@@ -83,6 +83,10 @@ var openapiExclusions = map[string]string{
 	"GET /agents.md": "markdown twin", "GET /home.md": "markdown twin", "GET /makers.md": "markdown twin", "GET /privacy.md": "markdown twin",
 	"GET /protocol.md": "markdown twin", "GET /publishers.md": "markdown twin", "GET /publishers/setup.md": "markdown twin", "GET /reference.md": "markdown twin",
 	"GET /terms.md": "markdown twin", "GET /use-cases.md": "markdown twin", "GET /you.md": "markdown twin",
+	"GET /about": "plain page (HTML)", "GET /about/": "plain page (HTML)", "GET /about.md": "markdown twin",
+	"GET /answers/get-customers": "plain page (HTML)", "GET /answers/get-customers/": "plain page (HTML)", "GET /answers/get-customers.md": "markdown twin",
+	"GET /answers/earn-from-content": "plain page (HTML)", "GET /answers/earn-from-content/": "plain page (HTML)", "GET /answers/earn-from-content.md": "markdown twin",
+	"GET /answers/agent-deals": "plain page (HTML)", "GET /answers/agent-deals/": "plain page (HTML)", "GET /answers/agent-deals.md": "markdown twin",
 	"GET /sitemap.xml": "sitemap (XML)", "GET /assets/": "static asset", "GET /downloads/": "static asset", "GET /pilot": "POC report file (config-gated)",
 }
 
