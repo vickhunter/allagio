@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the Shopify app pauses its listings even when the uninstall message is lost
+
+- Shopify asks to erase a shop's data two days after an uninstall. If the uninstall message never came, that request now pauses the shop's listings first, and then erases them and the access (SH02). Before, they stayed up for as long as Allagio kept the unused access, up to 30 days.
+- The app and `/makers/` say that a merchant pays only after a sale, and that trading mentions is a separate deal. Two sentences in the app were out of date: Allagio gets a scrambled code and not the order number, and listings are paused when the sign-in ends.
+
 ## 2026-12-28: the terms and the privacy notice can be read without JavaScript
 
 - `/terms` and `/privacy` carry their whole text in the page, and `/terms.md` and `/privacy.md` are written from the same source at every build. Before, both held only a title, and an old extract in the case of privacy.
