@@ -1,0 +1,29 @@
+affilio-api/internal/handlers/d152_swap_proof_test.go
+  s_73c94d5f82196e::t_32b0cbfecd46fb 221,241
+affilio-api/internal/handlers/disputes.go
+  s_73c94d5f82196e::t_491a9d04f12f9c 833
+affilio-api/internal/handlers/orp_place_evidence_test.go
+  s_73c94d5f82196e::t_d90d354ca384a1 1-113
+affilio-api/internal/handlers/orp_proof.go
+  s_73c94d5f82196e::t_18e0658a985175 9,12,14,124,149-155,160,174,181,193-196,199,202,206,208-210,213-225,296-299,301,304-337,341,343,346-356,358-359,362-365,367-371,379-465,567
+docs/ORP-HOST-POLICY.md
+  s_73c94d5f82196e::t_5a3d82d3f17c50 49-54
+docs/internal/STATUS.md
+  s_73c94d5f82196e::t_8d105d8527bd24 19-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f6976351d5da80ad8dcbed31e93ad7e869a9a3c",
+  "prompts": {},
+  "sessions": {
+    "s_73c94d5f82196e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f2a9f3a-879a-4447-aa2a-0584506e96e0",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <12384798+vickhunter@users.noreply.github.com>"
+    }
+  }
+}
