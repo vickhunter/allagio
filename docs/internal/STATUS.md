@@ -2,6 +2,8 @@
 
 Add a dated note at the top for each behavior change.
 
+2026-12-28 — Fixed payments survive a stop once earned. Holds start at proof, and every eligible deal is checked (DL08, DL09, PF03, DS05, PT04).
+
 ## 2026-12-28: the owner's own steps in a deal work on the live server
 
 - Saying yes or no to a deal, reporting work, confirming it, opening and answering disputes, answering a payment, answering a request and listing a space (AP26, LM19 to LM24, DS01 to DS13) answered 404 on the live server. The routes were added only if the deal service was already set, and the server sets it later. They are now always added.

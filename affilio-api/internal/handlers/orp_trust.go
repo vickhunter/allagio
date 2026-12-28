@@ -90,6 +90,9 @@ func (h *ORPHost) revoke(c *gin.Context, dns string, msg orp.Message, hash, owne
 			h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Only the obligor may revoke this obligation."}), database.ORPEffect{})
 			return
 		}
+		if !h.recordBeforeRevoke(c, dns, msg, now) {
+			return
+		}
 		if mode == database.ModeAsk {
 			origin, _ := h.origin(c)
 			waiting := waitingOn(party, "revoke", []any{"step_ask"}, origin, now)

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"affilio-api/internal/database"
 )
@@ -304,5 +305,203 @@ func TestORPPayoutPerDeal(t *testing.T) {
 	sent := lastPayoutRecord(t, inboxMessages(t, r, pubToken))
 	if sent["state"] != "sent" || sent["basis"] != "receipt" {
 		t.Fatalf("per-deal payout %v", sent)
+	}
+}
+
+func payoutTerms() map[string]any {
+	terms := keptMention()
+	delete(placeIn(terms, 0), "keep")
+	return terms
+}
+
+func TestDL08EarnedPaymentSurvivesAStop(t *testing.T) {
+	for _, tc := range []struct {
+		name, obligation, mode string
+		proved                 bool
+	}{
+		{"deal", "", "auto", true},
+		{"pay", "pay", "auto", true},
+		{"verified place stays verified", "placement", "auto", true},
+		{"owner approves deal stop", "", "ask", true},
+		{"owner approves pay stop", "pay", "ask", true},
+		{"unproved deal", "", "auto", false},
+		{"place stopped before proof", "placement", "auto", false},
+		{"pay stopped before proof", "pay", "auto", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setupDispute(t, payoutTerms())
+			if tc.proved {
+				f.report(f.id, map[string]any{"proof_url": mentionPage})
+				f.wants("active", "verified", "")
+			}
+			party := f.payer
+			body := map[string]any{"scope": "deal", "reason": "owner_request"}
+			if tc.obligation != "" {
+				body["scope"], body["obligation"] = "obligation", tc.obligation
+			}
+			if tc.obligation == "placement" {
+				party = f.publisher
+			}
+			setSteps(t, f.db, party.owner, map[string]string{"revoke": tc.mode})
+			want := http.StatusOK
+			if tc.proved && tc.obligation == "placement" {
+				want = http.StatusConflict
+			}
+			if code, reply := f.send(party, "0.3", "revoke", f.id, body); code != want {
+				t.Fatalf("stop: %d %v", code, reply)
+			}
+			if tc.mode == "ask" {
+				f.later(time.Hour)
+				f.approve(party)
+			}
+			if tc.obligation == "" && dealState(t, f.db, f.id) != "revoked" {
+				t.Fatal("deal still running")
+			}
+			if tc.obligation != "" && want == http.StatusOK && obligationState(t, f.db, f.id, tc.obligation) != "revoked" {
+				t.Fatal("obligation still running")
+			}
+			if !tc.proved && tc.obligation == "pay" {
+				f.report(f.id, map[string]any{"proof_url": mentionPage})
+			}
+			f.inboxText(f.publisher)
+			f.inboxText(f.payer)
+			if tc.proved {
+				if p := f.payment(f.publisher, f.id); p["state"] != "payable" {
+					t.Fatalf("payment %v", p)
+				}
+			} else if got := f.money(); got != "" {
+				t.Fatalf("unexpected payment %s", got)
+			}
+		})
+	}
+}
+
+func TestPF03HoldRunsFromProof(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		elapsed time.Duration
+		state   string
+	}{
+		{"still held", days(1), "held"},
+		{"already due", days(3), "payable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			terms := payoutTerms()
+			placeIn(terms, 1)["hold"] = "P2D"
+			f := setupDispute(t, terms)
+			f.report(f.id, map[string]any{"proof_url": mentionPage})
+			due := f.clock.Add(days(2))
+			f.later(tc.elapsed)
+			p := lastPayoutRecord(t, inboxMessages(t, f.r, f.publisher.token))
+			if p["state"] != tc.state || tc.state == "held" && !moment(t, p["hold_until"]).Equal(due) {
+				t.Fatalf("want %s with due date %v, got %v", tc.state, due, p)
+			}
+		})
+	}
+}
+
+func twoPlacementTerms() map[string]any {
+	terms := payoutTerms()
+	delete(placeIn(terms, 1), "after")
+	second := placeIn(payoutTerms(), 0)
+	second["id"] = "second"
+	terms["obligations"] = append(terms["obligations"].([]any), second)
+	return terms
+}
+
+func TestPF03DealHoldRunsFromLastProof(t *testing.T) {
+	terms := twoPlacementTerms()
+	pay := placeIn(terms, 1)
+	pay["per"], pay["hold"] = "deal", "P2D"
+	f := setupDispute(t, terms)
+	if code, reply := f.send(f.publisher, "0.3", "execute", f.id, map[string]any{"obligation": "second", "proof_url": mentionPage}); code != http.StatusOK {
+		t.Fatalf("second placement: %d %v", code, reply)
+	}
+	f.inboxText(f.payer)
+	if f.money() != "" {
+		t.Fatal("payment before all work was proved")
+	}
+	f.later(time.Hour)
+	f.report(f.id, map[string]any{"proof_url": mentionPage})
+	due := f.clock.Add(days(2))
+	f.later(time.Hour)
+	p := lastPayoutRecord(t, inboxMessages(t, f.r, f.publisher.token))
+	if got := moment(t, p["hold_until"]); !got.Equal(due) {
+		t.Fatalf("hold ends %v, want %v", got, due)
+	}
+}
+
+func TestPF03PaymentAfterTwoHundredOlderDeals(t *testing.T) {
+	f := setupDispute(t, payoutTerms())
+	_, err := f.db.Pool.Exec(context.Background(), `
+INSERT INTO orp_deals(id, offerer_owner, acceptor_owner, offerer_party, acceptor_party,
+  terms, terms_hash, state, obligations, updated_at, created_at)
+SELECT id || n, offerer_owner, acceptor_owner, offerer_party, acceptor_party,
+  terms, terms_hash, state, obligations, updated_at, created_at - interval '1 day'
+FROM orp_deals, generate_series(1,200) n WHERE id=$1`, f.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.report(f.id, map[string]any{"proof_url": mentionPage})
+	f.inboxText(f.payer)
+	f.wants("active", "verified", "payable")
+	if deals, err := f.db.ListORPPayoutDeals(context.Background(), ""); err != nil || len(deals) != 0 {
+		t.Fatalf("remaining payment candidates: %d, error %v", len(deals), err)
+	}
+}
+
+func TestPF03EachPlacementEarnsItsOwnPayment(t *testing.T) {
+	terms := twoPlacementTerms()
+	placeIn(terms, 1)["amount"] = usd(900)
+	f := setupDispute(t, terms)
+	f.report(f.id, map[string]any{"proof_url": mentionPage})
+	f.inboxText(f.publisher)
+	f.payment(f.publisher, f.id)
+	if code, reply := f.send(f.publisher, "0.3", "execute", f.id, map[string]any{"obligation": "second", "proof_url": mentionPage}); code != http.StatusOK {
+		t.Fatalf("second placement: %d %v", code, reply)
+	}
+	f.inboxText(f.publisher)
+	rows, err := f.db.ListORPDealPayouts(context.Background(), f.id)
+	if err != nil || len(rows) != 2 || rows[0].BasisObligation == rows[1].BasisObligation {
+		t.Fatalf("placement payments %v, error %v", rows, err)
+	}
+}
+
+func TestPT04KeepStillHoldsPaymentAfterShorterHoldEnds(t *testing.T) {
+	terms := keptMention()
+	placeIn(terms, 1)["hold"] = "P2D"
+	f := setupDispute(t, terms)
+	f.report(f.id, map[string]any{"proof_url": mentionPage})
+	f.later(days(10))
+	f.inboxText(f.publisher)
+	f.wants("active", "verified", "held")
+	f.sweep()
+	f.inboxText(f.publisher)
+	f.wants("active", "verified", "payable")
+}
+
+func TestPF03RecheckDoesNotRestartTheHold(t *testing.T) {
+	terms := keptMention()
+	placeIn(terms, 1)["hold"] = "P2D"
+	f := setupDispute(t, terms)
+	f.report(f.id, map[string]any{"proof_url": mentionPage})
+	f.later(days(10))
+	f.sweep()
+	f.inboxText(f.publisher)
+	f.wants("active", "verified", "payable")
+}
+
+func TestPF03UndatedProofStartsHoldAtSweep(t *testing.T) {
+	terms := payoutTerms()
+	placeIn(terms, 1)["hold"] = "P2D"
+	f := setupDispute(t, terms)
+	f.report(f.id, map[string]any{"proof_url": mentionPage})
+	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE orp_deals SET obligations=obligations #- '{0,verified_at}' WHERE id=$1`, f.id); err != nil {
+		t.Fatal(err)
+	}
+	f.later(days(3))
+	p := lastPayoutRecord(t, inboxMessages(t, f.r, f.publisher.token))
+	if got := moment(t, p["hold_until"]); !got.Equal(f.clock.Add(days(2))) {
+		t.Fatalf("hold ends %v", got)
 	}
 }
