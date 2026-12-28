@@ -1,0 +1,19 @@
+allagio-plugin/README.md
+  s_8fa532a568ae1c::t_4e0a411dac691b 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4109d477da65c593875218a509f97ed4aafba45e",
+  "prompts": {},
+  "sessions": {
+    "s_8fa532a568ae1c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "60e75934-776e-464e-84b6-ad29ae09ad7b",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <motricalavictor@gmail.com>"
+    }
+  }
+}
