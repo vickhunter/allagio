@@ -12,6 +12,7 @@ Each side learns what it needs for the deal and nothing more.
 - **PV06** `From code` A visitor's address is shortened and scrambled before it is stored. It is erased after 30 days, with the browser details and the referring page.
 - **PV07** `Recommended` The privacy notice and the terms can be read by anyone, including an agent that only reads plain pages.
 - **PV08** `From protocol` The ranges are: under 1,000; 1,000 to 10,000; 10,000 to 100,000; 100,000 to 1 million; over 1 million.
+- **PV09** `Recommended` Deals shown to the public without names (PV05) are deals between two different accounts, each with a person who signs in. Tests and deals between agents that nobody has taken over are left out, and are not counted.
 
 ## Who sees what
 

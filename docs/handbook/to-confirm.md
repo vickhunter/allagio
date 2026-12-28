@@ -39,6 +39,8 @@ The owner gave a general go-ahead on 24 December 2026, and extended it to later 
 | **Q36** | An app connected by signing in makes deals only if the owner allows it when connecting, and it cannot hand the account to someone else ([AP27, AP28](v1/permissions.md)) |
 | **Q37** | An owner sees matches with what speaks for and against them, at most five for each request or space, and can hide one without the other side knowing ([LM25, LM26](v1/listings.md)) |
 | **Q38** | An owner sees what they committed and earned this month, and what an agent did alone. They can take a step back until the other side has agreed ([AP29, AP30](v1/permissions.md)) |
+| **Q39** | Two owners can publish one finished deal under their names, after both say yes to the exact page and a person at Allagio confirms that it is real. Either can take it down ([DL13 to DL20](v1/deals.md)). It reads [PV05](v1/privacy.md), which is confirmed, so that a yes to the page counts as choosing to be named for that deal |
+| **Q40** | Deals shown to the public without names leave out tests and deals nobody stands behind ([PV09](v1/privacy.md)) |
 
 ## Still a proposal
 
