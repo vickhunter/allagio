@@ -5,7 +5,8 @@
 //   commission_text, commission_source, apply_url.
 // The server never sends an empty listing_trust. A missing, blank, or unknown
 // value still renders as unverified. Optional trust= is sent on the request.
-// The server orders verified, then joined, then unverified, then by category,
+// The server orders verified, then makers' own unproved listings, then joined,
+// then collected public programs, then by category,
 // then a quoted commission before terms on application, then last_checked
 // descending (nulls last), then offer id ascending. This adapter keeps that
 // order. trust=verified with no verified rows is an empty list. Pages carry
@@ -23,7 +24,12 @@ const CONTROL = /[\u0000-\u001F\u007F]/
 
 export const TRUSTS = ['verified', 'joined', 'unverified']
 
-export const pageTitle = 'Who’s in the harbour'
+export const pageTitle = 'The marketplace'
+export const ownedHeading = 'Offers from their owners'
+export const ownedNote = 'The people behind these listed them here, so your agent can deal with them.'
+export const noOwned = 'No owner has an offer here yet.'
+export const collectedHeading = 'Affiliate programs we collected'
+export const collectedNote = 'Allagio found these on public pages. The companies didn’t list them here and may not know Allagio, so there is nobody to negotiate with. You apply on their own site, and they pay you.'
 export const agentLine = 'An agent lists these offers in one call: browse_offers.'
 export const filterAll = 'All'
 export const filterVerified = 'Verified'
@@ -207,9 +213,19 @@ function checkedTime(offer) {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
+export function isCollected({ listing_trust, maker_listing }) {
+  return listing_trust !== 'verified' && !maker_listing
+}
+
+function shelfRank(offer) {
+  if (offer.listing_trust === 'verified') return 0
+  if (!isCollected(offer)) return 1
+  return offer.listing_trust === 'joined' ? 2 : 3
+}
+
 export function sortOffers(offers) {
   return offers.slice().sort((a, b) => {
-    const tier = TRUSTS.indexOf(a.listing_trust) - TRUSTS.indexOf(b.listing_trust)
+    const tier = shelfRank(a) - shelfRank(b)
     if (tier !== 0) return tier
     const category = (a.category || '').localeCompare(b.category || '')
     if (category !== 0) return category
@@ -315,7 +331,7 @@ export function offersHomeHref() {
 
 export function renderedCopy(offers) {
   const lines = [
-    pageTitle, agentLine, filterAll, filterVerified, filterJoined, filterPublic,
+    pageTitle, ownedHeading, ownedNote, noOwned, collectedHeading, collectedNote, agentLine, filterAll, filterVerified, filterJoined, filterPublic,
     loadingLine, errorLine, errorNext, retryLabel, emptyLine, emptyNext, makerCheckLabel,
     verifiedLabel, joinedLabel, unverifiedTag, makerListingTag, joinedNote, programPageLabel, quotedFromLabel,
     lastCheckedLabel, applyLabel, claimLabel, productPageLabel, filterEmptyLine, seeAllLabel,

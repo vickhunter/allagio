@@ -16,7 +16,7 @@ import (
 // offerCursorVersion is the sort the cursor encodes. Version 1 is the D-190
 // cursor, which has no category or terms position. A cursor from that sort
 // is rejected instead of being read as the start of the new order.
-const offerCursorVersion = 2
+const offerCursorVersion = 3
 
 // offerCursorPayload is the opaque GET /v1/offers cursor. It carries the sort
 // position and every query filter that produced the page, so a cursor cannot
@@ -105,7 +105,7 @@ func encodeOfferCursor(filters database.PublicOfferFilters, offer database.Marke
 		Audience:    filters.Audience,
 		PriceMax:    filters.PriceMaxMinor,
 		Currency:    filters.Currency,
-		Rank:        trustRank(offer.ListingTrust),
+		Rank:        offer.ShelfRank(),
 		RowCategory: offer.Category,
 		Terms:       termsRank(offer.CommissionText),
 		Date:        listingDate(offer.LastChecked),
@@ -128,7 +128,7 @@ func decodeOfferCursor(raw string, filters database.PublicOfferFilters) (*databa
 		return nil, "cursor_invalid"
 	}
 	var payload offerCursorPayload
-	if err := json.Unmarshal(encoded, &payload); err != nil || payload.V != offerCursorVersion || payload.Rank < 0 || payload.Rank > 2 || !validOfferID(payload.ID) {
+	if err := json.Unmarshal(encoded, &payload); err != nil || payload.V != offerCursorVersion || payload.Rank < 0 || payload.Rank > 3 || !validOfferID(payload.ID) {
 		return nil, "cursor_invalid"
 	}
 	if payload.Date != "" {

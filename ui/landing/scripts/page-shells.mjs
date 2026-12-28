@@ -98,9 +98,9 @@ export const protocolShell = shell(protocol.hero, [
   '<p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>',
 ])
 
-const legalShell = (address, { title, updated, lede, sections }, otherLink) => shell({ title, lead: lede }, [
+const legalShell = ({ title, updated, lede, sections }, otherLink) => shell({ title, lead: lede }, [
   `<p>Last updated <time datetime="${updated}">${legal.longDate(updated)}</time></p>`,
-  `<p>The operator is ${legal.operatorName}. The contact address is on <a href="${address}">allagio.dev${address}</a>, opened in a browser.</p>`,
+  `<p>The operator is ${legal.operatorName}. This plain text leaves out the contact address. A browser that runs JavaScript shows it on this page. Without one, <a href="https://github.com/vickhunter/allagio/issues">open an issue on GitHub</a>, and report security problems as <a href="https://github.com/vickhunter/allagio/blob/main/SECURITY.md">SECURITY.md</a> says.</p>`,
   ...sections.map(({ heading, paragraphs: texts, items = [], after = [] }) => section(heading, ...[
     paragraphs(texts),
     items.length ? list(items) : '',
@@ -109,8 +109,8 @@ const legalShell = (address, { title, updated, lede, sections }, otherLink) => s
   otherLink,
 ])
 
-export const privacyShell = legalShell('/privacy', legal.privacy, link('/terms', 'Read the terms'))
-export const termsShell = legalShell('/terms', legal.terms, link('/privacy', 'Read the privacy notice'))
+export const privacyShell = legalShell(legal.privacy, link('/terms', 'Read the terms'))
+export const termsShell = legalShell(legal.terms, link('/privacy', 'Read the privacy notice'))
 
 export const plainShells = plainPages.map((page) => ({
   name: page.name,

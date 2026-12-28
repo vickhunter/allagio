@@ -3,6 +3,7 @@ import { Chip } from '@heroui/react/chip'
 import { Tabs } from '@heroui/react/tabs'
 import { Page } from '@/site/Page'
 import { withSource, useSource } from '@/lib/source'
+import { salesShareNow } from '@/lib/sales-share'
 import { useCaseLinks } from '@/use-cases/links.mjs'
 import { ArrowLeftRight, BadgePercent, Coins, Gavel, Handshake, Link2, Mail, Megaphone, PackageCheck, Share2, ShoppingCart } from 'lucide-react'
 
@@ -14,7 +15,7 @@ const cases: { id: string; title: string; problem: string; how: string; tools: s
   {
     ...useCaseLinks[0],
     problem: 'A publisher\'s agent looks for offers that fit existing content; a maker\'s agent lists terms once instead of pitching blogs one by one.',
-    how: 'Discovery returns ranked offers with commission terms. The publisher agent joins or accepts a deal with a place obligation and a tracked link; the receipt proves the labelled placement went up; the commission sits as a recorded obligation settled on external rails.',
+    how: `Discovery returns ranked offers with commission terms. The publisher agent joins or accepts a deal with a place obligation and a tracked link; the receipt proves the labelled placement went up. ${salesShareNow}.`,
     tools: 'find_partners, respond_to_offer, check_deals — or the existing marketplace tools (list_marketplace_offers, join_offer, prepare_placement).',
   },
   {

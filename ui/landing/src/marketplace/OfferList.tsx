@@ -6,10 +6,11 @@ import { signInHref, useSource, withSource } from '@/lib/source'
 import { retryableOfferError } from '@/marketplace/catalog.mjs'
 import { categories } from '@/marketplace/categories.mjs'
 import {
-  agentLine, allCategoriesLabel, categoryLabel, clearFiltersHint, clearFiltersLabel, emptyFilterCopy, emptyLine,
-  emptyNext, endLine, errorLine, errorNext, filterAll, filterJoined, filterPublic, filterVerified, limitErrorLine,
-  loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel, moreErrorLine, pageTitle, retryLabel,
-  searchButton, searchLabel, showingLine, type ListingTrust,
+  agentLine, allCategoriesLabel, categoryLabel, clearFiltersHint, clearFiltersLabel, collectedHeading, collectedNote,
+  emptyFilterCopy, emptyLine,
+  emptyNext, endLine, errorLine, errorNext, filterAll, filterJoined, filterPublic, filterVerified, isCollected,
+  limitErrorLine, loadingLine, loadingMoreLabel, loadMoreLabel, makerCheckLabel, moreErrorLine, noOwned, ownedHeading,
+  ownedNote, pageTitle, retryLabel, searchButton, searchLabel, showingLine, type CatalogOffer, type ListingTrust,
 } from '@/marketplace/trust.mjs'
 import { OfferBoat } from './OfferBoat'
 import { RequestShelf } from './RequestShelf'
@@ -82,6 +83,31 @@ function Filters({ source }: { source: string }) {
   )
 }
 
+type ShelfProps = {
+  id: string
+  heading: string
+  note: string
+  offers: CatalogOffer[]
+  source: string
+  firstToApply?: string
+}
+
+function Shelf({ id, heading, note, offers, source, firstToApply }: ShelfProps) {
+  return (
+    <section className={styles.shelf} aria-labelledby={id}>
+      <h2 id={id}>{heading}</h2>
+      <p>{note}</p>
+      {offers.length > 0 && (
+        <ul className={styles.boats}>
+          {offers.map((offer) => (
+            <li key={offer.id}><OfferBoat offer={offer} source={source} primaryApply={offer.id === firstToApply} /></li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 function RelatedOffers({ offers, source }: { offers: RelatedOffer[]; source: string }) {
   return (
     <section className={styles.related} aria-labelledby="related-offers-h">
@@ -102,6 +128,8 @@ export function OfferList() {
   const source = useSource()
   const filters = readFilters()
   const { view, offers, relatedOffers, nextCursor, loadError, nextPage, reload, loadMore } = useOfferShelf()
+  const owned = offers.filter((offer) => !isCollected(offer))
+  const collected = offers.filter(isCollected)
   const firstToApply = offers.find((offer) => offer.apply_url)?.id
   const searching = view === 'ready' && Boolean(filters.q || filters.category)
   useSearchShortcut()
@@ -135,11 +163,12 @@ export function OfferList() {
         )}
         {view === 'ready' && offers.length > 0 && (
           <>
-            <ul className={styles.boats}>
-              {offers.map((offer) => (
-                <li key={offer.id}><OfferBoat offer={offer} source={source} primaryApply={offer.id === firstToApply} /></li>
-              ))}
-            </ul>
+            {(owned.length > 0 || !isFiltering(filters)) && (
+              <Shelf id="owned-h" heading={ownedHeading} note={owned.length > 0 ? ownedNote : noOwned} offers={owned} source={source} firstToApply={firstToApply} />
+            )}
+            {collected.length > 0 && (
+              <Shelf id="collected-h" heading={collectedHeading} note={collectedNote} offers={collected} source={source} firstToApply={firstToApply} />
+            )}
             <div className={styles.more}>
               <p aria-live="polite">{showingLine(offers.length)}</p>
               {nextCursor && nextPage.phase !== 'error' && (

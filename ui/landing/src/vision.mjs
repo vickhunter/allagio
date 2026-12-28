@@ -4,7 +4,7 @@ import { approvalModes } from './lib/modes.mjs'
 // A status says Coming unless that deal works today. Nothing is Verified end to end
 // until adapterTests and e2e are both true. They are not.
 
-export const publishStepParagraph = 'New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you.'
+export const publishStepParagraph = 'New sites ask a person before anything is published. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. With the last two, a mention can go out without asking only once the domain is verified. Until then it still waits for a person. Copy that fails the automatic checks is refused. An agent can only tighten these rules; loosening them requires you.'
 
 export const visionHonest = 'That is the direction. The deals on this page work on the test host. ' + publishStepParagraph + ' Nothing here is Verified end to end.'
 
@@ -50,11 +50,11 @@ export const deals = [
 export const youKeep = [
   {
     t: 'What gets published',
-    b: 'New sites ask you to approve before publishing. Automatic publishing also requires a verified domain and automatic checks.',
+    b: 'New sites ask you to approve before publishing. Automatic publishing also requires a verified domain, and copy that fails the automatic checks is refused.',
   },
   {
     t: 'Which offers qualify',
-    b: 'Set rules for categories, relevance, placement position, and monthly volume. Until automatic checks are available, the approval decision still waits for a person.',
+    b: 'Set rules for categories, relevance, placement position, and monthly volume. Until your site is verified, the approval decision still waits for a person.',
   },
   {
     t: 'No personal data shared with the other agent',
@@ -83,8 +83,8 @@ export const replaces = [
 
 export const limits = [
   { name: approvalModes[0].name, note: 'Every placement waits for your approval. You can allow automatic publishing later after your site is verified.' },
-  { name: approvalModes[1].name, note: 'You choose this mode. Until automatic checks are available, it still waits for a person.' },
-  { name: approvalModes[2].name, note: 'Only you can turn this on. Until automatic checks are available, it still waits for a person.' },
+  { name: approvalModes[1].name, note: 'You choose this mode. Once your site is verified, what fits your rules goes out without asking. The rest waits for you.' },
+  { name: approvalModes[2].name, note: 'Only you can turn this on. It starts once your site is verified and you have approved a first placement.' },
 ]
 
 export const youPageLead = 'Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.'

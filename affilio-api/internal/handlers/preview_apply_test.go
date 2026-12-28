@@ -239,11 +239,12 @@ func TestOfferCursorAndLimitProperties(t *testing.T) {
 			OfferID:      randomOfferID(rng),
 			ListingTrust: trusts[rng.Intn(len(trusts))],
 			LastChecked:  checked,
+			SourceURL:    []string{"", "https://programs.example/terms"}[rng.Intn(2)],
 		}
 		filters := database.PublicOfferFilters{Query: q, Trust: filter}
 		cursor := encodeOfferCursor(filters, offer)
 		got, code := decodeOfferCursor(cursor, filters)
-		if code != "" || got == nil || got.ID != offer.OfferID || got.Rank != trustRank(offer.ListingTrust) || got.Date != listingDate(checked) {
+		if code != "" || got == nil || got.ID != offer.OfferID || got.Rank != offer.ShelfRank() || got.Date != listingDate(checked) {
 			t.Fatalf("round trip %+v code %s got %+v", offer, code, got)
 		}
 		if _, code = decodeOfferCursor(cursor, database.PublicOfferFilters{Query: q + "x", Trust: filter}); code != "cursor_filter" {

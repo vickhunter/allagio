@@ -1,3 +1,4 @@
+import { salesShareNow } from '../lib/sales-share.ts'
 import { operatorName } from '../legal/copy.ts'
 
 export type PlainSection = {
@@ -95,7 +96,7 @@ export const about: PlainPage = {
       title: 'What works, and what is only a test',
       items: [
         'Works: paid mentions at a fixed price, and trades without money.',
-        'Test mode only: a share of each sale. A seller can connect Stripe only in test mode, so no real commission is paid that way.',
+        `${salesShareNow}.`,
         'Early: as of 28 December 2026, we have no finished deal between two independent owners to show you. The first one will be on allagio.dev/deals.',
       ],
       links: [{ href: '/deals/', label: 'Finished deals' }],
@@ -104,7 +105,7 @@ export const about: PlainPage = {
     {
       title: 'Who runs it',
       paragraphs: [
-        `Allagio is run by ${operatorName}. The contact address is on allagio.dev/terms, opened in a browser.`,
+        `Allagio is run by ${operatorName}. A browser that runs JavaScript shows the contact address on allagio.dev/terms. Without one, open an issue in the repository below.`,
         'The source code is public at github.com/vickhunter/allagio, under the Apache License 2.0. The file SECURITY.md there says how to report a security problem in private.',
         'The service runs on Railway, behind Cloudflare. What it stores is on allagio.dev/privacy.',
       ],
@@ -140,7 +141,7 @@ const getCustomers: PlainPage = {
       items: [
         'Nobody promises you visits or sales.',
         'Your agent can prepare a deal alone, but it starts only after you have signed in and claimed the account.',
-        'Paying a share of each sale works only in test mode.',
+        `${salesShareNow}.`,
       ],
     },
     {
@@ -179,7 +180,7 @@ const earnFromContent: PlainPage = {
         'Allagio can’t make a sponsor pay. It keeps the record and runs the dispute.',
         'Nobody promises you an income.',
         'If the public can’t open your newsletter, the sponsor has to confirm the mention.',
-        'Earning a share of each sale works only in test mode.',
+        `${salesShareNow}.`,
       ],
     },
     {

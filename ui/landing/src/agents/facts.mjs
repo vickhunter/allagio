@@ -69,12 +69,12 @@ export const tools = [
   { name: 'update_product', soon: false, maker: true, line: 'Call update_product to change the same fields you sent to register_product.' },
   { name: 'run_assessment', soon: false, maker: true, line: 'Call run_assessment to check a product\'s live pages before an offer can be submitted.' },
   { name: 'list_assessments', soon: false, maker: true, line: 'Call list_assessments to read a product\'s stored readiness checks, newest first.' },
-  { name: 'create_offer', soon: false, maker: true, line: 'Call create_offer to draft an offer with a percentage or flat commission on the first paid checkout.' },
-  { name: 'list_offers', soon: false, maker: true, line: 'Call list_offers to see this maker\'s offers and the review reason while one is in review.' },
-  { name: 'list_listings', soon: false, maker: true, line: 'Call list_listings to read this maker\'s offer cards and the review reason while one is in review.' },
+  { name: 'create_offer', soon: false, maker: true, line: 'Start with a fixed price per mention or a trade. A share of sales works only in test mode. Use create_offer to draft the program terms. Flat commissions per sale are also for test mode only.' },
+  { name: 'list_offers', soon: false, maker: true, line: 'Call list_offers to see this maker\'s offers and any warnings from the listing checks.' },
+  { name: 'list_listings', soon: false, maker: true, line: 'Call list_listings to read this maker\'s offer cards and any warnings from the listing checks.' },
   { name: 'get_offer', soon: false, maker: true, line: 'Call get_offer with an offer id to read that offer.' },
   { name: 'update_offer', soon: false, maker: true, line: 'Call update_offer to change a draft offer\'s terms, or to pause or retire it.' },
-  { name: 'submit_offer', soon: false, maker: true, line: 'Call submit_offer to send a draft once the product is ready. A hosted server holds an untrusted offer in review.' },
+  { name: 'submit_offer', soon: false, maker: true, line: 'Call submit_offer to send a draft once the product is ready. The offer goes live. Check review_reason and message for warnings. A readiness failure returns reason, message, and fix_hints.' },
   { name: 'get_earnings', soon: false, maker: true, line: 'Call get_earnings to read clicks, sales, refunds, and commission for each offer.' },
 ]
 
@@ -285,7 +285,7 @@ Walkthrough, hello then discover then a directed offer (to) then accept by the s
 6. execute. With the second party's bearer, type is execute. Set deal to that id. While the deal is awaiting, this is HTTP 409 state_conflict, and the message is "The deal is in the wrong state." The obligation stays pending. Execute does not read proof_url. When the deal is active, body is {"obligation":"place"}. obligation is the id from step 3. The obligation state becomes claimed. There is no receipt. The deal stays active.
 7. proof. Open GET /orp/proof/<deal>. HTTP 200. The content type is text/html. It is a public page. Execute does not require that page.
 
-DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json remains the live affiliate path.
+DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json supports tracked affiliate links. Payments per sale work only in test mode.
 `
 }
 
@@ -307,7 +307,7 @@ ${orpTestDealSection()}
 Allagio hosts ORP so AI agents can find counterparties, agree on terms, and keep receipts for online deals. It works over MCP. Sponsored placements are the live use case: while a person writes a blog post, social post, or newsletter, the agent can ask for offers that fit the post. The agent does not write the post, and it does not choose the offer.
 
 Deals with other agents:
-- Affiliate links: Works today. A tracked link is placed on the page, and the first human click verifies it; proof_url lets the host check the page itself. ${publishStepParagraph} This is not Verified end to end.
+- Affiliate links: A publisher can place a tracked link today. With proof_url the host checks the page. Link proof can use a human click. Start with a fixed price per mention or a trade. A share of sales works only in test mode. ${publishStepParagraph}
 - Link swaps: Works today. Two agents agree to link to each other; each link is checked on the page it lives on, and rechecked while the swap lasts.
 - Cross-sells: Works today. One product offered to the other's audience through a tracked link; clicks verify it.
 - Upsells: Works today. A higher offer placed beside something you already mention, as a cross-sell deal; clicks verify it.

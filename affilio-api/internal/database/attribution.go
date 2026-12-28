@@ -116,8 +116,9 @@ ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2
 
 // PublicOfferCursor is the last row of a public offer page. Date is
 // YYYY-MM-DD, or empty when last_checked is null (those rows sort last).
-// Rank is 0 verified, 1 joined, 2 unverified. Category is the row's taxonomy
-// slug. Terms is 1 when commission_text is "terms on application" and 0
+// Rank is 0 verified, 1 a maker's own unproved listing, 2 joined, 3 public
+// program information, so owners' offers come before collected programs.
+// Category is the row's taxonomy slug. Terms is 1 when commission_text is "terms on application" and 0
 // otherwise, so quoted terms sort first inside a trust tier and category.
 // ID is the offer id, ascending.
 type PublicOfferCursor struct {
@@ -132,6 +133,30 @@ type PublicOfferFilters struct {
 	Query, Trust, Category string
 	Audience, Currency     string
 	PriceMaxMinor          *int64
+}
+
+const offerShelfRank = `(CASE WHEN o.listing_trust = 'verified' THEN 0
+  WHEN o.listing_trust = 'joined' THEN 2
+  WHEN COALESCE(o.source_url, '') = '' THEN 1 ELSE 3 END)`
+
+// Collected reports whether Allagio listed this program itself from public
+// information, and its owner has not claimed it.
+func (m MarketplaceOffer) Collected() bool {
+	return m.ShelfRank() > 1
+}
+
+// ShelfRank is the offer's place in the public feed, as offerShelfRank sorts it.
+func (m MarketplaceOffer) ShelfRank() int {
+	switch {
+	case m.ListingTrust == "verified":
+		return 0
+	case m.ListingTrust == "joined":
+		return 2
+	case m.SourceURL == "":
+		return 1
+	default:
+		return 3
+	}
 }
 
 // ListPublicOffers returns the listed offers for the public feed: the same
@@ -201,18 +226,18 @@ WHERE o.status='listed'
        OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.keywords, '{}')) kw WHERE kw ILIKE $3 ESCAPE '\')))
   AND (
     NOT $4::bool
-    OR (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) > $5
+    OR `+offerShelfRank+` > $5
     OR (
-      (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) = $5
+      `+offerShelfRank+` = $5
       AND COALESCE(o.category, '') > $9
     )
     OR (
-      (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) = $5
+      `+offerShelfRank+` = $5
       AND COALESCE(o.category, '') = $9
       AND (CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END) > $10
     )
     OR (
-      (CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END) = $5
+      `+offerShelfRank+` = $5
       AND COALESCE(o.category, '') = $9
       AND (CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END) = $10
       AND (
@@ -224,7 +249,7 @@ WHERE o.status='listed'
       )
     )
   )
-ORDER BY CASE o.listing_trust WHEN 'verified' THEN 0 WHEN 'joined' THEN 1 ELSE 2 END,
+ORDER BY `+offerShelfRank+`,
          COALESCE(o.category, ''),
          CASE WHEN lower(btrim(COALESCE(o.commission_text, ''))) = 'terms on application' THEN 1 ELSE 0 END,
          o.last_checked DESC NULLS LAST,

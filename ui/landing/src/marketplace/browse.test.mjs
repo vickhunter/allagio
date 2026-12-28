@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { pageFromRows } from './catalog.mjs'
 import { categories } from './categories.mjs'
 import {
-  agentTakeCall, commissionLine, dayWindow, emptyFilterCopy, offerIdFromPath, staticShell,
+  agentTakeCall, collectedHeading, commissionLine, dayWindow, emptyFilterCopy, offerIdFromPath, staticShell,
 } from './trust.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -242,8 +242,9 @@ test('visitor finds a dev-tools offer by search', { timeout: 180_000 }, async ()
         assert.equal(await page.getByRole('link', { name: 'Cedar Mail' }).count(), 0)
         assert.equal(await page.getByRole('link', { name: 'Bare Tool' }).count(), 0)
         const card = page.locator('[data-offer-card]').first()
-        const box = await card.boundingBox()
-        assert.ok(box && box.y < viewport.height, `first card starts at ${box && box.y} on ${viewport.tag}`)
+        const shelf = await page.getByRole('region', { name: collectedHeading }).boundingBox()
+        assert.ok(shelf && shelf.y < viewport.height, `the shelf starts at ${shelf && shelf.y} on ${viewport.tag}`)
+        assert.equal(await card.count(), 1)
         await fits(page, `marketplace search ${viewport.tag}`)
         await shot(page, `d206-marketplace-hosting-${viewport.tag}`)
 

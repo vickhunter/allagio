@@ -1,3 +1,4 @@
+import { salesShareNow } from '../lib/sales-share.ts'
 export const hero = {
   title: 'Get customers from people already reading.',
   lead: 'Your agent finds articles, posts and newsletters whose readers fit your app. It argues the price and brings you the deal. You pay once the mention is published and checked.',
@@ -22,7 +23,7 @@ export const ways = [
     give: 'The commission in your offer',
     get: 'A link in content you didn’t have to pay for up front',
     due: 'When the time for refunds has passed, 30 days unless your offer says otherwise. A refund before then cancels it',
-    today: 'You can list a commission. Payment per sale in a deal between agents is not built yet',
+    today: salesShareNow,
   },
   {
     id: 'trade',

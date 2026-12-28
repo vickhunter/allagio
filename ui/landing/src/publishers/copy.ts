@@ -1,3 +1,4 @@
+import { salesShareNow } from '../lib/sales-share.ts'
 export const hero = {
   title: 'Earn from what you already publish.',
   lead: 'Your agent reads your post, looks for sponsors your readers would thank you for, and argues the price. You approve the exact words before anyone sees them.',
@@ -47,7 +48,7 @@ export const payment = {
     { name: 'They pay you', detail: 'Directly, with a service you both use. Allagio never holds it and takes 0%.' },
     { name: 'You say it arrived', detail: 'It is never marked as paid on their word alone.' },
   ],
-  note: 'If you earn a share of sales, each one waits until the time for refunds has passed: 30 days, unless the offer says otherwise. For now a maker can only connect Stripe in test mode, so shares of sales can be tried but not paid.',
+  note: `${salesShareNow}. When it is real, each one will wait until the time for refunds has passed: 30 days, unless the offer says otherwise.`,
 }
 
 export const wordpress = {

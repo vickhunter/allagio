@@ -90,7 +90,7 @@ export const toolGroups = [
     tools: [
       { name: 'register_product', detail: 'Add a product by name and address' },
       { name: 'run_assessment', detail: 'Run the four checks on its page' },
-      { name: 'create_offer', detail: 'Draft an offer with a commission' },
+      { name: 'create_offer', detail: 'Draft an offer with a commission. Shares of sales are only a test for now' },
       { name: 'submit_offer', detail: 'List it' },
     ],
   },

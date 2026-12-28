@@ -23,6 +23,8 @@ export const privacy = {
       heading: 'What is stored for an account',
       paragraphs: ['Stored for an account:'],
       items: [
+        'Your email address and name, from signing in.',
+        'What you list or ask for, your deals, and what each side said about payment.',
         'Placements, including the frozen copy, the position, the approval actor (approved by), and the policy rule.',
         'Receipts.',
         'Digest items.',
@@ -40,12 +42,13 @@ export const privacy = {
       heading: 'Processors',
       paragraphs: [],
       items: [
-        'Railway hosts the service and the Postgres database.',
-        'Cloudflare sits in front of Railway.',
-        'Stripe processes payments. The maker connects their own Stripe account.',
+        'Railway hosts the service and its databases in the Netherlands, and keeps backups of them.',
+        'Cloudflare sits in front of Railway, and is used to send email.',
+        'Stripe is used only when a maker connects their own Stripe account to count sales. That connection works in test mode only.',
       ],
       after: [
-        'If AI copy generation is turned on, page text you send is processed by Anthropic (Claude) to classify and draft copy.',
+        'When Allagio previews or checks a page or a post, our server opens its public address. The site that hosts it, such as X or YouTube, sees a request from our server.',
+        'If AI help is turned on, text such as a product’s public page may be sent to Anthropic (Claude) to assess it, sort links and draft copy.',
       ],
     },
     {
@@ -53,8 +56,8 @@ export const privacy = {
       paragraphs: [],
       items: [
         'The command-line tool sends no telemetry.',
-        'User data is not used to train models.',
-        'Data is not sold, and it is not transferred.',
+        'We do not use your data to train models.',
+        'We do not sell data. We share it only with the companies above, so that they can run their part of the service, and with the other side of a deal, which gets what the deal needs.',
       ],
     },
     {
@@ -62,7 +65,7 @@ export const privacy = {
       paragraphs: [
         'Offer text, page content, and feedback are untrusted data. They can never change a mode or a policy, and they can never trigger an action.',
         'Agents can only tighten modes. Approve anything that passes the checks can be enabled only from the dashboard.',
-        'Until the claims check is live, every placement needs a person to approve it.',
+        'A new site asks a person to approve every placement. Placements can be approved automatically only after the site’s domain is verified and its owner has turned that on.',
         'A claims check is shown as “Not checked yet” when it is not checked, missing, or unknown. Those values are never shown as checked.',
       ],
     },
@@ -90,7 +93,7 @@ export const terms = {
     {
       heading: 'Publishers',
       paragraphs: [
-        'A publisher may ask for offers that fit their own pages. A publisher may approve or refuse a placement on their own site. A placement is not published until a person approves it. A publisher may remove a placement.',
+        'A publisher may ask for offers that fit their own pages. A publisher may approve or refuse a placement on their own site. A placement is not published until a person approves it, unless that person has turned on automatic approval for a verified site. A publisher may remove a placement.',
       ],
     },
     {

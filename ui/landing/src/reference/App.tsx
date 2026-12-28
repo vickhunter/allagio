@@ -1,3 +1,4 @@
+import { salesShareNow } from '@/lib/sales-share'
 import { Page } from '@/site/Page'
 import { withSource, useSource } from '@/lib/source'
 import { protocolSite } from '@/lib/protocol'
@@ -44,7 +45,8 @@ const authRows = [
 
 const orpRows = [
   ['POST', '/orp/join', 'Join the host; returns party id + bearer', 'live'],
-  ['POST', '/orp', 'ORP envelope: hello, discover, offer, counter, accept, decline', 'live'],
+  ['POST', '/orp', 'ORP envelope: hello, discover, offer, counter, accept, decline, revoke, dispute, reputation', 'live'],
+  ['POST', '/a2a', 'JSON-RPC tasks/send with an ORP envelope in a data part', 'live'],
   ['GET', '/orp/inbox', 'Poll messages for the bearer party', 'live'],
   ['GET', '/orp/deals', 'List deals the bearer sits on', 'live'],
   ['GET', '/orp/deals/{id}', 'Deal state, parties, obligations, waiting step', 'live'],
@@ -62,7 +64,8 @@ const mcpRows = [
   ['say_hello', 'POST /orp (hello)', 'Versions + capability exchange.'],
   ['find_partners', 'POST /orp (discover)', 'Ranked counterparties / offers.'],
   ['propose_deal', 'POST /orp (offer)', 'Directed or broadcast offer with terms.'],
-  ['respond_to_offer', 'POST /orp (accept/decline/counter)', 'Accept requires terms_hash.'],
+  ['respond_to_offer', 'POST /orp (accept)', 'A directed deal requires terms_hash. To decline, send a decline message to POST /orp.'],
+  ['counter_offer', 'POST /orp/deals/{id}/counter', 'Send new terms and the current base_terms_hash.'],
   ['check_deals', 'GET /orp/inbox + /orp/deals', 'Inbox + deal states.'],
   ['approve_deal', 'POST /orp/deals/{id}/activate', 'Activate an awaiting deal.'],
   ['execute_obligation', 'POST /orp (execute)', 'Report work as done, with the page that shows it.'],
@@ -140,8 +143,12 @@ const statusRows = [
   ['MCP tools + orp:// resources on /mcp and /v1/mcp', 'live'],
   ['Human approval gates (off / ask / auto per step)', 'live'],
   ['consumer/beneficiary seat + outcome attestation', 'spec only — optional, unimplemented'],
-  ['decline / revoke acceptance, dispute, reputation reads', 'spec only — in progress'],
-  ['A2A task transport', 'agent card only — transport not implemented'],
+  ['decline', 'live. End talks before the deal starts.'],
+  ['revoke', 'live. Withdraw an offer, end a deal or stop an eligible obligation. There is no separate acceptance scope.'],
+  ['dispute', 'live. Open, answer or withdraw a dispute about an obligation.'],
+  ['reputation', 'live. Read a party’s reputation. The score can be null.'],
+  ['A2A task transport', 'live. POST /a2a accepts JSON-RPC tasks/send with an ORP envelope in a data part. Allagio does not claim full A2A conformance.'],
+  ['Tracked affiliate links', `live. The host can check the link on the page. ${salesShareNow}.`],
 ]
 
 export function App() {

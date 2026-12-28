@@ -35,6 +35,12 @@ declare module '@/marketplace/trust.mjs' {
   }
   export const TRUSTS: readonly ListingTrust[]
   export const pageTitle: string
+  export const ownedHeading: string
+  export const ownedNote: string
+  export const noOwned: string
+  export const collectedHeading: string
+  export const collectedNote: string
+  export function isCollected(offer: CatalogOffer): boolean
   export const agentLine: string
   export const filterAll: string
   export const filterVerified: string

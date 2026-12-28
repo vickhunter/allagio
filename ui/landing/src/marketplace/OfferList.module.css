@@ -148,6 +148,7 @@
 }
 
 .message h2,
+.shelf h2,
 .related h2 {
   font: 700 34px/1.1 var(--font-display);
   letter-spacing: -0.03em;
@@ -155,6 +156,15 @@
 
 .message p {
   margin: 10px 0 22px;
+}
+
+.shelf + .shelf {
+  margin-top: 64px;
+}
+
+.shelf > p {
+  max-width: 720px;
+  margin: 10px 0 28px;
 }
 
 .more {
@@ -250,6 +260,18 @@
 
   .water {
     padding: 40px 20px;
+  }
+
+  .shelf h2 {
+    font-size: 28px;
+  }
+
+  .shelf + .shelf {
+    margin-top: 40px;
+  }
+
+  .shelf > p {
+    margin-bottom: 20px;
   }
 
   .boats {

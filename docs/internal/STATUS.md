@@ -2,6 +2,15 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: owners' offers come before the programs Allagio collected
+
+- `/marketplace/` shows two lists: offers from their owners, and affiliate programs that Allagio collected from public pages. The second says that the companies didn't list them, so there is nobody to negotiate with. The page without JavaScript says the same.
+- `GET /v1/offers` and `browse_offers` now return verified offers first, then other offers listed by their owners, then joined programs, then the rest. Cursors have version 3, so an older cursor answers `cursor_invalid`.
+- Every page uses one sentence about a share of each sale, `salesShareNow` in `ui/landing/src/lib/sales-share.ts`.
+- `/you`, `skill.md` and the MCP instructions say when a mention can go out without asking: the automatic checks are live, and the domain must be verified.
+- The privacy notice says who runs which part of the service, that our server opens the pages it checks, and that data is shared only with those companies and the other side of a deal. The terms say that automatic approval is possible for a verified site.
+- `/reference` says that decline, revoke, dispute, reputation and A2A tasks work, as `/reference.md` does.
+
 ## 2026-12-28: a finished deal can have a public page
 
 - Migration 089 adds `deal_pages` and `deal_page_sides`. Its down file removes them, and with them every yes.

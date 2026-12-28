@@ -7,7 +7,7 @@ import test from 'node:test'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { catalogFixtureRows } from './fixtures.mjs'
-import { unverifiedTag } from './trust.mjs'
+import { collectedHeading, collectedNote, noOwned, ownedHeading, unverifiedTag } from './trust.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const repo = resolve(root, '../..')
@@ -111,7 +111,13 @@ test('a stranger sees an offer above the fold, the fixed tag, and the maker chec
       await card.waitFor()
       const box = await card.boundingBox()
       assert.ok(box, 'first offer card has a box')
-      assert.ok(box.y < viewport.height, `first card starts at ${box.y} on ${viewport.tag}`)
+      const shelf = await page.getByRole('heading', { name: ownedHeading }).boundingBox()
+      assert.ok(shelf && shelf.y < viewport.height, `the shelf starts at ${shelf?.y} on ${viewport.tag}`)
+      if (viewport.width === 1440) assert.ok(box.y < viewport.height, `first card starts at ${box.y}`)
+      assert.equal(await page.getByText(noOwned).count(), 1)
+      const collected = page.getByRole('region', { name: collectedHeading })
+      assert.equal(await collected.locator('[data-offer-card]').count(), await page.locator('[data-offer-card]').count())
+      assert.ok(await collected.getByText(collectedNote).isVisible())
       assert.equal(await card.getAttribute('data-trust'), 'joined')
       assert.equal(await page.locator('[data-trust="verified"]').count(), 0)
       const unverified = page.locator('[data-trust="unverified"]').first()

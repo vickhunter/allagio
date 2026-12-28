@@ -25,6 +25,13 @@ const (
 	marketTrustMarker   = "<!--market-trust-->"
 	marketResultsSlot   = "<template data-market-results></template>"
 	marketTrustSlot     = "<template data-market-trust></template>"
+
+	// These lines are the same as in ui/landing/src/marketplace/trust.mjs.
+	ownedHeading     = "Offers from their owners"
+	ownedNote        = "The people behind these listed them here, so your agent can deal with them."
+	noOwned          = "No owner has an offer here yet."
+	collectedHeading = "Affiliate programs we collected"
+	collectedNote    = "Allagio found these on public pages. The companies didn’t list them here and may not know Allagio, so there is nobody to negotiate with. You apply on their own site, and they pay you."
 )
 
 func (h *HostedHandler) serveMarketplace(c *gin.Context, offerID string) {
@@ -64,7 +71,7 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 	category := strings.TrimSpace(c.Query("category"))
 	trust := marketTrust(c.Query("trust"))
 	if category != "" && !catalogtax.Known(category) {
-		return marketListHTML(nil, q, category, trust, ""), http.StatusOK
+		return marketListHTML(nil, q, category, trust, "", true), http.StatusOK
 	}
 	filters := database.PublicOfferFilters{Query: q, Trust: trust, Category: category}
 	after, code := decodeOfferCursor(c.Query("cursor"), filters)
@@ -98,7 +105,7 @@ func (h *HostedHandler) marketBlock(c *gin.Context, offerID string) (string, int
 			next = "/marketplace/?" + v.Encode()
 		}
 	}
-	block := marketListHTML(offers, q, category, trust, next)
+	block := marketListHTML(offers, q, category, trust, next, after == nil)
 	if after == nil {
 		var related []database.MarketplaceOffer
 		if includeRelated {
@@ -188,7 +195,15 @@ func marketEmptyCopy(q, category, trust string) string {
 	}
 }
 
-func marketListHTML(offers []database.MarketplaceOffer, q, category, trust, next string) string {
+func writeMarketShelf(b *strings.Builder, heading, note string, offers []database.MarketplaceOffer) {
+	fmt.Fprintf(b, `<h2>%s</h2><p>%s</p><ul data-market-server="1">`, heading, note)
+	for _, offer := range offers {
+		fmt.Fprintf(b, `<li><a href="/marketplace/%s">%s</a></li>`, url.PathEscape(offer.OfferID), template.HTMLEscapeString(offer.ProductName))
+	}
+	b.WriteString(`</ul>`)
+}
+
+func marketListHTML(offers []database.MarketplaceOffer, q, category, trust, next string, first bool) string {
 	filtering := q != "" || category != "" || trust != ""
 	if len(offers) == 0 {
 		if !filtering {
@@ -197,11 +212,23 @@ func marketListHTML(offers []database.MarketplaceOffer, q, category, trust, next
 		return `<div data-empty-filters role="status"><p>` + marketEmptyCopy(q, category, trust) + `</p><p>Clear the filters to see every offer.</p><p><a href="/marketplace/">Clear filters</a></p></div>`
 	}
 	var b strings.Builder
-	b.WriteString(`<ul data-market-server="1">`)
+	var owned, collected []database.MarketplaceOffer
 	for _, offer := range offers {
-		fmt.Fprintf(&b, `<li><a href="/marketplace/%s">%s</a></li>`, url.PathEscape(offer.OfferID), template.HTMLEscapeString(offer.ProductName))
+		if offer.Collected() {
+			collected = append(collected, offer)
+		} else {
+			owned = append(owned, offer)
+		}
 	}
-	b.WriteString(`</ul>`)
+	switch {
+	case len(owned) > 0:
+		writeMarketShelf(&b, ownedHeading, ownedNote, owned)
+	case !filtering && first:
+		fmt.Fprintf(&b, `<h2>%s</h2><p>%s</p>`, ownedHeading, noOwned)
+	}
+	if len(collected) > 0 {
+		writeMarketShelf(&b, collectedHeading, collectedNote, collected)
+	}
 	if next != "" {
 		fmt.Fprintf(&b, `<p><a href="%s">Next page</a></p>`, template.HTMLEscapeString(next))
 	}
