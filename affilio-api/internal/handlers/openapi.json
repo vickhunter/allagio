@@ -632,14 +632,23 @@
         "tags": [
           "Discovery"
         ],
-        "summary": "Public counters: live deals, offers, products",
+        "summary": "Public counters: deals, offers, products, and what is listed now",
         "responses": {
           "200": {
             "description": "Public counters: live deals, offers, products",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "deals": {"type": "integer"},
+                    "offers": {"type": "integer"},
+                    "products": {"type": "integer"},
+                    "places": {"type": "integer", "description": "Listed blogs, newsletters and other places"},
+                    "requests": {"type": "integer", "description": "Open requests"},
+                    "owner_offers": {"type": "integer", "description": "Offers listed by their owners"},
+                    "programs": {"type": "integer", "description": "Affiliate programs collected from public pages"}
+                  }
                 }
               }
             }

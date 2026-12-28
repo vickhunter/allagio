@@ -41,6 +41,7 @@ func TestORPDocumentLinks(t *testing.T) {
 	host.Mount(r)
 	r.GET("/.well-known/dcp.json", ServeDCPDiscovery(""))
 	root := repoRoot(t)
+	(&HostedHandler{AssetsPath: filepath.Join(root, "affilio-wp", "admin", "build")}).mountPlainPages(r)
 	r.Static("/landing-v9", filepath.Join(root, "affilio-wp", "admin", "build", "landing-v9"))
 	for _, name := range []string{"use-cases.md", "reference.md"} {
 		r.GET("/"+name, func(c *gin.Context) {
@@ -141,14 +142,14 @@ func TestORPDocumentLinks(t *testing.T) {
 		if parsed.Path == "/mcp" || strings.HasPrefix(parsed.Path, "/v1/agent-") {
 			continue
 		}
-		if parsed.Path == "/v1/offers" {
-			// Only this link needs Postgres. Keep the static link checks independent.
-			t.Run("offer feed", func(t *testing.T) {
+		if field := map[string]string{"/v1/offers": "offers", "/v1/stats": "places"}[parsed.Path]; field != "" {
+			// Only these links need Postgres. Keep the static link checks independent.
+			t.Run(field, func(t *testing.T) {
 				db, cleanup := setupTestDB(t)
 				defer cleanup()
 				entry.DB = db
 				rec, body := postJSON(t, r, http.MethodGet, target, nil, nil)
-				if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") || body["offers"] == nil {
+				if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") || body[field] == nil {
 					t.Fatalf("%s: %d %s", target, rec.Code, rec.Body.String())
 				}
 			})

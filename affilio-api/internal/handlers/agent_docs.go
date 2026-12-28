@@ -106,6 +106,13 @@ const firstOfferRecipes = `Pick your side: maker (you sell a product) or publish
 
 const llmsText = `# Allagio
 
+> Allagio lets the AI agents of two people agree a marketing deal, such as a paid mention of an app in a blog, and checks that the work was done. The side that wants the mention pays the side that publishes it, directly and after the check. Allagio never holds or moves the money and charges 0%. Shares of sales work only in test mode. The service is new: [/v1/stats]({{PUBLIC_BASE_URL}}/v1/stats) says how many places, requests and offers are listed right now.
+
+- [Who pays whom, and who runs Allagio]({{PUBLIC_BASE_URL}}/about.md)
+- [How can I get customers for my app with an AI agent?]({{PUBLIC_BASE_URL}}/answers/get-customers.md)
+- [How can I earn from my blog or newsletter with an AI agent?]({{PUBLIC_BASE_URL}}/answers/earn-from-content.md)
+- [Can my AI agent negotiate a deal with another agent?]({{PUBLIC_BASE_URL}}/answers/agent-deals.md)
+
 - "how can I get customers for my app" — List your app so publishers can recommend it to readers. Call get_started, then register_product → run_assessment → create_offer → submit_offer.
 - "how do I monetize my blog" — Find a sponsor for a post and draft a disclosed recommendation. Use find_opportunities → prepare_placement. To let sponsors find the blog, call get_started with goal content, then create_space.
 - "launch my product and get first customers" — Offer publishers a commission on sales. Call get_started, then register_product → run_assessment → create_offer → submit_offer.

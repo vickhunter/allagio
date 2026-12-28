@@ -11,6 +11,7 @@ const pages = [
 ]
 
 const links = [
+  { href: routes.about, label: 'Who pays whom, and who runs it' },
   { href: '/use-cases/', label: 'Use cases' },
   { href: '/reference', label: 'Reference' },
   { href: '/llms.txt', label: 'llms.txt' },

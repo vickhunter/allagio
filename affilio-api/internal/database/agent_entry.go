@@ -1272,13 +1272,33 @@ func (d *DB) LatestModeChange(ctx context.Context, siteID, offerID string) (acto
 	return
 }
 
-// PublicStats returns the aggregate counters shown on the public landing page.
-func (d *DB) PublicStats(ctx context.Context) (deals, offers, products int64, err error) {
-	err = d.Pool.QueryRow(ctx, `SELECT
+// PublicCounts are the aggregate counters shown on the public pages.
+// OwnerOffers were listed by their owners. Programs were collected by Allagio
+// from public pages.
+type PublicCounts struct {
+	Deals       int64 `json:"deals"`
+	Offers      int64 `json:"offers"`
+	Products    int64 `json:"products"`
+	Places      int64 `json:"places"`
+	Requests    int64 `json:"requests"`
+	OwnerOffers int64 `json:"owner_offers"`
+	Programs    int64 `json:"programs"`
+}
+
+func (d *DB) PublicStats(ctx context.Context, now time.Time) (PublicCounts, error) {
+	rows, err := d.Pool.Query(ctx, `SELECT
 		(SELECT COUNT(*) FROM orp_deals),
 		(SELECT COUNT(*) FROM offers WHERE status='listed'),
-		(SELECT COUNT(*) FROM products)`).Scan(&deals, &offers, &products)
-	return
+		(SELECT COUNT(*) FROM products),
+		(SELECT COUNT(*) FROM orp_spaces WHERE listed AND withdrawn_at IS NULL),
+		(SELECT COUNT(*) FROM requests WHERE `+requestShown+`),
+		(SELECT COUNT(*) FROM offers WHERE status='listed' AND seed_program_id IS NULL)
+			+ (SELECT COUNT(*) FROM orp_offers WHERE `+boardOfferListed+`),
+		(SELECT COUNT(*) FROM offers WHERE status='listed' AND seed_program_id IS NOT NULL)`, now)
+	if err != nil {
+		return PublicCounts{}, err
+	}
+	return pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[PublicCounts])
 }
 
 // PublicPartyFace is everything the public deal wall may show about one
