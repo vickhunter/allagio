@@ -1,0 +1,51 @@
+affilio-api/internal/database/orp_store.go
+  s_73c94d5f82196e::t_f2cead3821c19c 97-99,147-149,430-435,444,448,1380,1384
+affilio-api/internal/database/permissions.go
+  s_73c94d5f82196e::t_02089b6d4536b2 201-248
+affilio-api/internal/database/proposal_expiry.go
+  s_73c94d5f82196e::t_c690efe98302b2 10-12,19
+affilio-api/internal/handlers/agent_choices_test.go
+  s_73c94d5f82196e::t_98dc3fc5541940 1-226
+affilio-api/internal/handlers/agent_docs.go
+  s_73c94d5f82196e::t_3baa55890a25af 133
+affilio-api/internal/handlers/agent_join_test.go
+  s_73c94d5f82196e::t_175325d092d4a7 458-467,471,518-519,522-523,565,611-613,633-635
+affilio-api/internal/handlers/orp_chain.go
+  s_73c94d5f82196e::t_e4a53cd6a89fac 265,325-334
+affilio-api/internal/handlers/orp_deal.go
+  s_73c94d5f82196e::t_6f8f9f00c51c82 1215,1260,1310,1414
+affilio-api/internal/handlers/orp_host.go
+  s_73c94d5f82196e::t_e1a0407642471c 206-215,405-417,467-478
+affilio-api/internal/handlers/orp_trust.go
+  s_73c94d5f82196e::t_463c2ba1cb95ee 15-28
+affilio-api/internal/handlers/owner_deal_actions.go
+  s_73c94d5f82196e::t_2da86c0435fa41 59
+affilio-api/internal/handlers/proposal_expiry_test.go
+  s_73c94d5f82196e::t_1dcc85e9679637 73-138
+affilio-api/internal/handlers/step_modes.go
+  s_73c94d5f82196e::t_120d79de21ae73 269-270,301,350-356,365-386,388-389,391,393-394
+affilio-wp/admin/build/landing-v9/llms.txt
+  s_73c94d5f82196e::t_957cfe4e6e66be 25
+docs/ORP-HOST-POLICY.md
+  s_73c94d5f82196e::t_9ef9bf0228973c 14-16,28-31
+docs/internal/STATUS.md
+  s_73c94d5f82196e::t_3d2ee37991a8de 23-26
+ui/landing/public/llms.txt
+  s_73c94d5f82196e::t_7d0be2db70a7f4 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "49d37075d1bd5accbc64abac4258e5ef72969092",
+  "prompts": {},
+  "sessions": {
+    "s_73c94d5f82196e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f2a9f3a-879a-4447-aa2a-0584506e96e0",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <12384798+vickhunter@users.noreply.github.com>"
+    }
+  }
+}
