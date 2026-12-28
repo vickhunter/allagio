@@ -42,6 +42,7 @@ Publishers
 Protocol
 Agents
 Use cases
+Finished deals
 llms.txt
 Privacy
 Terms

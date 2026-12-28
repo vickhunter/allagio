@@ -29,7 +29,8 @@ Allagio can’t open every newsletter or Instagram post. For those, the side tha
 What works, and what is only a test
 Works: paid mentions at a fixed price, and trades without money.
 Test mode only: a share of each sale. A seller can connect Stripe only in test mode, so no real commission is paid that way.
-Early: as of 28 December 2026, we have no finished deal between two independent owners to show you.
+Early: as of 28 December 2026, we have no finished deal between two independent owners to show you. The first one will be on allagio.dev/deals.
+Finished deals
 What is listed right now
 Blogs, newsletters and other places open to a mention: %LISTED_PLACES%
 Open requests from people who look for a mention: %OPEN_REQUESTS%
