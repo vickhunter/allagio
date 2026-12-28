@@ -62,7 +62,7 @@ func TestBlogIsFoundOnceItsOwnerSaysYes(t *testing.T) {
 		t.Fatalf("approve %d %v", code, body)
 	}
 	found := f.partners(f.publisher, "AI blog")
-	if !strings.Contains(found, id) || strings.Contains(found, "notes.example") || !strings.Contains(found, "1k-10k") {
+	if !strings.Contains(found, id) || strings.Contains(found, "notes.example") || !strings.Contains(found, "1k-10k") || !strings.Contains(found, "Open to deals, not proved yet: Notes on building with AI.") {
 		t.Fatalf("search %s", found)
 	}
 
@@ -99,6 +99,10 @@ func TestSpaceProof(t *testing.T) {
 	looked := f.spaces(f.payer, http.MethodPost, verify, nil, http.StatusOK)["space"].(map[string]any)
 	if !reflect.DeepEqual(looked["verified"], []any{"challenge_post"}) || looked["status"] != "waiting" {
 		t.Fatalf("not proved %v", looked)
+	}
+	f.decide(f.payer, "approve")
+	if found := f.partners(f.publisher, "AI blog"); !strings.Contains(found, "Open to deals: Notes on building with AI.") {
+		t.Fatalf("proved, but the search says otherwise: %s", found)
 	}
 }
 
