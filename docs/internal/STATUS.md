@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: an app can give back its access
+
+- `POST /oauth/revoke` (RFC 7009) ends the access that a token belongs to, and pauses the listings tied to it. Only the client that holds the token can do it. The server's sign-in metadata names it as `revocation_endpoint`.
+- The Shopify app calls it when a merchant removes the app (SH02). Before, it only deleted its own copy of the tokens, and Allagio kept the access open for up to 30 days.
+
 ## 2026-12-28: an ended sign-in leads back to the sign-in page
 
 - Signed out, reading `/owner/api/...` answers 401 like every other method, instead of redirecting to the sign-in page. The owner pages already send people to sign in on a 401; they couldn't read the redirect.
@@ -10,7 +15,7 @@ Add a dated note at the top for each behavior change.
 ## 2026-12-28: the Shopify app credits creators, and can list in shops that refuse automated readers
 
 - A creator's link to a shop carries the click in `ref`, and `utm_source=allagio&utm_medium=affiliate` (SH11, SH12). Before, it was in `via`, which Shopify removes, so no sale was ever credited.
-- `POST /v1/maker/products/:id/assess` takes `shop_facts` (`price`, `description`, `privacy_policy_url`, `terms_url`). When the page answers 403 or 429, the check uses them, warns that it could not open the page, and says where each fact came from (SH10). Privacy policy and terms count from there also when the page opens but shows no link.
+- `POST /v1/maker/products/:id/assess` takes `shop_facts` (`price`, `description`, `privacy_policy_url`, `terms_url`). When the page answers 403 or 429, the check uses them, warns that it could not open the page, and says where each fact came from (SH10). Privacy policy and terms count from there also when the page opens but shows no link. Only an app connected with OAuth can send them, and the result says that the app told them.
 - The app asks for one more Shopify permission, `read_legal_policies`.
 - The check opens a page once when the website, pricing and docs address are the same.
 

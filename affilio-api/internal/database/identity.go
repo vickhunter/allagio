@@ -425,6 +425,23 @@ func (d *DB) OwnerGrants(ctx context.Context, ownerID string) ([]AgentGrant, err
 	return out, rows.Err()
 }
 
+// RevokeClientGrant ends the access that a token belongs to, as asked by the
+// app that holds it. An unknown token is not an error (RFC 7009).
+func (d *DB) RevokeClientGrant(ctx context.Context, tokenHash, clientID string) error {
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		var grantID string
+		err := tx.QueryRow(ctx, `UPDATE oauth_grants g SET revoked_at=NOW() FROM oauth_tokens t
+WHERE t.token_hash=$1 AND g.id=t.grant_id AND g.client_id=$2 AND g.revoked_at IS NULL RETURNING g.id`, tokenHash, clientID).Scan(&grantID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return pauseGrantOffers(ctx, tx, grantID)
+	})
+}
+
 func (d *DB) RevokeOwnerGrant(ctx context.Context, ownerID, grantID string) (bool, error) {
 	revoked := false
 	err := pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {

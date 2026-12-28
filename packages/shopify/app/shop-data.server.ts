@@ -1,4 +1,4 @@
-import { SignInNeeded } from "./connection.server.ts";
+import { closeConnection, SignInNeeded } from "./connection.server.ts";
 import { db, transaction } from "./db.server.ts";
 import { pauseAll } from "./listings.server.ts";
 import { sessionStorage } from "./shopify.server.ts";
@@ -14,16 +14,13 @@ export async function closeUninstalledShops(): Promise<void> {
   const { rows } = await db.query<{ shop: string }>("SELECT shop FROM allagio_connections WHERE uninstalled");
   for (const { shop } of rows) {
     try {
-      await pauseAll(shop);
+      await pauseAll(shop).catch((error) => {
+        if (!(error instanceof SignInNeeded)) throw error;
+      });
+      await closeConnection(shop);
     } catch (error) {
-      console.error(`listings not paused after uninstall shop=${shop}`, error);
-      if (!(error instanceof SignInNeeded)) continue;
+      console.error(`uninstall not finished shop=${shop}`, error);
     }
-    await db.query(
-      `WITH closed AS (DELETE FROM allagio_connections WHERE shop=$1 AND uninstalled RETURNING shop, erase)
-       DELETE FROM allagio_listings USING closed WHERE allagio_listings.shop=closed.shop AND closed.erase`,
-      [shop],
-    );
   }
 }
 

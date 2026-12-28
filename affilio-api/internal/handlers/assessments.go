@@ -47,6 +47,10 @@ func (h *AssessmentsHandler) Assess(c *gin.Context) {
 	}
 	var req assessRequest
 	_ = c.ShouldBindJSON(&req)
+	if req.ShopFacts != nil && c.GetString("grant_id") == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "shop_facts needs an app connected with OAuth"})
+		return
+	}
 
 	result := h.Engine.Assess(c.Request.Context(), services.ReadinessProduct{
 		Name:            product.Name,

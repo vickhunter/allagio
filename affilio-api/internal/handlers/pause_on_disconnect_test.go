@@ -31,6 +31,7 @@ func setupConnectedApp(t *testing.T) *appFixture {
 	offers := &OffersHandler{DB: db}
 	maker := r.Group("/v1/maker", middleware.MakerKeyAuth(db, h.resource()))
 	maker.POST("/products", (&ProductsHandler{DB: db}).Create)
+	maker.POST("/products/:id/assess", (&AssessmentsHandler{DB: db, Engine: &services.ReadinessEngine{}}).Assess)
 	maker.POST("/offers", offers.Create)
 	maker.PATCH("/offers/:id", offers.Patch)
 	owner, cookie := testOwnerSession(t, h, "merchant", "merchant@example.com")
@@ -162,4 +163,43 @@ func TestPauseOnDisconnectNeedsAConnectedApp(t *testing.T) {
 		t.Fatalf("a maker key tied an offer: %d %s", rec.Code, rec.Body)
 	}
 	f.sweep(time.Now().Add((database.AgentAccessDays+1)*24*time.Hour), 1)
+}
+
+func TestShopFactsNeedAConnectedApp(t *testing.T) {
+	f := setupConnectedApp(t)
+	tokens := f.connect()
+	f.listed(tokens, true)
+	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE makers SET api_key_hash=$1 WHERE id=(SELECT maker_id FROM products WHERE id=$2)`, services.HashAPIKey("merchant-key"), f.productID); err != nil {
+		t.Fatal(err)
+	}
+	path := "/products/" + f.productID + "/assess"
+	facts := map[string]any{"shop_facts": map[string]any{"price": "20.00 EUR"}}
+	rec, _ := postJSON(t, f.r, http.MethodPost, "/v1/maker"+path, facts, map[string]string{"X-Maker-Key": "merchant-key"})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("a maker key sent shop facts: %d %s", rec.Code, rec.Body)
+	}
+	f.send(tokens, http.MethodPost, path, facts, http.StatusOK)
+}
+
+func TestAnAppGivesBackItsAccess(t *testing.T) {
+	for _, kind := range []string{"access_token", "refresh_token"} {
+		t.Run(kind, func(t *testing.T) {
+			f := setupConnectedApp(t)
+			tokens := f.connect()
+			id := f.listed(tokens, true)
+			revoke := func(clientID string) {
+				t.Helper()
+				form := url.Values{"token": {tokens[kind].(string)}, "client_id": {clientID}}
+				if rec := ownerForm(t, f.h, f.r, nil, "/oauth/revoke", form); rec.Code != http.StatusOK {
+					t.Fatalf("revoke: %d %s", rec.Code, rec.Body)
+				}
+			}
+			revoke("another-client")
+			f.wantStatus(id, "listed")
+			revoke(tokens["client_id"].(string))
+			f.wantStatus(id, "paused")
+			revoke(tokens["client_id"].(string))
+			f.send(tokens, http.MethodPost, "/offers", map[string]any{"product_id": f.productID}, http.StatusUnauthorized)
+		})
+	}
 }
