@@ -6,9 +6,12 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
+	"affilio-api/internal/config"
 	"affilio-api/internal/database"
 	"affilio-api/internal/orp"
 	"affilio-api/internal/services"
@@ -118,13 +121,7 @@ func (h *ORPHost) runProof(ctx context.Context, fetch proofFetchFunc, method, fe
 		}
 		return proofVerdict{result: "failed", reason: reason, found: map[string]any{}}
 	}
-	page := body
-	if method == "platform_check" {
-		if embed, ok := embedText(body); ok {
-			page = embed
-		}
-	}
-	found, missing := proofEvidence(page, method, obligation, terms, origin, deal)
+	found, missing := proofEvidence(body, method, proofURL, obligation, terms, origin, deal)
 	verdict := proofVerdict{result: "verified", found: found, terminal: true}
 	if missing != "" {
 		verdict.result = "failed"
@@ -149,12 +146,18 @@ func embedText(body string) (string, bool) {
 // proofEvidence checks the obligation's required elements on the fetched
 // page. found carries only the schema's public keys; missing names the
 // receipt reason when something required is absent.
-func proofEvidence(page, method string, obligation, terms map[string]any, origin string, deal database.ORPDeal) (map[string]any, string) {
+func proofEvidence(page, method, proofURL string, obligation, terms map[string]any, origin string, deal database.ORPDeal) (map[string]any, string) {
+	embedded := false
+	if method == "platform_check" {
+		if embed, ok := embedText(page); ok {
+			page, embedded = embed, true
+		}
+	}
 	action, _ := obligation["action"].(string)
 	found := map[string]any{}
 	switch action {
 	case "place":
-		return placeEvidence(page, obligation, terms, origin, deal)
+		return placeEvidence(readPlacePage(page, embedded), obligation, terms, origin, proofURL, deal)
 	case "repost":
 		target, _ := obligation["target"].(string)
 		if pageHasTarget(page, target) {
@@ -168,17 +171,14 @@ func proofEvidence(page, method string, obligation, terms map[string]any, origin
 	return found, "not_found"
 }
 
-// placeEvidence checks a place obligation: a direct link needs destination
-// plus rel, anything else needs the tracking link (or the minted code), and
-// the terms disclosure text when one is required.
-func placeEvidence(page string, obligation, terms map[string]any, origin string, deal database.ORPDeal) (map[string]any, string) {
+func placeEvidence(page placePage, obligation, terms map[string]any, origin, proofURL string, deal database.ORPDeal) (map[string]any, string) {
 	content, _ := obligation["content"].(map[string]any)
 	found := map[string]any{}
 	obligationID, _ := obligation["id"].(string)
 	direct, _ := content["direct"].(bool)
 	if direct {
 		destination, _ := obligation["destination"].(string)
-		dest, rel := directLink(page, destination)
+		dest, rel := page.directLink(destination)
 		if dest {
 			found["destination"] = true
 			found["rel"] = rel
@@ -190,25 +190,38 @@ func placeEvidence(page string, obligation, terms map[string]any, origin string,
 		}
 	} else {
 		entry := trackingEntry(deal, obligationID)
-		linked := false
-		if entry != nil && entry.Token != "" && strings.Contains(page, "/go/"+entry.Token) {
+		if entry == nil {
+			return found, "link_missing"
+		}
+		if entry.Token != "" && page.trackingLink(entry.Token, origin, proofURL) {
 			found["link"] = true
-			linked = true
 		}
-		if entry != nil && entry.Code != "" && strings.Contains(page, entry.Code) {
+		if entry.Code != "" && strings.Contains(page.text, entry.Code) {
 			found["code"] = true
-			linked = true
 		}
-		if !linked {
+		if len(found) == 0 {
 			return found, "link_missing"
 		}
 	}
-	if label := orp.DisclosureLabel(terms); label != "" && !strings.Contains(
-		strings.ToLower(page), strings.ToLower(label)) {
-		return found, "disclosure_missing"
-	}
+	text := foldPlaceText(page.text)
 	if label := orp.DisclosureLabel(terms); label != "" {
+		if !strings.Contains(text, foldPlaceText(label)) {
+			return found, "disclosure_missing"
+		}
 		found["disclosure"] = true
+	}
+	copy, _ := content["copy"].(string)
+	phrases, _ := content["must_include"].([]any)
+	if copy != "" || len(phrases) != 0 {
+		if copy != "" && !strings.Contains(text, foldPlaceText(copy)) {
+			return found, "content_mismatch"
+		}
+		for _, phrase := range phrases {
+			if want := foldPlaceText(str(phrase)); want == "" || !strings.Contains(text, want) {
+				return found, "content_mismatch"
+			}
+		}
+		found["content"] = true
 	}
 	return found, ""
 }
@@ -280,48 +293,82 @@ func xStatusID(rawURL string) string {
 	return parts[2]
 }
 
-// containsFold folds whitespace and case on both sides, so a comment line
-// matches its rendered form.
-func containsFold(page, text string) bool {
-	fold := func(s string) string {
-		return strings.ToLower(strings.Join(strings.Fields(s), " "))
-	}
-	return strings.Contains(fold(page), fold(text))
+func foldText(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
 }
 
-// directLink parses the page's anchors: dest is a link to the obligation's
-// destination, rel whether that anchor carries sponsored or nofollow.
-func directLink(page, destination string) (dest, rel bool) {
-	if destination == "" {
-		return false, false
+func containsFold(page, text string) bool {
+	return strings.Contains(foldText(page), foldText(text))
+}
+
+func foldPlaceText(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case '‘', '’', '‚', '‛', '‹', '›':
+			return '\''
+		case '“', '”', '„', '‟', '«', '»':
+			return '"'
+		}
+		if unicode.Is(unicode.Pd, r) || r == '−' {
+			return '-'
+		}
+		return r
+	}, foldText(s))
+}
+
+type placePage struct {
+	text, base, looseLinks string
+	anchors                []placeAnchor
+}
+
+type placeAnchor struct {
+	href, rel string
+}
+
+var hiddenStyle = regexp.MustCompile(`(?i)(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)`)
+
+func readPlacePage(page string, embedded bool) placePage {
+	// Platforms can rewrite the href while leaving the original address in the post.
+	if !htmlTagPattern.MatchString(page) {
+		return placePage{text: page, looseLinks: page}
+	}
+	var out placePage
+	if embedded {
+		out.looseLinks = page
 	}
 	doc, err := html.Parse(strings.NewReader(page))
 	if err != nil {
-		return false, false
+		return out
 	}
-	want := normalizeHref(destination)
+	var text strings.Builder
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
-		if dest && rel {
-			return
-		}
-		if n.Type == html.ElementNode && n.Data == "a" {
-			href, rels := "", ""
+		switch n.Type {
+		case html.TextNode:
+			text.WriteString(n.Data)
+		case html.ElementNode:
+			switch n.Data {
+			case "head":
+				out.base = placeBase(n)
+				return
+			case "script", "style", "template", "noscript":
+				return
+			}
 			for _, attr := range n.Attr {
-				switch attr.Key {
-				case "href":
-					href = attr.Val
-				case "rel":
-					rels = attr.Val
+				if attr.Key == "hidden" || (attr.Key == "style" && hiddenStyle.MatchString(attr.Val)) {
+					return
 				}
 			}
-			if normalizeHref(href) == want {
-				dest = true
-				for _, r := range strings.Fields(strings.ToLower(rels)) {
-					if r == "sponsored" || r == "nofollow" {
-						rel = true
-					}
+			switch n.Data {
+			case "a":
+				if href := strings.TrimSpace(placeAttr(n, "href")); href != "" {
+					out.anchors = append(out.anchors, placeAnchor{href, placeAttr(n, "rel")})
 				}
+			case "br", "hr", "p", "div", "section", "article", "header", "footer", "main", "aside", "nav",
+				"li", "ul", "ol", "dl", "dt", "dd", "blockquote", "figure", "figcaption", "pre", "address",
+				"h1", "h2", "h3", "h4", "h5", "h6", "td", "th", "tr", "table":
+				text.WriteByte(' ')
+				defer text.WriteByte(' ')
 			}
 		}
 		for child := n.FirstChild; child != nil; child = child.NextSibling {
@@ -329,7 +376,93 @@ func directLink(page, destination string) (dest, rel bool) {
 		}
 	}
 	walk(doc)
-	return dest, rel
+	out.text = text.String()
+	return out
+}
+
+func placeAttr(n *html.Node, key string) string {
+	for _, attr := range n.Attr {
+		if attr.Key == key {
+			return attr.Val
+		}
+	}
+	return ""
+}
+
+func placeBase(head *html.Node) string {
+	for child := head.FirstChild; child != nil; child = child.NextSibling {
+		if child.Type == html.ElementNode && child.Data == "base" {
+			if href := placeAttr(child, "href"); href != "" {
+				return href
+			}
+		}
+	}
+	return ""
+}
+
+func sameHost(a, b *url.URL) bool {
+	host := func(u *url.URL) string {
+		name := u.Host
+		if (u.Scheme == "https" && u.Port() == "443") || (u.Scheme == "http" && u.Port() == "80") {
+			name = u.Hostname()
+		}
+		return strings.TrimPrefix(strings.ToLower(name), "www.")
+	}
+	return host(a) == host(b)
+}
+
+func (p placePage) trackingLink(token, origin, proofURL string) bool {
+	path := "/go/" + token
+	if strings.Contains(p.looseLinks, path) {
+		return true
+	}
+	post, err := url.Parse(proofURL)
+	if err != nil {
+		return false
+	}
+	base := post
+	if p.base != "" {
+		if u, err := base.Parse(p.base); err == nil {
+			base = u
+		}
+	}
+	for _, a := range p.anchors {
+		u, err := base.Parse(a.href)
+		if err != nil || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
+			continue
+		}
+		linked := strings.TrimSuffix(u.Path, "/")
+		// WordPress also publishes /go/ on the publisher's own site, which can
+		// be installed in a folder.
+		if strings.HasSuffix(linked, path) && sameHost(u, post) {
+			return true
+		}
+		for _, raw := range []string{origin, config.DefaultPublicBaseURL, orp.PublicHost} {
+			if allowed, err := url.Parse(raw); err == nil && allowed.Host != "" && linked == path && sameHost(u, allowed) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (p placePage) directLink(destination string) (dest, rel bool) {
+	if destination == "" {
+		return false, false
+	}
+	want := normalizeHref(destination)
+	for _, a := range p.anchors {
+		if normalizeHref(a.href) != want {
+			continue
+		}
+		dest = true
+		for _, r := range strings.Fields(strings.ToLower(a.rel)) {
+			if r == "sponsored" || r == "nofollow" {
+				return true, true
+			}
+		}
+	}
+	return dest, false
 }
 
 func normalizeHref(raw string) string {
@@ -431,7 +564,7 @@ func (h *ORPHost) checkProof(ctx context.Context, origin string, deal database.O
 		return proofVerdict{}, false
 	}
 	page := orp.TestFixturePage(fixtureInput(deal, obligation, terms))
-	found, missing := proofEvidence(page, method, obligation, terms, origin, deal)
+	found, missing := proofEvidence(page, method, proofURL, obligation, terms, origin, deal)
 	verdict := proofVerdict{result: "verified", found: found, terminal: true, testFixture: true}
 	if missing != "" {
 		verdict.result, verdict.reason = "failed", missing

@@ -390,3 +390,31 @@ func assertPublicDocHeaders(t *testing.T, rec *httptest.ResponseRecorder) {
 		t.Fatalf("public headers cache %q nosniff %q referrer %q csp %q", rec.Header().Get("Cache-Control"), rec.Header().Get("X-Content-Type-Options"), rec.Header().Get("Referrer-Policy"), rec.Header().Get("Content-Security-Policy"))
 	}
 }
+
+func TestAgentDocsGiveMCPAcceptHeader(t *testing.T) {
+	const header = "Accept: application/json, text/event-stream"
+	op := openapiOperation(t, "/mcp", "post")
+	for name, text := range map[string]string{
+		"OpenAPI":      op["description"].(string),
+		"served llms":  llmsBody(),
+		"landing llms": readRepo(t, repoRoot(t), "ui/landing/public/llms.txt"),
+	} {
+		if !strings.Contains(text, header) {
+			t.Errorf("%s missing %s", name, header)
+		}
+	}
+}
+
+func TestLLMsExplainsVisitProofAndOpenAPIScope(t *testing.T) {
+	for name, text := range map[string]string{
+		"served":  llmsBody(),
+		"landing": readRepo(t, repoRoot(t), "ui/landing/public/llms.txt"),
+	} {
+		if !strings.Contains(text, `"proof":["attestation","link"]`) {
+			t.Errorf("%s llms missing proof for sponsor confirmation backed by visits", name)
+		}
+		if strings.Contains(text, "whole HTTP surface") {
+			t.Errorf("%s llms includes HTML pages in OpenAPI coverage", name)
+		}
+	}
+}

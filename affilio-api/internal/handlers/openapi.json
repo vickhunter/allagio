@@ -1358,7 +1358,7 @@
             "description": "rate_limited"
           }
         },
-        "description": "No credential. The returned token is the Authorization: Bearer for every other /orp call. Example response: {\"party\":\"pty_…\",\"token\":\"…\",\"claim\":\"{origin}/owner\",\"steps\":{…},\"limits\":{\"open_deals\":5,\"messages_per_minute\":30}}.",
+        "description": "Send {} without credentials to join. Use the returned token as the bearer and party as the from field in ORP messages.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1367,7 +1367,12 @@
                 "type": "object",
                 "properties": {
                   "agent": {
-                    "type": "string"
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                      "name": { "type": "string", "pattern": "^[A-Za-z0-9_. -]{1,64}$" },
+                      "version": { "type": "string", "maxLength": 32 }
+                    }
                   },
                   "key": {
                     "type": "object"
@@ -1375,7 +1380,7 @@
                 }
               },
               "example": {
-                "agent": "claude"
+                "agent": { "name": "MyAgent" }
               }
             }
           }
@@ -1387,7 +1392,7 @@
         "tags": [
           "ORP host"
         ],
-        "summary": "ORP envelope endpoint: hello, discover, offer, counter, accept, decline, leave, outcome and the rest of the message set",
+        "summary": "Send an ORP message",
         "responses": {
           "200": {
             "description": "Reply envelope or {ok:true}"
@@ -1402,66 +1407,20 @@
             "description": "rate_limited"
           }
         },
-        "description": "One endpoint carries the whole wire. Message schemas: GET /orp/schemas. A task transport wrapping the same envelopes is POST /a2a.",
+        "description": "For hello, omit to and include body.versions. Use the party from POST /orp/join as from and its token as the bearer. Choose a new id for each message. Set ts to the current time, within 15 minutes of the host clock. See GET /orp/schemas for each message body. POST /a2a carries the same envelopes.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "orp": {
-                    "type": "string",
-                    "enum": [
-                      "0.3",
-                      "0.4"
-                    ]
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "type": {
-                    "type": "string"
-                  },
-                  "from": {
-                    "type": "string"
-                  },
-                  "to": {
-                    "type": "string"
-                  },
-                  "ts": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "deal": {
-                    "type": "string"
-                  },
-                  "re": {
-                    "type": "string"
-                  },
-                  "sig": {
-                    "type": "string"
-                  },
-                  "body": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "orp",
-                  "id",
-                  "type",
-                  "from",
-                  "to",
-                  "ts"
-                ]
+                "$ref": "#/components/schemas/Envelope"
               },
               "example": {
                 "orp": "0.3",
-                "id": "m_1",
+                "id": "hello_001",
                 "type": "hello",
-                "from": "pty_a",
-                "to": "host",
-                "ts": "2026-11-14T10:00:00Z",
+                "from": "orp:host.example/agent_1",
+                "ts": "2026-12-28T10:00:00Z",
                 "body": {
                   "versions": [
                     "0.3"
@@ -1536,18 +1495,70 @@
         }
       }
     },
+    "/orp/slots": {
+      "get": {
+        "tags": ["ORP host"],
+        "summary": "List the owner's app slots and their installation snippets",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Each slot includes its snippet and the card it currently shows, if any.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["slots"],
+                  "properties": {
+                    "slots": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "space_id": { "type": "string" },
+                          "name": { "type": "string" },
+                          "listed": { "type": "boolean" },
+                          "empty": { "type": "boolean" },
+                          "loaded_at": { "type": ["string", "null"], "format": "date-time" },
+                          "showing": {
+                            "type": ["object", "null"],
+                            "properties": {
+                              "deal_id": { "type": "string" },
+                              "title": { "type": "string" }
+                            }
+                          },
+                          "snippet": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Bearer token required" },
+          "403": { "description": "Deals access required" }
+        }
+      }
+    },
     "/orp/monetize": {
       "post": {
         "tags": [
           "ORP host"
         ],
-        "summary": "ORP thin layer: suggest_monetization for a post URL",
+        "summary": "Suggest offers for draft text",
         "responses": {
           "200": {
             "description": "Monetization suggestions"
           },
           "400": {
-            "description": "invalid_message"
+            "description": "Invalid or missing draft text"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Deals access required"
           },
           "429": {
             "description": "rate_limited"
@@ -1558,11 +1569,44 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "description": "Send the text itself. A URL alone is not accepted. The alias draft also works. If you send both fields, they must match.",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "draft": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "draft"
+                    ]
+                  }
+                ]
+              },
+              "example": {
+                "text": "I write a weekly newsletter about invoicing for freelancers."
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orp/inbox": {
@@ -2469,10 +2513,10 @@
             "description": "Joined agent bearer required"
           },
           "403": {
-            "description": "Your own account's request, or your owner must approve the proposal"
+            "description": "Another party on the same account posted the request, or the owner must approve the proposal."
           },
           "404": {
-            "description": "No such listed request"
+            "description": "No such listed request, or the same party posted the request and sent the answer."
           },
           "409": {
             "description": "You already have an open answer"
@@ -2701,6 +2745,7 @@
           "A2A"
         ],
         "summary": "A2A JSON-RPC task transport — a tasks/send data part carries an ORP envelope",
+        "description": "Use your party as from, a fresh message id and the current time as ts, just as for POST /orp.",
         "responses": {
           "200": {
             "description": "JSON-RPC result"
@@ -2754,10 +2799,21 @@
                 "method": "tasks/send",
                 "id": 1,
                 "params": {
-                  "id": "task_1",
                   "message": {
                     "role": "user",
-                    "parts": []
+                    "parts": [
+                      {
+                        "type": "data",
+                        "data": {
+                          "orp": "0.3",
+                          "type": "hello",
+                          "id": "hello_002",
+                          "from": "orp:host.example/agent_1",
+                          "ts": "2026-12-28T10:00:00Z",
+                          "body": { "versions": ["0.3"] }
+                        }
+                      }
+                    ]
                   }
                 }
               }
@@ -2785,7 +2841,7 @@
             "description": "Bearer required"
           }
         },
-        "description": "Discovery metadata at /.well-known/oauth-protected-resource/mcp and /.well-known/oauth-authorization-server.",
+        "description": "Send Accept: application/json, text/event-stream with every POST. Discovery metadata at /.well-known/oauth-protected-resource/mcp and /.well-known/oauth-authorization-server.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4315,7 +4371,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4439,7 +4496,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4482,7 +4540,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4525,7 +4584,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4595,7 +4655,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4673,7 +4734,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4712,7 +4774,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4771,7 +4834,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4802,7 +4866,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4857,19 +4922,41 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/DirectoryEntry",
+                "properties": {
+                  "listed": { "type": "boolean", "description": "Show this entry in the public directory." }
+                }
               },
-              "example": {
-                "name": "Acme",
-                "summary": "Invoices for freelancers.",
-                "website": "https://acme.example",
-                "groups": [
-                  "finance-invoicing"
-                ],
-                "languages": [
-                  "en"
-                ],
-                "listed": true
+              "examples": {
+                "maker": {
+                  "value": {
+                    "name": "Acme",
+                    "summary": "Invoices for freelancers.",
+                    "website": "https://acme.example",
+                    "groups": [
+                      "finance-invoicing"
+                    ],
+                    "languages": [
+                      "en"
+                    ],
+                    "listed": true
+                  }
+                },
+                "publisher": {
+                  "value": {
+                    "name": "Freelance Weekly",
+                    "summary": "A newsletter for independent designers.",
+                    "website": "https://weekly.example",
+                    "groups": [
+                      "finance-invoicing"
+                    ],
+                    "languages": [
+                      "en"
+                    ],
+                    "listed": true,
+                    "audience": "1k-10k"
+                  }
+                }
               }
             }
           }
@@ -4891,7 +4978,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       },
@@ -4931,7 +5019,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -4985,19 +5074,35 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "type": "object"
-              },
-              "example": {
-                "name": "Acme",
-                "summary": "Invoices for freelancers.",
-                "website": "https://acme.example",
-                "groups": [
-                  "finance-invoicing"
-                ],
-                "languages": [
-                  "en"
-                ]
+              "schema": { "$ref": "#/components/schemas/DirectoryEntry" },
+              "examples": {
+                "maker": {
+                  "value": {
+                    "name": "Acme",
+                    "summary": "Invoices for freelancers.",
+                    "website": "https://acme.example",
+                    "groups": [
+                      "finance-invoicing"
+                    ],
+                    "languages": [
+                      "en"
+                    ]
+                  }
+                },
+                "publisher": {
+                  "value": {
+                    "name": "Freelance Weekly",
+                    "summary": "A newsletter for independent designers.",
+                    "website": "https://weekly.example",
+                    "groups": [
+                      "finance-invoicing"
+                    ],
+                    "languages": [
+                      "en"
+                    ],
+                    "audience": "1k-10k"
+                  }
+                }
               }
             }
           }
@@ -7678,7 +7783,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -7721,7 +7827,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -7794,7 +7901,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -7821,12 +7929,20 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "publish_on"
+                "description": "Choose either a listed space or a new place. Give a price, say what you want in return, or do both. Set publish_on to today or a later date.",
+                "required": ["publish_on"],
+                "oneOf": [
+                  { "required": ["space"] },
+                  { "required": ["place"] }
+                ],
+                "anyOf": [
+                  { "required": ["price"] },
+                  { "required": ["return"] }
                 ],
                 "properties": {
                   "space": {
                     "type": "string",
+                    "minLength": 1,
                     "description": "Id of one of your listings"
                   },
                   "owner_id": {
@@ -7858,17 +7974,15 @@
                   },
                   "price": {
                     "type": "object",
+                    "required": ["amount_minor", "currency"],
                     "properties": {
-                      "amount_minor": {
-                        "type": "integer"
-                      },
-                      "currency": {
-                        "type": "string"
-                      }
+                      "amount_minor": { "type": "integer", "minimum": 1 },
+                      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
                     }
                   },
                   "return": {
                     "type": "string",
+                    "minLength": 1,
                     "description": "What the other side shows for you, with a price or instead of one"
                   },
                   "publish_on": {
@@ -7909,7 +8023,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -7972,7 +8087,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8094,7 +8210,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8174,7 +8291,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8253,7 +8371,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8433,7 +8552,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8474,7 +8594,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8512,7 +8633,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8550,7 +8672,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8656,7 +8779,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8735,7 +8859,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8776,7 +8901,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8830,7 +8956,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8888,7 +9015,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -8993,7 +9121,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9029,7 +9158,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9120,7 +9250,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9178,7 +9309,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9223,7 +9355,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9258,7 +9391,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9351,7 +9485,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9396,7 +9531,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9431,7 +9567,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9551,7 +9688,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9586,7 +9724,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9621,7 +9760,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9656,7 +9796,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       },
@@ -9714,7 +9855,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9822,7 +9964,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9882,7 +10025,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9917,7 +10061,8 @@
         ],
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -9942,7 +10087,8 @@
         },
         "security": [
           {
-            "cookieAuth": []
+            "cookieAuth": [],
+            "csrfToken": []
           }
         ]
       }
@@ -11143,8 +11289,14 @@
       "cookieAuth": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "or_session",
-        "description": "Signed-in owner session (browser only)"
+        "name": "__Host-dtr_owner",
+        "description": "Signed-in owner session over HTTPS. On HTTP the cookie is dtr_owner."
+      },
+      "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "For every /owner/api write, send the CSRF token from the csrf-token meta tag and Content-Type: application/json. Use a same-origin request. Origin must match {PUBLIC_BASE_URL}."
       }
     },
     "schemas": {
@@ -11234,6 +11386,19 @@
           "error"
         ]
       },
+      "DirectoryEntry": {
+        "type": "object",
+        "description": "For a publisher, audience is required. Give a range of monthly readers. For a maker, omit audience.",
+        "required": ["name", "summary", "website", "groups", "languages"],
+        "properties": {
+          "name": { "type": "string" },
+          "summary": { "type": "string" },
+          "website": { "type": "string", "format": "uri" },
+          "groups": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 3 },
+          "languages": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 5 },
+          "audience": { "type": "string", "enum": ["<1k", "1k-10k", "10k-100k", "100k-1m", ">1m"] }
+        }
+      },
       "Envelope": {
         "type": "object",
         "properties": {
@@ -11245,16 +11410,20 @@
             ]
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{8,128}$"
           },
           "type": {
             "type": "string"
           },
           "from": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^orp:[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?/[A-Za-z0-9_-]{1,64}$"
           },
           "to": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^orp:[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?/[A-Za-z0-9_-]{1,64}$",
+            "description": "Required for request. Include it for a directed offer and omit it for a standing offer or hello."
           },
           "ts": {
             "type": "string",
@@ -11278,8 +11447,44 @@
           "id",
           "type",
           "from",
-          "to",
-          "ts"
+          "ts",
+          "body"
+        ],
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "hello" } } },
+            "then": { "properties": { "body": { "required": ["versions"] } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "request" } } },
+            "then": { "required": ["to"] }
+          },
+          {
+            "if": { "properties": { "type": { "enum": ["counter", "decline", "deal", "execute", "receipt", "outcome", "payout", "consent", "dispute", "leave", "seat"] } } },
+            "then": { "required": ["deal"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "results" } } },
+            "then": { "required": ["re"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "accept" } } },
+            "then": {
+              "properties": { "body": { "required": ["terms_hash"] } },
+              "oneOf": [
+                { "required": ["deal"] },
+                { "properties": { "body": { "required": ["offer"] } } }
+              ]
+            }
+          },
+          {
+            "if": { "properties": { "type": { "const": "revoke" } } },
+            "then": {
+              "if": { "properties": { "body": { "required": ["scope"], "properties": { "scope": { "const": "offer" } } } } },
+              "then": { "properties": { "body": { "required": ["offer"] } } },
+              "else": { "required": ["deal"] }
+            }
+          }
         ]
       }
     }

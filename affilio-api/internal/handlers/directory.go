@@ -38,10 +38,7 @@ const (
 	directoryOffersShown = 6
 )
 
-var (
-	languageCode = regexp.MustCompile(`^[a-z]{2,3}$`)
-	phoneNumber  = regexp.MustCompile(`\+\d(?:[\s.\-()/]{0,2}\d){6,}|\d(?:[\s.\-()/]{0,2}\d){8,}`)
-)
+var languageCode = regexp.MustCompile(`^[a-z]{2,3}$`)
 
 // directoryView is everything an entry and its profile show.
 type directoryView struct {
@@ -267,7 +264,7 @@ func directoryText(raw []byte, kind string) (database.DirectoryText, error) {
 			return errors.New(name + " is required")
 		case utf8.RuneCountInString(*value) > limit:
 			return errors.New(name + " is too long, the limit is " + strconv.Itoa(limit) + " characters")
-		case services.StripDraftPII(*value) != *value || phoneNumber.MatchString(*value):
+		case services.StripDraftPII(*value) != *value:
 			return errors.New(name + " cannot have an email address, a phone number or an @name, because everyone can read it")
 		}
 		return nil

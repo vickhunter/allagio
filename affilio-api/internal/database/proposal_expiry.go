@@ -7,14 +7,16 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+const proposalDue = `state='proposed' AND parties IS NULL
+  AND COALESCE(expires_at, updated_at + interval '7 days') <= `
+
 // ExpiredProposals reads two-party proposals nobody answered by the date they
 // gave, or for 7 days when they gave none.
 func (d *DB) ExpiredProposals(ctx context.Context, now time.Time, limit int) ([]ORPDeal, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT `+orpDealSelect+`
 FROM orp_deals
-WHERE state='proposed' AND parties IS NULL
-  AND COALESCE(expires_at, updated_at + interval '7 days') <= $1
+WHERE `+proposalDue+`$1
 ORDER BY updated_at, id
 LIMIT $2`, now, limit)
 	if err != nil {

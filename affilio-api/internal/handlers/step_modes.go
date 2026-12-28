@@ -266,6 +266,8 @@ func (h *AgentEntry) stepActor(c *gin.Context) (ownerID, siteID string, ok bool)
 			}
 			if err == nil {
 				c.Set("deal_bearer", true)
+				c.Set("agent_access", true)
+				c.Set(agentIDKey, grant.ID)
 			}
 			if err != nil {
 				grant, err = h.DB.AgentAccountBearer(c.Request.Context(), hash, token, "")
@@ -296,7 +298,7 @@ func (h *AgentEntry) GetStepModes(c *gin.Context) {
 	if !ok {
 		return
 	}
-	modes, err := h.DB.LoadStepModes(c.Request.Context(), ownerID, siteID)
+	modes, err := callerStepModes(c, h.DB, ownerID, siteID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
 		return
@@ -345,10 +347,13 @@ func (h *AgentEntry) PutStepModes(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "mode must be auto, ask, or off"})
 		return
 	}
-	modes, err := h.DB.LoadStepModes(c.Request.Context(), ownerID, siteID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
-		return
+	var modes database.StepModes
+	if !c.GetBool("deal_bearer") {
+		modes, err = h.DB.LoadStepModes(c.Request.Context(), ownerID, siteID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
+			return
+		}
 	}
 	before := modes
 	for step, mode := range patch {
@@ -357,41 +362,37 @@ func (h *AgentEntry) PutStepModes(c *gin.Context) {
 			return
 		}
 	}
-	if h.beforeJoinBearer != nil {
-		h.beforeJoinBearer()
+	if c.GetBool("deal_bearer") {
+		if h.beforeJoinBearer != nil {
+			h.beforeJoinBearer()
+		}
+		// The owner may have disconnected the agent since stepActor.
+		grant, lookupErr := h.DealGrant(c)
+		if lookupErr != nil || grant.ID != agentID(c) || grant.OwnerID != ownerID {
+			c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
+			return
+		}
+		err = h.DB.TightenAgentStepModes(c.Request.Context(), ownerID, grant.SiteID, grant.ID, patch)
+	} else {
+		// A site key may set the older steps, but not what an agent may commit the owner to.
+		guarded := []string{database.StepList, database.StepPropose, database.StepCounter, database.StepAccept}
+		if _, bearer := presentedBearer(c); bearer {
+			guarded = database.StepNames
+		}
+		if before.Loosens(modes, guarded...) {
+			err = database.ErrLooserStepMode
+		} else {
+			err = h.DB.SaveStepModes(c.Request.Context(), ownerID, siteID, modes)
+		}
 	}
-	// A lookup error forbids the write. A revoke between the actor read and
-	// this read, or a database error, is not "not a join bearer".
-	// An agent may only make its owner's choices stricter. A site key may still
-	// set the older steps, but not what an agent may commit the owner to.
-	if err = h.dealBearerLive(c); err != nil {
+	switch {
+	case errors.Is(err, database.ErrLooserStepMode):
 		c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
-		return
-	}
-	guarded := []string{database.StepList, database.StepPropose, database.StepCounter, database.StepAccept}
-	if _, bearer := presentedBearer(c); bearer {
-		guarded = database.StepNames
-	}
-	if before.Loosens(modes, guarded...) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "a person approves this step"})
-		return
-	}
-	if err = h.DB.SaveStepModes(c.Request.Context(), ownerID, siteID, modes); err != nil {
+	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "step mode unavailable"})
-		return
+	default:
+		h.GetStepModes(c)
 	}
-	h.GetStepModes(c)
-}
-
-// dealBearerLive refuses a write when the agent's access ended after stepActor
-// accepted it.
-func (h *AgentEntry) dealBearerLive(c *gin.Context) error {
-	raw, ok := presentedBearer(c)
-	if !ok || !c.GetBool("deal_bearer") {
-		return nil
-	}
-	_, err := h.DB.DealBearer(c.Request.Context(), services.HashAPIKey(raw), h.mcpResource(c))
-	return err
 }
 
 func (h *AgentEntry) GetStepApproval(c *gin.Context) {

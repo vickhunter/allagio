@@ -162,6 +162,23 @@ func writeValidateErrors(c *gin.Context, errors []orp.FieldError, truncated bool
 	c.JSON(http.StatusUnprocessableEntity, body)
 }
 
+type draftSearch struct {
+	text   string
+	browse bool
+}
+
+func searchDraft(text string) draftSearch {
+	return draftSearch{text: services.StripDraftPII(text), browse: strings.TrimSpace(text) == ""}
+}
+
+func (s draftSearch) rank(listings []orp.Listing, limit int) []any {
+	// Rank treats an empty query as a request to browse all listings.
+	if s.text == "" && !s.browse {
+		return []any{}
+	}
+	return orp.Rank(s.text, listings, limit)
+}
+
 // Suggest is POST /orp/suggest. One call returns pitches and, when join is
 // present, the same bearer POST /v1/agent-tokens would mint. The draft is
 // not stored.
@@ -186,13 +203,24 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", problem, true)
 		return
 	}
+	if namesBearerScheme(c) {
+		grant, ok := h.bearer(c, dns)
+		if !ok {
+			return
+		}
+		if problem, refused := h.matchProblem(c, grant.OwnerID); refused {
+			h.writeProblem(c, dns, "", "", problem, true)
+			return
+		}
+	}
 	rows, err := h.candidates(c)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
 		return
 	}
+	search := searchDraft(req.Text)
 	if req.AllowsAffiliate() {
-		products, productErr := h.productCandidates(c, req.Text)
+		products, productErr := h.productCandidates(c, search.text)
 		if productErr != nil {
 			h.writeProblem(c, dns, "", "", internalProblem(), true)
 			return
@@ -230,7 +258,7 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		listings = append(listings, orp.CatalogListings(dns, rows)...)
 		empty = "no_match"
 	}
-	items := orp.Rank(req.Text, listings, req.Limit)
+	items := search.rank(listings, req.Limit)
 	writeORP(c, http.StatusOK, orp.SuggestResponse(origin, items, empty, joined), true)
 }
 
@@ -374,6 +402,19 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 		h.writeProblem(c, dns, msg.From, msg.ID, rateLimited("Too many messages from this party."), false)
 		return
 	}
+	if local && msg.Type == "discover" {
+		if problem, refused := h.matchProblem(c, grant.OwnerID); refused {
+			if problem.Retryable {
+				h.writeProblem(c, dns, msg.From, msg.ID, problem, false)
+			} else {
+				h.finish(c, msg, hash, problem.Status, h.errorDoc(dns, msg, problem), database.ORPEffect{})
+			}
+			return
+		}
+	}
+	if local && msg.Type == "decline" && h.refuseDecline(c, dns, msg, hash, grant.OwnerID) {
+		return
+	}
 	if toHost, _, ok := orp.SplitParty(msg.To); ok && toHost != dns {
 		if h.refuseRelay(c, dns, msg, grant.OwnerID) {
 			return
@@ -423,6 +464,18 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 	}
 }
 
+func (h *ORPHost) matchProblem(c *gin.Context, ownerID string) (orp.Problem, bool) {
+	mode, err := h.modeFor(c, ownerID, database.StepOfferMatch)
+	if err != nil {
+		return internalProblem(), true
+	}
+	if mode == database.ModeOff {
+		// Matching is a host choice outside the ORP step enum.
+		return stepOff("", stepOffMessage(database.StepOfferMatch)), true
+	}
+	return orp.Problem{}, false
+}
+
 func (h *ORPHost) discover(c *gin.Context, dns string, msg orp.Message, hash string) {
 	want, _ := msg.Body["want"].(string)
 	if want == "spaces" {
@@ -444,7 +497,7 @@ func (h *ORPHost) discover(c *gin.Context, dns string, msg orp.Message, hash str
 		priced := slices.DeleteFunc(rows, func(row orp.Candidate) bool { return !row.HasPrice() })
 		listings = append(listings, orp.CatalogListings(dns, priced)...)
 	}
-	items := orp.Rank(text, listings, limit)
+	items := searchDraft(text).rank(listings, limit)
 	empty := ""
 	if len(items) == 0 {
 		empty = "no_match"

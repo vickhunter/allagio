@@ -108,8 +108,8 @@ RETURNING `+orpPayoutCols, now)
 	return out, rows.Err()
 }
 
-// ORPActiveDealTerms is the payout planner's read of one active deal.
-type ORPActiveDealTerms struct {
+// ORPPayoutDeal is the payout planner's read of a two-party deal.
+type ORPPayoutDeal struct {
 	ID            string
 	OffererOwner  string
 	AcceptorOwner string
@@ -119,26 +119,37 @@ type ORPActiveDealTerms struct {
 	States        []map[string]any
 }
 
-// ListORPActiveDealTerms loads the terms and obligation states of every
-// active 0.3 deal. The test pool is small; a bounded scan is honest here.
-func (d *DB) ListORPActiveDealTerms(ctx context.Context, limit int) ([]ORPActiveDealTerms, error) {
-	if limit <= 0 {
-		limit = 200
-	}
+// ListORPPayoutDeals selects missing payout keys. Without an explicit after,
+// a placement earns its own record and a whole deal shares one empty key.
+func (d *DB) ListORPPayoutDeals(ctx context.Context, dealID string) ([]ORPPayoutDeal, error) {
 	rows, err := d.Pool.Query(ctx, `
 SELECT id, COALESCE(offerer_owner::text,''), COALESCE(acceptor_owner::text,''),
        offerer_party, acceptor_party, terms, obligations
-FROM orp_deals
-WHERE state='active' AND parties IS NULL
-ORDER BY created_at
-LIMIT $1`, limit)
+FROM orp_deals d
+WHERE state IN ('active','revoked') AND parties IS NULL AND ($1 = '' OR id=$1)
+  AND EXISTS (
+    SELECT 1 FROM jsonb_array_elements(d.terms->'obligations') pay,
+                  jsonb_array_elements(d.obligations) work
+    WHERE pay->>'action'='pay' AND pay->'amount' ? 'amount_minor'
+      AND work->>'state' IN ('verified','waived')
+      AND (pay->>'after'=work->>'id' OR (pay->>'after' IS NULL AND pay->>'per' IN ('deal','placement')))
+      AND NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(d.obligations) o
+        WHERE o->>'id'=pay->>'id' AND o->>'state'='revoked')
+      AND NOT EXISTS (
+        SELECT 1 FROM orp_payouts p
+        WHERE p.deal_id=d.id AND p.obligation=pay->>'id'
+          AND COALESCE(p.basis_obligation,'')=CASE
+            WHEN pay->>'after' IS NULL AND pay->>'per'='deal' THEN ''
+            ELSE work->>'id' END))
+ORDER BY created_at`, dealID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ORPActiveDealTerms
+	var out []ORPPayoutDeal
 	for rows.Next() {
-		var deal ORPActiveDealTerms
+		var deal ORPPayoutDeal
 		var termsRaw, statesRaw []byte
 		var offererOwner, acceptorOwner *string
 		if err = rows.Scan(&deal.ID, &offererOwner, &acceptorOwner,

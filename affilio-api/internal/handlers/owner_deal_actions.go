@@ -56,7 +56,7 @@ func canAccept(deal database.ORPDeal, party string) bool {
 		seat, found := findSeat(mustMany(deal).Seats, party)
 		return found && !seat.Signed && slices.Contains([]string{"pending", "awaiting", "active"}, deal.State)
 	}
-	if deal.State != "proposed" && deal.State != "awaiting" {
+	if deal.ProposalExpired || (deal.State != "proposed" && deal.State != "awaiting") {
 		return false
 	}
 	if asked == nil {
