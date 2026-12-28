@@ -39,6 +39,8 @@ Add a dated note at the top for each behavior change.
 - An owner's answer to a request with a blog or another web page is refused without `keep`, how long the mention stays up (LM24). The owner's page always sent it. A newsletter issue needs none.
 - In search, the pitch of a place that isn't proved yet starts with "Open to deals, not proved yet" (LM21).
 
+- 2026-12-28 — Drafts and public listings share one phone check. Searches ignore contact details when matching and explaining results (PV04, LM15).
+
 ## 2026-12-28: matches with reasons, the month's money, and undo
 
 - `/owner/matches` shows, for each request and listed place of the account, up to five that fit, how close they are and what speaks for and against them (LM25). "Not for me" hides one (LM26). It covers places and requests, not open offers. Routes: `GET /owner/api/matches`, `POST /owner/api/matches/:id/hide` and `/show`.

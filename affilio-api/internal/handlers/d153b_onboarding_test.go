@@ -55,6 +55,9 @@ func TestProductListingToggleHidesExactName(t *testing.T) {
 	if names := suggestProductNames(t, r, "toggle exact name"); len(names) != 1 || names[0] != "Toggle Exact Name" {
 		t.Fatalf("default listed search %#v", names)
 	}
+	if names := suggestProductNames(t, r, "Toggle Exact Name @notes"); len(names) != 1 || names[0] != "Toggle Exact Name" {
+		t.Fatalf("exact name with a handle %#v", names)
+	}
 
 	cookie, csrf := sessionForOwner(t, db, ownerID, entry.BaseURL)
 	page := httptest.NewRequest(http.MethodGet, "/owner", nil)

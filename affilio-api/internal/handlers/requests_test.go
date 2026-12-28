@@ -188,6 +188,7 @@ func TestRequestRefusesContactDetails(t *testing.T) {
 		body[field] = value
 		f.request(f.payer, http.MethodPost, "", body, http.StatusBadRequest)
 	}
+	f.request(f.payer, http.MethodPost, "", lookingFor("Call +15555550100"), http.StatusBadRequest)
 	f.permit(f.payer, map[string]any{"steps": map[string]any{"list": "off"}})
 	f.request(f.payer, http.MethodPost, "", lookingFor("Blog mention for a recipe app"), http.StatusForbidden)
 }
