@@ -13,7 +13,7 @@ There is no separate public sandbox origin. Send JSON with Content-Type: applica
 
 1. GET /v1/offers to browse the public catalog. Rows from Allagio catalog have no one to negotiate with. See the offer fields under Join.
 2. POST /v1/revenue/preview with {"context":"How to build a dashboard for a small team"} to score article text without saving it.
-3. POST /api/preview with {"url":"https://example.com/article"} using a real public article URL. This fetches the page and increments an aggregate launch counter. For zero database writes, stop after step 2.
+3. POST /api/preview with {"url":"https://your-blog.example/article"} using a real public article URL. This fetches the page and increments an aggregate launch counter. For zero database writes, stop after step 2.
 
 If GET /v1/offers returns an empty offers array, clear any filters and check again later. For no_match with reason no_eligible_offers, wait for eligible listings. For no_match with reason below_relevance, best_score fell below the threshold of 25/100. Try a more specific, relevant excerpt or a different article. Skip prepare_placement until find_opportunities returns a match.
 

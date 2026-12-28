@@ -57,7 +57,8 @@ export const privacy = {
       items: [
         'The command-line tool sends no telemetry.',
         'We do not use your data to train models.',
-        'We do not sell data. We share it only with the companies above, so that they can run their part of the service, and with the other side of a deal, which gets what the deal needs.',
+        'What you publish on Allagio, such as an offer, a request or a listing, is public.',
+        'We do not sell data. We share the rest only with the companies above, so that they can run their part of the service, and with the other side of a deal, which gets what the deal needs.',
       ],
     },
     {
