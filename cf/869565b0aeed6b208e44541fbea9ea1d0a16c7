@@ -1,0 +1,61 @@
+affilio-api/internal/dcp/orp_tools.go
+  s_9ca4c5e2de820c::t_da98b2b41ea30b 81,86-87
+affilio-api/internal/dcp/revenue_tools.go
+  s_9ca4c5e2de820c::t_5f711377d0b9cd 38,175,187,204
+affilio-api/internal/dcp/tools.go
+  s_9ca4c5e2de820c::t_9f278e1a33f353 193,211,219,264
+affilio-api/internal/handlers/agent_docs.go
+  s_9ca4c5e2de820c::t_3884d7e3255145 40,43-46,49-51,69,78-79,91-92,94,100,119,126,128,147-148,207,223,345-350,353-356,365,369,372,376,394,398,429-435,440-446,484,499,523,536-537
+affilio-api/internal/handlers/llms_archive.go
+  s_9ca4c5e2de820c::t_2715fc2ab19d52 14,55,59-63,81,86,153,211-213,216
+affilio-api/internal/handlers/openapi.json
+  s_9ca4c5e2de820c::t_e59a5ebf900af6 6,266,920,1424,6334,11117
+affilio-wp/admin/build/landing-v9/llms-full.txt
+  s_9ca4c5e2de820c::t_2f8d72b68a38e4 3-45,77,81-87,105,110,177,235-237,240,258,286-287
+affilio-wp/admin/build/landing-v9/llms.txt
+  s_9ca4c5e2de820c::t_a2dde31fa8f1a6 3,18-19,30-31
+affilio-wp/admin/build/landing-v9/reference.md
+  s_9ca4c5e2de820c::t_9e7ccbf00ffa63 16-17,24-25,37-38,60-61,126-131
+affilio-wp/admin/build/landing-v9/skill.md
+  s_9ca4c5e2de820c::t_7f470b5d5998f6 17
+docs/internal/STATUS.md
+  s_73c94d5f82196e::t_029b498b91bd93 5-8
+ui/landing/public/llms.txt
+  s_9ca4c5e2de820c::t_1174d7f5b236bc 3,18-19,30-31
+ui/landing/public/reference.md
+  s_9ca4c5e2de820c::t_48503a2e54f54c 16-17,24-25,37-38,60-61,126-131
+affilio-api/internal/handlers/cold_agent_docs_test.go
+  s_2d598c687f7d94::t_8fa6d9ba1c7b23 9,15,423-468
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf869565b0aeed6b208e44541fbea9ea1d0a16c7",
+  "prompts": {},
+  "sessions": {
+    "s_2d598c687f7d94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2be21-be75-7671-8f95-3ffbc081d310",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <12384798+vickhunter@users.noreply.github.com>"
+    },
+    "s_73c94d5f82196e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f2a9f3a-879a-4447-aa2a-0584506e96e0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "vickhunter <12384798+vickhunter@users.noreply.github.com>"
+    },
+    "s_9ca4c5e2de820c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b707fc7d-f5cb-4a93-b968-1817fa36fe09",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <12384798+vickhunter@users.noreply.github.com>"
+    }
+  }
+}
