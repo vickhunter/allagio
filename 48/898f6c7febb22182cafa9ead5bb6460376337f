@@ -1,0 +1,21 @@
+.github/workflows/offer-rails-cli.yml
+  s_73c94d5f82196e::t_419397ee42b0b4 73
+affilio-api/Makefile
+  s_73c94d5f82196e::t_3c1b83a57bb966 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48898f6c7febb22182cafa9ead5bb6460376337f",
+  "prompts": {},
+  "sessions": {
+    "s_73c94d5f82196e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f2a9f3a-879a-4447-aa2a-0584506e96e0",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <12384798+vickhunter@users.noreply.github.com>"
+    }
+  }
+}
