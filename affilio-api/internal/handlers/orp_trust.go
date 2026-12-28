@@ -13,6 +13,18 @@ import (
 )
 
 func (h *ORPHost) decline(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
+	h.declineTerms("")(c, dns, msg, hash, ownerID)
+}
+
+// declineTerms declines a deal only while it still holds the given terms. An
+// empty hash declines whatever is on the table.
+func (h *ORPHost) declineTerms(seen string) dealStep {
+	return func(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
+		h.declineSeen(c, dns, msg, hash, ownerID, seen)
+	}
+}
+
+func (h *ORPHost) declineSeen(c *gin.Context, dns string, msg orp.Message, hash, ownerID, seen string) {
 	deal, party, ok := h.partyDeal(c, dns, msg, hash, ownerID)
 	if !ok {
 		return
@@ -22,18 +34,22 @@ func (h *ORPHost) decline(c *gin.Context, dns string, msg orp.Message, hash, own
 		// Such a question asked of a running deal sets nothing aside.
 		running = (waiting["step"] == "revoke" || waiting["step"] == "share") && waiting[orp.HeldFrom] == nil
 	}
-	if running || (deal.State != "proposed" && deal.State != "awaiting" && deal.State != "pending") {
+	if running || (seen != "" && seen != deal.TermsHash) || (deal.State != "proposed" && deal.State != "awaiting" && deal.State != "pending") {
 		h.stateConflict(c, dns, msg, hash)
 		return
 	}
 	now := h.now()
+	effect := database.ORPEffect{
+		UpdateDealID: deal.ID, UpdateState: "declined",
+		UpdateFrom: []string{"proposed", "awaiting", "pending"}, ClearWaiting: true, UpdatedAt: now.UTC(),
+	}
+	if seen != "" {
+		effect.ExpectTermsHash, effect.ExpectWaiting = seen, deal.Waiting
+	}
 	deal.State = "declined"
 	deal.Waiting = nil
 	deal.UpdatedAt = now.UTC()
-	h.finishDeal(c, dns, msg, hash, party, deal, now, database.ORPEffect{
-		UpdateDealID: deal.ID, UpdateState: "declined",
-		UpdateFrom: []string{"proposed", "awaiting", "pending"}, ClearWaiting: true, UpdatedAt: deal.UpdatedAt,
-	})
+	h.finishDeal(c, dns, msg, hash, party, deal, now, effect)
 }
 
 func (h *ORPHost) revoke(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {

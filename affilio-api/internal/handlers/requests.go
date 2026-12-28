@@ -233,7 +233,7 @@ func (h *ORPHost) createRequest(c *gin.Context) {
 	id := orp.LocalID(requestPrefix)
 	err := h.Entry.DB.CreateRequest(c.Request.Context(), database.Request{
 		ID: id, OwnerID: ownerID, Party: orp.MemberParty(dns, ownerID), Body: rawJSON(body),
-		Waiting: waiting, CreatedAt: h.now().UTC(),
+		Waiting: waiting, CreatedAt: h.now().UTC(), AgentID: agentID(c),
 	})
 	if err != nil {
 		h.writeRequestError(c, dns, err)
@@ -253,7 +253,7 @@ func (h *ORPHost) renewRequest(c *gin.Context) {
 		return
 	}
 	id := c.Param("id")
-	renewed, err := h.Entry.DB.RenewRequest(c.Request.Context(), ownerID, id, waiting, h.now().UTC())
+	renewed, err := h.Entry.DB.RenewRequest(c.Request.Context(), ownerID, agentID(c), id, waiting, h.now().UTC())
 	if err != nil {
 		h.writeRequestError(c, dns, err)
 		return

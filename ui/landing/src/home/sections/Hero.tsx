@@ -3,7 +3,7 @@ import { ButtonLink } from '@/overnight/ButtonLink'
 import { routes } from '@/overnight/routes'
 import { Scene } from '@/overnight/Scene'
 import { SiteHeader } from '@/overnight/SiteHeader'
-import { headlineLines, heroSupport } from '@/home/hero-copy.mjs'
+import { headlineLines, heroSupport, peaceLine, testModeLine } from '@/home/hero-copy.mjs'
 import { dealMoments } from './dealMoments'
 import { useDealTimeline } from './useDealTimeline'
 import styles from './Hero.module.css'
@@ -22,6 +22,7 @@ export function Hero() {
         <div className={styles.actions}>
           <ButtonLink href={routes.connect} track="connect_hero" primary>Connect your agent</ButtonLink>
           <ButtonLink href={routes.marketplace} track="marketplace_hero" tone="line">Look around first</ButtonLink>
+          <p>{peaceLine}. {testModeLine}</p>
         </div>
       </div>
       <div className={`${styles.yours} ${styles[boats] ?? ''}`}>

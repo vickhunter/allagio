@@ -124,6 +124,8 @@ type ORPSpace struct {
 	Listed  bool
 	// WithdrawnAt is set once the space was taken down.
 	WithdrawnAt *time.Time
+	// AgentID is the agent that saves the space, when no person does.
+	AgentID string `db:"-"`
 }
 
 // ORPSpaceRef names one space for a withdraw effect.
@@ -190,6 +192,8 @@ type ORPEffect struct {
 	Agents    []ORPDealAgent
 	Approvals []DealApproval
 	Spend     []DealSpend
+	// Act is what the message did, when an agent sent it alone.
+	Act *AgentAct
 }
 
 // ORPMsgChain is one link in a sender's per-deal hash chain.
@@ -331,6 +335,11 @@ INSERT INTO orp_offers(id, owner_id, party, terms, terms_hash, deal_limit, creat
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,'')::uuid)`, offer.ID, offer.OwnerID, offer.Party, offer.Terms, offer.TermsHash, offer.Limit, offer.CreatedAt, offer.Listed, offer.ExpiresAt, offer.AgentID); err != nil {
 			return err
 		}
+		if offer.Listed {
+			if err := recordListing(ctx, tx, AgentAct{OwnerID: offer.OwnerID, AgentID: offer.AgentID, Kind: ActOnOffer, SubjectID: offer.ID}); err != nil {
+				return err
+			}
+		}
 	}
 	if effect.Deal != nil {
 		deal := effect.Deal
@@ -448,6 +457,11 @@ WHERE id=$1 AND state=ANY($4)
 	}
 	if err := applyDealAuthority(ctx, tx, effect); err != nil {
 		return err
+	}
+	if effect.Act != nil {
+		if err := recordAgentAct(ctx, tx, *effect.Act); err != nil {
+			return err
+		}
 	}
 	return insertORPInbox(ctx, tx, effect.Inbox)
 }
@@ -1608,6 +1622,9 @@ UPDATE orp_spaces SET withdrawn_at=$3, listed=false, updated_at=$3
 WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL`
 
 func saveSpace(ctx context.Context, tx pgx.Tx, space ORPSpace, now time.Time) error {
+	if err := recordListedSpace(ctx, tx, space); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `
 INSERT INTO orp_spaces(id, owner_id, party, space, listed, withdrawn_at, updated_at)
 VALUES($1,$2::uuid,$3,$4,$5,NULL,$6)
@@ -1648,10 +1665,9 @@ func (d *DB) WithdrawORPSpace(ctx context.Context, ownerID, id string, now time.
 // ListORPSpaceOwner marks one space listed after the owner's ask-step approval.
 // It does nothing when the space is no longer the one the owner saw.
 func (d *DB) ListORPSpaceOwner(ctx context.Context, ownerID, id string, seen json.RawMessage) (bool, error) {
-	tag, err := d.Pool.Exec(ctx, `
+	return d.list(ctx, AgentAct{OwnerID: ownerID, Kind: ActOnSpace, SubjectID: id}, `
 UPDATE orp_spaces SET listed=true, updated_at=NOW()
 WHERE owner_id=$1::uuid AND id=$2 AND withdrawn_at IS NULL AND space=$3::jsonb`, ownerID, id, seen)
-	return tag.RowsAffected() == 1, err
 }
 
 // ProvedSiteDomain is the bare domain that one owner's site has proved.

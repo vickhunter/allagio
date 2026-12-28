@@ -1,6 +1,6 @@
 import { openStates } from './day.ts'
 import type { AskFacts, Deal } from './types'
-import { money } from './wording.ts'
+import { counted, money } from './wording.ts'
 
 export type OwnerRequest = {
   id: string
@@ -15,9 +15,7 @@ export type OwnerRequest = {
 const dayInMs = 24 * 60 * 60 * 1000
 const renewWithinDays = 7
 const showsForDays = 30
-const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 
-const counted = (count: number, one: string) => `${words[count] ?? count} ${one}${count === 1 ? '' : 's'}`
 const day = (value: string | number) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 
 export const openOffers = ({ answers }: OwnerRequest) => answers.filter(({ state }) => openStates.includes(state)).length

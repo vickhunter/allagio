@@ -1,0 +1,76 @@
+.acts {
+  margin-bottom: 48px;
+}
+
+.acts ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 20px;
+  min-height: 58px;
+  border-top: 2px solid var(--color-line);
+}
+
+.acts li > span {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+
+.acts li a {
+  padding: 10px 0;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+
+.acts em {
+  padding: 12px 0;
+  color: var(--color-ink-soft);
+  font-style: normal;
+}
+
+.acts summary {
+  padding: 12px 0;
+  font-weight: 700;
+  list-style: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.acts summary::-webkit-details-marker {
+  display: none;
+}
+
+.acts details[open] {
+  flex-basis: 100%;
+  padding-bottom: 16px;
+}
+
+.acts button {
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: var(--color-on-night);
+  font: 700 17px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.acts button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.undone > span {
+  color: var(--color-ink-soft);
+  text-decoration: line-through;
+}

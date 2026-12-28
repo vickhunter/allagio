@@ -1,17 +1,21 @@
 import { useState } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
+import { AgentActs } from './AgentActs'
+import type { Act } from './acts'
 import { ownerApi, useOwnerData } from './api'
 import { answerAsks, askedDeals, confirmAsks, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
 import { DealRow } from './DealRow'
 import { disputeAsks } from './disputes'
+import { matchesNews, type MatchGroup } from './matches'
 import { memberName, type Member } from './members'
+import { Month } from './Month'
+import type { MonthMoney } from './month'
 import { Notice, OwnerPage } from './OwnerPage'
 import { accessEnded, type OwnerPermissions } from './permissions'
 import { requestsNews, type OwnerRequest } from './requests'
 import { spacesNews, type OwnerSpace } from './spaces'
 import type { Trade } from './trades'
 import type { Approval, Deal } from './types'
-import { money } from './wording'
 import row from './DealRow.module.css'
 import styles from './DayPage.module.css'
 
@@ -22,8 +26,10 @@ const sides: { id: Side; name: string }[] = [
   { id: 'earning', name: 'Earning' },
 ]
 
+const orNothing = <T,>(request: Promise<T>) => request.catch(() => undefined)
+
 async function loadDay() {
-  const [{ deals }, { approvals }, { general, agents }, { trades }, { requests }, { spaces }, { members = [] }] = await Promise.all([
+  const [{ deals }, { approvals }, { general, agents }, { trades }, { requests }, { spaces }, { members = [] }, matches, own, month] = await Promise.all([
     ownerApi<{ deals: Deal[] }>('/deals'),
     ownerApi<{ approvals: Approval[] }>('/approvals'),
     ownerApi<OwnerPermissions>('/permissions'),
@@ -31,13 +37,16 @@ async function loadDay() {
     ownerApi<{ requests: OwnerRequest[] }>('/requests'),
     ownerApi<{ spaces: OwnerSpace[] }>('/spaces'),
     ownerApi<{ members?: Member[] }>('/session'),
+    orNothing(ownerApi<{ groups: MatchGroup[] }>('/matches')),
+    orNothing(ownerApi<{ acts: Act[] }>('/acts')),
+    orNothing(ownerApi<MonthMoney>('/month')),
   ])
   const hasAgent = agents.some((agent) => !accessEnded(agent))
-  return { loadedAt: new Date(), deals, approvals, trades, requests, spaces, members, rules: general, hasAgent, unanswered: hasAgent ? [] : answerAsks(deals, approvals) }
+  return { loadedAt: new Date(), deals, approvals, trades, requests, spaces, members, groups: matches?.groups, acts: own?.acts, month, rules: general, hasAgent, unanswered: hasAgent ? [] : answerAsks(deals, approvals) }
 }
 
 export function DayPage() {
-  const { data, error } = useOwnerData(loadDay)
+  const { data, error, reload } = useOwnerData(loadDay)
   const [side, setSide] = useState<Side>()
 
   if (error) return <OwnerPage title="Your deals" ground="day"><Notice>Your deals could not be loaded. {error}</Notice></OwnerPage>
@@ -99,18 +108,15 @@ export function DayPage() {
           <h2>Under way</h2>
           <p>Nothing here needs you unless you want it to.</p>
           {underWay.map((deal) => <DealRow key={deal.id} deal={deal} agent={agentOf(deal.owner_id)} />)}
+          <a className={row.row} href="/owner/matches"><b>Matches</b><small>{data.groups ? matchesNews(data.groups) : 'See what fits'}</small></a>
           <a className={row.row} href="/owner/requests"><b>What you’re looking for</b><small>{requestsNews(data.requests)}</small></a>
           <a className={row.row} href="/owner/spaces"><b>Where a mention can go</b><small>{spacesNews(data.spaces)}</small></a>
         </div>
       </section>
       <section className={styles.below}>
+        <Month now={now} side={side} month={data.month} rules={data.rules} />
         <div>
-          <h2>Your limits</h2>
-          {data.rules.max_per_month ? <p className={styles.month}><b>{money(data.rules.max_per_month)}</b> at most in a month</p> : <p>No monthly limit set here.</p>}
-          {data.rules.max_per_deal && <p>{money(data.rules.max_per_deal)} at most for one deal.</p>}
-          <p><a href="/owner/permissions">Change what your agent may do</a></p>
-        </div>
-        <div>
+          {(data.hasAgent || data.acts?.length !== 0) && <AgentActs acts={data.acts} agentOf={agentOf} onUndone={reload} />}
           <h2>All your deals</h2>
           {deals.length === 0 && <p>None yet. <a href="/marketplace/">See what is on offer</a></p>}
           {deals.map((deal) => <DealRow key={deal.id} deal={deal} agent={agentOf(deal.owner_id)} asked={asked.includes(deal.id)} dated />)}

@@ -297,7 +297,7 @@ func spentThisMonth(ctx context.Context, q rowQuerier, ownerID, agentID, currenc
 	err := q.QueryRow(ctx, `
 SELECT COALESCE(SUM(amount_minor),0)::bigint FROM orp_deal_spend
 WHERE owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND currency=$2 AND ($3='' OR agent_id::text=$3)
-  AND committed_at >= date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, ownerID, currency, agentID).Scan(&total)
+  AND committed_at `+thisMonth, ownerID, currency, agentID).Scan(&total)
 	return total, err
 }
 

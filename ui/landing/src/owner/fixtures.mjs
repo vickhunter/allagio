@@ -164,3 +164,30 @@ export const spaces = [
 ]
 
 export const marketRequest = { id: 'req_open', asks: { title: 'Invoicing app for freelancers', looking_for: 'A mention in a blog article or a newsletter.', gives: 'A free year of the app.', space_kinds: ['web.article', 'newsletter.issue'], price: { amount_minor: 30000, currency: 'GBP' } }, expires_at: soon }
+
+export const matchGroups = [
+  {
+    kind: 'request', id: 'req_open', owner_id: 'owner_app', title: 'Promote an invoicing app', looked_at: 41, hidden: 1,
+    matches: [
+      { id: 'orp:allagio.example/a/blog', level: 'close', score: 92, title: 'Blog for freelancers', for: [{ code: 'words', words: ['invoicing', 'freelancers'] }, { code: 'kind', kinds: ['web.article'] }, { code: 'proved' }], against: [], place: { party: 'orp:allagio.example/a', kind: 'web.article', audience: '1k-10k' } },
+      { id: 'orp:allagio.example/b/letter', level: 'far', score: 59, title: 'Newsletter about taxes for small teams', for: [{ code: 'words', words: ['invoicing'] }], against: [{ code: 'other_kind', kinds: ['web.article'] }, { code: 'topics', words: ['dev-tools'] }, { code: 'no_audience' }], place: { party: 'orp:allagio.example/b', kind: 'newsletter.issue' } },
+    ],
+  },
+  {
+    kind: 'space', id: 'sp_letter', owner_id: 'owner_app', title: 'The Self-Employed Letter', looked_at: 26, hidden: 0,
+    matches: [
+      { id: 'req_theirs', level: 'near', score: 74, title: 'A time tracker looks for a newsletter', for: [{ code: 'words', words: ['freelance'] }, { code: 'price', amount: euros(250) }], against: [], request: { looking_for: 'A mention in January.', gives: 'A free year of the app.' } },
+      { id: 'req_low', level: 'far', score: 59, title: 'Language app with a free plan', for: [{ code: 'words', words: ['learn'] }], against: [{ code: 'below_lowest', amount: euros(50) }], request: { looking_for: 'A post in February.' } },
+    ],
+  },
+]
+
+const act = (id, kind, step, title, changes = {}) => ({ id, owner_id: 'owner_app', kind, step, subject: `${kind}_1`, title, at: lately, undoable: false, ...changes })
+
+export const acts = [
+  act('act_offer', 'deal', 'propose', 'Freelance designer on Instagram', { undoable: true }),
+  act('act_no', 'deal', 'decline', 'A video'),
+  act('act_place', 'space', 'list', 'The Self-Employed Letter', { undone_at: lately }),
+]
+
+export const month = { spent: [euros(340), { amount_minor: 5000, currency: 'USD' }], earned: [euros(264)] }

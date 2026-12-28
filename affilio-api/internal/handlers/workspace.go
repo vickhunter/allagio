@@ -42,7 +42,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	for _, path := range []string{"/products", "/placements", "/earnings", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
 	}
-	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing", "/requests", "/spaces", "/spaces/:id", "/answer/:id"} {
+	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing", "/requests", "/matches", "/spaces", "/spaces/:id", "/answer/:id"} {
 		owner.GET(path, h.OwnerApp)
 	}
 	owner.POST("/step-modes", h.SaveStepModesForm)
@@ -80,6 +80,12 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api.POST("/approvals/:id/decline", h.declineApproval)
 	api.POST("/approvals/:id/change", h.changeApproval)
 	h.mountTrades(api)
+	api.GET("/month", h.ownerMonth)
+	api.GET("/acts", h.ownerActs)
+	api.POST("/acts/:id/undo", h.undoAct)
+	api.GET("/matches", h.ownerMatches)
+	api.POST("/matches/:id/hide", h.hideMatch)
+	api.POST("/matches/:id/show", h.showHiddenMatches)
 	api.GET("/requests", h.ownerRequests)
 	api.POST("/requests/:id/renew", h.renewOwnerRequest)
 	api.POST("/requests/:id/close", h.closeOwnerRequest)

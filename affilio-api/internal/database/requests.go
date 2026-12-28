@@ -31,6 +31,8 @@ type Request struct {
 	// ExpiresAt is nil until the request is first listed.
 	ExpiresAt *time.Time
 	Answers   []RequestAnswer
+	// AgentID is the agent that makes the request.
+	AgentID string
 }
 
 // RequestAnswer is one proposal made for a request.
@@ -74,7 +76,10 @@ func (d *DB) CreateRequest(ctx context.Context, r Request) error {
 		_, err := tx.Exec(ctx, `
 INSERT INTO requests(id, owner_id, party, body, waiting, created_at, asked_at, expires_at)
 VALUES($1,$2::uuid,$3,$4,$5,$6,$6,$7)`, r.ID, r.OwnerID, r.Party, r.Body, r.Waiting, r.CreatedAt, expires)
-		return err
+		if err != nil || r.Waiting {
+			return err
+		}
+		return recordListing(ctx, tx, AgentAct{OwnerID: r.OwnerID, AgentID: r.AgentID, Kind: ActOnRequest, SubjectID: r.ID})
 	})
 }
 
@@ -99,7 +104,7 @@ WHERE owner_id IN (SELECT id FROM owners WHERE `+inAccount+`) AND id<>$2
 
 // RenewRequest shows a request for another period, or asks the owner first.
 // While the owner has not answered, a listed request stays until its old end.
-func (d *DB) RenewRequest(ctx context.Context, ownerID, id string, waiting bool, now time.Time) (bool, error) {
+func (d *DB) RenewRequest(ctx context.Context, ownerID, agentID, id string, waiting bool, now time.Time) (bool, error) {
 	var renewed bool
 	err := pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
 		if err := roomForRequest(ctx, tx, ownerID, id, now); err != nil {
@@ -109,17 +114,19 @@ func (d *DB) RenewRequest(ctx context.Context, ownerID, id string, waiting bool,
 UPDATE requests SET waiting=$3, asked_at=$4, expires_at=CASE WHEN $3 THEN expires_at ELSE $5 END
 WHERE owner_id=$1::uuid AND id=$2 AND closed_at IS NULL`, ownerID, id, waiting, now, requestEnd(now))
 		renewed = tag.RowsAffected() == 1
-		return err
+		if err != nil || !renewed || waiting {
+			return err
+		}
+		return recordListing(ctx, tx, AgentAct{OwnerID: ownerID, AgentID: agentID, Kind: ActOnRequest, SubjectID: id})
 	})
 	return renewed, err
 }
 
 // ApproveRequest lists a waiting request, or renews it.
 func (d *DB) ApproveRequest(ctx context.Context, ownerID, id string, now time.Time) (bool, error) {
-	tag, err := d.Pool.Exec(ctx, `
+	return d.list(ctx, AgentAct{OwnerID: ownerID, Kind: ActOnRequest, SubjectID: id}, `
 UPDATE requests SET waiting=false, expires_at=$3
 WHERE owner_id=$1::uuid AND id=$2 AND waiting AND closed_at IS NULL`, ownerID, id, requestEnd(now))
-	return tag.RowsAffected() == 1, err
 }
 
 // DeclineRequest refuses a listing or a renewal. A request that is still shown

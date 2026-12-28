@@ -580,7 +580,7 @@ func loginReturnPathAllowed(returnTo string) (*url.URL, bool) {
 		return u, false
 	}
 	switch u.Path {
-	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/deals", "/owner/permissions", "/owner/listing", "/owner/requests", "/owner/spaces", "/owner/deal-performance", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
+	case "/owner", "/owner/products", "/owner/placements", "/owner/earnings", "/owner/deals", "/owner/permissions", "/owner/listing", "/owner/requests", "/owner/matches", "/owner/spaces", "/owner/deal-performance", "/owner/settings", "/owner/review", "/owner/connect-site", "/oauth/authorize",
 		"/you", "/you/", "/publishers/setup", "/publishers/setup/":
 		return u, true
 	}

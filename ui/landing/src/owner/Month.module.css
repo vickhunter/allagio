@@ -1,0 +1,18 @@
+.sum b {
+  font: 800 68px/1 var(--font-display);
+  letter-spacing: -0.05em;
+  margin-right: 4px;
+}
+
+.bar {
+  height: 24px;
+  margin: 8px 0 12px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--color-white);
+}
+
+.bar div {
+  height: 100%;
+  background: var(--color-water);
+}
