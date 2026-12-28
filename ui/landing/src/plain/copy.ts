@@ -96,8 +96,9 @@ export const about: PlainPage = {
       items: [
         'Works: paid mentions at a fixed price, and trades without money.',
         'Test mode only: a share of each sale. A seller can connect Stripe only in test mode, so no real commission is paid that way.',
-        'Early: as of 28 December 2026, we have no finished deal between two independent owners to show you.',
+        'Early: as of 28 December 2026, we have no finished deal between two independent owners to show you. The first one will be on allagio.dev/deals.',
       ],
+      links: [{ href: '/deals/', label: 'Finished deals' }],
     },
     today,
     {

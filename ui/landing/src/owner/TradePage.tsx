@@ -6,6 +6,7 @@ import { SomethingWrong } from './DisputePage'
 import { History } from './History'
 import { OwnerPage, type Ground } from './OwnerPage'
 import { toMoney, typedAmount } from './permissions'
+import { PublicPageRow } from './PublicPageRow'
 import { sidesOf } from './sides'
 import { TermsColumns } from './TermsColumns'
 import { TradeSides } from './TradeSides'
@@ -121,6 +122,7 @@ export function TradePage({ trade, deal, events, onChanged }: TradePartProps & {
       <TradeSides trade={trade} />
       {troubled && trade.actions.length > 0 && <Choices trade={trade} onChanged={onChanged} />}
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
+      <PublicPageRow deal={deal} />
       <section className={styles.records}>
         <History title="What happened" deal={deal} events={events} />
         <div className={styles.aside}>

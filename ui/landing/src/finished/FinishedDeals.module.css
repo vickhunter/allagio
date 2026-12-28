@@ -1,0 +1,146 @@
+.top {
+  padding: 56px var(--gutter) 92px;
+}
+
+.top h1 {
+  max-width: 1080px;
+  font: 800 104px/0.95 var(--font-display);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.top p {
+  max-width: 680px;
+  margin-top: 28px;
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.42;
+}
+
+.list {
+  margin: 0;
+  padding: 40px var(--gutter) 60px;
+  background: var(--color-white);
+  list-style: none;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: 1.5fr 1.5fr 0.8fr 0.8fr;
+  gap: 28px;
+  align-items: baseline;
+  padding: 26px 0 28px;
+  border-bottom: 2px solid var(--color-ink);
+  font-size: 19px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.list a {
+  font: 700 30px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-wrap: balance;
+}
+
+.list time {
+  text-align: right;
+}
+
+.conditions {
+  padding: 80px var(--gutter);
+  background: var(--color-dusk);
+}
+
+.conditions h2 {
+  font: 800 56px/1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+
+.conditions h2 + div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4vw;
+  margin-top: 40px;
+}
+
+.conditions h2 + div > div {
+  padding-top: 20px;
+  border-top: 2px solid var(--color-ink);
+}
+
+.conditions h3 {
+  font: 700 30px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.conditions p {
+  margin-top: 10px;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.waiting {
+  min-height: 60vh;
+  padding: 56px var(--gutter);
+  font-size: 20px;
+}
+
+@media (max-width: 1100px) {
+  .top h1 {
+    font-size: 76px;
+  }
+}
+
+@media (max-width: 820px) {
+  .top {
+    padding: 28px 20px 48px;
+  }
+
+  .top h1 {
+    font-size: 54px;
+  }
+
+  .top p {
+    margin-top: 20px;
+    font-size: 19px;
+  }
+
+  .top a {
+    width: 100%;
+  }
+
+  .list {
+    padding: 16px 20px 40px;
+  }
+
+  .list li {
+    grid-template-columns: 1fr auto;
+    gap: 6px 16px;
+    font-size: 18px;
+  }
+
+  .list a,
+  .list span {
+    grid-column: 1 / -1;
+  }
+
+  .list a {
+    font-size: 26px;
+  }
+
+  .conditions {
+    padding: 52px 20px;
+  }
+
+  .conditions h2 {
+    font-size: 42px;
+  }
+
+  .conditions h2 + div {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    margin-top: 28px;
+  }
+}

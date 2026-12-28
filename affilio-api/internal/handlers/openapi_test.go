@@ -24,7 +24,7 @@ var openapiReceiverPrefix = map[string]map[string]string{
 	"cmd/server/main.go": {
 		"r": "", "v1": "/v1", "signals": "/v1/agent-signals", "secured": "/v1",
 		"maker": "/v1/maker", "listings": "/v1/listings", "admin": "/v1/program-discovery",
-		"offerAdmin": "/v1/offer-review", "checkAdmin": "/v1/check-reviews", "payoutAdmin": "/v1/payout-batches",
+		"offerAdmin": "/v1/offer-review", "checkAdmin": "/v1/check-reviews", "pageAdmin": "/v1/deal-pages", "payoutAdmin": "/v1/payout-batches",
 		"catalogAdmin": "/admin/v1/catalog",
 	},
 	"internal/handlers/hosted_auth.go": {"public": "", "owner": "/owner", "r": ""},
@@ -58,6 +58,7 @@ var openapiExclusions = map[string]string{
 	"GET /try": "landing page (HTML)", "GET /try/": "landing page (HTML)",
 	"GET /makers": "landing page (HTML)", "GET /makers/": "landing page (HTML)", "GET /makers/{slug}": "directory profile (HTML)", "GET /makers/{slug}/": "directory profile (HTML)",
 	"GET /publishers": "landing page (HTML)", "GET /publishers/": "landing page (HTML)", "GET /publishers/setup": "landing page (HTML)", "GET /publishers/setup/": "landing page (HTML)", "GET /publishers/{slug}": "directory profile (HTML)", "GET /publishers/{slug}/": "directory profile (HTML)",
+	"GET /deals": "finished deals (HTML)", "GET /deals/": "finished deals (HTML)", "GET /deals/{slug}": "finished deal (HTML)", "GET /deals/{slug}/": "finished deal (HTML)", "GET /deals.md": "markdown twin",
 	"GET /protocol": "landing page (HTML)", "GET /protocol/": "landing page (HTML)",
 	"GET /you": "landing page (HTML)", "GET /you/": "landing page (HTML)",
 	"GET /use-cases": "landing page (HTML)", "GET /use-cases/": "landing page (HTML)",

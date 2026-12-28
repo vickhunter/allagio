@@ -555,6 +555,13 @@ func main() {
 		checkAdmin.POST("/:id/answer", deals.AnswerCheckReview)
 	}
 
+	if hosted != nil {
+		pageAdmin := v1.Group("/deal-pages")
+		pageAdmin.Use(middleware.AdminKeyAuth(cfg.AdminAPIKey, audit))
+		pageAdmin.GET("/queue", hosted.DealPagesToConfirm)
+		pageAdmin.POST("/:id/answer", hosted.AnswerDealPage)
+	}
+
 	payoutAdmin := v1.Group("/payout-batches")
 	payoutAdmin.Use(middleware.AdminKeyAuth(cfg.AdminAPIKey, audit))
 	{

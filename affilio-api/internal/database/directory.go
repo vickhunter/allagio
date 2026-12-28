@@ -1,6 +1,7 @@
 package database
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -200,18 +201,29 @@ WHERE account_id=`+accountHead+` AND kind=$2 AND listed_at IS NULL`, ownerID, ki
 }
 
 func freeSlug(ctx context.Context, tx pgx.Tx, kind, name string) (string, error) {
-	base := strings.Trim(slugGap.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	if base == "" || base == "setup" {
+	base := slugOf(name, fallbackSlug)
+	if base == "setup" {
 		base = fallbackSlug
 	}
+	return firstFreeSlug(base, func(slug string) (taken bool, err error) {
+		err = tx.QueryRow(ctx, `
+SELECT EXISTS(SELECT 1 FROM directory_entries WHERE kind=$1 AND slug=$2 AND listed_at IS NOT NULL)`, kind, slug).Scan(&taken)
+		return taken, err
+	})
+}
+
+func slugOf(name, fallback string) string {
+	return cmp.Or(strings.Trim(slugGap.ReplaceAllString(strings.ToLower(name), "-"), "-"), fallback)
+}
+
+func firstFreeSlug(base string, isTaken func(slug string) (bool, error)) (string, error) {
 	for n := 1; ; n++ {
 		slug := base
 		if n > 1 {
 			slug = fmt.Sprintf("%s-%d", base, n)
 		}
-		var taken bool
-		if err := tx.QueryRow(ctx, `
-SELECT EXISTS(SELECT 1 FROM directory_entries WHERE kind=$1 AND slug=$2 AND listed_at IS NOT NULL)`, kind, slug).Scan(&taken); err != nil {
+		taken, err := isTaken(slug)
+		if err != nil {
 			return "", err
 		}
 		if !taken {

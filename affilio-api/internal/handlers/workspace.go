@@ -42,7 +42,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	for _, path := range []string{"/products", "/placements", "/earnings", "/deal-performance", "/settings", "/review"} {
 		owner.GET(path, h.Dashboard)
 	}
-	for _, path := range []string{"/deals", "/deals/:id", "/permissions", "/listing", "/requests", "/matches", "/spaces", "/spaces/:id", "/answer/:id"} {
+	for _, path := range []string{"/deals", "/deals/:id", "/deals/:id/page", "/permissions", "/listing", "/requests", "/matches", "/spaces", "/spaces/:id", "/answer/:id"} {
 		owner.GET(path, h.OwnerApp)
 	}
 	owner.POST("/step-modes", h.SaveStepModesForm)
@@ -57,6 +57,9 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 	api := owner.Group("/api")
 	api.GET("/deals", h.OwnerDeals)
 	api.GET("/deals/:id", h.OwnerDeal)
+	api.GET("/deals/:id/page", h.ownerDealPage)
+	api.PUT("/deals/:id/page", h.sayYesToDealPage)
+	api.POST("/deals/:id/page/withdraw", h.withdrawDealPage)
 	api.POST("/deals/:id/accept", h.acceptOwnerDeal)
 	api.POST("/deals/:id/decline", h.declineOwnerDeal)
 	api.POST("/deals/:id/done", h.reportOwnerWork)
@@ -177,6 +180,12 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/makers/:slug/", h.directoryProfile)
 		public.GET("/publishers/:slug", h.directoryProfile)
 		public.GET("/publishers/:slug/", h.directoryProfile)
+		public.GET("/deals", h.dealsPage)
+		public.GET("/deals/", h.dealsPage)
+		public.GET("/deals.md", h.dealsMarkdown)
+		public.HEAD("/deals.md", h.dealsMarkdown)
+		public.GET("/deals/:slug", h.dealPage)
+		public.GET("/deals/:slug/", h.dealPage)
 		public.GET("/protocol", h.Protocol)
 		public.GET("/protocol/", h.Protocol)
 		public.GET("/you", h.You)
@@ -295,6 +304,7 @@ var sitemapPaths = []string{
 	"/",
 	"/makers/",
 	"/publishers/",
+	"/deals/",
 	"/protocol/",
 	"/you/",
 	"/use-cases/",
@@ -418,7 +428,7 @@ func (h *HostedHandler) writeBuiltPage(c *gin.Context, status int, name string, 
 	c.Data(status, "text/html; charset=utf-8", body)
 }
 
-// renderLandingShells executes the not-found and profile shells. The static
+// renderLandingShells executes the not-found, profile and deal shells. The static
 // file server would otherwise send those files with the Go actions intact.
 func (h *HostedHandler) renderLandingShells(c *gin.Context) {
 	switch path.Clean(c.Request.URL.Path) {
@@ -430,6 +440,12 @@ func (h *HostedHandler) renderLandingShells(c *gin.Context) {
 		c.Abort()
 	case "/landing-v9/profile", "/landing-v9/profile/index.html":
 		h.writeBuiltHTML(c, "profile")
+		c.Abort()
+	case "/landing-v9/deals", "/landing-v9/deals/index.html":
+		h.writeBuiltHTML(c, "deals")
+		c.Abort()
+	case "/landing-v9/deal", "/landing-v9/deal/index.html":
+		h.writeBuiltHTML(c, "deal")
 		c.Abort()
 	default:
 		if h.servePlainAsset(c) {

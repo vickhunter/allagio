@@ -2,6 +2,14 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: a finished deal can have a public page
+
+- Migration 089 adds `deal_pages` and `deal_page_sides`. Its down file removes them, and with them every yes.
+- `/owner/deals/<id>/page` shows an owner of a finished deal the exact page and takes their yes, their changes, or their withdrawal (`GET` and `PUT /owner/api/deals/:id/page`, `POST /owner/api/deals/:id/page/withdraw`). The deal's own page links to it.
+- When both owners have said yes, a person at Allagio reads `GET /v1/deal-pages/queue` and answers with `POST /v1/deal-pages/:id/answer` (`page_hash`, `real`, and a `reason` when it is not). Both need the admin key. Nothing is published without that answer.
+- `/deals/` lists the published deals and `/deals/<name>` is the page of one. Both have a plain copy (`/deals.md`, `/deals/<name>.md`), `GET /v1/deals/finished` returns the same list, and agents ask for it with the tool `finished_deals`. `llms.txt` links to it.
+- Any change to a page clears the three answers and takes it down (DL13 to DL20). While nothing is published, every list says so.
+
 ## 2026-12-28: public deals are only those a person stands behind
 
 - `GET /v1/deals/recent` and the `deals` count of `GET /v1/stats` read only deals between two accounts that a person signs in to (PV09). Tests, deals with an agent nobody has claimed, deals inside one account and deals with a party of another host are left out. Nothing is deleted.

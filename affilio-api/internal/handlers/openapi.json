@@ -656,6 +656,67 @@
         }
       }
     },
+    "/v1/deals/finished": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Finished deals that both owners chose to show, newest first, at most 100",
+        "description": "Each deal is real: all the work was proved, everyone who was owed money confirmed that it arrived, a person at Allagio confirmed that two different people own the two sides, and both said yes to the page. While there is none, deals is empty and message says so. The list never holds an example or a test. Names, websites and comments are the owners' own words.",
+        "responses": {
+          "200": {
+            "description": "deals, total, and message when there is none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The list could not be read"
+          }
+        }
+      }
+    },
+    "/v1/deals/finished/{slug}": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "One finished deal that both owners chose to show",
+        "description": "An address whose page was taken down gives the same 404 as one that never had a page.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The names and websites, what each side gave, the price unless an owner hid it, the proof, and what Allagio saw at its last look",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such published deal"
+          },
+          "503": {
+            "description": "The deal could not be read"
+          }
+        }
+      }
+    },
     "/v1/deals/recent": {
       "get": {
         "tags": [
@@ -7721,6 +7782,167 @@
         ]
       }
     },
+    "/owner/api/deals/{id}/page": {
+      "get": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "The public page a finished deal could have, and who said yes to it",
+        "description": "state is form, changed (the page changed after the owner's yes), waiting, live or down.",
+        "responses": {
+          "200": {
+            "description": "The page, its page_hash and the owner's own part",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such deal"
+          },
+          "409": {
+            "description": "The deal isn't finished, has an open dispute, or is a test"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Write your part of the page and say yes to all of it",
+        "description": "Only a signed-in owner can do this. A change clears every earlier yes and Allagio's confirmation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "page_hash",
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "page_hash": {
+                    "type": "string",
+                    "description": "The page_hash of the page the owner read"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "website": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 280
+                  },
+                  "hide_price": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The page after the yes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing, too long or holds contact details"
+          },
+          "404": {
+            "description": "No such deal"
+          },
+          "409": {
+            "description": "The page changed while the owner was reading, or the deal can't have one"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfToken": []
+          }
+        ]
+      }
+    },
+    "/owner/api/deals/{id}/page/withdraw": {
+      "post": {
+        "tags": [
+          "Owner (OIDC session)"
+        ],
+        "summary": "Take back your yes; a public page goes down at once for everyone",
+        "responses": {
+          "200": {
+            "description": "Taken back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such deal"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfToken": []
+          }
+        ]
+      }
+    },
     "/owner/api/deals/{id}/accept": {
       "post": {
         "tags": [
@@ -10309,6 +10531,86 @@
         "security": [
           { "adminKey": [] },
           { "cookieAuth": [] }
+        ]
+      }
+    },
+    "/v1/deal-pages/queue": {
+      "get": {
+        "tags": [
+          "Admin (operator only)"
+        ],
+        "summary": "Pages of finished deals that both owners agreed to and that wait for a person at Allagio",
+        "responses": {
+          "200": {
+            "description": "Each page with its page_hash and the two owners"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      }
+    },
+    "/v1/deal-pages/{id}/answer": {
+      "post": {
+        "tags": [
+          "Admin (operator only)"
+        ],
+        "summary": "Confirm that a finished deal is real and publish its page, or refuse it",
+        "description": "real is true only when the deal is real, two different people own the two sides, and neither owns, works for or has a stake in Allagio. Both owners are told.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "page_hash",
+                  "real"
+                ],
+                "properties": {
+                  "page_hash": {
+                    "type": "string"
+                  },
+                  "real": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Required when real is false"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published with its address, or kept private"
+          },
+          "404": {
+            "description": "No such deal"
+          },
+          "409": {
+            "description": "The page changed, an owner took their yes back, or the deal can't have a page"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
         ]
       }
     },

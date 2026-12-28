@@ -3,6 +3,7 @@ import { homeShell, shellText } from '../src/home/static-shell.mjs'
 import { agentLine, startingPlan } from '../src/start/plan.mjs'
 import { publishStepParagraph } from '../src/vision.mjs'
 import { missing } from '../src/directory/copy.mjs'
+import { conditions, consent, list as finished, missing as noDeal } from '../src/finished/copy.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -104,7 +105,7 @@ const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{displ
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
-const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/about/">Who pays whom, and who runs Allagio</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
+const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/about/">Who pays whom, and who runs Allagio</a> <a href="/deals/">Finished deals</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
 function stamp(file, fallback, head = `${meta}\n    ${hideShellWhenJs}`) {
   let html = readFileSync(file, 'utf8')
@@ -217,4 +218,50 @@ const profilePage = stamp(resolve(dist, 'profile/index.html'), profileShell)
   .replaceAll(unlistedTitle, whenListed('{{.Name}} on Allagio', unlistedTitle))
   .replaceAll(`content="${missing.detail}"`, `content="${whenListed('{{.Summary}}', missing.detail)}"`)
 writeFileSync(resolve(assets, 'profile/index.html'), profilePage)
+const conditionsShell = `<h2>What has to be true</h2>
+      ${conditions.map(({ title, detail }) => `<h3>${title}</h3><p>${detail}</p>`).join('\n      ')}`
+const finishedDealsShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      {{if .Unread}}<h1>${finished.unread}</h1>
+      <p>${finished.unreadDetail}</p>
+      {{else if .Deals}}<h1>${finished.title}</h1>
+      <p>${finished.detail}</p>
+      <ul>{{range .Deals}}
+        <li><a href="{{.URL}}">{{.Names}}</a>: {{.Title}} {{.Price}}</li>{{end}}
+      </ul>
+      {{else}}<h1>${finished.empty}</h1>
+      <p>${finished.emptyDetail}</p>
+      {{end}}${conditionsShell}
+      <p><a href="/deals.md" style="display:inline-flex;min-height:44px;align-items:center">The same list as plain text</a></p>
+      <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Connect your agent</a></p>
+    </main>
+  </div>`
+writeFileSync(resolve(assets, 'deals/index.html'), stamp(resolve(dist, 'deals/index.html'), finishedDealsShell))
+const whenPublic = (shown, hidden) => `{{with .Deal}}${shown}{{else}}${hidden}{{end}}`
+const finishedDealShell = `<div id="static-landing">
+    <a class="skip" href="#main" style="position:absolute;left:8px;top:-60px">Skip to content</a>
+    <main id="main">
+      ${whenPublic(`<h1>{{.Names}}</h1>
+      <p>{{.Title}}</p>
+      <p>Kind of deal: {{.Kind}}. Price: {{.Price}}.</p>
+      <h2>Who gave what</h2>{{range .Sides}}
+      <h3>{{.Name}}</h3>{{range .Gave}}
+      <p>{{.}}</p>{{end}}{{if .Comment}}
+      <blockquote>{{.Comment}}</blockquote>{{end}}{{end}}
+      <h2>How we know</h2>
+      <ul>{{range .Proof}}
+        <li>{{.Text}}</li>{{end}}{{range .LastLooks}}
+        <li>{{.Text}}</li>{{end}}
+      </ul>
+      <h2>${consent.title}</h2>
+      <p>${consent.detail}</p>`, `<h1>${noDeal.title}</h1>
+      <p>${noDeal.detail}</p>`)}
+      <p><a href="/deals/" style="display:inline-flex;min-height:44px;align-items:center">See finished deals</a></p>
+    </main>
+  </div>`
+const finishedDealPage = stamp(resolve(dist, 'deal/index.html'), finishedDealShell)
+  .replaceAll(noDeal.pageTitle, whenPublic('{{.Names}}: a finished deal on Allagio', noDeal.pageTitle))
+  .replaceAll(`content="${noDeal.detail}"`, `content="${whenPublic('{{.Title}}', noDeal.detail)}"`)
+writeFileSync(resolve(assets, 'deal/index.html'), finishedDealPage)
 console.log('stamped landing v9 into affilio-wp/admin/build')
