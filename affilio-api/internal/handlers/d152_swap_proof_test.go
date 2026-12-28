@@ -218,7 +218,7 @@ func TestD152NonTestDealNeedsARealPublicPage(t *testing.T) {
 	doc := dealDoc(t, r, makerToken, blocked)
 	tracks := trackingByObligation(t, doc)
 	tokenA := strings.TrimPrefix(tracks["place_a"]["link"].(string), origin+"/go/")
-	passing := `<html><p>Affiliate link</p><p>/go/` + tokenA + `</p></html>`
+	passing := `<html><p>Affiliate link</p><p><a href="/go/` + tokenA + `">Read the review</a></p></html>`
 	fixtureURL := orp.TestFixtureURL(origin, blocked, "place_a")
 	pages[fixtureURL] = passing
 	code, _ := executeProof(t, r, makerToken, maker, blocked, "place_a", fixtureURL, "d152_fix")
@@ -238,7 +238,7 @@ func TestD152NonTestDealNeedsARealPublicPage(t *testing.T) {
 	realTracks := trackingByObligation(t, realDoc)
 	realToken := strings.TrimPrefix(realTracks["place_a"]["link"].(string), origin+"/go/")
 	realURL := "https://publisher.example/review"
-	pages[realURL] = `<html><p>Affiliate link</p><p>/go/` + realToken + `</p></html>`
+	pages[realURL] = `<html><p>Affiliate link</p><p><a href="/go/` + realToken + `">Read the review</a></p></html>`
 	code, _ = executeProof(t, r, makerToken, maker, realID, "place_a", realURL, "d152_real")
 	realRow := obligationRow(t, entry.DB, realID, "place_a")
 	if *code != http.StatusOK || realRow["state"] != "verified" || realRow["method"] != "proof_url" || realRow["test_fixture"] == true {

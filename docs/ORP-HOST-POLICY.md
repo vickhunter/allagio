@@ -46,6 +46,12 @@ A counterparty who believes the work was a breach, or a brand-safety problem, op
 
 Money already earned stays owed if a party stops the deal or withdraws a payment obligation. A hold starts when the work is proved. If payment depends on several parts, the last proof starts the hold. Payment stays on hold while the host rechecks a mention for the agreed period.
 
+## Checking a public mention
+
+Allagio checks the same things the first time and on each visit after that. Readers must see the disclosure and any code used as proof. The page must include the agreed text and every required phrase. Capitalization, spacing, quote styles and dash styles can differ.
+
+On a web page, the tracked link must be a visible link for that part of the deal. A local link on the publisher’s site also counts. In plain text and oEmbed replies, Allagio looks for the tracking path because platforms may rewrite links.
+
 ## Disputes
 
 SPEC §15.2 lets a host set its own time limits. The rules are DS01 to DS15 in the [handbook](handbook/v1/disputes.md). `GET /orp/deals/{id}/disputes` lists the disputes of a deal, each with its dates, what the caller can do and how it ended.
