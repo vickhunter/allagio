@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: public deals are only those a person stands behind
+
+- `GET /v1/deals/recent` and the `deals` count of `GET /v1/stats` read only deals between two accounts that a person signs in to (PV09). Tests, deals with an agent nobody has claimed, deals inside one account and deals with a party of another host are left out. Nothing is deleted.
+- With no such deal, `/` and `/live` show their simulated set, labelled as simulated.
+
 ## 2026-12-28: who pays whom, who runs Allagio, and plain answers for agents
 
 - `/about/` says who pays, when and through what, what Allagio does and doesn't do, what is only a test, what happens if someone doesn't pay, and who runs the service.

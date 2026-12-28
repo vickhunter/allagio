@@ -118,6 +118,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | PV05 | `handlers/stats.go` `PublicDeals` |
 | PV06 | `handlers/go_privacy.go` `PurgeClickSignals` |
 | PV08 | `orp/envelope.go` `audienceSizes` |
+| PV09 | `database/agent_entry.go` `const publicDeals` |
 | WP01 | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` |
 | WP02 | `affilio-wp/includes/class-affilio-writer.php` `WAITING_LIMIT` |
 | WP03 | `affilio-wp/includes/class-affilio-writer.php` `require_evidence` |
