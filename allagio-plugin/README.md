@@ -15,6 +15,6 @@ claude plugin install allagio --marketplace vickhunter/allagio
 
 The skills need the hosted Allagio connection, `https://allagio.dev/mcp`. [Connect it first](https://github.com/vickhunter/allagio/blob/main/docs/mcp.md).
 
-Your agent never publishes or pays by itself. You approve each placement, and the two sides pay each other directly.
+A new account asks you to approve each placement before it is published. You can change that setting. The two sides pay each other directly.
 
 Licensed under [Apache-2.0](LICENSE).
