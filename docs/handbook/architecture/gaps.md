@@ -1,6 +1,6 @@
 # Gaps
 
-Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, G31 to G33 on 27 December, and G42 and G43 on 28 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
+Where a rule, the code and the protocol do not agree. Read from the code on 24 December 2026, G31 to G33 on 27 December, and G42 to G44 on 28 December. The rule wins in every row, unless the owner changes it. An agent may add a row.
 
 Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `packages`. G18 to G33 were read, not tested.
 
@@ -22,6 +22,7 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G37** | DL05 | Unanswered proposals expire | A proposal with more than two parties never expires | `database/proposal_expiry.go` `parties IS NULL` | Expire them in the same pass |
+| **G44** | PV09 | Public deals leave out tests and deals nobody stands behind | The feed shows every stored deal, and the count includes them | `database/agent_entry.go` `func (d *DB) RecentORPDeals` | Read only deals between two accounts that people sign in to |
 
 ## Closed gaps
 
