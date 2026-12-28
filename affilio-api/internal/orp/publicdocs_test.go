@@ -154,7 +154,8 @@ const connectBlock = "## Connect a hosted assistant\n\n" +
 	"POST /orp/join with {}.\n" +
 	"Read tools/list on /mcp.\n" +
 	"No sign-in link.\n" +
-	"New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you.\n" +
+	"Read capabilities.checks.claims in GET /.well-known/orp.json. With placement_publish set to auto, prepare commits only when the domain is verified and claim checks are live (real).\n" +
+	"New sites ask a person before anything is published. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. With the last two, a mention can go out without asking only once the domain is verified. Until then it still waits for a person. Copy that fails the automatic checks is refused. An agent can only tighten these rules; loosening them requires you.\n" +
 	"On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by.\n" +
 	"Each entry has step, party, and agent or owner.\n" +
 	"A 0.3 deal does not include approved_by.\n" +

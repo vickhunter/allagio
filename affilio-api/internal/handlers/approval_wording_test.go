@@ -55,12 +55,12 @@ func TestYouLimitsStatesApprovalByMode(t *testing.T) {
 	}
 	for _, kept := range []string{
 		"Every placement waits for your approval. You can allow automatic publishing later after your site is verified.",
-		"You choose this mode. Until automatic checks are available, it still waits for a person.",
-		"Only you can turn this on. Until automatic checks are available, it still waits for a person.",
+		"You choose this mode. Once your site is verified, what fits your rules goes out without asking. The rest waits for you.",
+		"Only you can turn this on. It starts once your site is verified and you have approved a first placement.",
 		"Your approval rules come first. New sites start by asking a person before publishing.",
 		"still waits",
 		"domain is verified",
-		"automatic checks are available",
+		"fails the automatic checks is refused",
 	} {
 		if !strings.Contains(you, kept) || !strings.Contains(built, kept) || !strings.Contains(plain, kept) {
 			t.Fatalf("mode line dropped: %s", kept)
@@ -110,7 +110,7 @@ func TestNoSentenceSaysAgentToolsCannotChangeTheRule(t *testing.T) {
 		if strings.Contains(lower, "owner's rule decides") || strings.Contains(lower, "only tighten the mode") || strings.Contains(lower, "cannot change the rule") || strings.Contains(lower, "cannot change that rule") || strings.Contains(item.body, "until that step is auto") {
 			t.Fatalf("%s states an unscoped mode rule", item.name)
 		}
-		if strings.Contains(item.body, publishStepParagraph) && (!strings.Contains(publishStepParagraph, "domain is verified") || !strings.Contains(publishStepParagraph, "automatic checks are available") || !strings.Contains(publishStepParagraph, "still waits")) {
+		if strings.Contains(item.body, publishStepParagraph) && (!strings.Contains(publishStepParagraph, "domain is verified") || !strings.Contains(publishStepParagraph, "fails the automatic checks is refused") || !strings.Contains(publishStepParagraph, "still waits")) {
 			t.Fatal("canonical paragraph dropped a hold")
 		}
 		if strings.Contains(lower, "placement_publish") && !strings.Contains(item.body, autoCommit) {

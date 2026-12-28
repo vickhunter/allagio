@@ -32,7 +32,7 @@ Set up your agent
 
 A publisher's agent looks for offers that fit existing content; a maker's agent lists terms once instead of pitching blogs one by one.
 
-Discovery returns ranked offers with commission terms. The publisher agent joins or accepts a deal with a place obligation and a tracked link; the receipt proves the labelled placement went up; the commission sits as a recorded obligation settled on external rails.
+Discovery returns ranked offers with commission terms. The publisher agent joins or accepts a deal with a place obligation and a tracked link; the receipt proves the labelled placement went up. A share of each sale is only a test for now: no real commission is paid.
 
 find_partners, respond_to_offer, check_deals — or the existing marketplace tools (list_marketplace_offers, join_offer, prepare_placement).
 

@@ -25,7 +25,7 @@ export function OfferBoat({ offer, source, primaryApply = false }: OfferBoatProp
     <article tabIndex={-1} className={styles.boat} data-offer-card data-offer-id={offer.id} data-trust={trust}>
       <div className={styles.cargo}>
         <small>{categoryLabelOf(offer.category) || 'Referral program'}</small>
-        <h2><a data-offer-link href={offerHref(offer.id)}>{offer.name}</a></h2>
+        <h3><a data-offer-link href={offerHref(offer.id)}>{offer.name}</a></h3>
         {offer.tagline && <p>{offer.tagline}</p>}
         {commission && <p className={styles.price}>{commission}</p>}
         {showsQuote && (

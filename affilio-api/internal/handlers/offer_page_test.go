@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"affilio-api/internal/database"
 	"affilio-api/internal/dcp"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +41,8 @@ VALUES($1,'Paging Catalog','https://paging.example','saas','devtools') RETURNING
 			}
 		case i < 41:
 			trust = "joined"
+		case i >= 230:
+			source = ""
 		}
 		if day != "" {
 			at, err := time.Parse("2006-01-02", day)
@@ -181,12 +184,13 @@ func walkOfferPages(t *testing.T, r *gin.Engine, query, trust string, want int) 
 			ids = append(ids, id)
 			category, _ := item["category"].(string)
 			text, _ := item["commission_text"].(string)
+			sourceURL, _ := item["source_url"].(string)
 			terms := 0
 			if strings.EqualFold(strings.TrimSpace(text), "terms on application") {
 				terms = 1
 			}
 			key := offerPageKey{
-				rank:     trustRank(item["listing_trust"].(string)),
+				rank:     database.MarketplaceOffer{ListingTrust: item["listing_trust"].(string), SourceURL: sourceURL}.ShelfRank(),
 				category: category,
 				terms:    terms,
 				date:     item["last_checked"].(string),

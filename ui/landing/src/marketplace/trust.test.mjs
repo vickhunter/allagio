@@ -3,7 +3,7 @@ import test from 'node:test'
 import { catalogFixtureRows } from './fixtures.mjs'
 import { appendOffers, catalogFromRows, continueOffers, fetchOfferPage, loadCatalog, OfferPageError, pageFromRows, retryableOfferError } from './catalog.mjs'
 import {
-  adaptOffer, adaptOffers, agentLine, makerVerifyReturn, offersUrl, placementHistoryLine, renderedCopy, sortOffers,
+  adaptOffer, adaptOffers, agentLine, isCollected, makerVerifyReturn, offersUrl, placementHistoryLine, renderedCopy, sortOffers,
   trustFromSearch, unverifiedTag,
 } from './trust.mjs'
 
@@ -15,6 +15,8 @@ const sampleVerified = {
   last_checked: '2026-11-01',
   website_url: 'https://programs.example.com/sample',
 }
+
+const sampleMaker = { ...sampleVerified, offer_id: 'fix_maker_sample', listing_trust: 'unverified', last_checked: '2020-01-01' }
 
 test('placement history is separate from listing trust and omits empty or malformed summaries', () => {
   const history = { verified_placements_90d: 1, last_verified_at: '2026-12-10T15:32:00Z', window_days: 90 }
@@ -51,16 +53,18 @@ test('terms on application sorts after a quoted commission in the same trust tie
   assert.deepEqual(offers.map((offer) => offer.id), ['quoted-other', 'quoted-old', 'application-new'])
 })
 
-test('sorts verified, then joined, then unverified, and last_checked descending inside a tier', () => {
-  const offers = sortOffers(adaptOffers([...catalogFixtureRows(), sampleVerified]))
+test('sorts owners’ offers before collected programs, joined ones first, and last_checked descending inside a tier', () => {
+  const offers = sortOffers(adaptOffers([...catalogFixtureRows(), sampleMaker, sampleVerified]))
   assert.deepEqual(offers.map((offer) => offer.id), [
     'fix_verified_sample',
+    'fix_maker_sample',
     'fix_joined_harbor',
     'fix_joined_lantern',
     'fix_unverified_pebble',
     'fix_unverified_cedar',
     'fix_unverified_kiln',
   ])
+  assert.deepEqual(offers.filter((offer) => !isCollected(offer)).map((offer) => offer.id), ['fix_verified_sample', 'fix_maker_sample'])
 })
 
 test('fixture mode sorts like the server and an empty verified filter stays empty', () => {
@@ -215,6 +219,7 @@ test('fixture pages keep server order, dedupe, and honour a limit override', () 
       offer_id: `fix_${String(i).padStart(3, '0')}`,
       product_name: `Example ${i}`,
       listing_trust: i < 2 ? 'joined' : 'unverified',
+      source_url: 'https://programs.test/example',
       last_checked: '2026-11-01',
     })
   }

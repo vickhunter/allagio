@@ -26,18 +26,18 @@
   font-weight: 600;
 }
 
-.cargo h2 {
+.cargo h3 {
   font: 700 27px/1.08 var(--font-display);
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
-.cargo h2 a {
+.cargo h3 a {
   text-decoration-thickness: 2px;
   text-underline-offset: 5px;
 }
 
-.cargo h2 a:not(:hover) {
+.cargo h3 a:not(:hover) {
   text-decoration: none;
 }
 
@@ -93,7 +93,7 @@
     padding: 18px 18px 52px;
   }
 
-  .cargo h2 {
+  .cargo h3 {
     font-size: 25px;
   }
 }

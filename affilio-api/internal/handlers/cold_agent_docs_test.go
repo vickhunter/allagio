@@ -6,11 +6,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode"
 
 	"affilio-api/internal/config"
+	"affilio-api/internal/dcp"
 	"affilio-api/internal/orp"
 
 	"github.com/gin-gonic/gin"
@@ -415,6 +417,52 @@ func TestLLMsExplainsVisitProofAndOpenAPIScope(t *testing.T) {
 		}
 		if strings.Contains(text, "whole HTTP surface") {
 			t.Errorf("%s llms includes HTML pages in OpenAPI coverage", name)
+		}
+	}
+}
+
+func TestAgentDocsDescribeAvailableTransportsAndHostClaimsSettings(t *testing.T) {
+	root := repoRoot(t)
+	docs := map[string]string{
+		"llms.txt":      llmsBody(),
+		"llms-full.txt": llmsFullDocument(),
+		"skill.md":      skillMD,
+		"openapi.json":  readRepo(t, root, "affilio-api/internal/handlers/openapi.json"),
+	}
+	for _, name := range []string{"settings.md", "modes.md", "listing-card.md", "mcp.md", "account.md", "device-login.md", "settlement.md"} {
+		docs[name], _ = agentDoc(name)
+	}
+	for _, name := range []string{"llms.txt", "reference.md"} {
+		docs["landing/"+name] = readRepo(t, root, "ui/landing/public/"+name)
+	}
+	for _, name := range []string{"llms.txt", "llms-full.txt", "skill.md", "reference.md"} {
+		docs["build/"+name] = readRepo(t, root, "affilio-wp/admin/build/landing-v9/"+name)
+	}
+	for _, tool := range dcp.AllTools() {
+		docs[tool.Name] = tool.Description
+	}
+	unavailable := regexp.MustCompile(`(?i)\b(a2a|decline|revoke|dispute|reputation)\b[^.\n]*(spec[- ]only|not implemented|unimplemented|agent card only)`)
+	for name, body := range docs {
+		for _, match := range unavailable.FindAllString(strings.ReplaceAll(body, `\n`, "\n"), -1) {
+			t.Errorf("%s lists a supported operation as unavailable: %s", name, match)
+		}
+		lower := strings.ToLower(body)
+		for _, stale := range []string{"hosted refuses real", "claims_check stays a stub", "stub until d-028", "offer publishers a commission on sales"} {
+			if strings.Contains(lower, stale) {
+				t.Errorf("%s still says %q", name, stale)
+			}
+		}
+	}
+	for _, name := range []string{"listing-card.md", "settings.md", "modes.md", "llms-full.txt", "submit_offer", "build/llms-full.txt"} {
+		if !strings.Contains(docs[name], "capabilities.checks.claims") {
+			t.Errorf("%s omits the host's claims setting", name)
+		}
+	}
+	for _, name := range []string{"landing/reference.md", "build/reference.md", "openapi.json"} {
+		for _, operation := range []string{"/a2a", "tasks/send", "decline", "revoke", "dispute", "reputation"} {
+			if !strings.Contains(docs[name], operation) {
+				t.Errorf("%s omits %s", name, operation)
+			}
 		}
 	}
 }

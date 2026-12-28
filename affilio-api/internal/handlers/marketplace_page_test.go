@@ -55,6 +55,35 @@ func TestMarketOfferHTMLHidesBlankFields(t *testing.T) {
 	}
 }
 
+func TestMarketListSeparatesOwnersFromCollected(t *testing.T) {
+	collected := database.MarketplaceOffer{OfferID: "c", ProductName: "Collected Program", ListingTrust: "unverified", SourceURL: "https://programs.example/terms"}
+	joined := database.MarketplaceOffer{OfferID: "j", ProductName: "Joined Program", ListingTrust: "joined"}
+	owned := database.MarketplaceOffer{OfferID: "o", ProductName: "Owner Offer", ListingTrust: "unverified"}
+	both := marketListHTML([]database.MarketplaceOffer{owned, joined, collected}, "", "", "", "", true)
+	at := func(phrase string) int { return strings.Index(both, phrase) }
+	if at(ownedHeading) < 0 || at("Owner Offer") < at(ownedHeading) || at(collectedHeading) < at("Owner Offer") || at("Joined Program") < at(collectedNote) || at("Collected Program") < at(collectedNote) {
+		t.Fatalf("shelves are mixed: %s", both)
+	}
+	programs := []database.MarketplaceOffer{collected}
+	if body := marketListHTML(programs, "", "", "", "", true); !strings.Contains(body, noOwned) {
+		t.Fatalf("the first page does not say that no owner has an offer: %s", body)
+	}
+	for name, body := range map[string]string{
+		"later page": marketListHTML(programs, "", "", "", "", false),
+		"search":     marketListHTML(programs, "desk", "", "", "", true),
+	} {
+		if strings.Contains(body, noOwned) {
+			t.Fatalf("%s says that no owner has an offer: %s", name, body)
+		}
+	}
+	shell := readRepo(t, repoRoot(t), "ui/landing/src/marketplace/trust.mjs")
+	for _, line := range []string{ownedHeading, ownedNote, noOwned, collectedHeading, collectedNote} {
+		if !strings.Contains(shell, "'"+line+"'") {
+			t.Fatalf("the page and the plain list say different things: %s", line)
+		}
+	}
+}
+
 func TestMarketEmptyCopyNamesTheFilter(t *testing.T) {
 	if got := marketEmptyCopy("hosting", "", ""); got != "No offers match this search." {
 		t.Fatal(got)

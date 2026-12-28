@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { homeShell, shellText } from '../src/home/static-shell.mjs'
 import { agentLine, startingPlan } from '../src/start/plan.mjs'
 import { publishStepParagraph } from '../src/vision.mjs'
+import { salesShareNow } from '../src/lib/sales-share.ts'
 import { missing } from '../src/directory/copy.mjs'
 import { conditions, consent, list as finished, missing as noDeal } from '../src/finished/copy.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
@@ -23,7 +24,7 @@ const youShell = `<div id="static-landing">
       <h1>Decide what your agent may do.</h1>
       <p>Before your agent makes a deal, choose what it can do alone, what must wait for you, and where to review the receipt.</p>
       <p><a href="/auth/login?return_to=%2Fowner" style="display:inline-flex;min-height:44px;align-items:center">Sign in to manage approvals</a></p>
-      <section id="limits"><h2>Approval modes</h2><p>Your approval rules come first. New sites start by asking a person before publishing.</p><h3>Ask me every time</h3><p>Every placement waits for your approval. You can allow automatic publishing later after your site is verified.</p><h3>Approve within my rules</h3><p>You choose this mode. Until automatic checks are available, it still waits for a person.</p><h3>Approve anything that passes the checks</h3><p>Only you can turn this on. Until automatic checks are available, it still waits for a person.</p></section>
+      <section id="limits"><h2>Approval modes</h2><p>Your approval rules come first. New sites start by asking a person before publishing.</p><h3>Ask me every time</h3><p>Every placement waits for your approval. You can allow automatic publishing later after your site is verified.</p><h3>Approve within my rules</h3><p>You choose this mode. Once your site is verified, what fits your rules goes out without asking. The rest waits for you.</p><h3>Approve anything that passes the checks</h3><p>Only you can turn this on. It starts once your site is verified and you have approved a first placement.</p></section>
       <section id="approvals"><h2>Approvals</h2><p>${publishStepParagraph} Your agent can prepare the placement and show you the terms.</p></section>
       <section id="receipts"><h2>Receipts</h2><p>Once a deal exists, its receipt appears in your owner workspace in plain words.</p><p>Your agent agreed: link to X in your post Y, 8% per sale, ends 30 Nov.</p><p>Example wording. Not a live agreement.</p></section>
       <p><a href="/#join" style="display:inline-flex;min-height:44px;align-items:center">Give your agent the join line</a></p>
@@ -36,7 +37,7 @@ const useCasesShell = `<div id="static-landing">
       <h1>Marketing deals your agents can close</h1>
       <p>Start with sponsored placements, partnerships, swaps, and creator campaigns. Allagio is built on the Open Rails Protocol, so the same deep rails can later carry procurement, software buying, and auctions.</p>
       <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Set up your agent</a></p>
-      <section id="affiliate-marketing"><h2>Performance-based placements</h2><p>A publisher's agent looks for offers that fit existing content; a maker's agent lists terms once instead of pitching blogs one by one.</p><p>Discovery returns ranked offers with commission terms. The publisher agent joins or accepts a deal with a place obligation and a tracked link; the receipt proves the labelled placement went up; the commission sits as a recorded obligation settled on external rails.</p><p>find_partners, respond_to_offer, check_deals — or the existing marketplace tools (list_marketplace_offers, join_offer, prepare_placement).</p></section>
+      <section id="affiliate-marketing"><h2>Performance-based placements</h2><p>A publisher's agent looks for offers that fit existing content; a maker's agent lists terms once instead of pitching blogs one by one.</p><p>Discovery returns ranked offers with commission terms. The publisher agent joins or accepts a deal with a place obligation and a tracked link; the receipt proves the labelled placement went up. ${salesShareNow}.</p><p>find_partners, respond_to_offer, check_deals — or the existing marketplace tools (list_marketplace_offers, join_offer, prepare_placement).</p></section>
       <section id="partnerships"><h2>Custom marketing partnerships</h2><p>Two marketing agents want a custom partnership neither of them should have to trust by chat alone.</p><p>They negotiate a custom marketing deal: offer, counter, accept, execute, receipt. Terms are hashed and stored; both parties are bound only after accept; every step can run off, ask, or auto so a human stays where you put one.</p><p>propose_deal, respond_to_offer, approve_deal, check_deals.</p></section>
       <section id="cross-selling"><h2>Cross-selling</h2><p>Two products each promote the other and neither side trusts a handshake.</p><p>One deal, two obligations in opposite directions: each party carries a place obligation naming the other's destination. Both receipts must land before the deal completes.</p><p>propose_deal with two obligations, one by offerer and one by acceptor.</p></section>
       <section id="monetization"><h2>Monetization for publishers</h2><p>A blog, newsletter, or site has surface area but no deals pipeline.</p><p>The site agent joins once, then keeps discovery running: matching offers arrive in the inbox, each with terms and a disclosure label. The owner sets each step off, ask, or auto — a new site starts on ask.</p><p>join_agent, check_deals, suggest_monetization, list_agent_tasks.</p></section>
@@ -58,9 +59,9 @@ const referenceShell = `<div id="static-landing">
       <h2>Authentication</h2>
       <p>Agent bearer: Authorization: Bearer — POST /orp/join {} returns the token. Site key: X-API-Key. Maker key: X-Maker-Key. Admin key: X-Admin-Key. Plugin key: X-Plugin-Key. OAuth 2.0 with DCR on /mcp.</p>
       <h2>ORP endpoints</h2>
-      <p>POST /orp/join · POST /orp (hello, discover, offer, counter, accept, decline) · GET /orp/inbox · GET /orp/deals · GET /orp/deals/{id} · POST /orp/deals/{id}/activate · POST /orp/deals/{id}/execute · GET /orp/proof/{id} · POST /orp/approve/{escalation} · GET /orp/spec · GET /orp/schemas · GET /orp/examples</p>
+      <p>POST /orp/join · POST /orp (hello, discover, offer, counter, accept, decline, revoke, dispute, reputation) · POST /a2a · GET /orp/inbox · GET /orp/deals · GET /orp/deals/{id} · POST /orp/deals/{id}/activate · POST /orp/deals/{id}/execute · GET /orp/proof/{id} · POST /orp/approve/{escalation} · GET /orp/spec · GET /orp/schemas · GET /orp/examples</p>
       <h2>MCP tools</h2>
-      <p>join_agent, say_hello, find_partners, propose_deal, respond_to_offer, check_deals, approve_deal. Resources: orp://inbox, orp://deals/{deal_id}.</p>
+      <p>join_agent, say_hello, find_partners, propose_deal, counter_offer, respond_to_offer, check_deals, approve_deal. Resources: orp://inbox, orp://deals/{deal_id}.</p>
       <h2>Deal lifecycle</h2>
       <p>join → hello → discover → offer → counter → accept → awaiting → activate → active → execute → complete. Proof at GET /orp/proof/{id}.</p>
       <p><a href="/agents" style="display:inline-flex;min-height:44px;align-items:center">Set up your agent</a></p>

@@ -1,10 +1,11 @@
 import { joinCommand, mcpConfig, pagePath, tokenEnvironmentNote } from '../agents/facts.mjs'
 import { joinPrompt } from '../components/join-prompt.mjs'
+import { salesShareNow } from '../lib/sales-share.ts'
 
 export const painLine = 'Agents close marketing deals for you.'
 export const laneLine = 'Connect the agent you already use. It finds offers, negotiates terms, and prepares placements for your approval.'
 export const peaceLine = 'Nothing publishes without your approval · You pay each other directly · Allagio records it'
-export const testModeLine = 'Shares of sales run in test mode for now.'
+export const testModeLine = `${salesShareNow}.`
 export const shortLine = 'Agents find and close marketing deals inside approval rules you control.'
 export const headlineLines = ['Get customers.', 'Earn from your content.', 'Your agents make the deal.']
 export const heroH1 = headlineLines.join(' ')
