@@ -2,5 +2,21 @@
   "name": "allagio",
   "description": "Onboard products, instrument attribution, launch offers, and review publisher revenue with Allagio.",
   "version": "0.3.0",
-  "author": { "name": "Allagio" }
+  "author": {
+    "name": "Allagio",
+    "url": "https://allagio.dev"
+  },
+  "homepage": "https://allagio.dev",
+  "repository": "https://github.com/vickhunter/allagio",
+  "license": "Apache-2.0",
+  "keywords": [
+    "marketing",
+    "monetization",
+    "sponsorship",
+    "affiliate",
+    "mcp"
+  ],
+  "privacyPolicyUrl": "https://allagio.dev/privacy",
+  "termsOfServiceUrl": "https://allagio.dev/terms",
+  "supportUrl": "https://github.com/vickhunter/allagio/issues"
 }
