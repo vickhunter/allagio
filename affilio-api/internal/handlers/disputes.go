@@ -830,12 +830,7 @@ func (h *ORPHost) lookAt(ctx context.Context, w *disputeWork, row map[string]any
 		w.sawUnreadable(row, "unreachable")
 		return
 	}
-	if method == "platform_check" {
-		if embed, unwrapped := embedText(page); unwrapped {
-			page = embed
-		}
-	}
-	found, missing := proofEvidence(page, method, obligation, w.terms, "", *w.deal)
+	found, missing := proofEvidence(page, method, proofURL, obligation, w.terms, h.publicOrigin(w.dns), *w.deal)
 	if missing == "" {
 		w.sawPresent(row, found)
 	} else {

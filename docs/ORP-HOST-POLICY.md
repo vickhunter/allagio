@@ -44,6 +44,12 @@ Only the obligor may revoke an obligation on this host. That is Allagio's implem
 
 A counterparty who believes the work was a breach, or a brand-safety problem, opens a dispute. That party does not revoke the other party's obligation. A `verified` or `revoked` obligation stays as stored. An `execute` that lost the race does not write over it.
 
+## Checking a public mention
+
+Allagio checks the same things the first time and on each visit after that. Readers must see the disclosure and any code used as proof. The page must include the agreed text and every required phrase. Capitalization, spacing, quote styles and dash styles can differ.
+
+On a web page, the tracked link must be a visible link for that part of the deal. A local link on the publisher’s site also counts. In plain text and oEmbed replies, Allagio looks for the tracking path because platforms may rewrite links.
+
 ## Disputes
 
 SPEC §15.2 lets a host set its own time limits. The rules are DS01 to DS15 in the [handbook](handbook/v1/disputes.md). `GET /orp/deals/{id}/disputes` lists the disputes of a deal, each with its dates, what the caller can do and how it ended.
