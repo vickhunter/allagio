@@ -57,9 +57,7 @@ type Permissions struct {
 	// MixedCurrency is true when the agent's own amounts and the general ones
 	// use different currencies, so they cannot be compared.
 	MixedCurrency bool
-	// AcceptAsk is true when the owner told this agent to ask before accepting.
-	AcceptAsk bool
-	Paused    bool
+	Paused        bool
 	// Claimed is false until a person has taken over the account.
 	Claimed bool
 	// Foreign is true for a party whose owner decides on another host.
@@ -159,7 +157,6 @@ FROM owners o WHERE o.id=$1::uuid`, ownerID).Scan(&siteID, &p.Claimed, &p.Foreig
 		return p, err
 	}
 	p.Modes = p.Modes.inForce(own.Steps, p.Paused)
-	p.AcceptAsk = own.Steps[StepAccept] == ModeAsk
 	p.Limits, p.MixedCurrency = own.Limits.over(p.Limits)
 	if own.Limits.MaxPerMonthMinor != nil {
 		p.MonthAgentID = agentID
@@ -196,6 +193,54 @@ func (d *DB) AgentStepModes(ctx context.Context, ownerID, siteID, agentID string
 	}
 	own, err := d.AgentPermissions(ctx, ownerID, agentID)
 	return modes.inForce(own.Steps, paused), err
+}
+
+var ErrLooserStepMode = errors.New("only the owner can loosen a step")
+
+// TightenAgentStepModes compares and saves only the steps this agent named.
+func (d *DB) TightenAgentStepModes(ctx context.Context, ownerID, siteID, agentID string, patch map[string]string) error {
+	return pgx.BeginFunc(ctx, d.Pool, func(tx pgx.Tx) error {
+		if err := lockAccount(ctx, tx, ownerID); err != nil {
+			return err
+		}
+		// Lock the agent's choices even on its first change.
+		var steps map[string]string
+		err := tx.QueryRow(ctx, `
+INSERT INTO agent_permissions(scope_key, owner_id, agent_id)
+VALUES('agent:' || $2::text, $1::uuid, $2::uuid)
+ON CONFLICT (scope_key) DO UPDATE SET updated_at=NOW()
+WHERE agent_permissions.owner_id=EXCLUDED.owner_id
+RETURNING steps`, ownerID, agentID).Scan(&steps)
+		if err != nil {
+			return err
+		}
+		modes, err := loadStepModes(ctx, tx, ownerID, siteID)
+		if err != nil {
+			return err
+		}
+		_, paused, err := generalPermissions(ctx, tx, ownerID)
+		if err != nil {
+			return err
+		}
+		before := modes.inForce(steps, paused)
+		next := before
+		stricter := map[string]string{}
+		for step, mode := range patch {
+			next.Set(step, mode)
+			// A stored auto would outlast a stricter general choice the owner
+			// makes later.
+			if mode != ModeAuto {
+				stricter[step] = mode
+			}
+		}
+		if before.Loosens(next, StepNames...) {
+			return ErrLooserStepMode
+		}
+		_, err = tx.Exec(ctx, `
+UPDATE agent_permissions SET steps=COALESCE(NULLIF(steps, 'null'::jsonb), '{}'::jsonb) || $3::jsonb
+WHERE owner_id=$1::uuid AND agent_id=$2::uuid`, ownerID, agentID, stricter)
+		return err
+	})
 }
 
 // SaveGeneralPermissions stores the general steps and limits together, for

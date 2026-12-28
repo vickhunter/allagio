@@ -220,7 +220,7 @@ func (h *ORPHost) discoverSpaces(c *gin.Context, dns string, msg orp.Message, ha
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	items := orp.Rank(text, listings, limit)
+	items := searchDraft(text).rank(listings, limit)
 	empty := ""
 	if len(items) == 0 {
 		empty = "no_match"

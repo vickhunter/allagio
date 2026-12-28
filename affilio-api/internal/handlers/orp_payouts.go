@@ -31,15 +31,33 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 		return
 	}
 	for _, p := range advanced {
-		h.settlePayout(c, dns, p, now)
+		h.settlePayout(ctx, dns, p, now)
 	}
-	deals, err := h.Entry.DB.ListORPActiveDealTerms(ctx, 200)
-	if err != nil {
+	if err := h.mintPayouts(ctx, dns, "", now); err != nil {
 		log.Printf("orp payout sweep: %v", err)
-		return
 	}
+}
+
+// A withdrawn pay obligation earns nothing from later proofs. Record what
+// it already owes before the withdrawal or its owner approval request.
+func (h *ORPHost) recordBeforeRevoke(c *gin.Context, dns string, msg orp.Message, now time.Time) bool {
+	if err := h.mintPayouts(c.Request.Context(), dns, msg.Deal, now); err != nil {
+		log.Printf("orp payout before revoke: %v", err)
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return false
+	}
+	return true
+}
+
+func (h *ORPHost) mintPayouts(ctx context.Context, dns, dealID string, now time.Time) error {
+	deals, err := h.Entry.DB.ListORPPayoutDeals(ctx, dealID)
+	if err != nil {
+		return err
+	}
+	var mintErr error
 	for _, deal := range deals {
 		states := make([]orp.ObligationState, 0, len(deal.States))
+		verifiedAt := map[string]time.Time{}
 		keepUntil := map[string]time.Time{}
 		for _, row := range deal.States {
 			id, _ := row["id"].(string)
@@ -48,12 +66,30 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 			attester, _ := row["attester"].(string)
 			fixture, _ := row["test_fixture"].(bool)
 			states = append(states, orp.ObligationState{ID: id, State: state, Method: method, Attester: attester, TestFixture: fixture})
+			at, err := time.Parse(time.RFC3339, str(row["verified_at"]))
+			if err != nil {
+				at = now
+			}
+			verifiedAt[id] = at
 			// A verified obligation still inside its keep rechecks holds the
 			// money that depends on it until the final check passes (P6).
 			if next, _ := row["next_check"].(string); next != "" {
 				if until, err := time.Parse(time.RFC3339, str(row["keep_until"])); err == nil {
 					keepUntil[id] = until
 				}
+			}
+		}
+		// An empty basis means every non-pay obligation.
+		for _, ob := range deal.Obligations {
+			if ob["action"] == "pay" {
+				continue
+			}
+			id := str(ob["id"])
+			if verifiedAt[id].After(verifiedAt[""]) {
+				verifiedAt[""] = verifiedAt[id]
+			}
+			if keepUntil[id].After(keepUntil[""]) {
+				keepUntil[""] = keepUntil[id]
 			}
 		}
 		ownerOf := func(party string) string {
@@ -84,19 +120,8 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 			if payout.PayerOwner == "" || payout.PayeeOwner == "" {
 				continue
 			}
-			var keepHold time.Time
-			if until, ok := keepUntil[plan.BasisObligation]; ok {
-				keepHold = until
-			}
-			if plan.BasisObligation == "" {
-				for _, until := range keepUntil {
-					if until.After(keepHold) {
-						keepHold = until
-					}
-				}
-			}
-			holdUntil := keepHold
-			if until := now.Add(plan.Hold); plan.Hold > 0 && until.After(holdUntil) {
+			holdUntil := keepUntil[plan.BasisObligation]
+			if until := verifiedAt[plan.BasisObligation].Add(plan.Hold); plan.Hold > 0 && until.After(now) && until.After(holdUntil) {
 				holdUntil = until
 			}
 			if !holdUntil.IsZero() {
@@ -105,7 +130,7 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 			}
 			created, err := h.Entry.DB.MintORPPayout(ctx, payout)
 			if err != nil {
-				log.Printf("orp payout mint: %v", err)
+				mintErr = err
 				continue
 			}
 			if !created {
@@ -113,19 +138,20 @@ func (h *ORPHost) sweepPayouts(c *gin.Context, dns string) {
 			}
 			payout.CreatedAt = now
 			if payout.State == "payable" {
-				h.settlePayout(c, dns, payout, now)
+				h.settlePayout(ctx, dns, payout, now)
 			} else {
-				h.inboxPayout(c, dns, payout, now)
+				insertPayoutRecords(ctx, h.Entry.DB, dns, payout, now)
 			}
 		}
 	}
+	return mintErr
 }
 
 // settlePayout applies the payer's settle step to a payable payout. auto
 // releases it — the test rail moves nothing, so sent records the release.
 // ask and off leave it payable for the owner to send on the dashboard.
-func (h *ORPHost) settlePayout(c *gin.Context, dns string, p database.ORPPayout, now time.Time) {
-	mode, err := h.dealMode(c.Request.Context(), p.DealID, p.PayerOwner, database.StepPayout)
+func (h *ORPHost) settlePayout(ctx context.Context, dns string, p database.ORPPayout, now time.Time) {
+	mode, err := h.dealMode(ctx, p.DealID, p.PayerOwner, database.StepPayout)
 	if err != nil {
 		log.Printf("orp payout settle mode: %v", err)
 		mode = database.ModeAsk
@@ -133,10 +159,10 @@ func (h *ORPHost) settlePayout(c *gin.Context, dns string, p database.ORPPayout,
 	// A chain rail is paid from the payer's own wallet: the host cannot
 	// drive it, so the payout waits for the payer's ref.
 	if mode != database.ModeAuto || chainpay.IsChainRail(p.Rail) {
-		h.inboxPayout(c, dns, p, now)
+		insertPayoutRecords(ctx, h.Entry.DB, dns, p, now)
 		return
 	}
-	sent, ok, err := h.Entry.DB.SettleORPPayout(c.Request.Context(), p.ID, now)
+	sent, ok, err := h.Entry.DB.SettleORPPayout(ctx, p.ID, now)
 	if err != nil {
 		log.Printf("orp payout settle: %v", err)
 		return
@@ -144,11 +170,7 @@ func (h *ORPHost) settlePayout(c *gin.Context, dns string, p database.ORPPayout,
 	if !ok {
 		return
 	}
-	h.inboxPayout(c, dns, sent, now)
-}
-
-func (h *ORPHost) inboxPayout(c *gin.Context, dns string, p database.ORPPayout, now time.Time) {
-	insertPayoutRecords(c.Request.Context(), h.Entry.DB, dns, p, now)
+	insertPayoutRecords(ctx, h.Entry.DB, dns, sent, now)
 }
 
 func insertPayoutRecords(ctx context.Context, db *database.DB, dns string, p database.ORPPayout, now time.Time) {
@@ -207,7 +229,7 @@ func (h *ORPHost) payout(c *gin.Context, dns string, msg orp.Message, hash, owne
 		return
 	}
 	for _, changed := range updated {
-		h.inboxPayout(c, dns, changed, now)
+		insertPayoutRecords(c.Request.Context(), h.Entry.DB, dns, changed, now)
 	}
 	h.advanceDisputes(c.Request.Context(), dns, p.DealID)
 	view := payoutView(updated[0])

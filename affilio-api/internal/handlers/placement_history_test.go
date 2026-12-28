@@ -63,6 +63,7 @@ func TestPublicPlacementHistory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	exec(`UPDATE owners SET human_login=true WHERE id IN ($1,$2,$3)`, ownerOfParty(maker), ownerOfParty(publisher), ownerOfParty(private))
 	exec(`
 INSERT INTO orp_offers (id,owner_id,party,terms,terms_hash,created_at,listed)
 VALUES ('standing-public',$1,$2,'{"title":"Public Publisher"}','hash',$5,true),

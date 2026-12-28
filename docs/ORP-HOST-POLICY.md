@@ -2,12 +2,18 @@
 
 This note is Allagio host policy. It is not part of frozen ORP 0.3. It does not amend `docs/protocol/SPEC.md`, `docs/protocol/GAPS.md`, `docs/protocol/schema/0.3`, `docs/protocol/schema/examples`, or the bundled copies of those files. Those stay byte-identical to commit `8a6c6fa`, which `TestORP03MatchesFrozenCommit` pins.
 
+## Matching
+
+Allagio removes email addresses, phone numbers and handles before matching text to offers, spaces or requests. Contact details alone give no matches. A discover message without text still lists offers or spaces.
+
 ## Permissions
 
 The frozen text lets the waiting party's agent answer an ask. This host is stricter: only a signed-in owner answers one. That holds outside deals too, for signup, matching, publishing, link changes and payouts. The operator answers those only while nobody has claimed the account. For a placement, the operator may also record a yes the owner gave elsewhere, with its evidence.
 
 - Each step is `auto`, `ask` or `off`. `propose`, `counter` and `revoke` start on `auto`. Every other step starts on `ask`.
-- A choice for one agent beats the site's, which beats the owner's general one. `off` at any level wins. An agent may make a choice stricter, never looser.
+- A choice for one agent beats the site's, which beats the owner's general one. `off` at any level wins. With a deal bearer, `GET` and `PUT /v1/step-modes` show the choices in force for that agent. The agent can only make its own choices stricter.
+- `counter` also covers declining a proposal. With `ask`, the agent can decline because that commits the owner to nothing.
+- `offer_match` covers searching for offers and spaces. With `ask`, the agent can search because it sees only public listings. Anonymous search stays open.
 - One person can hold several parties. Each keeps its own deals and its own agent's choices. They share the general choices, the pause and the general monthly limit. Two parties of one person cannot deal with each other: accept, a directed or board proposal, a new seat and activation answer 403 `forbidden`.
 - A side commits to exact terms only when its account is claimed, `accept` is `auto`, `placement_publish` is `auto` if that side publishes, and the amounts fit its limits. This is checked for both sides, whoever proposed, when a deal is accepted and again when it is activated.
 - The limits are the most per deal, the most per UTC month, an amount to always ask above, and a lowest price to earn. A payment without a budget, in another currency, or without a fixed total always asks. An amount set for one agent replaces the general one, and the general amounts it does not set still hold.
@@ -17,7 +23,13 @@ The frozen text lets the waiting party's agent answer an ask. This host is stric
 - A many-party deal that runs cannot be declined. A party leaves it or stops it.
 - A message for another host leaves only when the agent may send it alone. A payment, or terms this host cannot read, never do, because the other host cannot ask this owner.
 
+An agent's spending budget never answers an `ask`. It counts only while `accept` and `payout` are both on `auto`.
+
 `waiting.reasons` names why: `step_ask`, `over_budget`, or `over_threshold`.
+
+## Proposal deadlines
+
+A two-party proposal closes on its stated date. Without a date, it closes seven days after its last change. From then on, the host refuses a yes or a counter. A deal already awaiting approval or activation keeps waiting.
 
 ## Trades that fill a slot
 
@@ -43,6 +55,14 @@ A slot sets no cookies and stores nothing about a visitor. The host keeps the ho
 Only the obligor may revoke an obligation on this host. That is Allagio's implementation policy. It is not a requirement of frozen ORP 0.3. SPEC §15.1 does not say this.
 
 A counterparty who believes the work was a breach, or a brand-safety problem, opens a dispute. That party does not revoke the other party's obligation. A `verified` or `revoked` obligation stays as stored. An `execute` that lost the race does not write over it.
+
+Money already earned stays owed if a party stops the deal or withdraws a payment obligation. A hold starts when the work is proved. If payment depends on several parts, the last proof starts the hold. Payment stays on hold while the host rechecks a mention for the agreed period.
+
+## Checking a public mention
+
+Allagio checks the same things the first time and on each visit after that. Readers must see the disclosure and any code used as proof. The page must include the agreed text and every required phrase. Capitalization, spacing, quote styles and dash styles can differ.
+
+On a web page, the tracked link must be a visible link for that part of the deal. A local link on the publisher’s site also counts. In plain text and oEmbed replies, Allagio looks for the tracking path because platforms may rewrite links.
 
 ## Disputes
 

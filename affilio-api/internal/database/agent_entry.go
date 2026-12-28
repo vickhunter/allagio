@@ -1287,7 +1287,7 @@ type PublicCounts struct {
 
 func (d *DB) PublicStats(ctx context.Context, now time.Time) (PublicCounts, error) {
 	rows, err := d.Pool.Query(ctx, `SELECT
-		(SELECT COUNT(*) FROM orp_deals),
+		(SELECT COUNT(*) FROM `+publicDeals+`),
 		(SELECT COUNT(*) FROM offers WHERE status='listed'),
 		(SELECT COUNT(*) FROM products),
 		(SELECT COUNT(*) FROM orp_spaces WHERE listed AND withdrawn_at IS NULL),
@@ -1312,7 +1312,14 @@ type PublicPartyFace struct {
 	ListedTerms json.RawMessage
 }
 
-// RecentORPDeals returns the newest deals for the public network feed. The
+// publicDeals picks the deals that count in public (PV09): two accounts, a
+// person behind each, and no test.
+const publicDeals = `orp_deals d
+WHERE btrim(COALESCE(d.terms->>'title','')) !~ '^TEST( |$)' AND d.terms->'test' IS DISTINCT FROM 'true'
+  AND 2 = (SELECT COUNT(DISTINCT COALESCE(o.account_id,o.id)) FROM owners o
+    WHERE o.id IN (d.offerer_owner, d.acceptor_owner) AND o.issuer<>'orp-federated' AND ` + claimedOwner + `)`
+
+// RecentORPDeals returns the newest public deals for the network feed. The
 // caller must not expose deal ids: a public id would let anyone enumerate
 // deal relationships (see DealCertificate).
 func (d *DB) RecentORPDeals(ctx context.Context, limit int) ([]ORPDeal, error) {
@@ -1320,7 +1327,7 @@ func (d *DB) RecentORPDeals(ctx context.Context, limit int) ([]ORPDeal, error) {
 SELECT id, COALESCE(offer_id,''), COALESCE(offerer_owner::text,''), acceptor_owner::text,
        offerer_party, acceptor_party, terms, terms_hash, state, COALESCE(waiting,'null'),
        obligations, bound, parties, tracking, updated_at, created_at
-FROM orp_deals ORDER BY updated_at DESC LIMIT $1`, limit)
+FROM `+publicDeals+` ORDER BY updated_at DESC LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
 	}

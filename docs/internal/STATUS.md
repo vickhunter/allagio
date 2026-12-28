@@ -2,6 +2,15 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: "Ask me" always wins over a budget
+
+- An agent with its own spending budget waits for the owner when accepting is on "Ask me", also when that is the general choice (AP03, AP10, DT01). Before, only "Ask me" set on that agent stopped it. A budget counts while accepting and paying are both on "Agent decides".
+
+## 2026-12-28: public deals are only those a person stands behind
+
+- `GET /v1/deals/recent` and the `deals` count of `GET /v1/stats` read only deals between two accounts that a person signs in to (PV09). Tests, deals with an agent nobody has claimed, deals inside one account and deals with a party of another host are left out. Nothing is deleted.
+- With no such deal, `/` and `/live` show their simulated set, labelled as simulated.
+
 ## 2026-12-28: who pays whom, who runs Allagio, and plain answers for agents
 
 - `/about/` says who pays, when and through what, what Allagio does and doesn't do, what is only a test, what happens if someone doesn't pay, and who runs the service.
@@ -20,6 +29,22 @@ Add a dated note at the top for each behavior change.
 
 - Signed out, reading `/owner/api/...` answers 401 like every other method, instead of redirecting to the sign-in page. The owner pages already send people to sign in on a 401; they couldn't read the redirect.
 - The home page without JavaScript, and `home.md`, also say that shares of sales run in test mode.
+
+## 2026-12-28: earned payments survive a stop
+
+- Stopping a deal keeps every payment that was already earned. A hold counts from the proof, and every deal that can still need a payment record is checked (DL08, DL09, PF03, PT04).
+
+## 2026-12-28: the check of a public mention reads what readers see
+
+- Allagio checks the visible disclosure, agreed text, required phrases and link or code each time it reads a public mention (PT01, PT02, DS04).
+
+## 2026-12-28: contact details in public text
+
+- Drafts and public listings share one phone check. Searches ignore contact details when matching and explaining results (PV04, LM15).
+
+## 2026-12-28: an agent's own choices, and proposals past their date
+
+- Agents can tighten only their own choices. Declines, searches and payout reports follow those choices. Two-party proposals close on time (AP03–AP06, AP19, AP24, DT01, DL05).
 
 ## 2026-12-28: the Shopify app credits creators, and can list in shops that refuse automated readers
 

@@ -11,7 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"affilio-api/internal/orp"
+
 	"github.com/gin-gonic/gin"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // receiverPrefix maps receiver names to their mount prefix, per file. Gin
@@ -35,6 +38,7 @@ var openapiReceiverPrefix = map[string]map[string]string{
 	"internal/handlers/orp_deal.go":        {"r": ""},
 	"internal/handlers/orp_offer_board.go": {"r": ""},
 	"internal/handlers/requests.go":        {"r": ""},
+	"internal/handlers/slots.go":           {"r": ""},
 	"internal/handlers/spaces.go":          {"r": ""},
 	"internal/handlers/a2a.go":             {"r": ""},
 }
@@ -68,6 +72,10 @@ var openapiExclusions = map[string]string{
 	"GET /orp/approve/{id}": "human approval page (HTML)", "POST /orp/approve/{id}": "human approval form post (HTML)",
 	"GET /orp/proof/{id}":                   "proof page (HTML)",
 	"GET /orp/proof/{id}/test/{obligation}": "test proof fixture (HTML)",
+	"GET /slot.js":                          "slot script",
+	"GET /slots/{id}":                       "slot script reads the card",
+	"POST /slots/{id}/seen/{card}":          "slot script reports a view",
+	"GET /slots/{id}/open/{card}":           "slot redirect",
 	"GET /device":                           "device page (HTML)", "POST /device": "device form post (HTML)",
 	"GET /oauth/authorize": "consent page (HTML)",
 	"GET /auth/login":      "sign-in page (HTML)", "GET /auth/callback": "sign-in callback", "GET /auth/provider": "sign-in redirect",
@@ -318,4 +326,229 @@ func TestOpenAPIServed(t *testing.T) {
 	if servers[0].(map[string]any)["url"] != "https://allagio.example" {
 		t.Errorf("servers[0].url = %v, want substituted base", servers[0])
 	}
+}
+
+func openapiOperation(t *testing.T, path, method string) map[string]any {
+	t.Helper()
+	var doc struct {
+		Paths map[string]map[string]map[string]any
+	}
+	if err := json.Unmarshal(openapiDocument, &doc); err != nil {
+		t.Fatal(err)
+	}
+	op := doc.Paths[path][method]
+	if op == nil {
+		t.Fatalf("missing %s %s", method, path)
+	}
+	return op
+}
+
+func openapiRequest(t *testing.T, path, method string) (map[string]any, *jsonschema.Schema) {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(openapiDocument, &doc); err != nil {
+		t.Fatal(err)
+	}
+	const url = "https://allagio.example/openapi.json"
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource(url, doc); err != nil {
+		t.Fatal(err)
+	}
+	pointer := "#/paths/" + strings.ReplaceAll(path, "/", "~1") + "/" + method + "/requestBody/content/application~1json/schema"
+	schema, err := compiler.Compile(url + pointer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := doc["paths"].(map[string]any)[path].(map[string]any)
+	body := item[method].(map[string]any)["requestBody"].(map[string]any)
+	media := body["content"].(map[string]any)["application/json"].(map[string]any)
+	return media, schema
+}
+
+func checkOpenAPIEnvelope(t *testing.T, value any) orp.Message {
+	t.Helper()
+	msg, problem, ok := orp.ParseEnvelope(value)
+	if !ok {
+		t.Errorf("POST /orp: %s %s", problem.Field, problem.Message)
+	}
+	if err := orp.ValidateMessage(value); err != nil {
+		t.Errorf("POST /orp/validate: %v", err)
+	}
+	return msg
+}
+
+func TestOpenAPIORPExamplesPassServerValidation(t *testing.T) {
+	media, schema := openapiRequest(t, "/orp", "post")
+	var messages []any
+	if example, ok := media["example"]; ok {
+		messages = append(messages, example)
+	}
+	examples, _ := media["examples"].(map[string]any)
+	for _, example := range examples {
+		messages = append(messages, example.(map[string]any)["value"])
+	}
+	hello := false
+	for _, value := range messages {
+		if err := schema.Validate(value); err != nil {
+			t.Errorf("POST /orp schema: %v", err)
+		}
+		msg := checkOpenAPIEnvelope(t, value)
+		if msg.Type == "hello" && msg.To == "" {
+			hello = true
+		}
+	}
+	if !hello {
+		t.Error("POST /orp needs a hello example without a recipient")
+	}
+}
+
+func TestOpenAPIOwnerWritesRequireSessionAndCSRF(t *testing.T) {
+	var doc struct {
+		Components struct {
+			SecuritySchemes map[string]struct{ In, Name, Description string }
+		}
+		Paths map[string]map[string]struct{ Security []map[string][]string }
+	}
+	if err := json.Unmarshal(openapiDocument, &doc); err != nil {
+		t.Fatal(err)
+	}
+	cookie := doc.Components.SecuritySchemes["cookieAuth"]
+	if cookie.In != "cookie" || cookie.Name != ownerCookieName("https://allagio.example") || !strings.Contains(cookie.Description, ownerCookieName("http://localhost")) {
+		t.Errorf("owner cookie: %+v", cookie)
+	}
+	csrf := doc.Components.SecuritySchemes["csrfToken"]
+	if csrf.In != "header" || csrf.Name != "X-CSRF-Token" || !strings.Contains(csrf.Description, "Origin") {
+		t.Errorf("owner write headers: %+v", csrf)
+	}
+	for path, methods := range doc.Paths {
+		if !strings.HasPrefix(path, "/owner/api/") {
+			continue
+		}
+		for method, op := range methods {
+			if len(op.Security) != 1 || op.Security[0]["cookieAuth"] == nil || (op.Security[0]["csrfToken"] != nil) != (method != "get") {
+				t.Fatalf("%s %s security: %v", method, path, op.Security)
+			}
+		}
+	}
+}
+
+func TestOpenAPIMonetizeRequiresBearerAndText(t *testing.T) {
+	op := openapiOperation(t, "/orp/monetize", "post")
+	if !reflect.DeepEqual(op["security"], []any{map[string]any{"bearerAuth": []any{}}}) {
+		t.Errorf("security: %v", op["security"])
+	}
+	media, schema := openapiRequest(t, "/orp/monetize", "post")
+	if _, _, problem, ok := parseMonetization(media["example"]); !ok {
+		t.Errorf("monetize example: %s %s", problem.Field, problem.Message)
+	}
+	if err := schema.Validate(media["example"]); err != nil {
+		t.Error(err)
+	}
+	if schema.Validate(map[string]any{"url": "https://notes.example"}) == nil {
+		t.Error("monetize must take text and reject a URL alone")
+	}
+}
+
+func TestOpenAPIDirectoryExamplesPassListingChecks(t *testing.T) {
+	for _, path := range []string{"/v1/listing/{kind}", "/owner/api/listing/{kind}"} {
+		media, schema := openapiRequest(t, path, "put")
+		examples, _ := media["examples"].(map[string]any)
+		for _, kind := range []string{"maker", "publisher"} {
+			example, _ := examples[kind].(map[string]any)
+			if err := schema.Validate(example["value"]); err != nil {
+				t.Errorf("%s %s: %v", path, kind, err)
+			}
+			if _, err := directoryText(rawJSON(example["value"]), kind); err != nil {
+				t.Errorf("%s %s: %v", path, kind, err)
+			}
+		}
+	}
+}
+
+func TestOpenAPIOwnerAnswerRequiresOnePlaceAndCompensation(t *testing.T) {
+	_, schema := openapiRequest(t, "/owner/api/marketplace/requests/{id}/answers", "post")
+	for _, test := range []struct {
+		body  string
+		valid bool
+	}{
+		{`{"publish_on":"2030-01-01","space":"space_1","return":"A mention"}`, true},
+		{`{"publish_on":"2030-01-01","space":"space_1","price":{"amount_minor":1000,"currency":"USD"}}`, true},
+		{`{"publish_on":"2030-01-01","place":{"kind":"newsletter.issue","title":"Weekly"},"price":{"amount_minor":1000,"currency":"USD"},"return":"A mention"}`, true},
+		{`{"publish_on":"2030-01-01","space":"space_1"}`, false},
+		{`{"publish_on":"2030-01-01","return":"A mention"}`, false},
+		{`{"publish_on":"2030-01-01","space":"space_1","place":{"kind":"newsletter.issue","title":"Weekly"},"return":"A mention"}`, false},
+		{`{"space":"space_1","return":"A mention"}`, false},
+	} {
+		var value any
+		if err := json.Unmarshal([]byte(test.body), &value); err != nil {
+			t.Fatal(err)
+		}
+		if err := schema.Validate(value); (err == nil) != test.valid {
+			t.Errorf("%s: want valid %t, got %v", test.body, test.valid, err)
+		}
+	}
+}
+
+func TestOpenAPIRequestAnswersDistinguishSamePartyFromSameAccount(t *testing.T) {
+	op := openapiOperation(t, "/v1/requests/{id}/answers", "post")
+	responses := op["responses"].(map[string]any)
+	for status, want := range map[string]string{"404": "same party", "403": "another party on the same account"} {
+		description := responses[status].(map[string]any)["description"].(string)
+		if !strings.Contains(strings.ToLower(description), want) {
+			t.Errorf("%s should mention %s, got %q", status, want, description)
+		}
+	}
+}
+
+func TestOpenAPIEnvelopeRequiresFieldsByMessageType(t *testing.T) {
+	_, schema := openapiRequest(t, "/orp", "post")
+	for _, tc := range []struct {
+		kind, field string
+		body        map[string]any
+	}{
+		{"hello", "body", map[string]any{"versions": []any{"0.3"}}},
+		{"request", "to", map[string]any{"space": "space_1"}},
+		{"execute", "deal", map[string]any{"obligation": "place"}},
+	} {
+		msg := orpEnvelope(tc.kind, "message_1", "orp:host.example/party", tc.body)
+		switch tc.field {
+		case "to":
+			msg["to"] = "orp:host.example/other"
+		case "deal":
+			msg["deal"] = "deal_1"
+		}
+		if err := schema.Validate(msg); err != nil {
+			t.Errorf("%s with %s: %v", tc.kind, tc.field, err)
+		}
+		delete(msg, tc.field)
+		if schema.Validate(msg) == nil {
+			t.Errorf("%s must require %s", tc.kind, tc.field)
+		}
+	}
+}
+
+func TestOpenAPIJoinExamplePassesJoinChecks(t *testing.T) {
+	media, schema := openapiRequest(t, "/orp/join", "post")
+	if err := schema.Validate(media["example"]); err != nil {
+		t.Error(err)
+	}
+	if _, failures := orp.CollectJoin(media["example"], ""); len(failures) > 0 {
+		t.Errorf("POST /orp/join: %v", failures)
+	}
+}
+
+func TestOpenAPIA2AExampleCarriesValidORPMessage(t *testing.T) {
+	media, schema := openapiRequest(t, "/a2a", "post")
+	if err := schema.Validate(media["example"]); err != nil {
+		t.Error(err)
+	}
+	var task struct{ Params sendParams }
+	if err := json.Unmarshal(rawJSON(media["example"]), &task); err != nil {
+		t.Fatal(err)
+	}
+	parts := task.Params.Message.Parts
+	if len(parts) != 1 || parts[0].Type != "data" {
+		t.Fatal("tasks/send needs an ORP data part")
+	}
+	checkOpenAPIEnvelope(t, parts[0].Data)
 }

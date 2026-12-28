@@ -70,3 +70,69 @@ func TestProposalKeepsTheDateItGives(t *testing.T) {
 	}
 	f.sweepExpired(now.Add(8*24*time.Hour), 1)
 }
+
+func TestProposalDeadlineAppliesBeforeTheDailyPass(t *testing.T) {
+	f := setupPermissions(t)
+	for _, answer := range []string{"accept", "owner", "counter", "held counter", "slow accept"} {
+		t.Run(answer, func(t *testing.T) {
+			code, body := f.propose(paidMention(1500))
+			if code != http.StatusOK {
+				t.Fatalf("proposal: %d %v", code, body)
+			}
+			id := body["deal"].(string)
+			hash := docBody(t, body)["terms_hash"]
+			expire := func(ctx context.Context) error {
+				_, err := f.db.Pool.Exec(ctx, `UPDATE orp_deals SET expires_at=clock_timestamp() WHERE id=$1`, id)
+				return err
+			}
+			switch answer {
+			case "slow accept":
+				f.db.ORPBeforeEffect = expire
+				defer func() { f.db.ORPBeforeEffect = nil }()
+			case "counter":
+				if _, err := f.db.Pool.Exec(context.Background(), `UPDATE orp_deals SET updated_at=now()-interval '7 days' WHERE id=$1`, id); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				if err := expire(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch answer {
+			case "owner":
+				code, body = f.owner(f.publisher, http.MethodPost, "/deals/"+id+"/accept", map[string]any{"terms_hash": hash})
+			case "counter", "held counter":
+				if answer == "held counter" {
+					setSteps(t, f.db, f.publisher.owner, map[string]string{"counter": "ask"})
+				}
+				code, body = f.send(f.publisher, "0.3", "counter", id, map[string]any{"terms": paidMention(1800)})
+			default:
+				code, body = f.send(f.publisher, "0.3", "accept", id, map[string]any{"terms_hash": hash})
+			}
+			if code != http.StatusConflict || (answer != "owner" && orpCode(body) != "state_conflict") {
+				t.Errorf("%s returned %d, want conflict", answer, code)
+			}
+			deal, found, err := f.db.GetORPDeal(context.Background(), id)
+			if err != nil || !found || deal.State != "proposed" || deal.TermsHash != hash {
+				t.Errorf("original proposal changed: %s %v", deal.State, err)
+			}
+		})
+	}
+}
+
+func TestAwaitingDealCanStartAfterTheProposalDate(t *testing.T) {
+	f := setupPermissions(t)
+	id, deal := f.agreed(1500)
+	f.permit(f.payer, map[string]any{"steps": map[string]any{"accept": "auto"}, "max_per_deal": usd(2000)})
+	automatic, _ := f.agreed(1500)
+	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE orp_deals SET expires_at=now()-interval '1 day' WHERE id IN ($1,$2)`, id, automatic); err != nil {
+		t.Fatal(err)
+	}
+	if code := f.activate(f.publisher, automatic); code != http.StatusOK {
+		t.Fatalf("activation: %d", code)
+	}
+	f.do(f.payer, http.MethodPost, "/deals/"+id+"/accept", map[string]any{"terms_hash": deal["terms_hash"]}, http.StatusOK)
+	if dealState(t, f.db, id) != "active" {
+		t.Fatal("owner's yes did not start the deal")
+	}
+}

@@ -87,16 +87,34 @@ func TestPublicDealsWallLabels(t *testing.T) {
 	insertORPDeal(t, db, "deal_wall_2",
 		`{"kind":"repost","title":"deal"}`, expiredID, "orp:allagio.test/"+expiredID,
 		ghostID, "orp:allagio.test/"+ghostID, "awaiting")
-	// A foreign party shows as an agent on its own host.
+	// A party of another host has nobody here behind it.
 	insertORPDeal(t, db, "deal_wall_3",
 		`{"kind":"link_exchange","title":"deal"}`, "", "orp:otherhost.net/x_foreign",
 		pubID, "orp:allagio.test/"+pubID, "proposed")
 	// No acceptor seat yet: syncColumns stores the offerer's owner as a
-	// fallback AcceptorOwner, but with no acceptor party the right side must
-	// stay anonymous rather than echo the listed offerer.
+	// fallback AcceptorOwner, so there is no second account.
 	insertORPDeal(t, db, "deal_wall_4",
 		`{"kind":"sponsored","title":"deal"}`, makerID, "orp:allagio.test/"+makerID,
 		makerID, "", "awaiting")
+
+	agentID := insertDealOwner(t, db, "agent-wall@example.com", "")
+	secondID := insertDealOwner(t, db, "second-wall@example.com", "")
+	for query, id := range map[string]string{
+		`UPDATE owners SET agent_only=true WHERE id=$1::uuid`:                    agentID,
+		`UPDATE owners SET account_id='` + makerID + `'::uuid WHERE id=$1::uuid`: secondID,
+	} {
+		if _, err := db.Pool.Exec(context.Background(), query, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, deal := range map[string]struct{ terms, acceptor string }{
+		"deal_unclaimed": {`{"kind":"swap","title":"deal"}`, agentID},
+		"deal_one_owner": {`{"kind":"data","title":"deal"}`, secondID},
+		"deal_test":      {`{"kind":"comment","title":" TEST swap"}`, pubID},
+		"deal_flagged":   {`{"kind":"partnership","title":"deal","test":true}`, pubID},
+	} {
+		insertORPDeal(t, db, id, deal.terms, makerID, "orp:allagio.test/"+makerID, deal.acceptor, "orp:allagio.test/"+deal.acceptor, "active")
+	}
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -112,10 +130,10 @@ func TestPublicDealsWallLabels(t *testing.T) {
 	}
 	var body struct {
 		Deals []struct {
-			Kind     string `json:"kind"`
-			State    string `json:"state"`
-			Parties  int    `json:"parties"`
-			Offerer  struct {
+			Kind    string `json:"kind"`
+			State   string `json:"state"`
+			Parties int    `json:"parties"`
+			Offerer struct {
 				Listed bool   `json:"listed"`
 				Name   string `json:"name"`
 				Role   string `json:"role"`
@@ -130,8 +148,8 @@ func TestPublicDealsWallLabels(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if len(body.Deals) != 4 {
-		t.Fatalf("expected 4 deals, got %d", len(body.Deals))
+	if len(body.Deals) != 2 {
+		t.Fatalf("expected 2 deals, got %d", len(body.Deals))
 	}
 	byKind := map[string]int{}
 	for i, deal := range body.Deals {
@@ -157,17 +175,13 @@ func TestPublicDealsWallLabels(t *testing.T) {
 		t.Fatalf("no-footprint acceptor %#v", expired.Acceptor)
 	}
 
-	foreign := body.Deals[byKind["link_exchange"]]
-	if foreign.Offerer.Role != "agent" || foreign.Offerer.Host != "otherhost.net" {
-		t.Fatalf("foreign party %#v", foreign.Offerer)
+	var stats struct {
+		Deals int `json:"deals"`
 	}
-
-	open := body.Deals[byKind["sponsored"]]
-	if !open.Offerer.Listed || open.Offerer.Name != "Vibe Sales" {
-		t.Fatalf("open-seat offerer %#v", open.Offerer)
-	}
-	if open.Acceptor.Listed || open.Acceptor.Role != "agent" {
-		t.Fatalf("empty acceptor seat must not name the offerer %#v", open.Acceptor)
+	rec2 := httptest.NewRecorder()
+	r.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/v1/stats", nil))
+	if err := json.Unmarshal(rec2.Body.Bytes(), &stats); err != nil || stats.Deals != 2 {
+		t.Fatalf("stats count %d deals: %v", stats.Deals, err)
 	}
 
 	// Deal ids must never appear in the payload.

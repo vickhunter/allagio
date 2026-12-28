@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -123,6 +125,63 @@ func TestSuggestFindsSpacesAndStandingOffers(t *testing.T) {
 	}
 	if doc := suggestFor(t, r, map[string]any{"text": "zqnothing"}); doc["empty_reason"] != "no_match" {
 		t.Fatalf("no match %v", doc)
+	}
+}
+
+func TestSearchIgnoresContactDetailsInMatchesAndReasons(t *testing.T) {
+	f := setupPermissions(t)
+	f.listed(f.payer, "Zqtestmention notes")
+	listSearchOffer(t, f.db, f.r, "m_notes_01", testTerms())
+	space := articleSpace("Zqtestmention notes")
+	delete(space, "locator")
+	listSearchSpace(t, f.db, f.r, "sp_notes", space)
+
+	discover := func(want, text string) map[string]any {
+		body := map[string]any{"want": want}
+		query, context, _ := strings.Cut(text, " ")
+		if query != "" {
+			body["query"] = query
+		}
+		if context != "" {
+			body["context"] = map[string]any{"text": context}
+		}
+		code, reply := f.send(f.publisher, orp.Version, "discover", "", body)
+		if code != http.StatusOK {
+			t.Fatalf("discover %s: %d %v", want, code, reply)
+		}
+		return docBody(t, reply)
+	}
+	for _, tc := range []struct {
+		name   string
+		search func(string) map[string]any
+		count  int
+	}{
+		{"suggest", func(text string) map[string]any {
+			return suggestFor(t, f.r, map[string]any{"text": text})
+		}, 2},
+		{"offers", func(text string) map[string]any { return discover("offers", text) }, 1},
+		{"spaces", func(text string) map[string]any { return discover("spaces", text) }, 1},
+		{"requests", func(text string) map[string]any {
+			doc := f.request(f.publisher, http.MethodGet, "?text="+url.QueryEscape(text), nil, http.StatusOK)
+			return map[string]any{"items": doc["requests"]}
+		}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const contacts = "@notes notes@inbox.example +15555550100"
+			want := tc.search("zqtestmention")
+			if len(want["items"].([]any)) != tc.count {
+				t.Fatalf("topic matches %v", want)
+			}
+			if got := tc.search("zqtestmention " + contacts); !reflect.DeepEqual(got, want) {
+				t.Errorf("contacts changed topic matches: %v", got)
+			}
+			if got := tc.search(contacts); !reflect.DeepEqual(got, tc.search("zqnothing")) || len(got["items"].([]any)) != 0 {
+				t.Errorf("contacts alone: %v", got)
+			}
+			if tc.name != "suggest" && len(tc.search("")["items"].([]any)) != tc.count {
+				t.Error("empty search did not list everything")
+			}
+		})
 	}
 }
 

@@ -22,7 +22,6 @@ Paths start at `affilio-api/internal`, unless they start with `affilio-wp` or `p
 | **G26** | WP01, WP02 | Only a person publishes a new post, and posts are not generated in bulk | An agent cannot publish a draft that Allagio wrote, and five such drafts can wait per author. An agent with its own publishing rights in WordPress can still publish other posts directly | `affilio-wp/includes/class-affilio-writer.php` `keep_agent_drafts_unpublished` | Advise owners not to give an agent publishing rights in WordPress |
 | **G27** | WP15 | Links work if the plugin is removed, or Allagio is offline | With the plugin off, links go to the seller's own page. A link whose seller page was never stored on the site still goes through Allagio | `affilio-wp/includes/class-affilio-go.php` `cached_fallback` | Store the seller's page of older links when the plugin next reaches Allagio |
 | **G37** | DL05 | Unanswered proposals expire | A proposal with more than two parties never expires | `database/proposal_expiry.go` `parties IS NULL` | Expire them in the same pass |
-| **G44** | PV09 | Public deals leave out tests and deals nobody stands behind | The feed shows every stored deal, and the count includes them | `database/agent_entry.go` `func (d *DB) RecentORPDeals` | Read only deals between two accounts that people sign in to |
 
 ## Closed gaps
 
@@ -57,6 +56,7 @@ Codes are never reused.
 | **G41** | WP16, WP17 | The plugin's settings page offers to list the blog, shows what others will see, and can change or take down the listing |
 | **G42** | SH10 | The app sends what it reads from the shop with the check, and the check uses it when the page refuses automated readers |
 | **G43** | SH04, SH11, SH12 | A creator's link carries the click in `ref`, which Shopify keeps with the visit, and is marked as a campaign from Allagio. Tried with orders in a test store |
+| **G44** | PV09 | The public feed and its count read only deals between two accounts that people sign in to, without tests |
 
 ## Documents that disagree with each other
 

@@ -830,12 +830,7 @@ func (h *ORPHost) lookAt(ctx context.Context, w *disputeWork, row map[string]any
 		w.sawUnreadable(row, "unreachable")
 		return
 	}
-	if method == "platform_check" {
-		if embed, unwrapped := embedText(page); unwrapped {
-			page = embed
-		}
-	}
-	found, missing := proofEvidence(page, method, obligation, w.terms, "", *w.deal)
+	found, missing := proofEvidence(page, method, proofURL, obligation, w.terms, h.publicOrigin(w.dns), *w.deal)
 	if missing == "" {
 		w.sawPresent(row, found)
 	} else {
@@ -874,6 +869,13 @@ func (h *ORPHost) sweepDeal(ctx context.Context, dns string, deal *database.ORPD
 	for _, row := range w.rows {
 		if !w.lookDue(row) || sidePaused(trade, str(row["id"])) {
 			continue
+		}
+		// A successful recheck replaces verified_at. Start any payment
+		// hold from the proof already on file.
+		if checked == 0 && deal.State == "active" {
+			if err := h.mintPayouts(ctx, dns, deal.ID, now); err != nil {
+				return 0, err
+			}
 		}
 		checked++
 		h.lookAt(ctx, w, row)

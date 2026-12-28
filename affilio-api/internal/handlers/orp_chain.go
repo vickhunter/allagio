@@ -262,7 +262,7 @@ func (h *ORPHost) Payout(c *gin.Context) {
 // whose transfer is not verified, or that the payee did not receive, takes a
 // corrected ref.
 func (h *ORPHost) PayoutSent(c *gin.Context) {
-	_, dns := h.origin(c)
+	origin, dns := h.origin(c)
 	grant, ok := h.bearer(c, dns)
 	if !ok {
 		return
@@ -322,7 +322,16 @@ func (h *ORPHost) PayoutSent(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", orp.Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "The payer's payout step is off: the owner marks it sent on the dashboard."}, false)
 		return
 	}
-	if chainpay.IsChainRail(p.Rail) && ref == "" {
+	chain := chainpay.IsChainRail(p.Rail)
+	if mode == database.ModeAsk && !chain {
+		link := origin + "/owner/settings"
+		c.JSON(http.StatusForbidden, gin.H{
+			"reason": "owner_approval", "message": "The owner marks this payout sent at " + link,
+			"owner_approval_url": link,
+		})
+		return
+	}
+	if chain && ref == "" {
 		h.writeProblem(c, dns, "", "", orp.Invalid("A chain rail needs the transaction as ref.", "/ref"), false)
 		return
 	}
