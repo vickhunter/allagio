@@ -31,7 +31,11 @@ const PRODUCT = "gid://shopify/Product/1";
 const PRODUCT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TERMS = { commissionPercent: 12.5, refundWindowDays: 30 };
 const MUG: ShopifyProduct = {
-  shop: { currencyCode: "EUR", primaryDomain: { url: "https://mugs.example.com" } },
+  shop: {
+    currencyCode: "EUR",
+    primaryDomain: { url: "https://mugs.example.com" },
+    shopPolicies: [{ type: "PRIVACY_POLICY", url: "https://mugs.example.com/policies/privacy-policy" }],
+  },
   product: {
     title: "Blue mug",
     description: "A mug made by hand.",
@@ -258,7 +262,14 @@ test("a ready product is listed with the chosen terms", async () => {
     commission_currency: "EUR",
     cookie_duration_days: 30,
     refund_window_days: 30,
-    landing_url: "https://mugs.example.com/products/blue-mug",
+    landing_url: "https://mugs.example.com/products/blue-mug?utm_source=allagio&utm_medium=affiliate",
+    ref_param: "ref",
+  });
+  const assessment = allagio.requests.find(({ path }) => path.endsWith("/assess"))!.body;
+  assert.deepEqual(assessment.shop_facts, {
+    price: "18 EUR",
+    description: "A mug made by hand.",
+    privacy_policy_url: "https://mugs.example.com/policies/privacy-policy",
   });
   await assert.rejects(listProduct(SHOP, PRODUCT, MUG, TERMS), /already listed/);
 });

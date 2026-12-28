@@ -27,8 +27,9 @@ type AssessmentsHandler struct {
 }
 
 type assessRequest struct {
-	RefParam    string `json:"ref_param"`
-	CheckoutURL string `json:"checkout_url"`
+	RefParam    string              `json:"ref_param"`
+	CheckoutURL string              `json:"checkout_url"`
+	ShopFacts   *services.ShopFacts `json:"shop_facts"`
 }
 
 // Assess runs the readiness check catalog against the product's live pages,
@@ -56,6 +57,7 @@ func (h *AssessmentsHandler) Assess(c *gin.Context) {
 		PaymentProvider: product.PaymentProvider,
 		RefParam:        strings.TrimSpace(req.RefParam),
 		CheckoutURL:     strings.TrimSpace(req.CheckoutURL),
+		ShopFacts:       req.ShopFacts,
 	})
 
 	checksJSON, err := json.Marshal(result.Checks)

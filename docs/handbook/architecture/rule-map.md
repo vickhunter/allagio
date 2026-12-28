@@ -141,6 +141,9 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | SH06 | `packages/shopify/app/order.ts` `export function goodsAmounts` |
 | SH07 | `packages/shopify/app/listings.server.ts` `MAX_REFUND_WINDOW_DAYS` |
 | SH08 | `packages/shopify/app/secrets.server.ts` `export function orderCode` |
+| SH10 | `services/readiness.go` `func (f *ShopFacts) apply`, `packages/shopify/app/listings.server.ts` `function shopFacts` |
+| SH11 | `packages/shopify/app/listings.server.ts` `function visitAddress` |
+| SH12 | `packages/shopify/app/listings.server.ts` `function visitAddress` |
 | NL01 | `cli/lib/ghost.mjs` `async function addPlacement` |
 | NL02 | `cli/lib/ghost.mjs` `savePost(post, content)` |
 | NL03 | `cli/lib/ghost.mjs` `GHOST_ADMIN_API_KEY` |

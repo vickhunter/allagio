@@ -94,7 +94,11 @@ export default function Sales() {
           A paid order counts when Shopify saw the buyer arrive through a creator's link in the 30 days before. Test
           orders and orders without such a visit are ignored. You pay creators directly, after the refund window.
         </s-paragraph>
-        {queue.waiting > 0 && <s-paragraph>Orders being checked now: {queue.waiting}</s-paragraph>}
+        {queue.waiting > 0 && (
+          <s-paragraph>
+            Orders being checked now: {queue.waiting}. Shopify needs about 15 minutes to show where a buyer came from.
+          </s-paragraph>
+        )}
       </s-section>
     </s-page>
   );

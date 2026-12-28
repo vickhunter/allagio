@@ -1,7 +1,10 @@
 import { toMinor } from "./money.ts";
 
 type Money = { shopMoney: { amount: string; currencyCode: string } };
-type Visit = { landingPage?: string | null; occurredAt?: string };
+type Visit = {
+  occurredAt?: string;
+  referralCode?: string | null;
+};
 
 export type ShopifyOrder = {
   test: boolean;
@@ -43,16 +46,15 @@ export const ORDER_QUERY = `#graphql
       }
       customerJourneySummary {
         ready
-        firstVisit { landingPage occurredAt }
-        lastVisit { landingPage occurredAt }
+        firstVisit { occurredAt referralCode }
+        lastVisit { occurredAt referralCode }
         moments(first: 100, reverse: true) {
-          nodes { ... on CustomerVisit { landingPage occurredAt } }
+          nodes { ... on CustomerVisit { occurredAt referralCode } }
         }
       }
     }
   }`;
 
-export const REF_PARAM = "via";
 const CLICK_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const COUNTED_STATUSES = new Set(["PAID", "PARTIALLY_REFUNDED", "REFUNDED"]);
 
@@ -64,16 +66,10 @@ export function clickIds(order: ShopifyOrder): string[] {
   const journey = order.customerJourneySummary;
   if (!journey) return [];
   const visits = [...(journey.moments?.nodes ?? []), journey.lastVisit, journey.firstVisit]
-    .filter((visit): visit is Required<Visit> => Boolean(visit?.landingPage && visit.occurredAt))
+    .filter((visit): visit is Visit & { occurredAt: string } => Boolean(visit?.occurredAt))
     .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
-  const ids = visits.map(({ landingPage }) => clickId(landingPage!)).filter((id) => id !== null);
+  const ids = visits.map(({ referralCode }) => referralCode ?? "").filter((code) => CLICK_ID.test(code));
   return [...new Set(ids)];
-}
-
-function clickId(landingPage: string): string | null {
-  if (!URL.canParse(landingPage)) return null;
-  const value = new URL(landingPage).searchParams.get(REF_PARAM) ?? "";
-  return CLICK_ID.test(value) ? value : null;
 }
 
 export function goodsAmounts(order: ShopifyOrder) {

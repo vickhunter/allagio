@@ -7,6 +7,13 @@ Add a dated note at the top for each behavior change.
 - Signed out, reading `/owner/api/...` answers 401 like every other method, instead of redirecting to the sign-in page. The owner pages already send people to sign in on a 401; they couldn't read the redirect.
 - The home page without JavaScript, and `home.md`, also say that shares of sales run in test mode.
 
+## 2026-12-28: the Shopify app credits creators, and can list in shops that refuse automated readers
+
+- A creator's link to a shop carries the click in `ref`, and `utm_source=allagio&utm_medium=affiliate` (SH11, SH12). Before, it was in `via`, which Shopify removes, so no sale was ever credited.
+- `POST /v1/maker/products/:id/assess` takes `shop_facts` (`price`, `description`, `privacy_policy_url`, `terms_url`). When the page answers 403 or 429, the check uses them, warns that it could not open the page, and says where each fact came from (SH10). Privacy policy and terms count from there also when the page opens but shows no link.
+- The app asks for one more Shopify permission, `read_legal_policies`.
+- The check opens a page once when the website, pricing and docs address are the same.
+
 ## 2026-12-28: the first run of the Shopify app in a test store
 
 - The app's forms, such as "List product", work behind a secure public address. Before, a server behind HTTPS refused every one of them. The app is built with `SHOPIFY_APP_URL` set, and built again when that address changes.
