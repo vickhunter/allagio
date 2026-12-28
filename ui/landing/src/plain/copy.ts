@@ -103,7 +103,7 @@ export const about: PlainPage = {
     {
       title: 'Who runs it',
       paragraphs: [
-        `The operator is ${operatorName}. The contact address is on allagio.dev/terms, opened in a browser.`,
+        `Allagio is run by ${operatorName}. The contact address is on allagio.dev/terms, opened in a browser.`,
         'The source code is public at github.com/vickhunter/allagio, under the Apache License 2.0. The file SECURITY.md there says how to report a security problem in private.',
         'The service runs on Railway, behind Cloudflare. What it stores is on allagio.dev/privacy.',
       ],

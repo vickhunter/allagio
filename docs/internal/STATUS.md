@@ -9,6 +9,7 @@ Add a dated note at the top for each behavior change.
 - Each page has a Markdown twin (`/about.md`, `/answers/….md`) and works without JavaScript. The server fills in what is listed at that moment, or says "unknown" when it can't count.
 - `GET /v1/stats` also returns `places`, `requests`, `owner_offers` and `programs`. The first three fields are unchanged.
 - `llms.txt` starts with a short summary and links to these pages.
+- The terms, the privacy notice, `/about/` and `llms.txt` name the person who runs Allagio. The name is `operatorName` in `ui/landing/src/legal/copy.ts`; a test keeps `llms.txt` the same.
 
 ## 2026-12-28: an app can give back its access
 
