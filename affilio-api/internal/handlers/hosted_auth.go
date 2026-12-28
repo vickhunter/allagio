@@ -501,7 +501,7 @@ func (h *HostedHandler) currentOwner(c *gin.Context) (*database.Owner, error) {
 func (h *HostedHandler) ownerSession(c *gin.Context) {
 	o, err := h.currentOwner(c)
 	if err != nil {
-		if c.Request.Method == http.MethodGet {
+		if c.Request.Method == http.MethodGet && !strings.HasPrefix(c.Request.URL.Path, "/owner/api/") {
 			c.Redirect(http.StatusFound, "/auth/login?return_to="+url.QueryEscape(c.Request.URL.RequestURI()))
 			c.Abort()
 			return

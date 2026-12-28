@@ -100,8 +100,8 @@ VALUES ($1, $2, $1, $3, 'payer', $4, 'payee', $5, $6, $7, $8 || ':' || md5($1) |
 	}
 	const endpoint = "/owner/api/deal-performance"
 	const window = endpoint + "?from=2026-01-01&to=2026-01-03"
-	if rec := get(window, nil); rec.Code != http.StatusFound {
-		t.Fatalf("signed-out request: %d, want redirect", rec.Code)
+	if rec := get(window, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("signed-out request: %d", rec.Code)
 	}
 	if rec := get(window, outsider); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"rows":[]`) {
 		t.Fatalf("nonparticipant: %d %s", rec.Code, rec.Body.String())

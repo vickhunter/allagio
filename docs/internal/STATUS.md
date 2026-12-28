@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: an ended sign-in leads back to the sign-in page
+
+- Signed out, reading `/owner/api/...` answers 401 like every other method, instead of redirecting to the sign-in page. The owner pages already send people to sign in on a 401; they couldn't read the redirect.
+- The home page without JavaScript, and `home.md`, also say that shares of sales run in test mode.
+
 ## 2026-12-28: answers say how long a mention stays, and unproved places say so
 
 - An owner's answer to a request with a blog or another web page is refused without `keep`, how long the mention stays up (LM24). The owner's page always sent it. A newsletter issue needs none.

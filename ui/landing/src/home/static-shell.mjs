@@ -8,6 +8,7 @@ import {
   peaceLine,
   setupHref,
   staticSetupSteps,
+  testModeLine,
   testedClientsAfter,
   testedClientsBefore,
   testedClientsHref,
@@ -27,7 +28,7 @@ export const homeShell = `<div id="static-landing">
       <section id="hero">
         <h1>${heroH1}</h1>
         <p>${heroSupport}</p>
-        <p>${peaceLine}</p>
+        <p>${peaceLine}. ${testModeLine}</p>
         ${link(setupHref, 'Connect your agent', 'data-primary-action ')}
         ${link('/marketplace/', 'Look around first')}
         ${link(tryHref, tryLabel)}

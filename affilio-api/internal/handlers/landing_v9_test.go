@@ -103,6 +103,11 @@ func TestLandingV9RoutesStayOnTheGoApp(t *testing.T) {
 	if settings.Code != http.StatusFound || !strings.Contains(settings.Header().Get("Location"), "/auth/login?return_to=") {
 		t.Fatalf("owner settings: %d %s", settings.Code, settings.Header().Get("Location"))
 	}
+	data := httptest.NewRecorder()
+	r.ServeHTTP(data, httptest.NewRequest(http.MethodGet, "/owner/api/deals", nil))
+	if data.Code != http.StatusUnauthorized {
+		t.Fatalf("owner data without a sign-in: %d %s", data.Code, data.Header().Get("Location"))
+	}
 	login := httptest.NewRecorder()
 	r.ServeHTTP(login, httptest.NewRequest(http.MethodGet, "/auth/login?return_to=https://evil.example", nil))
 	if login.Code != http.StatusBadRequest || !strings.Contains(login.Body.String(), "invalid return path") {
