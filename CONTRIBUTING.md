@@ -56,7 +56,7 @@ Behind a proxy that uses its own certificate, run this first:
 export DOCKER_BUILD_OPTIONS="$(scripts/proxied-docker-bases.sh)"
 ```
 
-GitHub runs the same workflows by itself only when the repository is public, where standard runners are [free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). While it is private, a run starts only by hand.
+GitHub runs the same workflows on every pull request while the repository is public, where standard runners are [free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). While it is private, it skips them. [AGENTS.md](AGENTS.md#checks-before-a-merge) says when GitHub's result is enough.
 
 ## Where to start
 
