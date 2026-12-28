@@ -162,6 +162,23 @@ func writeValidateErrors(c *gin.Context, errors []orp.FieldError, truncated bool
 	c.JSON(http.StatusUnprocessableEntity, body)
 }
 
+type draftSearch struct {
+	text   string
+	browse bool
+}
+
+func searchDraft(text string) draftSearch {
+	return draftSearch{text: services.StripDraftPII(text), browse: strings.TrimSpace(text) == ""}
+}
+
+func (s draftSearch) rank(listings []orp.Listing, limit int) []any {
+	// Rank treats an empty query as a request to browse all listings.
+	if s.text == "" && !s.browse {
+		return []any{}
+	}
+	return orp.Rank(s.text, listings, limit)
+}
+
 // Suggest is POST /orp/suggest. One call returns pitches and, when join is
 // present, the same bearer POST /v1/agent-tokens would mint. The draft is
 // not stored.
@@ -191,8 +208,9 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
 		return
 	}
+	search := searchDraft(req.Text)
 	if req.AllowsAffiliate() {
-		products, productErr := h.productCandidates(c, req.Text)
+		products, productErr := h.productCandidates(c, search.text)
 		if productErr != nil {
 			h.writeProblem(c, dns, "", "", internalProblem(), true)
 			return
@@ -230,7 +248,7 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		listings = append(listings, orp.CatalogListings(dns, rows)...)
 		empty = "no_match"
 	}
-	items := orp.Rank(req.Text, listings, req.Limit)
+	items := search.rank(listings, req.Limit)
 	writeORP(c, http.StatusOK, orp.SuggestResponse(origin, items, empty, joined), true)
 }
 
@@ -444,7 +462,7 @@ func (h *ORPHost) discover(c *gin.Context, dns string, msg orp.Message, hash str
 		priced := slices.DeleteFunc(rows, func(row orp.Candidate) bool { return !row.HasPrice() })
 		listings = append(listings, orp.CatalogListings(dns, priced)...)
 	}
-	items := orp.Rank(text, listings, limit)
+	items := searchDraft(text).rank(listings, limit)
 	empty := ""
 	if len(items) == 0 {
 		empty = "no_match"

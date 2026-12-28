@@ -136,7 +136,8 @@ func (h *ORPHost) findRequests(c *gin.Context) {
 		words := append([]string{body.LookingFor, body.Gives}, body.Topics...)
 		listings = append(listings, orp.RequestListing(card, body.Title, words, body.SpaceKinds))
 	}
-	writeORP(c, http.StatusOK, gin.H{"requests": orp.Rank(c.Query("text"), listings, limit)}, false)
+	items := searchDraft(c.Query("text")).rank(listings, limit)
+	writeORP(c, http.StatusOK, gin.H{"requests": items}, false)
 }
 
 // readRequest shows one listed request to anyone.

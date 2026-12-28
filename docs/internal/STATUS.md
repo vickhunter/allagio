@@ -2,6 +2,8 @@
 
 Add a dated note at the top for each behavior change.
 
+- 2026-12-28 — Drafts and public listings share one phone check. Searches ignore contact details when matching and explaining results (PV04, LM15).
+
 ## 2026-12-28: matches with reasons, the month's money, and undo
 
 - `/owner/matches` shows, for each request and listed place of the account, up to five that fit, how close they are and what speaks for and against them (LM25). "Not for me" hides one (LM26). It covers places and requests, not open offers. Routes: `GET /owner/api/matches`, `POST /owner/api/matches/:id/hide` and `/show`.
