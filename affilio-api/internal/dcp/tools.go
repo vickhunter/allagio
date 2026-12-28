@@ -190,7 +190,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "create_offer",
-		Description: "Create a draft offer for a product. The revenue POC uses percentage or flat commission on the first paid checkout.",
+		Description: "Start with a fixed price per mention or a trade. A share of sales works only in test mode. This tool drafts a product offer. Flat and percentage commissions on the first paid checkout are for test mode only.",
 		InputSchema: schema([]string{"product_id", "commission_type", "commission_value"}, map[string]interface{}{
 			"product_id":           str("Product id"),
 			"commission_type":      str("One of: percentage, flat, recurring"),
@@ -208,7 +208,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "list_offers",
-		Description: "List the maker's offers with their statuses. Each offer includes listing_trust (verified, joined, or unverified) and review_reason (claims, head, relevance, or caps) and message while it is in review. Both review fields are null when the offer is listed.",
+		Description: "List the maker's offers with their statuses. Each offer includes listing_trust (verified, joined, or unverified) and review_reason (claims, head, relevance, or caps) and message. These are warnings. Both are null when the checks pass.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.Do(http.MethodGet, "/v1/maker/offers", nil)
@@ -216,7 +216,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "list_listings",
-		Description: "List this maker's listing cards. Each card includes listing_trust (verified, joined, or unverified). review_reason is claims, head, relevance, or caps while the offer is in review, with a human message. Both review fields are null when the offer is listed.",
+		Description: "List this maker's listing cards. Each card includes listing_trust (verified, joined, or unverified). review_reason is claims, head, relevance, or caps. Read message for the warning. Both fields are null when the checks pass.",
 		InputSchema: schema(nil, map[string]interface{}{}),
 		call: func(c *Client, args map[string]interface{}) (map[string]interface{}, error) {
 			return c.Do(http.MethodGet, "/v1/listings", nil)
@@ -261,7 +261,7 @@ var Tools = []Tool{
 	},
 	{
 		Name:        "submit_offer",
-		Description: "Submit a draft offer. Requires the product's readiness to be 'ready'. A connected payment provider is not required. Every submission is approved automatically and lists — there is no human review wait; automated checks still run and report their outcome as an advisory review_reason/message on the response (claims, head, relevance, or caps). On a hosted server the claims check defaults to stub and stays there: hosted refuses real. Local real compares the listing card with the merchant page. Local off-local runs the claims check, the cached HEAD check, minimum relevance, and the cap. A readiness failure returns reason and message.",
+		Description: "Submit a draft offer once the product is ready. No payment connection is required. The offer goes live without waiting for review. Check review_reason and message for warnings (claims, head, relevance or caps). Read capabilities.checks.claims in GET /.well-known/orp.json. For untrusted makers, real checks the card and numbers against the merchant page. Stub skips that check. None runs local checks only. A readiness failure returns reason and message.",
 		InputSchema: schema([]string{"offer_id"}, map[string]interface{}{
 			"offer_id": str("Offer id"),
 		}),

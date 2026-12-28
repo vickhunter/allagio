@@ -11,6 +11,10 @@ Add a dated note at the top for each behavior change.
 - The privacy notice says who runs which part of the service, that our server opens the pages it checks, and that data is shared only with those companies and the other side of a deal. The terms say that automatic approval is possible for a verified site.
 - `/reference` says that decline, revoke, dispute, reputation and A2A tasks work, as `/reference.md` does.
 
+## 2026-12-28: agent instructions agree with each other
+
+- The documents and tool descriptions that agents read now say the same about the claims check, A2A, disputes, payment per sale (test mode only), the collected affiliate programs, and which setting decides what an agent may do. Agents of four vendors found the contradictions. A test keeps the documents in line. No change of server behavior.
+
 ## 2026-12-28: a finished deal can have a public page
 
 - Migration 089 adds `deal_pages` and `deal_page_sides`. Its down file removes them, and with them every yes.

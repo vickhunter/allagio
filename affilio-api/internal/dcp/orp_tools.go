@@ -78,13 +78,13 @@ var ORPTools = []Tool{
 	},
 	{
 		Name:        "draft_placement_deal",
-		Description: "Build a guided, non-binding ORP 0.3 draft for one directed placement paired with a pay obligation (e.g. a newsletter placement due on a date with link proof and disclosure plus pay:{per:\"deal\",amount:{amount_minor:50000,currency:\"USD\"},after:\"placement\"}). Returns validated terms, canonical terms_hash, and a non-binding computed maximum liability summary; variable rates (rate_bps or per click/conversion) require a finite cap before invoking standing authority. The same terms work for one counterparty and for a standing offer that says what you want to buy. Does not send an offer, create a payment, or bypass owner approval.",
+		Description: "Start with a fixed price per mention or a trade. A share of sales works only in test mode. Build a guided, non-binding ORP 0.3 draft for one directed placement paired with a pay obligation (e.g. a newsletter placement due on a date with link proof and disclosure plus pay:{per:\"deal\",amount:{amount_minor:50000,currency:\"USD\"},after:\"placement\"}). Returns validated terms, canonical terms_hash, and a non-binding computed maximum liability summary; variable rates (rate_bps or per click/conversion) require a finite cap before invoking standing authority. The same terms work for one counterparty and for a standing offer that says what you want to buy. Does not send an offer, create a payment, or bypass owner approval.",
 		InputSchema: schema([]string{"title"}, map[string]interface{}{
 			"title":            str("Deal title (<= 120 chars, no personal data)"),
 			"amount_minor":     num("Fixed payment amount in minor units (e.g. 50000 for $500.00 USD)"),
 			"currency":         str("3-letter ISO currency code for amount_minor (e.g. USD)"),
-			"per":              str("Pay basis: deal (default), placement, click, or conversion"),
-			"rate_bps":         num("Optional variable rate in basis points (1-10000)"),
+			"per":              str("Use deal (default) or placement for a fixed price. Click and conversion do not generate payouts."),
+			"rate_bps":         num("Optional variable rate in basis points (1-10000). Shares of sales work only in test mode."),
 			"cap_minor":        num("Optional finite cap in minor units; required for variable rates before invoking standing authority"),
 			"cap_currency":     str("3-letter ISO currency code for cap_minor (defaults to currency)"),
 			"space_kind":       str("Optional placement space kind (e.g. newsletter.issue, newsletter.dedicated, web.article)"),

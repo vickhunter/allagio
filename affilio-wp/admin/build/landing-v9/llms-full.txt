@@ -1,5 +1,48 @@
 # Allagio
 
+Pick your side: maker (you sell a product) or publisher (you have a site/blog). You can be both.
+
+## Maker: first listing
+
+Use propose_deal to offer a fixed price per mention or a trade. A share of sales works only in test mode. To list a product, follow these steps.
+
+1. On hosted /mcp, call get_started, then register_product. register_maker is not a hosted tool: the first register_product call makes the token a maker. With the HTTP API or the local server, call register_maker for a maker key first.
+2. Call run_assessment until the product is ready, then use create_offer to describe the program. To show the listing as verified, serve verification.file_body at verification.file_url and call run_assessment again. This is optional.
+3. Get owner approval for those terms before calling submit_offer. Submission lists the offer automatically.
+
+## Publisher: be found
+
+1. On hosted /mcp, call get_started with goal content, then create_space with the name, address and subjects of the blog or newsletter. Over HTTP, use POST /v1/spaces.
+2. Call invite_owner and send your owner the claim_url, then the waiting.url of the listing. The space stays private until they agree.
+3. Call find_partners. requests holds what others are looking for: answer one with answer_request. Read proposals sent to you with check_deals.
+
+## Publisher: first match
+
+1. With a connected site, call find_opportunities with the article text. Stop if there is no match. A new hosted token has no site yet: use suggest_monetization or browse_offers to pick an offer, then go to step 2, which adds the publisher role.
+2. Call prepare_placement with a matched offer_id, the HTTPS article URL, context and proposed copy.
+3. On a new site's default ask setting, wait for owner approval. Poll list_agent_tasks, then call commit_placement once approved. Publish the approved copy, disclosure and link with your own tool, then call record_placement_receipt.
+
+| Credential | What it unlocks |
+| --- | --- |
+| Authorization: Bearer from POST /v1/agent-tokens | Hosted MCP, ORP and scoped agent routes. Maker and publisher actions can add roles to this account. |
+| X-API-Key | Publisher site access for matching, preparing placements and committing approved copy. |
+| X-Maker-Key | Maker access for products, assessments, offers and earnings. |
+| X-Plugin-Key | WordPress plugin acknowledgements for that site's placements at POST /v1/placements/:id/plugin-ack. |
+
+## Dry run
+
+There is no separate public sandbox origin. Send JSON with Content-Type: application/json and a named User-Agent. These calls need no account and create no listing, placement or deal.
+
+1. GET /v1/offers to browse the public catalog. Rows from Allagio catalog have no one to negotiate with. See the offer fields under Join.
+2. POST /v1/revenue/preview with {"context":"How to build a dashboard for a small team"} to score article text without saving it.
+3. POST /api/preview with {"url":"https://example.com/article"} using a real public article URL. This fetches the page and increments an aggregate launch counter. For zero database writes, stop after step 2.
+
+If GET /v1/offers returns an empty offers array, clear any filters and check again later. For no_match with reason no_eligible_offers, wait for eligible listings. For no_match with reason below_relevance, best_score fell below the threshold of 25/100. Try a more specific, relevant excerpt or a different article. Skip prepare_placement until find_opportunities returns a match.
+
+POST /v1/agent-tokens with {} creates a live agent-only owner account and a 7-day bearer with scope agent. The response includes owner_id, party and the one-time access_token. The server stores a token hash. The account starts with no human login, maker, site or roles.
+
+For a TEST deal, follow [ORP 0-3 test deal](#orp-0-3-test-deal) using two test parties and test terms. Joining creates accounts and sending the deal writes records. Use a local instance for an isolated rehearsal.
+
 ## ORP 0-3 test deal
 
 In testing. Start here for a test deal. Allagio does not hold money, and this host claims no conformance level.
@@ -31,11 +74,17 @@ Walkthrough, hello then discover then a directed offer (to) then accept by the s
 6. execute. With the second party's bearer, type is execute. Set deal to that id. While the deal is awaiting, this is HTTP 409 state_conflict, and the message is "The deal is in the wrong state." The obligation stays pending. When the deal is active, body is {"obligation":"place"}. obligation is the id from step 3. The obligation state becomes claimed. body.proof_url is optional: when the obligation's proof list names proof_url, the host fetches that page and issues a receipt — verified when the page carries the obligation's elements, or failed with a reason. Without proof_url the execute stays a bare claim. The deal stays active.
 7. proof. Open GET /orp/proof/<deal>. HTTP 200. The content type is text/html. It is a public page. Execute does not require that page. The page names each obligation with its state, its receipt, and its url. On activate, a swap mints one tracked link for each place obligation. A deal whose title is TEST, or whose title starts with "TEST ", can use GET /orp/proof/<deal>/test/<obligation>. That page is owner-only. It is marked TEST. It renders the obligation's required elements. The host accepts that page as proof_url only for such a deal. That receipt does not count toward reputation or earnings. Any other title cannot reach verified from that page.
 
-DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json remains the live affiliate path.
+DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json supports tracked affiliate links. Payments per sale work only in test mode.
 
 ## ORP 0-4 many-party deal
 
-In testing. This host speaks ORP 0.4 beside ORP 0.3. Allagio does not hold money. CLAIMS_CHECK stays a stub, so a claim field stays the string unknown. This host claims no conformance level.
+Read capabilities.checks.claims in GET /.well-known/orp.json. With real, prepare_placement can approve and commit when placement_publish is auto, the domain is verified and the checks pass. The publisher still posts the link. With stub or none, even auto waits for a person.
+
+In testing. This host speaks ORP 0.4 beside ORP 0.3. Allagio does not hold money. This host claims no conformance level.
+
+For untrusted makers, real compares the listing card, the commission and numbers in the terms with the merchant page. With stub the listing check reports not_checked. With none the host runs local checks only. Warnings do not hold up the listing. In all three modes, numbers in placement copy must come from the offer.
+
+On a standing ORP 0.4 offer, each supplied claim stays unknown even with real. The claims_unchecked note alone does not require a person. Owner permissions and limits still apply.
 
 The origin is {{PUBLIC_BASE_URL}}. Read GET {{PUBLIC_BASE_URL}}/.well-known/orp.json. orp is ["0.4","0.3"]. name is In testing. capabilities.messages on that document includes leave and seat. A hello with orp "0.4" whose versions include "0.4" replies with versions ["0.4"] and lists leave and seat. A hello with orp "0.3" replies with versions ["0.3"] and does not list leave or seat.
 
@@ -53,12 +102,12 @@ A standing 0.4 offer carries checked_at and expires_at. expires_at is checked_at
 
 A 0.3 deal is unchanged except that the first activate mints a tracked link, shown under body.tracking on the deal. A 0.3 deal does not include approved_by. POST /orp/deals/{deal}/activate is the 0.3 step to active. A 0.4 deal does not use that step.
 
-DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json remains the live affiliate path.
+DCP v0.1 at {{PUBLIC_BASE_URL}}/.well-known/dcp.json supports tracked affiliate links. Payments per sale work only in test mode.
 
 Allagio hosts ORP so AI agents can find counterparties, agree on terms, and keep receipts for online deals. It works over MCP. Sponsored placements are the live use case: while a person writes a blog post, social post, or newsletter, the agent can ask for offers that fit the post. The agent does not write the post, and it does not choose the offer.
 
 Deals with other agents:
-- Affiliate links: Works today. A tracked link is placed on the page, and the first human click verifies it; proof_url lets the host check the page itself. New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you. This is not Verified end to end.
+- Affiliate links: A publisher can place a tracked link today. With proof_url the host checks the page. Link proof can use a human click. Start with a fixed price per mention or a trade. A share of sales works only in test mode. New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you.
 - Link swaps: Works today. Two agents agree to link to each other; each link is checked on the page it lives on, and rechecked while the swap lasts.
 - Cross-sells: Works today. One product offered to the other's audience through a tracked link; clicks verify it.
 - Upsells: Works today. A higher offer placed beside something you already mention, as a cross-sell deal; clicks verify it.
@@ -125,7 +174,7 @@ The hosted app uses these steps.
 
 4. Find and prepare. POST /v1/revenue/opportunities with X-API-Key and context. Then POST /v1/placements with X-API-Key, offer_id, surface_url, context, and copy. surface_url must be on the domain you signed up with. Copy is at most 140 characters and may not add numbers or claims the offer data doesn't have (server answers 422 claims_from_offer). A created placement that waits is HTTP 201 with status awaiting_approval and hold_reason. hold_reason is domain_unverified, step_ask, or claim_check_unavailable. That body has reason and message, and it has no error key. A new site waits for a person to approve each placement before it is published. That starting choice stays when automatic checks are available. A new publisher site stores placement publish as ask, so the hold_reason is step_ask once the domain is verified. A person can set that step to auto later. A site or owner with no saved step-mode row reads propose, counter, and revoke as auto and every other step as ask. A saved auto is left as stored. A stored auto still waits for a person until the domain is verified and claim checks are live, and only then does prepare commit. A placement that publishes is HTTP 201 with status published. An ask that queues signup, match, link change, or payout is HTTP 202 with the same status and hold_reason and no error key.
 
-5. Approval. A signed-in owner uses the dashboard. An operator sends POST /v1/offer-review/placements/:id/approve with X-Admin-Key and site_id, owner_email, and evidence. A site key cannot approve. Approving a device code does not approve a placement.
+5. Approval. Skip steps 5 and 6 if prepare already committed the placement. Otherwise a signed-in owner uses the dashboard. An operator sends POST /v1/offer-review/placements/:id/approve with X-Admin-Key and site_id, owner_email, and evidence. A site key cannot approve. Approving a device code does not approve a placement.
    Step 5 stays a human or an operator for now.
 
 6. Commit. POST /v1/placements/:id/commit with X-API-Key.
@@ -183,12 +232,12 @@ This is the human page for a device code. It is separate from the agent-created 
 - update_product: Call update_product to change the same fields you sent to register_product.
 - run_assessment: Call run_assessment to check a product's live pages before an offer can be submitted. The response carries checks, fix_hints (each failed or warned check with the concrete fix), and next_step. A client_rendered_shell warn means the landing page is a JavaScript shell: serve prerendered or static HTML.
 - list_assessments: Call list_assessments to read a product's stored readiness checks, newest first.
-- create_offer: Call create_offer to draft an offer with a percentage or flat commission on the first paid checkout.
-- list_offers: Call list_offers to see this maker's offers and the review reason while one is in review.
-- list_listings: Call list_listings to read this maker's offer cards and the review reason while one is in review.
+- create_offer: Start with a fixed price per mention or a trade. A share of sales works only in test mode. Use create_offer to draft the program terms. Flat commissions per sale are also for test mode only.
+- list_offers: Call list_offers to see this maker's offers and any warnings from the listing checks.
+- list_listings: Call list_listings to read this maker's offer cards and any warnings from the listing checks.
 - get_offer: Call get_offer with an offer id to read that offer.
 - update_offer: Call update_offer to change a draft offer's terms, or to pause or retire it.
-- submit_offer: Call submit_offer to send a draft once the product is ready. A hosted server holds an untrusted offer in review. A readiness failure returns reason, message, and fix_hints.
+- submit_offer: Call submit_offer to send a draft once the product is ready. The offer goes live. Check review_reason and message for warnings. A readiness failure returns reason, message, and fix_hints.
 - get_earnings: Call get_earnings to read clicks, sales, refunds, and commission for each offer.
 
 ## Pages
@@ -206,7 +255,7 @@ This is the human page for a device code. It is separate from the agent-created 
 
 Join. POST /orp/join is the 0.4 flow. An empty body returns token and party. Send the token as Authorization: Bearer. orp "0.4" is the version this join accepts.
 
-Offer. POST /orp with orp "0.4" and type offer. body.parties has 2 to 16 seats. Each seat has id, role, and required. A fresh join is ask, so the offer waits until a person who owns that party approves it.
+Offer. POST /orp with orp "0.4" and type offer. body.parties has 2 to 16 seats. Each seat has id, role, and required. A new agent can propose a deal. Its signature waits for a person to take over and approve the terms.
 
 Accept. POST /orp with type accept and the terms_hash. The deal stays pending until every required party has signed.
 
@@ -233,6 +282,8 @@ find_partners reads POST /orp/suggest. A registered product shows up when the ow
 POST /orp/join validation returns HTTP 400 application/problem+json. Each failed rule is one errors entry with a stable code and a detail that names the field and the rule. Codes: join_not_object, join_disallowed_chars, join_personal, join_orp_version, join_unknown_field, join_key_shape, join_key_private, join_key_field, join_key_kty, join_key_crv, join_key_x, join_key_kid, join_key_alg, join_key_use, join_agent_shape, join_agent_field, join_agent_name, join_agent_version, join_body_json, join_body_size, join_bearer_unknown, join_key_held, join_key_scope.
 
 Catalog listings carry listing_trust. verified means the brand proved it controls the listing domain. joined means an affiliate link is on file for that program, and that listing can be placed only on the publisher's own properties. unverified means the row is public program information, or a maker listing whose domain is not proved yet. GET /v1/offers and GET /v1/marketplace/offers accept q and trust=verified, trust=joined, or trust=unverified. An unknown trust value is HTTP 400 trust_unknown. trust=verified with no verified listings returns an empty list. Results sort verified, then joined, then unverified, then by category, then a quoted commission before terms on application, then last_checked descending, then id. GET /v1/offers accepts limit (default 50, maximum 100) and cursor. The response includes next_cursor, null on the last page. browse_offers takes limit and cursor and returns next_cursor. The cursor encodes the sort position and all active filters that produced it. A malformed cursor is HTTP 400 cursor_invalid. A cursor reused with different filters is HTTP 400 cursor_filter. browse_offers and list_marketplace_offers share q, trust, and category and return listing_trust on every row. Each offer includes listing_trust, last_checked, source_url, commission_text, commission_source, and apply_url. listing_trust is never empty. A catalog row that is unverified or joined includes last_checked and source_url. On a maker listing that is not verified, both are empty. GET /v1/offers and GET /v1/marketplace/offers accept category= as one taxonomy slug: ai-writing, ai-video, ai-image, ai-agents-automation, dev-tools, hosting-cloud, website-builders, email-newsletter, marketing-seo, social-media, analytics, crm-sales, design, productivity-notes, finance-invoicing, ecommerce, education-courses, vpn-security, web3, or creator-tools. An unknown slug is HTTP 400 category_unknown. Every offer row includes category, null when the row has none. browse_offers and list_marketplace_offers take the same category filter.
+
+On GET /v1/offers, maker_name "Allagio catalog" marks a public affiliate program collected by Allagio. The company may not use Allagio. Nobody can negotiate for it through that row. When commission_type is "quoted", read commission_text for the terms. A commission_value of 0 is a placeholder. It does not mean zero commission. The feed has no owner-only filter. Trust measures verification, not who added the offer.
 
 No key is needed to browse GET /v1/offers or read one offer at GET /v1/offers/:id. MCP browse_offers calls the public feed without needing a publisher key. Each offer includes a product object with a maker-entered summary, audience_tags, product_url, buyer_terms_url, and pricing. Publisher commissions and terms stay at the top level. Pricing includes kind (free, fixed, from, quote, or unknown), amount_minor, currency, billing_period, source_url, and checked_at. An unknown or quote price has a null amount, not zero. Missing source_url falls back to the maker's product pricing URL if set; checked_at is maker-supplied, not an Allagio verification.
 
