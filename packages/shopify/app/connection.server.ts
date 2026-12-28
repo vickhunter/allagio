@@ -123,6 +123,19 @@ export async function allagioFor(shop: string, refused?: string): Promise<Allagi
   return new AllagioClient(token);
 }
 
+export async function closeConnection(shop: string): Promise<void> {
+  await transaction(async (client) => {
+    const { rows } = await client.query(
+      "SELECT refresh_token, erase FROM allagio_connections WHERE shop=$1 AND uninstalled FOR UPDATE",
+      [shop],
+    );
+    if (!rows[0]) return;
+    await postForm(client, "/oauth/revoke", { token: decrypt(rows[0].refresh_token, shop) });
+    await client.query("DELETE FROM allagio_connections WHERE shop=$1", [shop]);
+    if (rows[0].erase) await client.query("DELETE FROM allagio_listings WHERE shop=$1", [shop]);
+  });
+}
+
 export async function renewIdleConnections(): Promise<void> {
   const { rows } = await db.query<{ shop: string }>(
     `SELECT shop FROM allagio_connections
@@ -156,10 +169,14 @@ function isRefusedToken(error: unknown): boolean {
 }
 
 async function requestTokens(database: Database, fields: Record<string, string>): Promise<Tokens> {
-  return requestAllagio<Tokens>("/oauth/token", {
+  return postForm<Tokens>(database, "/oauth/token", { resource, ...fields });
+}
+
+async function postForm<T>(database: Database, path: string, fields: Record<string, string>): Promise<T> {
+  return requestAllagio<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: await clientId(database), resource, ...fields }).toString(),
+    body: new URLSearchParams({ client_id: await clientId(database), ...fields }).toString(),
   });
 }
 

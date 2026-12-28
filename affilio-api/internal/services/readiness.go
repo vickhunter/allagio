@@ -735,7 +735,7 @@ func (f *ShopFacts) apply(checks []ReadinessCheck, site fetchedPage) {
 		case told[check.Key]:
 			check.Status = "pass"
 			check.Score = 100
-			check.Evidence = "read from the shop by its connected app, not seen on the page"
+			check.Evidence = "told by the connected app, not seen on the page"
 			check.Remediation = ""
 		case refused && (check.Key == "site_reachable" || check.Key == "ref_param_survives"):
 			check.Status = "warn"

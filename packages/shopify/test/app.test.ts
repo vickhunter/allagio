@@ -66,6 +66,7 @@ function answer(path: string, method: string, body: any): [number, unknown] {
     const tokens = { access_token: `access-${allagio.issued}`, refresh_token: `refresh-${allagio.issued}` };
     return [200, { ...tokens, expires_in: allagio.tokenLifetime }];
   }
+  if (path === "/oauth/revoke") return [200, {}];
   if (path === "/v1/maker/products") return [200, { id: PRODUCT_ID }];
   if (path.endsWith("/assess")) {
     const hints = [
@@ -433,6 +434,8 @@ test("removing the app pauses the listings and deletes the access", async () => 
   assert.equal(await connectionState(SHOP), "none");
   await closeUninstalledShops();
   assert.equal(allagio.offers[0]!.status, "paused");
+  assert.deepEqual(allagio.requests.at(-1)!.body, { client_id: "client", token: "refresh-1" });
+  assert.equal(allagio.requests.at(-1)!.path, "/oauth/revoke");
   assert.equal((await db.query("SELECT 1 FROM allagio_connections")).rowCount, 0);
   assert.deepEqual(await sessionStorage.findSessionsByShop(SHOP), []);
   assert.ok(await findListing(SHOP, PRODUCT));

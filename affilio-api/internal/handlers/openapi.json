@@ -7512,6 +7512,45 @@
         }
       }
     },
+    "/oauth/revoke": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "OAuth 2.0 token revocation (RFC 7009). Ends the access that the token belongs to",
+        "responses": {
+          "200": {
+            "description": "The access has ended, or the token was not known"
+          },
+          "400": {
+            "description": "invalid_request"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "client_id"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The access token or the refresh token"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/oauth/token": {
       "post": {
         "tags": [

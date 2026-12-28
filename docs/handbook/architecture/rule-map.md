@@ -134,7 +134,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | SI05 | `database/sign_in.go` `func signInOwner` |
 | SI06 | `database/sign_in.go` `EmailCodeTries` |
 | SI07 | `handlers/sign_in.go` `func (h *HostedHandler) sendCode` |
-| SH02 | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops`, `database/agent_access.go` `PauseOffersWithoutAccess` |
+| SH02 | `packages/shopify/app/shop-data.server.ts` `closeUninstalledShops`, `packages/shopify/app/connection.server.ts` `export async function closeConnection`, `database/agent_access.go` `PauseOffersWithoutAccess` |
 | SH03 | `packages/shopify/app/order.ts` `COUNTED_STATUSES` |
 | SH04 | `packages/shopify/app/order.ts` `export function clickIds` |
 | SH05 | `packages/shopify/app/order.ts` `export function goodsAmounts` |

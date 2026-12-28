@@ -137,6 +137,7 @@ func (h *HostedHandler) Mount(r *gin.Engine) {
 	public.POST("/oauth/register", h.RegisterOAuthClient)
 	public.GET("/oauth/authorize", h.Authorize)
 	public.POST("/oauth/token", h.Token)
+	public.POST("/oauth/revoke", h.Revoke)
 	public.GET("/auth/login", h.LoginStart)
 	public.GET("/auth/callback", h.LoginCallback)
 	public.GET("/auth/provider", h.ProviderStart)
@@ -627,16 +628,18 @@ func (h *HostedHandler) resourceMetadata(c *gin.Context) {
 func (h *HostedHandler) authorizationMetadata(c *gin.Context) {
 	origin := h.origin()
 	c.JSON(200, gin.H{
-		"issuer":                                h.BaseURL,
-		"authorization_endpoint":                h.BaseURL + "/oauth/authorize",
-		"token_endpoint":                        h.BaseURL + "/oauth/token",
-		"registration_endpoint":                 h.BaseURL + "/oauth/register",
-		"response_types_supported":              []string{"code"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":      []string{"S256"},
-		"token_endpoint_auth_methods_supported": []string{"none"},
-		"scopes_supported":                      []string{"publisher", "maker", database.DealsScope},
-		"protected_resources":                   []string{origin, origin + "/mcp"},
+		"issuer":                                     h.BaseURL,
+		"authorization_endpoint":                     h.BaseURL + "/oauth/authorize",
+		"token_endpoint":                             h.BaseURL + "/oauth/token",
+		"registration_endpoint":                      h.BaseURL + "/oauth/register",
+		"revocation_endpoint":                        h.BaseURL + "/oauth/revoke",
+		"response_types_supported":                   []string{"code"},
+		"grant_types_supported":                      []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":           []string{"S256"},
+		"token_endpoint_auth_methods_supported":      []string{"none"},
+		"revocation_endpoint_auth_methods_supported": []string{"none"},
+		"scopes_supported":                           []string{"publisher", "maker", database.DealsScope},
+		"protected_resources":                        []string{origin, origin + "/mcp"},
 	})
 }
 
@@ -867,6 +870,23 @@ func (h *HostedHandler) Token(c *gin.Context) {
 		return
 	}
 	c.JSON(200, gin.H{"access_token": access, "token_type": "Bearer", "expires_in": max(0, int(time.Until(grant.ExpiresAt)/time.Second)), "refresh_token": refresh, "scope": scope})
+}
+
+// Revoke is POST /oauth/revoke (RFC 7009): a client gives back its own access.
+func (h *HostedHandler) Revoke(c *gin.Context) {
+	if h.limited(c) {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8192)
+	if c.Request.ParseForm() != nil || c.PostForm("token") == "" || c.PostForm("client_id") == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
+		return
+	}
+	if err := h.DB.RevokeClientGrant(c.Request.Context(), services.HashAPIKey(c.PostForm("token")), c.PostForm("client_id")); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "server_error"})
+		return
+	}
+	c.Status(http.StatusOK)
 }
 
 func validVerifier(v string) bool {
