@@ -28,7 +28,7 @@ When a public mention disappears, Allagio looks a second time at least a day lat
 Allagio can’t open every newsletter or Instagram post. For those, the side that pays is asked to confirm within 7 days.
 What works, and what is only a test
 Works: paid mentions at a fixed price, and trades without money.
-Test mode only: a share of each sale. A seller can connect Stripe only in test mode, so no real commission is paid that way.
+A share of each sale is only a test for now: no real commission is paid.
 Early: as of 28 December 2026, we have no finished deal between two independent owners to show you. The first one will be on allagio.dev/deals.
 Finished deals
 What is listed right now
@@ -40,7 +40,7 @@ If a number is 0, there is nobody of that kind to deal with yet.
 The companies behind the collected programs didn’t list them here and may not know Allagio. You apply on their own site, and they pay you, not Allagio.
 Browse the marketplace
 Who runs it
-Allagio is run by Victor Motricala. The contact address is on allagio.dev/terms, opened in a browser.
+Allagio is run by Victor Motricala. A browser that runs JavaScript shows the contact address on allagio.dev/terms. Without one, open an issue in the repository below.
 The source code is public at github.com/vickhunter/allagio, under the Apache License 2.0. The file SECURITY.md there says how to report a security problem in private.
 The service runs on Railway, behind Cloudflare. What it stores is on allagio.dev/privacy.
 Terms and contact

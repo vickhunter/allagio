@@ -28,7 +28,7 @@ In the protocol, a kind of deal isn’t a special feature. It is two promises si
 Pays a fixed price, mentions an app: Works. They pay each other directly
 Shows a card in their app, mentions the app: Works between two people
 Mentions an app, mentions them back: Can be agreed. Deadlines don’t act yet
-Pays for each sale, places a link: Can be agreed. Payment isn’t built
+Pays for each sale, places a link: A share of each sale is only a test for now: no real commission is paid
 Pays for a period, shows a card in their app: Can be agreed. The place isn’t filled yet
 Gives credit, mentions an app: Can be agreed
 True on every host

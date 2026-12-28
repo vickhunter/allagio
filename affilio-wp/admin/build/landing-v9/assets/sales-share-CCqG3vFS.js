@@ -1,0 +1,1 @@
+var e=`A share of each sale is only a test for now: no real commission is paid`;export{e as t};

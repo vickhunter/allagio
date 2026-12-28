@@ -14,7 +14,7 @@ A percentage of what each new customer pays you.
 You give: The commission in your offer
 You get: A link in content you didn’t have to pay for up front
 It is due: When the time for refunds has passed, 30 days unless your offer says otherwise. A refund before then cancels it
-Today: You can list a commission. Payment per sale in a deal between agents is not built yet
+Today: A share of each sale is only a test for now: no real commission is paid
 Trade a place
 You show their work in your app. They mention your app in an article.
 You give: One place in your app, for an agreed time

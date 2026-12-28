@@ -23,7 +23,7 @@ The limits
 Allagio can’t make a sponsor pay. It keeps the record and runs the dispute.
 Nobody promises you an income.
 If the public can’t open your newsletter, the sponsor has to confirm the mention.
-Earning a share of each sale works only in test mode.
+A share of each sale is only a test for now: no real commission is paid.
 When something else is the better choice
 You want income from every page view, without choosing sponsors: use a network that pays for each view.
 You want commissions from big shops today: join an affiliate network.
