@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -683,7 +684,7 @@ func (e *ReadinessEngine) checkLegalPage(ctx context.Context, site fetchedPage, 
 		return check
 	}
 	policy := e.fetchPage(ctx, site.FinalURL.ResolveReference(&url.URL{Path: shopifyPath}).String())
-	if !policy.OK || !strings.HasSuffix(policy.FinalURL.Path, shopifyPath) {
+	if !policy.OK || slices.Contains([]string{"", "/", "/password"}, policy.FinalURL.Path) {
 		return check
 	}
 	return ReadinessCheck{
@@ -692,7 +693,7 @@ func (e *ReadinessEngine) checkLegalPage(ctx context.Context, site fetchedPage, 
 		Gate:     true,
 		Status:   "pass",
 		Score:    100,
-		Evidence: "Shopify policy page found at " + shopifyPath,
+		Evidence: "Shopify policy page found at " + policy.FinalURL.Path,
 	}
 }
 

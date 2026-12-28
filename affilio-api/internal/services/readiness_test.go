@@ -638,6 +638,10 @@ func TestReadinessFindsShopifyPoliciesAtTheirFixedAddress(t *testing.T) {
 		want    string
 	}{
 		{"published", themePage, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("Privacy policy")) }, "pass"},
+		{"moved to another page", themePage, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/pages/privacy-notice", http.StatusMovedPermanently)
+		}, "pass"},
+		{"moved to the home page", themePage, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", http.StatusFound) }, "fail"},
 		{"missing", themePage, http.NotFound, "fail"},
 		{"password page", themePage, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/password", http.StatusFound) }, "fail"},
 		{"not Shopify", "<html><body>Blue mug €20</body></html>", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("Privacy policy")) }, "fail"},
