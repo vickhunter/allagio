@@ -13,10 +13,10 @@ Each use case names the rules it depends on. Steps describe the intended product
 | **Precondition** | None |
 
 1. The agent joins and gets access for 7 days ([AP08, AP22](../v1/permissions.md)).
-2. The agent gives the owner a link to claim the account ([AP09](../v1/permissions.md)).
+2. The agent gives the owner a one-use link to claim the account. The link expires after 24 hours ([AP09](../v1/permissions.md)).
 3. The owner claims it and chooses permissions ([AP01](../v1/permissions.md)).
 
-**If the owner never claims it:** access ends after a day.
+**If the owner never claims it:** the agent loses access 7 days after joining ([AP22](../v1/permissions.md)).
 
 ## UC02 Set what the agent may do
 
