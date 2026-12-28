@@ -98,7 +98,7 @@ func (h *ORPHost) standingCommit(c *gin.Context, grant *database.AgentGrant, dea
 		return database.StandingCommit{}, false, nil
 	}
 	p, err := h.Entry.DB.LoadPermissions(c.Request.Context(), grant.OwnerID, grant.ID)
-	if err != nil || p.AcceptAsk || p.Modes.Payout != database.ModeAuto || (p.Limits.Set() && open[0].overLimit()) {
+	if err != nil || p.Modes.Accept != database.ModeAuto || p.Modes.Payout != database.ModeAuto || (p.Limits.Set() && open[0].overLimit()) {
 		return database.StandingCommit{}, false, err
 	}
 	commit.GrantID, commit.OwnerID = grant.ID, grant.OwnerID

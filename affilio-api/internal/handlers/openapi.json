@@ -9043,7 +9043,7 @@
           "Owner (OIDC session)"
         ],
         "summary": "Create a spending policy for an owned ORP join grant",
-        "description": "Requires a same-origin JSON request with the owner's X-CSRF-Token. The first slice supports paid ORP 0.3 test placements only, with UTC calendar periods. Revoke the previous version before creating a new one.",
+        "description": "Requires a same-origin JSON request with the owner's X-CSRF-Token. The first slice supports paid ORP 0.3 test placements only, with UTC calendar periods. It counts only while both accept and payout are on auto: an ask always waits for the owner. Revoke the previous version before creating a new one.",
         "requestBody": {
           "required": true,
           "content": {
