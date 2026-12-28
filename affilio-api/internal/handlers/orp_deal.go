@@ -1212,7 +1212,7 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "terms_mismatch", Message: "terms_hash does not match the terms."}), database.ORPEffect{})
 		return
 	}
-	if deal.State != "awaiting" && deal.State != "proposed" {
+	if deal.ProposalExpired || (deal.State != "awaiting" && deal.State != "proposed") {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "The deal is in the wrong state."}), database.ORPEffect{})
 		return
 	}
@@ -1257,6 +1257,7 @@ func (h *ORPHost) acceptDeal(c *gin.Context, dns string, msg orp.Message, hash, 
 		effect.UpdateDealID = deal.ID
 		effect.UpdateState = "awaiting"
 		effect.UpdateFrom = []string{"proposed"}
+		effect.AnswerProposal = true
 		effect.ReserveOfferID = deal.OfferID
 		effect.ExpectTermsHash = given
 		effect.ExpectWaiting = deal.Waiting
@@ -1306,7 +1307,7 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "A many-party deal is amended, not countered."}), database.ORPEffect{})
 		return
 	}
-	if deal.State != "proposed" {
+	if deal.State != "proposed" || deal.ProposalExpired {
 		h.finish(c, msg, hash, http.StatusConflict, h.errorDoc(dns, msg, orp.Problem{Status: http.StatusConflict, Code: "state_conflict", Message: "Only a proposed deal can be countered."}), database.ORPEffect{})
 		return
 	}
@@ -1410,6 +1411,7 @@ func (h *ORPHost) counter(c *gin.Context, dns string, msg orp.Message, hash, own
 	h.finishRaw(c, msg, hash, http.StatusOK, raw, database.ORPEffect{
 		UpdateDealID:     deal.ID,
 		UpdateState:      "proposed",
+		AnswerProposal:   true,
 		UpdateFrom:       []string{"proposed"},
 		UpdateWaiting:    waitingRaw,
 		UpdateTerms:      termsRaw,

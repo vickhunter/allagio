@@ -455,12 +455,20 @@ func TestPruneClientAddressHashes(t *testing.T) {
 	}
 }
 
+func joinStepRouter(t *testing.T, db *database.DB) (*HostedHandler, *AgentEntry, *gin.Engine) {
+	t.Helper()
+	h, api, r := newEntryTest(t, db)
+	api.AddressKey = testAddressKey
+	h.Mount(r)
+	placements := &PlacementsHandler{DB: db, BaseURL: h.BaseURL, RequireVerifiedConnection: true}
+	r.POST("/v1/placements", middleware.APIKeyAuth(db, nil, h.resource()), placements.Prepare)
+	return h, api, r
+}
+
 func TestJoinBearerCannotEscalate(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
-	entry, h, r, _ := mountJoinTokens(t, db, 8)
-	r.PUT("/v1/step-modes", entry.PutStepModes)
-	r.POST("/v1/placements/:id/plugin-ack", entry.PluginAck)
+	h, _, r := joinStepRouter(t, db)
 	admin := r.Group("/v1/offer-review", middleware.AdminKeyAuth("test-admin", nil))
 	admin.POST("/placements/:id/approve", (&PlacementsHandler{DB: db}).Approve)
 
@@ -507,11 +515,12 @@ func TestJoinBearerCannotEscalate(t *testing.T) {
 		t.Fatal("join bearer wrote a refused step mode")
 	}
 	tighter, _ := postJSON(t, r, http.MethodPut, "/v1/step-modes", map[string]any{"offer_match": "off"}, auth)
-	if tighter.Code != http.StatusOK || countRows(t, db, `SELECT COUNT(*) FROM agent_step_modes WHERE owner_id=$1 AND offer_match='off'`, ownerID) != 1 {
+	if tighter.Code != http.StatusOK || countRows(t, db, `SELECT COUNT(*) FROM agent_permissions
+WHERE owner_id=$1 AND agent_id IS NOT NULL AND steps->>'offer_match'='off'`, ownerID) != 1 {
 		t.Fatalf("stricter mode: %d %s", tighter.Code, tighter.Body.String())
 	}
-	if _, err := db.Pool.Exec(context.Background(), `DELETE FROM agent_step_modes WHERE owner_id=$1`, ownerID); err != nil {
-		t.Fatal(err)
+	if countRows(t, db, `SELECT COUNT(*) FROM agent_step_modes WHERE owner_id=$1`, ownerID) != 0 {
+		t.Fatal("join bearer changed the owner's choices")
 	}
 
 	place, _ := postJSON(t, r, http.MethodPost, "/v1/placements", map[string]any{}, auth)
@@ -553,8 +562,7 @@ WHERE o.id=$1`, ownerID).Scan(&siteID, &publish)
 func TestJoinBearerLookupErrorForbidsWrite(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
-	entry, _, r, _ := mountJoinTokens(t, db, 8)
-	r.PUT("/v1/step-modes", entry.PutStepModes)
+	_, entry, r := joinStepRouter(t, db)
 	t.Cleanup(func() { entry.beforeJoinBearer = nil })
 
 	siteOf := func(ownerID string) (siteID, publish, match string) {
@@ -600,6 +608,9 @@ WHERE o.id=$1`, ownerID).Scan(&siteID, &publish, &match)
 	if err := db.Pool.QueryRow(context.Background(), `SELECT revoked_at IS NOT NULL FROM agent_join_tokens WHERE token_hash=$1`, services.HashAPIKey(token)).Scan(&gone); err != nil || !gone {
 		t.Fatalf("token revoked=%v %v", gone, err)
 	}
+	if countRows(t, db, `SELECT COUNT(*) FROM agent_permissions WHERE owner_id=$1 AND agent_id IS NOT NULL`, ownerID) != 0 {
+		t.Fatal("refused write changed the agent's choices")
+	}
 	if _, publish, match := siteOf(ownerID); publish != "ask" || match != "auto" {
 		t.Fatalf("revoked write publish=%s match=%s", publish, match)
 	}
@@ -618,6 +629,9 @@ WHERE o.id=$1`, ownerID).Scan(&siteID, &publish, &match)
 	r.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "a person approves this step") {
 		t.Fatalf("lookup error: %d %s", rec.Code, rec.Body.String())
+	}
+	if countRows(t, db, `SELECT COUNT(*) FROM agent_permissions WHERE owner_id=$1 AND agent_id IS NOT NULL`, ownerID) != 0 {
+		t.Fatal("refused write changed the agent's choices")
 	}
 	if _, publish, match := siteOf(ownerID); publish != "ask" || match != "auto" {
 		t.Fatalf("error write publish=%s match=%s", publish, match)
