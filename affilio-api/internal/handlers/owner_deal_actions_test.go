@@ -185,6 +185,24 @@ func TestOwnerAnswerNamesTheWrongField(t *testing.T) {
 	f.do(f.publisher, http.MethodPost, "/marketplace/requests/req_gone/answers", handAnswer(f, nil), http.StatusNotFound)
 }
 
+func TestAnswerSaysHowLongAWebMentionStays(t *testing.T) {
+	f := setupPermissions(t)
+	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) { return "", false }
+	path := "/marketplace/requests/" + f.listed(f.payer, "Blog mention for a recipe app") + "/answers"
+	if refused := f.do(f.publisher, http.MethodPost, path, handAnswer(f, map[string]any{"keep": nil}), http.StatusBadRequest); refused["field"] != "keep" {
+		t.Fatalf("a new place: %v", refused)
+	}
+	if saved, _ := f.do(f.publisher, http.MethodGet, "/spaces", nil, http.StatusOK)["spaces"].([]any); len(saved) != 0 {
+		t.Fatalf("a refused answer saved its place: %v", saved)
+	}
+	listed := f.spaces(f.publisher, http.MethodPost, "", blog(), http.StatusCreated)["space"].(map[string]any)["id"]
+	if refused := f.do(f.publisher, http.MethodPost, path, handAnswer(f, map[string]any{"keep": nil, "place": nil, "space": listed}), http.StatusBadRequest); refused["field"] != "keep" {
+		t.Fatalf("a listed blog: %v", refused)
+	}
+	newsletter := map[string]any{"kind": "newsletter.issue", "title": "Kitchen letter"}
+	f.do(f.publisher, http.MethodPost, path, handAnswer(f, map[string]any{"keep": nil, "place": newsletter}), http.StatusCreated)
+}
+
 func TestPlaceStaysHiddenFromTermsItsOwnerNeverAgreed(t *testing.T) {
 	f := setupPermissions(t)
 	f.hosted.Deals.FetchPage = func(context.Context, string) (string, bool) { return "", false }

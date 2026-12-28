@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -20,6 +21,8 @@ const (
 	answerPayDue = "P2D"
 	answerProof  = "attestation"
 )
+
+var staysProblem = orp.Invalid("Say how long it stays up, such as P3M.", "/keep")
 
 // ownerAnswer is an answer to a request as the owner fills it in. Return is
 // what the other side shows for them, with a price or instead of one.
@@ -57,8 +60,8 @@ func (a ownerAnswer) problem(now time.Time) (orp.Problem, bool) {
 		return orp.Invalid("Give the day it goes out, such as 2027-01-15.", "/publish_on"), true
 	case endOfDay(day).Before(now):
 		return orp.Invalid("The day it goes out is in the past.", "/publish_on"), true
-	case a.Keep != "" && (!keepOK || keep <= 0):
-		return orp.Invalid("Say how long it stays up, such as P3M.", "/keep"), true
+	case a.Keep != "" && (!keepOK || keep <= 0), a.Place != nil && a.staysUnsaid(a.Place.Kind):
+		return staysProblem, true
 	case a.Label != "" && (utf8.RuneCountInString(a.Label) < 2 || utf8.RuneCountInString(a.Label) > spaceLabel || showsContact(a.Label)):
 		return orp.Invalid("The label is the word readers see next to a paid mention, from 2 to 80 characters.", "/label"), true
 	}
@@ -66,6 +69,12 @@ func (a ownerAnswer) problem(now time.Time) (orp.Problem, bool) {
 		return problem, true
 	}
 	return noteProblem(a.Message, "/message")
+}
+
+// staysUnsaid tells whether a mention on a public page lacks how long it stays
+// there. A newsletter issue goes out once (LM24).
+func (a ownerAnswer) staysUnsaid(kind string) bool {
+	return a.Keep == "" && strings.HasPrefix(kind, "web.")
 }
 
 func endOfDay(day time.Time) time.Time {
@@ -193,6 +202,15 @@ func (h *HostedHandler) answerSpace(c *gin.Context, answer ownerAnswer) (space d
 		space, problem, err := h.accountSpace(c, answer.Space, answer.OwnerID)
 		if err == nil && problem == nil && space.WithdrawnAt != nil {
 			problem = &noSpaceProblem
+		}
+		if err == nil && problem == nil {
+			card, err := cardOf(space)
+			if err != nil {
+				return space, false, nil, err
+			}
+			if answer.staysUnsaid(card.Kind) {
+				return space, false, &staysProblem, nil
+			}
 		}
 		if problem != nil && problem.Field == "" {
 			problem = &orp.Problem{Status: problem.Status, Message: problem.Message, Field: "/space"}
