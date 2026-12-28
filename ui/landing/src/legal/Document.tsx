@@ -1,6 +1,6 @@
 import { Page } from '@/site/Page'
 import { useSource, withSource } from '@/lib/source'
-import { contactEmail, operatorName } from '@/legal/copy'
+import { contactEmail, longDate, operatorName } from '@/legal/copy'
 
 export function LegalDocument({
   title,
@@ -45,8 +45,6 @@ export function LegalDocument({
     </Page>
   )
 }
-
-const longDate = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 function slug(heading: string) {
   return heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')

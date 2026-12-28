@@ -6,7 +6,7 @@ import { missing } from '../src/directory/copy.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agentsShell, makersShell, protocolShell, protocolSite, publishersShell, setupShell } from './page-shells.mjs'
+import { agentsShell, makersShell, privacyShell, protocolShell, protocolSite, publishersShell, setupShell, termsShell } from './page-shells.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
@@ -129,7 +129,7 @@ function markdownTwin(page) {
   return `${[...opening, text].join('\n')}\n`
 }
 
-const keepNames = ['llms-full.txt', 'privacy.md', 'publishers-setup.md', 'skill.md', 'terms.md', 'use-cases.md', 'reference.md', 'you.md']
+const keepNames = ['llms-full.txt', 'publishers-setup.md', 'skill.md', 'use-cases.md', 'reference.md', 'you.md']
 const kept = new Map()
 for (const name of keepNames) {
   const path = resolve(assets, name)
@@ -178,6 +178,11 @@ const agentsFile = resolve(assets, 'agents/index.html')
 const agentsPage = stampPlainFile(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"')
 writeFileSync(agentsFile, agentsPage)
 writeFileSync(resolve(assets, 'agents.md'), markdownTwin(agentsPage))
+for (const [name, shell] of [['privacy', privacyShell], ['terms', termsShell]]) {
+  const page = stampPlainFile(resolve(dist, name, 'index.html'), shell)
+  writeFileSync(resolve(assets, name, 'index.html'), page)
+  writeFileSync(resolve(assets, `${name}.md`), markdownTwin(page))
+}
 const missingShell = `<div id="static-landing">
     <header>
       <a href="/" style="display:inline-flex;min-height:44px;min-width:44px;align-items:center">Allagio</a>

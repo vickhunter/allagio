@@ -1,6 +1,8 @@
 export const operatorName = 'Allagio'
 export const contactEmail = 'motricalavictor@gmail.com'
 
+export const longDate = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
 export const privacy = {
   title: 'Privacy',
   updated: '2026-11-13',

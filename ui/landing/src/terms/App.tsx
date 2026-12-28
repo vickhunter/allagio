@@ -9,7 +9,7 @@ export function App() {
       lede={terms.lede}
       sections={terms.sections}
       otherHref="/privacy"
-      otherLabel="Read the privacy draft"
+      otherLabel="Read the privacy notice"
     />
   )
 }

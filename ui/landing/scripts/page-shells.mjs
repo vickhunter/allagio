@@ -1,6 +1,7 @@
 import * as agents from '../src/agents/copy.ts'
 import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
 import { compatibilityLine, mcpSnippet, noSignIn, staticSetupSteps, tokenNote, tokenSnippet } from '../src/home/hero-copy.mjs'
+import * as legal from '../src/legal/copy.ts'
 import * as makers from '../src/makers/copy.ts'
 import * as protocol from '../src/protocol/copy.ts'
 import * as publishers from '../src/publishers/copy.ts'
@@ -95,3 +96,17 @@ export const protocolShell = shell(protocol.hero, [
   section(protocol.builders.title, ...protocol.builders.links.map(({ name, href, detail }) => `<p><a href="${href}">${name}</a>: ${detail}</p>`)),
   '<p>The Open Rails Protocol specification, its schemas, and the other files in docs/protocol/ are licensed under the Apache License, Version 2.0.</p>',
 ])
+
+const legalShell = (address, { title, updated, lede, sections }, otherLink) => shell({ title, lead: lede }, [
+  `<p>Last updated <time datetime="${updated}">${legal.longDate(updated)}</time></p>`,
+  `<p>The operator is ${legal.operatorName}. The contact address is on <a href="${address}">allagio.dev${address}</a>, opened in a browser.</p>`,
+  ...sections.map(({ heading, paragraphs: texts, items = [], after = [] }) => section(heading, ...[
+    paragraphs(texts),
+    items.length ? list(items) : '',
+    paragraphs(after),
+  ].filter(Boolean))),
+  otherLink,
+])
+
+export const privacyShell = legalShell('/privacy', legal.privacy, link('/terms', 'Read the terms'))
+export const termsShell = legalShell('/terms', legal.terms, link('/privacy', 'Read the privacy notice'))
