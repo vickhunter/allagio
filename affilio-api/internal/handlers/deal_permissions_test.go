@@ -30,9 +30,10 @@ func setupPermissions(t *testing.T) *permissionFixture {
 	t.Helper()
 	db, host, r, cleanup := newORP04(t)
 	t.Cleanup(cleanup)
-	hosted := &HostedHandler{DB: db, BaseURL: host.Entry.BaseURL, Deals: host}
+	hosted := &HostedHandler{DB: db, BaseURL: host.Entry.BaseURL}
 	owners := gin.New()
 	hosted.Mount(owners)
+	hosted.Deals = host
 	f := &permissionFixture{
 		orp04Env: &orp04Env{t: t, r: r}, db: db, hosted: hosted, owners: owners,
 		payer: joinDefault(t, r), publisher: joinAuto(t, db, r),

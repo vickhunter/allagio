@@ -69,6 +69,8 @@ def public_responses():
     }
     for name in release.ASSETS:
         result["/assets/" + name] = response()
+    for path in release.OWNER_ACTIONS:
+        result[path] = response(401)
     return result
 
 
@@ -697,6 +699,7 @@ class ReleaseTests(unittest.TestCase):
             "/assets/landing-scene.bundle.js": response(404),
             "/.well-known/oauth-protected-resource/mcp": response(body=b'{"resource":"https://wrong.example/mcp"}'),
             "/owner": response(200),
+            "/owner/api/deals/check/accept": response(404),
             "/mcp": response(200),
             "/auth/provider?return_to=/owner": response(302, Location="https://wrong.example/login"),
         }
