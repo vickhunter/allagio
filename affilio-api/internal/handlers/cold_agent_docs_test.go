@@ -153,7 +153,7 @@ func TestColdAgentEntrance(t *testing.T) {
 		t.Fatalf("you.md %d %q %s", you.Code, you.Header().Get("Content-Type"), you.Body.String())
 	}
 	assertPublicDocHeaders(t, you)
-	for _, path := range []string{"/home.md", "/makers.md", "/publishers.md", "/publishers/setup.md", "/protocol.md", "/privacy.md", "/terms.md", "/agents.md"} {
+	for _, path := range []string{"/home.md", "/makers.md", "/publishers.md", "/publishers/setup.md", "/protocol.md", "/privacy.md", "/terms.md", "/agents.md", "/about.md", "/answers/get-customers.md", "/answers/earn-from-content.md", "/answers/agent-deals.md"} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "text/markdown") {

@@ -223,6 +223,7 @@ func (h *HostedHandler) mountWorkspace(public, owner *gin.RouterGroup) {
 		public.GET("/trade/", h.Trade)
 		public.GET("/start", h.Start)
 		public.GET("/start/", h.Start)
+		h.mountPlainPages(public)
 		public.Use(h.renderLandingShells)
 		public.Static("/landing-v9", filepath.Join(h.AssetsPath, "landing-v9"))
 		for _, name := range []string{"workspace.css", "workspace.js", "setup-controls.js", "landing.css", "landing.js", "landing-scene.bundle.js", "landing-scene.bundle.js.LEGAL.txt", "THIRD_PARTY_NOTICES.md"} {
@@ -304,6 +305,10 @@ var sitemapPaths = []string{
 	"/live/",
 	"/trade/",
 	"/start/",
+	"/about/",
+	"/answers/get-customers/",
+	"/answers/earn-from-content/",
+	"/answers/agent-deals/",
 	"/privacy/",
 	"/terms/",
 	"/llms.txt",
@@ -427,6 +432,10 @@ func (h *HostedHandler) renderLandingShells(c *gin.Context) {
 		h.writeBuiltHTML(c, "profile")
 		c.Abort()
 	default:
+		if h.servePlainAsset(c) {
+			c.Abort()
+			return
+		}
 		c.Next()
 	}
 }

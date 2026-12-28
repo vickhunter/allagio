@@ -16,6 +16,7 @@ export const routes = {
   wordpressPlugin: '/downloads/allagio.zip',
   getCustomers: '/makers/',
   earn: '/publishers/',
+  about: '/about/',
   privacy: '/privacy',
   terms: '/terms',
 }

@@ -6,7 +6,7 @@ import { missing } from '../src/directory/copy.mjs'
 import { staticShell as marketplaceShell } from '../src/marketplace/trust.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agentsShell, makersShell, privacyShell, protocolShell, protocolSite, publishersShell, setupShell, termsShell } from './page-shells.mjs'
+import { agentsShell, makersShell, plainShells, privacyShell, protocolShell, protocolSite, publishersShell, setupShell, termsShell } from './page-shells.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist')
@@ -104,7 +104,7 @@ const hideShellWhenJs = '<style>@media (scripting:enabled){#static-landing{displ
 
 // Crawlers and agents read the no-JS shell only — without this nav they never
 // reach /privacy, /terms or the docs, which also fails the readiness markers.
-const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
+const shellFooter = `<footer><nav aria-label="Site"><a href="/makers/">Makers</a> <a href="/publishers/">Publishers</a> <a href="/protocol/">Protocol</a> <a href="/agents">Agents</a> <a href="/use-cases/">Use cases</a> <a href="/about/">Who pays whom, and who runs Allagio</a> <a href="/llms.txt">llms.txt</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav></footer>`
 
 function stamp(file, fallback, head = `${meta}\n    ${hideShellWhenJs}`) {
   let html = readFileSync(file, 'utf8')
@@ -178,7 +178,7 @@ const agentsFile = resolve(assets, 'agents/index.html')
 const agentsPage = stampPlainFile(agentsFile, agentsShell).replaceAll('href="/landing-v9/llms.txt"', 'href="/llms.txt"')
 writeFileSync(agentsFile, agentsPage)
 writeFileSync(resolve(assets, 'agents.md'), markdownTwin(agentsPage))
-for (const [name, shell] of [['privacy', privacyShell], ['terms', termsShell]]) {
+for (const { name, shell } of [{ name: 'privacy', shell: privacyShell }, { name: 'terms', shell: termsShell }, ...plainShells]) {
   const page = stampPlainFile(resolve(dist, name, 'index.html'), shell)
   writeFileSync(resolve(assets, name, 'index.html'), page)
   writeFileSync(resolve(assets, `${name}.md`), markdownTwin(page))
