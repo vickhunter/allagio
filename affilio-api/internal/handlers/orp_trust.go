@@ -12,6 +12,20 @@ import (
 	"affilio-api/internal/orp"
 )
 
+func (h *ORPHost) refuseDecline(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) bool {
+	mode, err := h.modeFor(c, ownerID, database.StepCounter)
+	if err != nil {
+		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
+		return true
+	}
+	if mode != database.ModeOff {
+		return false
+	}
+	problem := stepOff("negotiate", "The owner has turned off counter, so this agent cannot decline.")
+	h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, problem), database.ORPEffect{})
+	return true
+}
+
 func (h *ORPHost) decline(c *gin.Context, dns string, msg orp.Message, hash, ownerID string) {
 	h.declineTerms("")(c, dns, msg, hash, ownerID)
 }

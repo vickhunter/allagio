@@ -203,6 +203,16 @@ func (h *ORPHost) Suggest(c *gin.Context) {
 		h.writeProblem(c, dns, "", "", problem, true)
 		return
 	}
+	if namesBearerScheme(c) {
+		grant, ok := h.bearer(c, dns)
+		if !ok {
+			return
+		}
+		if problem, refused := h.matchProblem(c, grant.OwnerID); refused {
+			h.writeProblem(c, dns, "", "", problem, true)
+			return
+		}
+	}
 	rows, err := h.candidates(c)
 	if err != nil {
 		h.writeProblem(c, dns, "", "", internalProblem(), true)
@@ -392,6 +402,19 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 		h.writeProblem(c, dns, msg.From, msg.ID, rateLimited("Too many messages from this party."), false)
 		return
 	}
+	if local && msg.Type == "discover" {
+		if problem, refused := h.matchProblem(c, grant.OwnerID); refused {
+			if problem.Retryable {
+				h.writeProblem(c, dns, msg.From, msg.ID, problem, false)
+			} else {
+				h.finish(c, msg, hash, problem.Status, h.errorDoc(dns, msg, problem), database.ORPEffect{})
+			}
+			return
+		}
+	}
+	if local && msg.Type == "decline" && h.refuseDecline(c, dns, msg, hash, grant.OwnerID) {
+		return
+	}
 	if toHost, _, ok := orp.SplitParty(msg.To); ok && toHost != dns {
 		if h.refuseRelay(c, dns, msg, grant.OwnerID) {
 			return
@@ -439,6 +462,18 @@ func (h *ORPHost) Envelope(c *gin.Context) {
 	default:
 		h.finish(c, msg, hash, http.StatusForbidden, h.errorDoc(dns, msg, orp.RefusesDeal()), database.ORPEffect{})
 	}
+}
+
+func (h *ORPHost) matchProblem(c *gin.Context, ownerID string) (orp.Problem, bool) {
+	mode, err := h.modeFor(c, ownerID, database.StepOfferMatch)
+	if err != nil {
+		return internalProblem(), true
+	}
+	if mode == database.ModeOff {
+		// Matching is a host choice outside the ORP step enum.
+		return stepOff("", stepOffMessage(database.StepOfferMatch)), true
+	}
+	return orp.Problem{}, false
 }
 
 func (h *ORPHost) discover(c *gin.Context, dns string, msg orp.Message, hash string) {

@@ -94,9 +94,9 @@ type ORPDeal struct {
 	// RequestID is the request this proposal answers. It is written with a new
 	// deal and not read back.
 	RequestID string
-	// ExpiresAt is when an unanswered proposal ends. Nil means 7 days. It is
-	// written with a new deal and not read back.
-	ExpiresAt *time.Time
+	// ExpiresAt is when an unanswered proposal ends. Nil means 7 days.
+	ExpiresAt       *time.Time
+	ProposalExpired bool
 	// WireApprovals is who approved each ask step for this 0.4 response.
 	// It is not a column. The rows already live in agent_step_approvals
 	// or in the parties document.
@@ -144,8 +144,9 @@ type ORPEffect struct {
 	// UpdateState moves that deal to a new state when its current state is
 	// one of UpdateFrom. An empty UpdateFrom, or a row in another state,
 	// is an error.
-	UpdateState string
-	UpdateFrom  []string
+	UpdateState    string
+	UpdateFrom     []string
+	AnswerProposal bool
 	// ReserveOfferID takes one of the offer's places for the deal this accept
 	// opens.
 	ReserveOfferID string
@@ -426,6 +427,12 @@ WHERE id=$1 AND owner_id=$6::uuid`, offer.ID, offer.Terms, offer.TermsHash, offe
 		if effect.UpdateDealID == "" || len(effect.UpdateFrom) == 0 {
 			return errors.New("orp state effect")
 		}
+		if effect.AnswerProposal {
+			// A lock wait can outlast the proposal. Take the lock before checking the clock.
+			if _, err := tx.Exec(ctx, `SELECT 1 FROM orp_deals WHERE id=$1 FOR UPDATE`, effect.UpdateDealID); err != nil {
+				return err
+			}
+		}
 		tag, err := tx.Exec(ctx, `
 UPDATE orp_deals SET state=$2, updated_at=$3,
   waiting = CASE WHEN $5 THEN NULL ELSE COALESCE($6, waiting) END,
@@ -434,10 +441,11 @@ UPDATE orp_deals SET state=$2, updated_at=$3,
   obligations = COALESCE($11, obligations),
   bound = CASE WHEN $11::jsonb IS NULL THEN bound ELSE '[]'::jsonb END
 WHERE id=$1 AND state=ANY($4)
+  AND (NOT $12 OR NOT (`+proposalDue+`clock_timestamp()))
   AND ($9::text IS NULL OR (terms_hash=$9 AND waiting IS NOT DISTINCT FROM $10::jsonb))`,
 			effect.UpdateDealID, effect.UpdateState, effect.UpdatedAt, effect.UpdateFrom, effect.ClearWaiting,
 			nullJSON(effect.UpdateWaiting), nullJSON(effect.UpdateTerms), nilOrString(effect.UpdateTermsHash),
-			nilOrString(effect.ExpectTermsHash), nullJSON(effect.ExpectWaiting), nullJSON(effect.ResetObligations))
+			nilOrString(effect.ExpectTermsHash), nullJSON(effect.ExpectWaiting), nullJSON(effect.ResetObligations), effect.AnswerProposal)
 		if err != nil {
 			return err
 		}
@@ -1369,11 +1377,11 @@ func (d *DB) GetORPDeal(ctx context.Context, id string) (ORPDeal, bool, error) {
 	err := d.Pool.QueryRow(ctx, `
 SELECT id, offer_id, offerer_owner::text, acceptor_owner::text, offerer_party, acceptor_party,
        terms, terms_hash, state, waiting, obligations, bound, parties, tracking, updated_at, created_at,
-       COALESCE(request_id,''), expires_at
+       COALESCE(request_id,''), expires_at, `+proposalDue+`clock_timestamp()
 FROM orp_deals WHERE id=$1`, id).Scan(
 		&deal.ID, &offerID, &offererOwner, &deal.AcceptorOwner, &deal.OffererParty, &deal.AcceptorParty,
 		&deal.Terms, &deal.TermsHash, &deal.State, &deal.Waiting, &deal.Obligations, &deal.Bound, &deal.Parties, &deal.Tracking, &deal.UpdatedAt, &deal.CreatedAt,
-		&deal.RequestID, &deal.ExpiresAt,
+		&deal.RequestID, &deal.ExpiresAt, &deal.ProposalExpired,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ORPDeal{}, false, nil

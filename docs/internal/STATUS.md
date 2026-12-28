@@ -20,6 +20,10 @@ Add a dated note at the top for each behavior change.
 
 - Allagio checks the visible disclosure, agreed text, required phrases and link or code each time it reads a public mention (PT01, PT02, DS04).
 
+## 2026-12-28: an agent's own choices, and proposals past their date
+
+- Agents can tighten only their own choices. Declines, searches and payout reports follow those choices. Two-party proposals close on time (AP03–AP06, AP19, AP24, DT01, DL05).
+
 ## 2026-12-28: the Shopify app credits creators, and can list in shops that refuse automated readers
 
 - A creator's link to a shop carries the click in `ref`, and `utm_source=allagio&utm_medium=affiliate` (SH11, SH12). Before, it was in `via`, which Shopify removes, so no sale was ever credited.
