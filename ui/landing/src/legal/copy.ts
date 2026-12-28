@@ -1,11 +1,11 @@
-export const operatorName = 'Allagio'
+export const operatorName = 'Victor Motricala'
 export const contactEmail = 'motricalavictor@gmail.com'
 
 export const longDate = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export const privacy = {
   title: 'Privacy',
-  updated: '2026-11-13',
+  updated: '2026-12-28',
   description: 'What Allagio sends and stores.',
   lede: 'What Allagio sends and stores.',
   sections: [

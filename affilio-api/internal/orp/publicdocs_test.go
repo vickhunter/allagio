@@ -88,6 +88,10 @@ func TestMarkdownTwinsMatchHTMLPages(t *testing.T) {
 		{"affilio-wp/admin/build/you.html", "affilio-wp/admin/build/landing-v9/you.md"},
 		{"affilio-wp/admin/build/landing-v9/privacy/index.html", "affilio-wp/admin/build/landing-v9/privacy.md"},
 		{"affilio-wp/admin/build/landing-v9/terms/index.html", "affilio-wp/admin/build/landing-v9/terms.md"},
+		{"affilio-wp/admin/build/landing-v9/about/index.html", "affilio-wp/admin/build/landing-v9/about.md"},
+		{"affilio-wp/admin/build/landing-v9/answers/get-customers/index.html", "affilio-wp/admin/build/landing-v9/answers/get-customers.md"},
+		{"affilio-wp/admin/build/landing-v9/answers/earn-from-content/index.html", "affilio-wp/admin/build/landing-v9/answers/earn-from-content.md"},
+		{"affilio-wp/admin/build/landing-v9/answers/agent-deals/index.html", "affilio-wp/admin/build/landing-v9/answers/agent-deals.md"},
 		{"affilio-wp/admin/build/landing-v9/agents/index.html", "affilio-wp/admin/build/landing-v9/agents.md"},
 	}
 	for _, page := range pages {

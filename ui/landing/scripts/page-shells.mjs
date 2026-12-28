@@ -3,6 +3,7 @@ import { joinLead, joinPrompt } from '../src/components/join-prompt.mjs'
 import { compatibilityLine, mcpSnippet, noSignIn, staticSetupSteps, tokenNote, tokenSnippet } from '../src/home/hero-copy.mjs'
 import * as legal from '../src/legal/copy.ts'
 import * as makers from '../src/makers/copy.ts'
+import { counts, plainPages } from '../src/plain/copy.ts'
 import * as protocol from '../src/protocol/copy.ts'
 import * as publishers from '../src/publishers/copy.ts'
 import * as setup from '../src/publishers/setup/copy.ts'
@@ -110,3 +111,17 @@ const legalShell = (address, { title, updated, lede, sections }, otherLink) => s
 
 export const privacyShell = legalShell('/privacy', legal.privacy, link('/terms', 'Read the terms'))
 export const termsShell = legalShell('/terms', legal.terms, link('/privacy', 'Read the privacy notice'))
+
+export const plainShells = plainPages.map((page) => ({
+  name: page.name,
+  shell: shell(page, [
+    `<p>Last updated <time datetime="${page.updated}">${legal.longDate(page.updated)}</time></p>`,
+    ...page.sections.map(({ title, paragraphs: texts = [], items = [], links = [], counts: listsCounts }) => section(title, ...[
+      listsCounts && list(counts.map(({ name, token }) => `${name}: ${token}`)),
+      items.length > 0 && list(items),
+      paragraphs(texts),
+      ...links.map(({ href, label }) => link(href, label)),
+    ].filter(Boolean))),
+    section('Common questions', ...plainPages.filter(({ name }) => name !== page.name).map(({ name, title }) => link(`/${name}/`, title))),
+  ]),
+}))
