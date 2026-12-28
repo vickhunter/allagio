@@ -57,9 +57,7 @@ type Permissions struct {
 	// MixedCurrency is true when the agent's own amounts and the general ones
 	// use different currencies, so they cannot be compared.
 	MixedCurrency bool
-	// AcceptAsk is true when the owner told this agent to ask before accepting.
-	AcceptAsk bool
-	Paused    bool
+	Paused        bool
 	// Claimed is false until a person has taken over the account.
 	Claimed bool
 	// Foreign is true for a party whose owner decides on another host.
@@ -159,7 +157,6 @@ FROM owners o WHERE o.id=$1::uuid`, ownerID).Scan(&siteID, &p.Claimed, &p.Foreig
 		return p, err
 	}
 	p.Modes = p.Modes.inForce(own.Steps, p.Paused)
-	p.AcceptAsk = own.Steps[StepAccept] == ModeAsk
 	p.Limits, p.MixedCurrency = own.Limits.over(p.Limits)
 	if own.Limits.MaxPerMonthMinor != nil {
 		p.MonthAgentID = agentID
