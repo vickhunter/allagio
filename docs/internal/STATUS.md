@@ -29,6 +29,10 @@ Add a dated note at the top for each behavior change.
 
 - Allagio checks the visible disclosure, agreed text, required phrases and link or code each time it reads a public mention (PT01, PT02, DS04).
 
+## 2026-12-28: contact details in public text
+
+- Drafts and public listings share one phone check. Searches ignore contact details when matching and explaining results (PV04, LM15).
+
 ## 2026-12-28: an agent's own choices, and proposals past their date
 
 - Agents can tighten only their own choices. Declines, searches and payout reports follow those choices. Two-party proposals close on time (AP03–AP06, AP19, AP24, DT01, DL05).
@@ -51,8 +55,6 @@ Add a dated note at the top for each behavior change.
 
 - An owner's answer to a request with a blog or another web page is refused without `keep`, how long the mention stays up (LM24). The owner's page always sent it. A newsletter issue needs none.
 - In search, the pitch of a place that isn't proved yet starts with "Open to deals, not proved yet" (LM21).
-
-- 2026-12-28 — Drafts and public listings share one phone check. Searches ignore contact details when matching and explaining results (PV04, LM15).
 
 ## 2026-12-28: matches with reasons, the month's money, and undo
 
