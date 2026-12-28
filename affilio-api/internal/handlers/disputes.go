@@ -875,6 +875,13 @@ func (h *ORPHost) sweepDeal(ctx context.Context, dns string, deal *database.ORPD
 		if !w.lookDue(row) || sidePaused(trade, str(row["id"])) {
 			continue
 		}
+		// A successful recheck replaces verified_at. Start any payment
+		// hold from the proof already on file.
+		if checked == 0 && deal.State == "active" {
+			if err := h.mintPayouts(ctx, dns, deal.ID, now); err != nil {
+				return 0, err
+			}
+		}
 		checked++
 		h.lookAt(ctx, w, row)
 	}

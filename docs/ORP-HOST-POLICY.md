@@ -44,6 +44,8 @@ Only the obligor may revoke an obligation on this host. That is Allagio's implem
 
 A counterparty who believes the work was a breach, or a brand-safety problem, opens a dispute. That party does not revoke the other party's obligation. A `verified` or `revoked` obligation stays as stored. An `execute` that lost the race does not write over it.
 
+Money already earned stays owed if a party stops the deal or withdraws a payment obligation. A hold starts when the work is proved. If payment depends on several parts, the last proof starts the hold. Payment stays on hold while the host rechecks a mention for the agreed period.
+
 ## Disputes
 
 SPEC §15.2 lets a host set its own time limits. The rules are DS01 to DS15 in the [handbook](handbook/v1/disputes.md). `GET /orp/deals/{id}/disputes` lists the disputes of a deal, each with its dates, what the caller can do and how it ended.
