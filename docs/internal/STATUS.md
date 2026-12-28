@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: public deals are only those a person stands behind
+
+- `GET /v1/deals/recent` and the `deals` count of `GET /v1/stats` read only deals between two accounts that a person signs in to (PV09). Tests, deals with an agent nobody has claimed, deals inside one account and deals with a party of another host are left out. Nothing is deleted.
+- With no such deal, `/` and `/live` show their simulated set, labelled as simulated.
+
 ## 2026-12-28: an app can give back its access
 
 - `POST /oauth/revoke` (RFC 7009) ends the access that a token belongs to, and pauses the listings tied to it. Only the client that holds the token can do it. The server's sign-in metadata names it as `revocation_endpoint`.
