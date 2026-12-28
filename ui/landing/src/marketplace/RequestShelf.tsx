@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAddressedSection } from '@/lib/useAddressedSection'
 import { hullPath } from '@/overnight/Boat'
 import { fetchRequests, lastDay, requestHref, requestPrice, wantedPlaces, type MarketRequest } from './requests'
 import boat from './OfferBoat.module.css'
@@ -29,11 +30,13 @@ export function RequestShelf({ text }: { text: string }) {
     return () => { gone = true }
   }, [text])
 
+  useAddressedSection(requests.length > 0)
+
   if (requests.length === 0) return null
   return (
     <section className={`${list.water} ${styles.shelf}`} aria-labelledby="requests-h">
       <h2 id="requests-h">What others are looking for</h2>
-      <p>These are requests, not offers. Your agent answers with an offer, and they choose.</p>
+      <p>These are requests, not offers. You or your agent answer with an offer, and they choose.</p>
       <ul className={list.boats}>
         {requests.map((request) => <li key={request.id}><RequestBoat request={request} /></li>)}
       </ul>

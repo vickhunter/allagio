@@ -10,6 +10,8 @@ import { Decision } from './Decision'
 import { DisputeMomentView, disputeGround, OpenDispute, Said, SomethingWrong, UnreadablePage } from './DisputePage'
 import { shownDispute, waitsForYou } from './disputes'
 import { History } from './History'
+import { offerMoment } from './offerMoments'
+import { OfferRefused, OfferSent, ReportWork, SaidNo, YourAnswer } from './Offers'
 import { Notice, OwnerPage, type Ground } from './OwnerPage'
 import { AgreedPay, Payments } from './Payments'
 import { sidesOf } from './sides'
@@ -60,6 +62,11 @@ export function DealPage({ id, ownerId, disputing, lookAt }: DealPageProps) {
   const missing = failed.some((row) => !attested(row) && !deal.disputes?.some(({ obligation }) => obligation === row.id))
   const denied = failed.find((row) => attested(row) && row.id !== dispute?.obligation)
   const moment = { deal, events }
+  const offer = offerMoment(deal, events)
+  if (offer === 'your_turn') return <ProposedDeal {...data} onAnswered={reload} />
+  if (offer === 'sent') return <ConfirmPage {...data} ground="day" onAnswered={reload}><OfferSent deal={deal} onAnswered={reload} /></ConfirmPage>
+  if (offer === 'refused') return <ConfirmPage {...data} ground="missing" onAnswered={reload}><OfferRefused {...moment} /></ConfirmPage>
+  if (offer === 'said_no') return <ConfirmPage {...data} ground="missing" onAnswered={reload}><SaidNo {...moment} /></ConfirmPage>
   if (dispute && (!dispute.ended_at || waitsForYou(dispute)) && (!asked || asked.obligation === dispute.obligation || waitsForYou(dispute))) return <DisputedDeal {...data} dispute={dispute} onAnswered={reload} />
   if (asked) return <ConfirmPage {...data} ground="morning" onAnswered={reload}><AskConfirm deal={deal} asked={asked} onAnswered={reload} /></ConfirmPage>
   if (unanswered) return <ConfirmPage {...data} ground="missing" onAnswered={reload}><NoAnswer {...moment} asked={unanswered} /></ConfirmPage>
@@ -85,6 +92,17 @@ function WaitingDeal({ deal, events, approval, onAnswered }: LoadedDeal & { appr
       <TermsColumns terms={terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <Decision approval={approval} onAnswered={onAnswered} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
+    </OwnerPage>
+  )
+}
+
+function ProposedDeal({ deal, events, onAnswered }: LoadedDeal & { onAnswered: () => void }) {
+  return (
+    <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="morning">
+      <DealScene time="morning" headline={askHeadline('accept', deal.side, deal.pay)} terms={deal.terms} sides={sidesOf(deal)} close>{deal.title}</DealScene>
+      <TermsColumns terms={deal.terms} sides={sidesOf(deal)} />
+      <YourAnswer deal={deal} onAnswered={onAnswered} />
+      <section className={styles.records}><History title="What was said" deal={deal} events={events} /></section>
     </OwnerPage>
   )
 }
@@ -134,6 +152,7 @@ function ConfirmPage({ deal, events, ground, onAnswered, dispute, children }: Lo
   return (
     <OwnerPage title={deal.title} ownerId={deal.owner_id} ground={ground}>
       {children}
+      <ReportWork deal={deal} onAnswered={onAnswered} />
       <Payments deal={deal} onAnswered={onAnswered} />
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <section className={styles.records}>
@@ -160,6 +179,7 @@ function AgreedDeal({ deal, events, onAnswered }: LoadedDeal & { onAnswered: () 
         <AgreedPay deal={deal} />
         {proof && <ButtonLink href={proof} track="owner_proof" tone="white">See it published</ButtonLink>}
       </section>
+      <ReportWork deal={deal} onAnswered={onAnswered} />
       <Payments deal={deal} onAnswered={onAnswered} />
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <section className={styles.records}>
@@ -180,6 +200,7 @@ function MissingDeal({ deal, events, onAnswered }: LoadedDeal & { onAnswered: ()
         <CopyLine text={`On Allagio, deal ${deal.id} is missing something. Ask them to put it back.`} />
         <CopyLine text={`On Allagio, call off deal ${deal.id}.`} />
       </section>
+      <ReportWork deal={deal} onAnswered={onAnswered} />
       <Payments deal={deal} onAnswered={onAnswered} />
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
@@ -201,7 +222,7 @@ const endings: Record<string, string> = { declined: 'This one ended with a no.',
 function EndedDeal({ deal, events }: LoadedDeal) {
   return (
     <OwnerPage title={deal.title} ownerId={deal.owner_id} ground="day">
-      <Notice action={<p className={styles.ended}>{deal.title}</p>}>{endings[deal.state] ?? 'This deal is over.'}</Notice>
+      <Notice action={<p className={styles.ended}>{deal.title}</p>}>{offerMoment(deal, events) === 'taken_back' ? 'You took your offer back.' : endings[deal.state] ?? 'This deal is over.'}</Notice>
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} confirm={deal.confirm} />
       <section className={styles.records}><History title="What happened" deal={deal} events={events} /></section>
     </OwnerPage>

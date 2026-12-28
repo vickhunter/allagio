@@ -52,6 +52,20 @@ const progress = {
   deal_missing: [{ id: 'place', state: 'failed', url: 'https://blog.example/post' }, { id: 'pay', state: 'pending' }],
 }
 
+const letterOffer = { title: newsletterTerms.title, terms: newsletterTerms, role: 'offerer', side: 'earning', request: 'req_open', answer_by: nextWeek, parties: [{ id: 'orp:allagio.example/me', role: 'offerer', you: true }, { id: 'orp:allagio.example/them', role: 'acceptor', you: false }] }
+const offeredTerms = { ...newsletterTerms, obligations: [{ ...newsletterTerms.obligations[0], by: 'offerer' }, { ...newsletterTerms.obligations[1], by: 'acceptor', due: 'P2D' }] }
+const fromHost = (state, by, ts = lately) => ({ type: 'deal', from: 'orp:allagio.example/host', by: `orp:allagio.example/${by}`, state, ts })
+const byHand = (id, state, changes, ...later) => ({ deal: { ...deal(id, state, { ...letterOffer, terms: offeredTerms, places: [{ obligation: 'place', title: 'The Self-Employed Letter', kind: 'newsletter.issue' }], ...changes }), terms_hash: 'sha256:abc' }, events: [{ ...fromHost('proposed', 'me', lastWeek), note: 'I can move the day if you need to.' }, ...later] })
+
+export const offersByHand = [
+  byHand('deal_offered', 'proposed'),
+  byHand('deal_refused', 'declined', {}, fromHost('declined', 'them')),
+  byHand('deal_taken_back', 'declined', {}, fromHost('declined', 'me')),
+  byHand('deal_countered', 'proposed', { your_turn: true, waiting_on_you: true }, fromHost('proposed', 'them')),
+  byHand('deal_said_no', 'declined', { role: 'acceptor' }, fromHost('declined', 'me')),
+  byHand('deal_to_run', 'active', { obligations: [{ id: 'place', state: 'pending' }, { id: 'pay', state: 'pending' }] }, fromHost('active', 'them')),
+]
+
 export const events = [
   { type: 'offer', from: 'orp:allagio.example/me', ts: lastWeek },
   { type: 'counter', from: 'orp:allagio.example/them', ts: lately },
@@ -60,6 +74,8 @@ export const events = [
 const signed = { type: 'deal', from: 'orp:allagio.example/host', ts: lastWeek, state: 'active' }
 
 export const dealAnswer = (id) => {
+  const answer = offersByHand.find(({ deal: { id: known } }) => known === id)
+  if (answer) return answer
   const found = [...deals, ...reportedDeals].find((candidate) => candidate.id === id)
   return found && { deal: { terms, ...found, terms_hash: 'sha256:abc', obligations: progress[id] }, events: reportedDeals.includes(found) ? [...events, signed] : events }
 }
@@ -80,7 +96,7 @@ export const approval = { id: 'ask_1', kind: 'deal', step: 'accept', deal_id: 'd
 export const heldOffer = { ...approval, id: 'ask_2', kind: 'proposal', step: 'propose', deal_id: 'deal_not_sent', title: 'An offer to a podcast', reasons: ['step_ask'] }
 export const heldPlacement = { id: 'ask_4', kind: 'placement', step: 'placement_publish', title: 'Placement: CodeLens', terms: { offer_id: 'offer_1', product: 'CodeLens', surface_url: 'https://blog.example/post', copy: 'CodeLens finds bugs before you merge.', disclosure: 'Contains an affiliate link.', terms: { commission_type: 'percentage', commission_value_minor: 3000, currency: 'EUR' }, expires_at: '2027-01-08T00:00:00Z' }, terms_hash: 'sha256:ghi', reasons: ['step_ask'] }
 export const heldPayout = { id: 'ask_5', kind: 'step', step: 'payout', title: 'This payout action', terms: { action: 'confirm_received', payout_id: 'payout_1', amount: 40, currency: 'USD' }, terms_hash: 'sha256:jkl', reasons: ['step_ask'], since: lately }
-export const heldSpace = { id: 'ask_3', kind: 'space', step: 'list', title: 'Indie Stack Weekly', terms: { title: 'Indie Stack Weekly', kind: 'newsletter.issue', locator: 'https://indiestack.example/issues' }, terms_hash: 'sha256:def', reasons: ['step_ask'] }
+export const heldSpace = { id: 'ask_3', kind: 'space', step: 'list', title: 'Indie Stack Weekly', terms: { title: 'Indie Stack Weekly', kind: 'newsletter.issue', locator: 'https://indiestack.example/issues', languages: ['en'], accepts: ['sponsored'], audience: { size: '1k-10k', source: 'self_report' }, disclosure: { label: 'Partner' }, house_rules: 'No gambling.' }, terms_hash: 'sha256:def', reasons: ['step_ask'] }
 
 const inDays = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
 const asks = { title: 'A short video about getting paid on time', looking_for: 'One minute on how freelancers chase late invoices.', gives: 'A free year of the app.', space_kinds: ['video.segment'], topics: ['work.freelancing'], price: { amount_minor: 25000, currency: 'EUR' } }
@@ -135,3 +151,16 @@ export const listingEntry = {
   kind: 'publisher', listed: false, text: entryText,
   shown: { kind: 'publisher', slug: '', name: entryText.name, summary: entryText.summary, url: entryText.website, verified: true, topics: entryText.groups, languages: entryText.languages, open_offers: 1, audience: entryText.audience, welcomes: entryText.welcomes, refuses: entryText.refuses, offers: [{ title: 'A mention in an article', place: 'web.article', pay: [{ per: 'deal', amount: { amount_minor: 18000, currency: 'EUR' } }] }] },
 }
+
+export const newsletter = {
+  id: 'sp_letter', owner_id: 'owner_app', status: 'listed', verified: ['challenge_post'], proof_line: 'orp:allagio.example/app', title: 'The Self-Employed Letter', kind: 'newsletter.issue', url: 'https://letter.example',
+  topics: ['freelancing', 'finance-invoicing'], languages: ['en'], audience: '1k-10k', welcomes: ['sponsored', 'swap'], label: 'Sponsored', house_rules: 'No gambling.',
+}
+export const spaces = [
+  newsletter,
+  { ...newsletter, id: 'sp_unproved', title: 'Working for yourself', kind: 'web.article', url: 'https://yourself.example/a-rather-long-address-for-a-blog', verified: undefined },
+  { ...newsletter, id: 'sp_down', title: 'Old notes', status: 'withdrawn', withdrawn_at: '2026-12-21T09:00:00Z' },
+  { id: 'sp_waiting', owner_id: 'owner_app', status: 'waiting', title: 'Studio tips', kind: 'video.description', url: 'https://tips.example' },
+]
+
+export const marketRequest = { id: 'req_open', asks: { title: 'Invoicing app for freelancers', looking_for: 'A mention in a blog article or a newsletter.', gives: 'A free year of the app.', space_kinds: ['web.article', 'newsletter.issue'], price: { amount_minor: 30000, currency: 'GBP' } }, expires_at: soon }

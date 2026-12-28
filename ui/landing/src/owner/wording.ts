@@ -42,8 +42,10 @@ function duration(value: string) {
   return `${match[1]} ${unit}${match[1] === '1' ? '' : 's'}`
 }
 
+const wholeDay = /^\d{4}-\d\d-\d\d(T(00:00:00|23:59:59)(\.0+)?Z)?$/
+
 export function day(value: string) {
-  return new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  return new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: wholeDay.test(value) ? 'UTC' : undefined })
 }
 
 export function deadline(due?: string) {
@@ -92,7 +94,10 @@ export function promiseDetails({ action, content = {} }: Obligation, label?: str
   ].filter((detail): detail is string => Boolean(detail))
 }
 
-export const cannotLook = ({ space }: Partial<Obligation> = {}) => {
+export const hasLink = ({ destination, content }: Partial<Obligation>) => Boolean(destination || content?.link || content?.direct)
+
+export const cannotLook = ({ space, ...work }: Partial<Obligation> = {}) => {
+  if (space?.kinds?.some((kind) => kind.startsWith('web.')) && !hasLink(work)) return 'Allagio has no link to look for'
   const place = space?.kinds?.map((kind) => placeNames[kind]).find(Boolean)
   return place ? `Allagio can’t look inside ${place}` : 'Allagio couldn’t check it'
 }
@@ -234,8 +239,9 @@ export function eventLine({ type, state = '', result, method, action }: DealEven
 }
 
 export function speaker(event: DealEvent, deal: Pick<Deal, 'counterparty' | 'parties'>) {
-  if (event.from?.endsWith('/host')) return 'Allagio'
-  const seat = deal.parties?.find(({ id }) => id === event.from)
-  const theirs = seat ? !seat.you : event.from === deal.counterparty
+  const from = event.by ?? event.from
+  if (from?.endsWith('/host')) return 'Allagio'
+  const seat = deal.parties?.find(({ id }) => id === from)
+  const theirs = seat ? !seat.you : from === deal.counterparty
   return theirs ? 'They' : 'You'
 }

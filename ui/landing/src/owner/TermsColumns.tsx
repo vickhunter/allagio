@@ -49,7 +49,7 @@ export function TermsColumns({ terms, sides: { isYours, others }, progress, conf
       </div>
       <div className={styles.proof}>
         <h2>How you’ll know it happened</h2>
-        <p>Allagio checks the published link or page before it counts the work as done. {confirmed && `Where the public can’t look, ${paid ? 'the side that pays' : 'the other side'} confirms it. `}{paid ? 'Money goes straight from one side to the other. Allagio never holds it.' : 'No money moves.'}</p>
+        <p>Allagio checks the published link or page before it counts the work as done. {confirmed && `Where Allagio can’t look, ${paid ? 'the side that pays' : 'the other side'} confirms it. `}{paid ? 'Money goes straight from one side to the other. Allagio never holds it.' : 'No money moves.'}</p>
         <details>
           <summary>Read the full terms</summary>
           <pre>{JSON.stringify(terms, null, 2)}</pre>

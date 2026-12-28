@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { listDirectory, wantsFixtures } from '@/directory/client.mjs'
 import type { DirectoryCard, DirectoryKind } from '@/directory/types'
+import { commonLanguages, languageLabel } from '@/lib/languages'
 import { useSource, withSource } from '@/lib/source'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import page from '@/overnight/page.module.css'
 import { routes } from '@/overnight/routes'
 import styles from './Directory.module.css'
-import { categorySlugs, commonLanguages, EntryLine, groupLabel, groupsOf, languageLabel } from './EntryLine'
+import { categorySlugs, EntryLine, groupLabel, groupsOf } from './EntryLine'
 
 type View = 'loading' | 'empty' | 'nomatch' | 'results' | 'error'
 type Query = { q: string; group: string; lang: string }

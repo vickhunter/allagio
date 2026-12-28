@@ -23,6 +23,13 @@ export function openAsks(deals: Deal[], approvals: Approval[]): Ask[] {
   })
 }
 
+export function answerAsks(deals: Deal[], approvals: Approval[]): (Ask & { dealId: string })[] {
+  const isAsked = ({ id, owner_id: ownerId }: Deal) => approvals.some((approval) => approval.deal_id === id && approval.owner_id === ownerId)
+  return deals.filter((deal) => deal.your_turn && !isAsked(deal)).map(({ id, owner_id: ownerId, title, side, pay }) => ({
+    dealId: id, href: `/owner/deals/${id}${ownerId ? `?${new URLSearchParams({ owner: ownerId })}` : ''}`, ownerId, headline: askHeadline('accept', side, pay), title, why: 'They made this offer, and only you can answer it.',
+  }))
+}
+
 export function tradeAsks(trades: Trade[]): Ask[] {
   return trades.filter(needsYou).map((trade) => {
     const { headline, detail } = tradeNews(trade)

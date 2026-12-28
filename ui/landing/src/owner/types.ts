@@ -64,6 +64,7 @@ export type Deal = {
   counterparty?: string
   parties?: { id: string; role?: string; you: boolean }[]
   waiting_on_you: boolean
+  your_turn?: boolean
   waiting_step?: string
   confirm?: Confirmation[]
   disputes?: Dispute[]
@@ -85,11 +86,11 @@ export type Payout = {
   pay_to?: { network: string; address: string; ref: string }[]
 }
 
-export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[] }
+export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligations?: ObligationProgress[]; payouts?: Payout[]; request?: string; answer_by?: string; places?: { obligation: string; title: string; kind: string; url?: string }[] }
 
-export type DealEvent = { type: string; from: string; ts: string; state?: string; result?: string; method?: string; action?: string }
+export type DealEvent = { type: string; from: string; by?: string; ts: string; state?: string; result?: string; method?: string; note?: string; action?: string }
 
-export type Space = { title?: string; kind?: string; locator?: string }
+export type Space = { title?: string; kind?: string; locator?: string; topics?: string[]; languages?: string[]; accepts?: string[]; audience?: { size?: string }; disclosure?: { label?: string }; house_rules?: string }
 
 export type AskFacts = {
   looking_for?: string

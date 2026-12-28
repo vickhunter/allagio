@@ -1,0 +1,14 @@
+.line {
+  margin-top: 20px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.line a {
+  display: inline-block;
+  padding: 10px 0;
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 5px;
+}

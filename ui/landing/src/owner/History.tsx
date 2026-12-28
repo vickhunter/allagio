@@ -16,7 +16,7 @@ export function History({ title, deal, events }: { title: string; deal: Deal; ev
             <li key={index} className={styles[who.toLowerCase()]}>
               <time dateTime={event.ts}>{when(event.ts)}</time>
               <b>{who}</b>
-              <span>{eventLine(event)}</span>
+              <span>{eventLine(event)}{event.note && <q>{event.note}</q>}</span>
             </li>
           )
         })}

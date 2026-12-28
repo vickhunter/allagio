@@ -2,6 +2,24 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the pages by hand follow their drawings
+
+- `/owner/spaces` shows each place with what it needs from its owner, and what waits for a yes comes first.
+- Before the owner says yes to a listing that an agent wrote, the page shows all of it: readers, what it is open to, how mentions are marked, the house rules and the address that stays hidden (LM20, LM23).
+- An owner who refused an offer sees that they said no and that nobody owes anything. With "it's out" they can send the sponsor a word.
+- The warning that only the other side can confirm a mention also says that enough visits through the tracked link count (PT12, DS15).
+
+## 2026-12-28: an owner can do a deal without an agent
+
+- `/owner/spaces` lists a blog or newsletter, shows how to prove the page, and changes it or takes it down (LM19 to LM23). `/owner/answer/<request>` answers a request on the marketplace (LM24).
+- The deal page lets the owner say yes or no to an offer after reading the full terms, take their own offer back, and report that a mention is out (AP26). The report starts the check and proves nothing by itself. Where only the sponsor can confirm the mention, the page says so before the yes (DS15).
+- The start page, the marketplace, a request and `/publishers/` say where to do this by hand.
+- Not built: calling a deal off without an agent.
+
+## 2026-12-28: the terms say how money moves
+
+- The section on payments in `/terms` says that the two sides pay each other directly and that Allagio records what they report (PF02, PF04). Only the Stripe connection that counts sales works in test mode.
+
 ## 2026-12-28: the owner's pages for disputes
 
 - `/owner/deals/{id}` shows where a dispute stands and what the owner can do: put a mention back, answer, agree, propose another way out, withdraw, or ask a person to look at a check again (DS01 to DS13). `?dispute=<obligation>` opens the form for a new one.

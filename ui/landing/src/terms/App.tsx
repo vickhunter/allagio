@@ -5,6 +5,7 @@ export function App() {
   return (
     <LegalDocument
       title={terms.title}
+      updated={terms.updated}
       lede={terms.lede}
       sections={terms.sections}
       otherHref="/privacy"

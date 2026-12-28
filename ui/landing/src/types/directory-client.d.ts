@@ -1,4 +1,4 @@
-declare module '@/directory/client.mjs' {
+declare module '*/directory/client.mjs' {
   import type { DirectoryCard, DirectoryKind, DirectoryList } from '@/directory/types'
 
   type Query = Record<string, string | number | undefined>

@@ -1,15 +1,17 @@
 import { Page } from '@/site/Page'
 import { useSource, withSource } from '@/lib/source'
-import { contactEmail, operatorName, updatedISO, updatedLabel } from '@/legal/copy'
+import { contactEmail, operatorName } from '@/legal/copy'
 
 export function LegalDocument({
   title,
+  updated,
   lede,
   sections,
   otherHref,
   otherLabel,
 }: {
   title: string
+  updated: string
   lede: string
   sections: { heading: string; paragraphs: string[]; items?: string[]; after?: string[] }[]
   otherHref: string
@@ -22,7 +24,7 @@ export function LegalDocument({
         <p className="eyebrow">Legal</p>
         <h1 className="h-display mt-4 text-[40px] sm:text-6xl">{title}</h1>
         <p className="mt-4 text-sm text-t2">
-          Last updated <time dateTime={updatedISO}>{updatedLabel}</time>
+          Last updated <time dateTime={updated}>{longDate(updated)}</time>
         </p>
         <p className="mt-5 text-base leading-relaxed text-t1">{lede}</p>
         <p className="mt-4 text-base leading-relaxed text-t1">
@@ -43,6 +45,8 @@ export function LegalDocument({
     </Page>
   )
 }
+
+const longDate = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 function slug(heading: string) {
   return heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')

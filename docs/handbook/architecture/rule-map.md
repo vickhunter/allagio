@@ -28,6 +28,7 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | AP23 | `database/agent_access.go` `func (d *DB) keepAgentConnected` |
 | AP24 | `database/agent_access.go` `func (d *DB) ReconnectAgent` |
 | AP25 | `database/agent_access.go` `func (d *DB) DisconnectAgent` |
+| AP26 | `handlers/owner_deal_actions.go` `func (h *HostedHandler) acceptOwnerDeal`, `handlers/owner_deal_actions.go` `func (h *HostedHandler) reportOwnerWork` |
 | AP27 | `database/agent_join.go` `func (d *DB) DealBearer` |
 | AP28 | `handlers/orp_claim.go` `if !grant.Join` |
 | LM01 | `handlers/offers.go` `Every submission lists` |
@@ -46,6 +47,12 @@ Rules tagged `Recommended` are not listed unless part of them is built. Differen
 | LM16 | `handlers/requests.go` `func (h *ORPHost) requestListing` |
 | LM17 | `database/requests.go` `MaxOpenRequests` |
 | LM18 | `orp/suggest.go` `func RequestListing`, `handlers/marketplace_page.go` `func (h *HostedHandler) marketRequestBlock` |
+| LM19 | `handlers/spaces.go` `func (f spaceForm) problem` |
+| LM20 | `handlers/owner_deal_actions.go` `func (h *HostedHandler) dealPlaces` |
+| LM21 | `handlers/orp_space.go` `func (h *ORPHost) spaceVerified` |
+| LM22 | `handlers/spaces.go` `func (h *HostedHandler) withdrawOwnerSpace` |
+| LM23 | `handlers/owner_answers.go` `func (h *HostedHandler) settlePlace` |
+| LM24 | `handlers/owner_answers.go` `func (h *HostedHandler) answerAsOwner` |
 | DL01 | `handlers/orp_deal.go` `terms_hash does not match the terms` |
 | DL02 | `handlers/orp_deal.go` `rounds >= 20` |
 | DL03 | `handlers/orp_deal.go` `A party cannot accept its own offer` |
