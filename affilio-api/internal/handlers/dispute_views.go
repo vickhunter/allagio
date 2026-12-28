@@ -20,7 +20,8 @@ const (
 )
 
 // disputeView is one dispute as one party of the deal sees it. Can lists what
-// that party may do now, and WaysOut what it may propose or agree to.
+// that party may do now, and WaysOut what it may propose or agree to. Suggested
+// is the way out that its own agent would like, if that needs its yes.
 type disputeView struct {
 	ID         string            `json:"id"`
 	Obligation string            `json:"obligation"`
@@ -33,6 +34,7 @@ type disputeView struct {
 	RepairBy   *time.Time        `json:"repair_by,omitempty"`
 	EndsAt     time.Time         `json:"ends_at"`
 	WayOut     string            `json:"way_out,omitempty"`
+	Suggested  string            `json:"suggested,omitempty"`
 	AgreedBy   []string          `json:"agreed_by"`
 	EndedAt    *time.Time        `json:"ended_at,omitempty"`
 	Outcome    string            `json:"outcome,omitempty"`
@@ -79,6 +81,12 @@ func (w *disputeWork) view(viewer string, reviews []database.CheckReview) []disp
 			WayOut: d.WayOut, AgreedBy: []string{}, EndedAt: d.EndedAt, Outcome: d.Outcome, Found: d.Found, Can: []string{}, WaysOut: []string{},
 		}
 		for _, note := range d.Notes {
+			if note.Suggests != "" {
+				if note.Party == viewer && w.canAnswer(d) {
+					view.Suggested = note.Suggests
+				}
+				continue
+			}
 			view.Notes = append(view.Notes, disputeNoteView{By: w.side(note.Party, viewer), At: note.At, Text: note.Text, Evidence: note.Evidence})
 		}
 		for _, party := range d.AgreedBy {
@@ -143,14 +151,12 @@ func (h *ORPHost) Disputes(c *gin.Context) {
 	writeORP(c, http.StatusOK, gin.H{"deal": deal.ID, "disputes": w.view(party, reviews)}, false)
 }
 
-func (h *HostedHandler) ownerDealDisputes(ctx context.Context, deal *database.ORPDeal, ownerID string) ([]disputeView, error) {
+// ownerDisputes fills in the disputes of a deal for one owner. Claims lists what
+// that owner may open a new dispute about, by obligation.
+func (h *HostedHandler) ownerDisputes(ctx context.Context, deal *database.ORPDeal, view *ownerDeal) error {
 	disputes, err := h.DB.ORPDisputes(ctx, deal.ID)
-	if err != nil || len(disputes) == 0 {
-		return nil, err
-	}
-	reviews, err := h.DB.DealReviews(ctx, deal.ID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	now := time.Now()
 	if h.Deals != nil {
@@ -158,9 +164,41 @@ func (h *HostedHandler) ownerDealDisputes(ctx context.Context, deal *database.OR
 	}
 	w, err := newDisputeWork(deal, disputes, h.host(), now)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return w.view(orp.MemberParty(h.host(), ownerID), reviews), nil
+	if w.minted, err = h.DB.LastORPPayouts(ctx, deal.ID); err != nil {
+		return err
+	}
+	party := orp.MemberParty(h.host(), view.OwnerID)
+	view.Claims = w.openClaims(party)
+	if len(disputes) == 0 {
+		return nil
+	}
+	reviews, err := h.DB.DealReviews(ctx, deal.ID)
+	if err != nil {
+		return err
+	}
+	view.Disputes = w.view(party, reviews)
+	return nil
+}
+
+func (w *disputeWork) openClaims(party string) map[string][]string {
+	claims := map[string][]string{}
+	for _, row := range w.rows {
+		id := str(row["id"])
+		for _, claim := range orp.DisputeClaims() {
+			if w.refuseOpen(party, id, claim) == nil {
+				claims[id] = append(claims[id], claim)
+			}
+		}
+	}
+	return claims
+}
+
+// openedFor limits an act to the member that the page was opened for.
+func openedFor(c *gin.Context, ownerID string) bool {
+	owner := c.Query("owner")
+	return owner == "" || owner == ownerID
 }
 
 // ownDispute is a dispute message an owner writes on the site. It passes the
@@ -186,7 +224,9 @@ func (h *HostedHandler) disputeDeal(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
-	if !h.actForMember(c, func(ownerID string) (bool, error) { return found && dealHasOwner(deal, ownerID), nil }) {
+	if !h.actForMember(c, func(ownerID string) (bool, error) {
+		return found && openedFor(c, ownerID) && dealHasOwner(deal, ownerID), nil
+	}) {
 		return
 	}
 	ownerID, now := ownerFrom(c).ID, h.Deals.now()

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ButtonLink } from '@/overnight/ButtonLink'
 import { CopyLine } from '@/overnight/CopyLine'
 import { ownerApi } from './api'
+import { SomethingWrong } from './DisputePage'
 import { History } from './History'
 import { OwnerPage, type Ground } from './OwnerPage'
 import { toMoney, typedAmount } from './permissions'
@@ -119,12 +120,6 @@ export function TradePage({ trade, deal, events, onChanged }: TradePartProps & {
       </section>
       <TradeSides trade={trade} />
       {troubled && trade.actions.length > 0 && <Choices trade={trade} onChanged={onChanged} />}
-      {trade.state === 'disputed' && trade.actions.length === 0 && (
-        <section className={styles.choices}>
-          <h2>What should your agent say?</h2>
-          <CopyLine text={`On Allagio, tell me what is wrong with deal ${trade.id} before you answer.`} />
-        </section>
-      )}
       <TermsColumns terms={deal.terms} sides={sidesOf(deal)} progress={deal.obligations} />
       <section className={styles.records}>
         <History title="What happened" deal={deal} events={events} />
@@ -138,6 +133,7 @@ export function TradePage({ trade, deal, events, onChanged }: TradePartProps & {
             </div>
           )}
           {!troubled && trade.actions.includes('end') && <EndTrade trade={trade} onChanged={onChanged} />}
+          <SomethingWrong deal={deal} />
           <ButtonLink href="/owner/deals" track="owner_back" tone="ink">Back to your deals</ButtonLink>
         </div>
       </section>

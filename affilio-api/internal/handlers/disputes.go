@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -522,11 +523,11 @@ func (w *disputeWork) propose(d *database.ORPDispute, party, wayOut string, comm
 		return &problem
 	}
 	w.changed = true
+	d.Notes = slices.DeleteFunc(d.Notes, func(note database.DisputeNote) bool { return note.Party == party && note.Suggests != "" })
 	if !committed {
+		d.Notes = append(d.Notes, database.DisputeNote{Party: party, At: w.stamp(), Suggests: wayOut})
 		text := "Your agent suggests a way out of a dispute: " + wayOutWords[wayOut] + ". It counts only if you say yes."
-		if len(d.AgreedBy) == 0 {
-			d.WayOut = wayOut
-		} else if d.WayOut != wayOut {
+		if len(d.AgreedBy) > 0 && d.WayOut != wayOut {
 			text = "They propose a way out of a dispute: " + wayOutWords[d.WayOut] + ". Your agent would rather " + wayOutWords[wayOut] + ", but can't propose that for you."
 		}
 		w.tell([]string{party}, "proposed", text)
@@ -609,6 +610,27 @@ const wrongState = "The deal is in the wrong state."
 
 func (w *disputeWork) openByParty(party string, body map[string]any, committed bool) *orp.Problem {
 	id, claim := str(body["obligation"]), str(body["claim"])
+	if problem := w.refuseOpen(party, id, claim); problem != nil {
+		return problem
+	}
+	d := w.open(party, id, claim)
+	answerBy := w.now.Add(answerWindow)
+	d.AnswerBy = &answerBy
+	w.note(d, party, body)
+	if w.checkable(id, claim) {
+		w.row(id)["next_check"] = w.stamp()
+	}
+	w.tell(w.others(party), "opened", fmt.Sprintf("They say something in a deal is wrong. You can answer until %s.", day(answerBy)))
+	if wayOut := str(body["remedy"]); wayOut != "" {
+		if problem := w.propose(d, party, wayOut, committed); problem != nil {
+			return problem
+		}
+	}
+	return nil
+}
+
+// refuseOpen says why a party can't open a dispute now, or returns nil.
+func (w *disputeWork) refuseOpen(party, id, claim string) *orp.Problem {
 	row := w.row(id)
 	if row == nil {
 		return &orp.Problem{Status: http.StatusNotFound, Code: "not_found", Message: "No such obligation for this sender."}
@@ -633,19 +655,6 @@ func (w *disputeWork) openByParty(party string, body map[string]any, committed b
 	}
 	if withdrawn >= maxWithdrawn {
 		return conflict("You withdrew this dispute before. You can still add proof or agree on a way out.")
-	}
-	d := w.open(party, id, claim)
-	answerBy := w.now.Add(answerWindow)
-	d.AnswerBy = &answerBy
-	w.note(d, party, body)
-	if w.checkable(id, claim) {
-		row["next_check"] = w.stamp()
-	}
-	w.tell(w.others(party), "opened", fmt.Sprintf("They say something in a deal is wrong. You can answer until %s.", day(answerBy)))
-	if wayOut := str(body["remedy"]); wayOut != "" {
-		if problem := w.propose(d, party, wayOut, committed); problem != nil {
-			return problem
-		}
 	}
 	return nil
 }
@@ -979,7 +988,8 @@ func (h *ORPHost) dispute(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	if problem := w.act(party, msg.Body, accept == database.ModeAuto); problem != nil {
+	committed := accept == database.ModeAuto
+	if problem := w.act(party, msg.Body, committed); problem != nil {
 		h.finish(c, msg, hash, problem.Status, h.errorDoc(dns, msg, *problem), database.ORPEffect{})
 		return
 	}
@@ -988,8 +998,10 @@ func (h *ORPHost) dispute(c *gin.Context, dns string, msg orp.Message, hash, own
 		h.writeProblem(c, dns, msg.From, msg.ID, internalProblem(), false)
 		return
 	}
-	inbox := append(causedBy(h.dealInbox(dns, msg.ID, deal, w.now), party, nil), h.forwardInbox(msg, deal)...)
-	inbox = append(inbox, h.ownCopy(msg, ownerID)...)
+	inbox := append(causedBy(h.dealInbox(dns, msg.ID, deal, w.now), party, nil), h.ownCopy(msg, ownerID)...)
+	if told, ok := withoutSuggestion(msg, committed); ok {
+		inbox = append(inbox, h.forwardInbox(told, deal)...)
+	}
 	if h.finishDeal(c, dns, msg, hash, party, deal, w.now, database.ORPEffect{Change: &change, Inbox: append(inbox, w.inbox...)}) {
 		h.spread(w, h.notifyOwner)
 	}
@@ -1025,6 +1037,18 @@ func (h *ORPHost) repair(c *gin.Context, w *disputeWork, msg orp.Message, hash, 
 	if h.finishDeal(c, w.dns, msg, hash, party, *w.deal, w.now, database.ORPEffect{Change: &change, Inbox: inbox}) {
 		h.spread(w, h.notifyOwner)
 	}
+}
+
+// withoutSuggestion is what the other parties may read of a dispute message. A
+// way out that still needs the owner's yes is left out. It returns false when
+// nothing else was said.
+func withoutSuggestion(msg orp.Message, committed bool) (orp.Message, bool) {
+	if committed || str(msg.Body["remedy"]) == "" {
+		return msg, true
+	}
+	msg.Body = maps.Clone(msg.Body)
+	delete(msg.Body, "remedy")
+	return msg, msg.Body["action"] != "respond" || msg.Body["statement"] != nil || msg.Body["evidence"] != nil
 }
 
 // ownCopy keeps the sender's message in the sender's own inbox.

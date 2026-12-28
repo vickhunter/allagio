@@ -3,7 +3,7 @@ import test from 'node:test'
 import { accessibilityProblems, desktop, everyScreen, openLanding, phone, sidewaysScroll } from '../testing/landing-page.mjs'
 import { isSettled, whatIsDue } from './confirmed.ts'
 import { askedDeals, confirmAsks, dayHeadline, openAsks, splitDay, tradeAsks } from './day.ts'
-import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, members, permissions, reportedDeals, requests, slots, toConfirm, tradeApproval, tradeDeals, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
+import { approval, dealAnswer, deals, events, heldOffer, heldPayout, heldPlacement, heldRequest, heldSpace, listingEntry, members, permissions, reportedDeals, requests, slots, toConfirm, tradeApproval, tradeDeals, tradeDispute, trades, waitingDeal, waitingRequest } from './fixtures.mjs'
 import { connectedNews, memberName } from './members.ts'
 import { changedSteps, toMoney, toPermissions } from './permissions.ts'
 import { offersTitle, requestsHeadline, requestsNews, requestStatus, stopsSoon } from './requests.ts'
@@ -106,7 +106,7 @@ test('a trade whose other side is missing needs its owner, and only then', () =>
 test('only the sponsor is asked, and the publisher hears when nobody answered', () => {
   const asks = confirmAsks(reportedDeals, Date.now())
   assert.deepEqual(asks.map(({ href, headline }) => [href, headline]), [['/owner/deals/deal_confirm', 'Did they do it?'], ['/owner/deals/deal_silent', 'They didn’t confirm your work.'], ['/owner/deals/deal_mixed', 'Did they do it?']])
-  assert.deepEqual(askedDeals(reportedDeals, [], [], Date.now()), ['deal_confirm', 'deal_silent', 'deal_mixed'])
+  assert.deepEqual(askedDeals(reportedDeals, [], [], Date.now()), ['deal_confirm', 'deal_silent', 'deal_mixed', 'deal_contested'])
 })
 
 test('a confirmed promise never reads as checked by Allagio', () => {
@@ -115,6 +115,7 @@ test('a confirmed promise never reads as checked by Allagio', () => {
   assert.equal(progressNews(attested, false), 'Confirmed, without a check by Allagio')
   assert.equal(progressNews({ state: 'verified' }, true), 'Checked and found')
   assert.equal(progressNews({ state: 'claimed', unsettled: true }, true), 'Not settled')
+  assert.equal(progressNews({ state: 'verified', gone_since: '2027-01-03T12:00:00Z' }, true), 'Found before, but not at the last look')
   const confirm = { obligation: 'place', by: '2027-01-03T12:00:00Z', yours: false }
   assert.match(progressNews({ state: 'claimed' }, true, confirm, Date.parse('2027-01-01')), /^Reported\. They can confirm it until Sunday,? 3 January$/)
   assert.equal(progressNews({ state: 'claimed' }, true, confirm, Date.parse('2027-01-04')), 'Reported. They didn’t confirm it')
@@ -180,7 +181,7 @@ test('the sponsor says whether a newsletter mention ran', { timeout: 60_000 }, a
 test('an answer that is still open, or a dispute, comes before an earlier no', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t, { approvals: { approvals: [] } })
   await (await open('/owner/deals/deal_mixed')).page.getByRole('button', { name: 'Yes, it’s done' }).waitFor()
-  assert.match(await (await open('/owner/deals/deal_contested')).text(), /One side says something is wrong/)
+  assert.match(await (await open('/owner/deals/deal_contested')).text(), /They opened a dispute\./)
 })
 
 test('what a yes costs depends on which payment waits for it', () => {
@@ -217,7 +218,7 @@ test('a payment by transaction says where it goes', { timeout: 60_000 }, async (
 test('the publisher sees where a reported mention stands', { timeout: 60_000 }, async (t) => {
   const open = await signIn(t, { approvals: { approvals: [] } })
   const waiting = await open('/owner/deals/deal_reported')
-  assert.match(await waiting.text(), /Your part is done\. Now they confirm it\.[\s\S]*Both sides agreed to €260[\s\S]*Last day for their answer[\s\S]*€260 is due by[\s\S]*Visits through your tracked link/)
+  assert.match(await waiting.text(), /Your part is done\. Now they confirm it\.[\s\S]*Both sides agreed to €260[\s\S]*Last day for their answer[\s\S]*€260 is due by[\s\S]*visits by different people through your tracked link/)
   assert.deepEqual(await accessibilityProblems(waiting.page), [])
   assert.match(await (await open('/owner/deals/deal_silent')).text(), /They never answered\.[\s\S]*No answer from them[\s\S]*open a dispute on deal deal_silent/)
   const denied = await open('/owner/deals/deal_denied', phone)
@@ -289,7 +290,7 @@ test('each state of a deal has its own page', { timeout: 90_000 }, async (t) => 
     deal_talking: /your agent’s turn[\s\S]*Asked for a change/,
     deal_agreed: /it’s what you agreed[\s\S]*1 of 1[\s\S]*Pay €260[\s\S]*Checked and found/,
     deal_missing: /Something you agreed is missing[\s\S]*Checked and not found/,
-    deal_disputed: /One side says something is wrong/,
+    deal_disputed: /They have 7 days to answer/,
     deal_ended: /ended with a no/,
     deal_unknown: /no such deal/,
   }
@@ -319,10 +320,10 @@ test('an ask to end a trade is not shown as a new trade', { timeout: 60_000 }, a
   assert.equal(await page.getByRole('button', { name: 'Yes, trade' }).count(), 0)
 })
 
-test('a disputed trade says what to ask the agent', { timeout: 60_000 }, async (t) => {
-  const open = await signIn(t, { ...tradeAnswers, 'trades/trade_running': { ...trades.trade_running, state: 'disputed', actions: [] } })
+test('a disputed trade shows the dispute', { timeout: 60_000 }, async (t) => {
+  const open = await signIn(t, { ...tradeAnswers, 'trades/trade_running': { ...trades.trade_running, state: 'disputed', actions: [] }, 'deals/trade_running': { deal: { ...tradeDeals.find(({ id }) => id === 'trade_running'), state: 'disputed', disputes: [tradeDispute] }, events } })
   const { text } = await open('/owner/deals/trade_running')
-  assert.match(await text(), /tell me what is wrong with deal trade_running/)
+  assert.match(await text(), /They opened a dispute\.[\s\S]*What would settle it/)
 })
 
 test('an owner decides what happens when the other side is missing', { timeout: 60_000 }, async (t) => {
