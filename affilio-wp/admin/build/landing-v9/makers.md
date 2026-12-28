@@ -36,7 +36,7 @@ A customer can pay
 Links keep their tracking
 The legal pages exist
 Selling on Shopify?
-An app lets you choose which products pay commission, and counts the sales creators bring. It never asks for a buyer’s name, email or address.
+An app lets you choose which products pay commission, and counts the sales creators bring. You pay only after a sale. Trading mentions is a separate deal, without commission. The app never asks for a buyer’s name, email or address.
 Built, but not yet tried in a real shop.
 Questions makers ask
 What does Allagio cost?

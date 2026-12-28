@@ -430,6 +430,19 @@ test("removing the app pauses the listings and deletes the access", async () => 
   assert.equal(await findListing(SHOP, PRODUCT), undefined);
 });
 
+test("a shop's erasure request pauses the listings first when the uninstall message never came", async () => {
+  await connect();
+  await listProduct(SHOP, PRODUCT, MUG, TERMS);
+  await sessionStorage.storeSession(new Session({ id: `offline_${SHOP}`, shop: SHOP, state: "", isOnline: false, accessToken: "t" }));
+  await webhooks.privacy(webhook("shop/redact", {}));
+  assert.equal(await connectionState(SHOP), "none");
+  assert.deepEqual(await sessionStorage.findSessionsByShop(SHOP), []);
+  await closeUninstalledShops();
+  assert.equal(allagio.offers[0]!.status, "paused");
+  assert.equal(await findListing(SHOP, PRODUCT), undefined);
+  assert.equal((await db.query("SELECT 1 FROM allagio_connections")).rowCount, 0);
+});
+
 test("listings end with the connection they were made or renewed with", async () => {
   await connect();
   await listProduct(SHOP, PRODUCT, MUG, TERMS);

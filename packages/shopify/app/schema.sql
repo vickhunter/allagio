@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS allagio_connections (
   refresh_token TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   needs_sign_in BOOLEAN NOT NULL DEFAULT FALSE,
-  uninstalled BOOLEAN NOT NULL DEFAULT FALSE
+  uninstalled BOOLEAN NOT NULL DEFAULT FALSE,
+  erase BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS allagio_listings (

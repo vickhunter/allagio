@@ -1,12 +1,13 @@
 import { SignInNeeded } from "./connection.server.ts";
 import { db, transaction } from "./db.server.ts";
 import { pauseAll } from "./listings.server.ts";
-
-const SHOP_TABLES = ["allagio_connections", "allagio_connect_requests", "allagio_order_jobs"];
+import { sessionStorage } from "./shopify.server.ts";
 
 export async function markUninstalled(shop: string): Promise<void> {
   await deleteRows(shop, ["allagio_connect_requests", "allagio_order_jobs"]);
   await db.query("UPDATE allagio_connections SET uninstalled=TRUE WHERE shop=$1", [shop]);
+  const sessions = await sessionStorage.findSessionsByShop(shop);
+  if (sessions.length > 0) await sessionStorage.deleteSessions(sessions.map(({ id }) => id));
 }
 
 export async function closeUninstalledShops(): Promise<void> {
@@ -18,12 +19,18 @@ export async function closeUninstalledShops(): Promise<void> {
       console.error(`listings not paused after uninstall shop=${shop}`, error);
       if (!(error instanceof SignInNeeded)) continue;
     }
-    await db.query("DELETE FROM allagio_connections WHERE shop=$1 AND uninstalled", [shop]);
+    await db.query(
+      `WITH closed AS (DELETE FROM allagio_connections WHERE shop=$1 AND uninstalled RETURNING shop, erase)
+       DELETE FROM allagio_listings USING closed WHERE allagio_listings.shop=closed.shop AND closed.erase`,
+      [shop],
+    );
   }
 }
 
 export async function eraseShop(shop: string): Promise<void> {
-  await deleteRows(shop, [...SHOP_TABLES, "allagio_listings"]);
+  await markUninstalled(shop);
+  const { rowCount } = await db.query("UPDATE allagio_connections SET erase=TRUE WHERE shop=$1", [shop]);
+  if (!rowCount) await deleteRows(shop, ["allagio_listings"]);
 }
 
 export async function forgetOrders(shop: string, orderIds: (number | string)[]): Promise<void> {
