@@ -14,6 +14,9 @@ export default function App() {
   return (
     <AppProvider apiKey={apiKey}>
       <s-app-nav>
+        <s-link href="/app" {...{ rel: "home" }}>
+          Home
+        </s-link>
         <s-link href="/app">Products</s-link>
         <s-link href="/app/list">List a product</s-link>
         <s-link href="/app/sales">Sales</s-link>

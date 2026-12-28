@@ -7829,7 +7829,7 @@
                   },
                   "keep": {
                     "type": "string",
-                    "description": "How long it stays up, such as P3M"
+                    "description": "How long it stays up, such as P3M. Required when the place is a web page"
                   },
                   "label": {
                     "type": "string"

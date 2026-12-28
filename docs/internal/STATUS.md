@@ -2,6 +2,18 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the first run of the Shopify app in a test store
+
+- The app's forms, such as "List product", work behind a secure public address. Before, a server behind HTTPS refused every one of them. The app is built with `SHOPIFY_APP_URL` set, and built again when that address changes.
+- The app's name in Shopify's sidebar opens the app and not its public start page.
+- The message to sign in again says that listings were paused only when there are some.
+- The readiness check finds a Shopify shop's privacy policy and terms at the fixed addresses Shopify gives them, when the page itself shows no link that the check can read.
+
+## 2026-12-28: answers say how long a mention stays, and unproved places say so
+
+- An owner's answer to a request with a blog or another web page is refused without `keep`, how long the mention stays up (LM24). The owner's page always sent it. A newsletter issue needs none.
+- In search, the pitch of a place that isn't proved yet starts with "Open to deals, not proved yet" (LM21).
+
 ## 2026-12-28: matches with reasons, the month's money, and undo
 
 - `/owner/matches` shows, for each request and listed place of the account, up to five that fit, how close they are and what speaks for and against them (LM25). "Not for me" hides one (LM26). It covers places and requests, not open offers. Routes: `GET /owner/api/matches`, `POST /owner/api/matches/:id/hide` and `/show`.

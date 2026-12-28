@@ -291,11 +291,15 @@ func SpaceListing(space map[string]any, party string) Listing {
 	if title == "" {
 		title, _ = space["kind"].(string)
 	}
+	opening := "Open to deals: "
+	if verified, _ := space["verified"].([]any); len(verified) == 0 {
+		opening = "Open to deals, not proved yet: "
+	}
 	return Listing{Text: spaceText(space), Card: func() (map[string]any, bool) {
 		return map[string]any{
 			"space": space,
 			"party": party,
-			"pitch": clipRunes("Open to deals: "+title+".", 280),
+			"pitch": clipRunes(opening+title+".", 280),
 		}, true
 	}}
 }
