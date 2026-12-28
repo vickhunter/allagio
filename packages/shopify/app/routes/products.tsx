@@ -85,8 +85,9 @@ export default function Products() {
       {connection === "none" && connectUrl && <Connect connectUrl={connectUrl} allagioUrl={allagioUrl} />}
       {connection === "signed_out" && (
         <s-banner tone="warning" heading="Sign in to Allagio again">
-          Allagio paused your listings when the sign-in ended. New sales wait here and are sent after you sign in. Then
-          resume the products you want creators to recommend.
+          {listings.length > 0
+            ? "Allagio paused your listings when the sign-in ended. New sales wait here and are sent after you sign in. Then resume the products you want creators to recommend."
+            : "Then you can list your products."}
           {connectUrl && (
             <s-button slot="secondary-actions" href={connectUrl} target="_blank">
               Sign in
