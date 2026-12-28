@@ -2,6 +2,11 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: the live check runs every step
+
+- `scripts/mvp_release.py verify` runs all its checks and names each failure, instead of stopping at the first. It expects the `deals` scope.
+- Login must start at Google, except on allagio.dev, which still uses Pocket ID. `LOGIN_HOSTS` names that exact address. Remove the entry when allagio.dev switches to Google.
+
 ## 2026-12-28: the owner's own steps in a deal work on the live server
 
 - Saying yes or no to a deal, reporting work, confirming it, opening and answering disputes, answering a payment, answering a request and listing a space (AP26, LM19 to LM24, DS01 to DS13) answered 404 on the live server. The routes were added only if the deal service was already set, and the server sets it later. They are now always added.
