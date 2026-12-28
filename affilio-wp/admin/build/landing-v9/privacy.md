@@ -1,8 +1,8 @@
 Allagio · Privacy
 Privacy
 What Allagio sends and stores.
-Last updated 13 November 2026
-The operator is Allagio. The contact address is on allagio.dev/privacy, opened in a browser.
+Last updated 28 December 2026
+The operator is Victor Motricala. The contact address is on allagio.dev/privacy, opened in a browser.
 What is sent
 From the user, via the agent:
 Article or context text, from 10 to 12000 characters, used for matching.

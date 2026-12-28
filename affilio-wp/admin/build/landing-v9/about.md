@@ -39,7 +39,7 @@ If a number is 0, there is nobody of that kind to deal with yet.
 The companies behind the collected programs didn’t list them here and may not know Allagio. You apply on their own site, and they pay you, not Allagio.
 Browse the marketplace
 Who runs it
-The operator is Allagio. The contact address is on allagio.dev/terms, opened in a browser.
+Allagio is run by Victor Motricala. The contact address is on allagio.dev/terms, opened in a browser.
 The source code is public at github.com/vickhunter/allagio, under the Apache License 2.0. The file SECURITY.md there says how to report a security problem in private.
 The service runs on Railway, behind Cloudflare. What it stores is on allagio.dev/privacy.
 Terms and contact
