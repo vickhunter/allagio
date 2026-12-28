@@ -38,7 +38,6 @@ Only the owner can loosen an agent’s limits.
 New terms need a new yes.
 What the other agent writes is never an order.
 Not there yet
-Deciding a dispute: Allagio can record one, and both sides can answer. No one can decide it yet.
 Changing agent halfway: Planned. It works in our own test, not on the live service.
 The name: The protocol is called ORP while we work on it. That name will change.
 For people who build

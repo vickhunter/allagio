@@ -3,6 +3,7 @@ import { ButtonLink } from '@/overnight/ButtonLink'
 import { CopyLine } from '@/overnight/CopyLine'
 import { ownerApi } from './api'
 import { isSettled, isYours, recordOf, reportedWork, whatIsDue } from './confirmed'
+import { openDisputeHref } from './disputes'
 import { Moment } from './Moment'
 import { AgreedPay, openPayouts } from './Payments'
 import { DealRecord } from './DealRecord'
@@ -153,7 +154,7 @@ export function WaitingForConfirm({ deal, events, asked }: AskedProps) {
             <p>That isn’t a yes. After {day(asked.by)} you can open a dispute.</p>
           </div>
         </div>
-        {work?.proof?.includes('link') && <p className={styles.note}>Visits through your tracked link prove it too. Then nobody has to answer.</p>}
+        {work?.proof?.includes('link') && <p className={styles.note}>{work.clicks ?? 10} visits by different people through your tracked link prove it too. Then nobody has to answer.</p>}
       </div>
     </Moment>
   )
@@ -164,9 +165,10 @@ function Dispute({ deal, obligation }: { deal: DealDetail; obligation: string })
   return (
     <div className={styles.finish}>
       <h2>Did you do it? Open a dispute.</h2>
-      <p>Paste this into your agent, and add what shows it, such as a link or a screenshot.</p>
+      <p>They get 7 days to answer. If you don’t agree within 14 days, it ends as not settled, and nobody is blamed. Open it here, or paste the line below into your agent.</p>
+      <p className={styles.open}><ButtonLink href={openDisputeHref(deal, obligation)} track="owner_dispute">Open a dispute</ButtonLink></p>
       <CopyLine text={`On Allagio, open a dispute on deal ${deal.id}. I did what we agreed: `} />
-      {work?.proof?.includes('link') && <p className={styles.note}>Visits through your tracked link still prove it, even without their yes.</p>}
+      {work?.proof?.includes('link') && <p className={styles.note}>{work.clicks ?? 10} visits by different people through your tracked link still prove it, even without their yes.</p>}
     </div>
   )
 }

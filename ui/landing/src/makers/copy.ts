@@ -44,7 +44,7 @@ export const payment = {
     { name: 'You pay them', detail: 'Directly, with a service you both use. Allagio never holds the money.' },
     { name: 'They confirm', detail: 'It counts as paid when they say it arrived.' },
   ],
-  note: 'Allagio looks again after one day, then every week, and once at the end. If the mention has gone, it opens a dispute and unpaid money is held back. You can both answer a dispute today, but nobody at Allagio can decide one yet.',
+  note: 'Allagio looks again after one day, then every week, and once at the end. If the mention has gone, the publisher has 7 days to put it back, and nothing is due for it until then. Allagio decides only what it can check on the page. For the rest, it helps the two of you settle it, and every dispute ends.',
 }
 
 export const checks = {

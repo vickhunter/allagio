@@ -27,7 +27,7 @@ Allagio looks: It opens the page and checks the mention and the label.
 Payment is due: Not a day before the check.
 You pay them: Directly, with a service you both use. Allagio never holds the money.
 They confirm: It counts as paid when they say it arrived.
-Allagio looks again after one day, then every week, and once at the end. If the mention has gone, it opens a dispute and unpaid money is held back. You can both answer a dispute today, but nobody at Allagio can decide one yet.
+Allagio looks again after one day, then every week, and once at the end. If the mention has gone, the publisher has 7 days to put it back, and nothing is due for it until then. Allagio decides only what it can check on the page. For the rest, it helps the two of you settle it, and every dispute ends.
 Four checks, then your offer is up
 Your agent runs them on your product page. When they pass, your offer goes up. No one holds it for review.
 “Domain proved” means one thing: you showed that the website is yours. It says nothing about how good the product is.

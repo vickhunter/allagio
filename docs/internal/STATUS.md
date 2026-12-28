@@ -13,11 +13,18 @@ Add a dated note at the top for each behavior change.
 - `/owner/spaces` lists a blog or newsletter, shows how to prove the page, and changes it or takes it down (LM19 to LM23). `/owner/answer/<request>` answers a request on the marketplace (LM24).
 - The deal page lets the owner say yes or no to an offer after reading the full terms, take their own offer back, and report that a mention is out (AP26). The report starts the check and proves nothing by itself. Where only the sponsor can confirm the mention, the page says so before the yes (DS15).
 - The start page, the marketplace, a request and `/publishers/` say where to do this by hand.
-- Not built: the dispute pages, which follow separately, and calling a deal off without an agent.
+- Not built: calling a deal off without an agent.
 
 ## 2026-12-28: the terms say how money moves
 
 - The section on payments in `/terms` says that the two sides pay each other directly and that Allagio records what they report (PF02, PF04). Only the Stripe connection that counts sales works in test mode.
+
+## 2026-12-28: the owner's pages for disputes
+
+- `/owner/deals/{id}` shows where a dispute stands and what the owner can do: put a mention back, answer, agree, propose another way out, withdraw, or ask a person to look at a check again (DS01 to DS13). `?dispute=<obligation>` opens the form for a new one.
+- The day page lists a dispute that waits for the owner. An agent's suggestion is shown only to its own owner until the owner says yes (`suggested`), and a page Allagio can't open is shown on the deal before any dispute exists.
+- `GET /owner/api/deals` returns `disputes` for deals in dispute, and an obligation also carries `gone_since` and `keep_until`.
+- The public pages for makers, publishers and the protocol no longer say that nobody can decide a dispute.
 
 ## 2026-12-27: the WordPress plugin offers to list the blog
 
@@ -50,7 +57,7 @@ Add a dated note at the top for each behavior change.
 - A missing mention gets a second look a day later, then 7 days to put it back. Its money is held until then, and the agreed period grows by the missing days. A page that can't be opened counts against nobody (DS05, DS06, DS11). Closes G38.
 - Within 30 days a party can ask for a check to be looked at again: `POST /owner/api/deals/{id}/disputes/{dispute}/review`. The operator answers with `GET /v1/check-reviews/queue` and `POST /v1/check-reviews/{id}/answer`. A wrong check is corrected, with its money and its effect on reputation (DS12).
 - Work the public can't open is proved by 10 different visitors, unless the deal names another number. Drafts write the number into the terms, and it applies to deals that name none. Whoever does the work is warned before the deal starts (PT12, DS15). Closes G39.
-- Owners act with `POST /owner/api/deals/{id}/dispute`, and `GET /owner/api/deals/{id}` returns `disputes`. Agents use `open_dispute`, `read_disputes`, `answer_dispute` and `withdraw_dispute`, or `GET /orp/deals/{id}/disputes`. The owner's pages for disputes are not built yet.
+- Owners act with `POST /owner/api/deals/{id}/dispute`, and `GET /owner/api/deals/{id}` returns `disputes`. Agents use `open_dispute`, `read_disputes`, `answer_dispute` and `withdraw_dispute`, or `GET /orp/deals/{id}/disputes`. The owner's pages are described above.
 - Migration `087_disputes.sql`. Deals already in dispute get the same limits, counted from the day it runs.
 
 ## 2026-12-27: connected apps can make deals

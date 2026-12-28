@@ -17,7 +17,7 @@ export function App() {
   if (page === 'requests') return <RequestsPage />
   if (page === 'answer') return <AnswerPage id={decodeURIComponent(id ?? '')} />
   if (page === 'spaces') return <SpacesPage id={id && decodeURIComponent(id)} ownerId={ownerId} />
-  if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} />
+  if (id) return <DealPage id={decodeURIComponent(id)} ownerId={ownerId} disputing={query.get('dispute') ?? undefined} lookAt={query.get('look') ?? undefined} />
   if (ask) return <AskPage id={ask} ownerId={ownerId} />
   return <DayPage />
 }

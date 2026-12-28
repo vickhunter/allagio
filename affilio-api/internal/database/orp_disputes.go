@@ -41,12 +41,14 @@ type ORPDispute struct {
 	Found       *bool
 }
 
-// DisputeNote is what one party said, with its public evidence.
+// DisputeNote is what one party said, with its public evidence. Suggests is a way
+// out that the party's agent may not propose itself. Only that party sees it.
 type DisputeNote struct {
 	Party    string `json:"party"`
 	At       string `json:"at"`
 	Text     string `json:"text,omitempty"`
 	Evidence []any  `json:"evidence,omitempty"`
+	Suggests string `json:"suggests,omitempty"`
 }
 
 // CheckReview is a request to a person at Allagio to look at a check again, and

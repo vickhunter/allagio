@@ -3,6 +3,7 @@ import { ButtonLink } from '@/overnight/ButtonLink'
 import { ownerApi, useOwnerData } from './api'
 import { answerAsks, askedDeals, confirmAsks, dayHeadline, nightTitle, openAsks, splitDay, tradeAsks } from './day'
 import { DealRow } from './DealRow'
+import { disputeAsks } from './disputes'
 import { memberName, type Member } from './members'
 import { Notice, OwnerPage } from './OwnerPage'
 import { accessEnded, type OwnerPermissions } from './permissions'
@@ -43,7 +44,8 @@ export function DayPage() {
   if (!data) return <OwnerPage title="Your deals" ground="day"><Notice>One moment.</Notice></OwnerPage>
 
   const now = data.loadedAt
-  const asks = [...openAsks(data.deals, data.approvals), ...data.unanswered, ...tradeAsks(data.trades), ...confirmAsks(data.deals, now.getTime())]
+  const disputes = disputeAsks(data.deals)
+  const asks = [...openAsks(data.deals, data.approvals), ...data.unanswered, ...disputes, ...tradeAsks(data.trades.filter(({ id }) => !disputes.some(({ deal }) => deal === id))), ...confirmAsks(data.deals, now.getTime())]
   const [first, ...rest] = asks
   const agentOf = (ownerId?: string) => memberName(data.members, ownerId)
   const deals = data.deals.filter((deal) => !side || !deal.side || deal.side === side)

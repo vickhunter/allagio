@@ -33,7 +33,9 @@ func (h *HostedHandler) askReview(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"reason": "unavailable"})
 		return
 	}
-	if !h.actForMember(c, func(ownerID string) (bool, error) { return found && dealHasOwner(deal, ownerID), nil }) {
+	if !h.actForMember(c, func(ownerID string) (bool, error) {
+		return found && openedFor(c, ownerID) && dealHasOwner(deal, ownerID), nil
+	}) {
 		return
 	}
 	_, dns := h.Deals.origin(c)

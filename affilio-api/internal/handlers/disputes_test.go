@@ -694,11 +694,51 @@ func TestAnAgentCannotCancelWhatTheOtherSideAgreedTo(t *testing.T) {
 	if code, reply := f.send(f.publisher, "0.3", "dispute", f.id, map[string]any{"action": "respond", "remedy": "void"}); code != http.StatusOK {
 		t.Fatalf("answer: %d %v", code, reply)
 	}
+	if sent := f.inboxText(f.payer); strings.Contains(sent, "void") {
+		t.Fatalf("the payer was sent what the publisher's agent suggests: %s", sent)
+	}
 	if seen := f.last(f.payer); seen["way_out"] != "none" || len(seen["agreed_by"].([]any)) != 1 {
 		t.Fatalf("the proposal is gone: %v", seen)
+	} else if seen["suggested"] != nil {
+		t.Fatalf("the payer sees what the publisher's agent suggests: %v", seen)
+	}
+	if seen := f.last(f.publisher); seen["suggested"] != "void" {
+		t.Fatalf("the publisher does not see what its agent suggests: %v", seen)
+	}
+	if _, body := f.owner(f.publisher, http.MethodGet, "/deals", nil); len(body["deals"].([]any)[0].(map[string]any)["disputes"].([]any)) != 1 {
+		t.Fatalf("the list of deals leaves the dispute out: %v", body)
 	}
 	f.says(f.publisher, map[string]any{"action": "respond", "remedy": "none"})
 	f.ended("settled")
+}
+
+func TestAnOwnerIsToldWhatCanBeDisputed(t *testing.T) {
+	f := verifiedMention(t)
+	claims := func() []any {
+		_, body := f.owner(f.payer, http.MethodGet, "/deals/"+f.id, nil)
+		all, _ := body["deal"].(map[string]any)["claims"].(map[string]any)["placement"].([]any)
+		return all
+	}
+	if !slices.Contains(claims(), any("content_mismatch")) {
+		t.Fatalf("a new dispute is missing: %v", claims())
+	}
+	f.says(f.payer, opening("placement", "content_mismatch"))
+	if len(claims()) != 0 {
+		t.Fatalf("the same part can be disputed twice: %v", claims())
+	}
+	f.later(days(14))
+	f.sweep()
+	f.ended("not_settled")
+	if slices.Contains(claims(), any("content_mismatch")) {
+		t.Fatalf("the same dispute can be opened again: %v", claims())
+	}
+}
+
+func TestADisputeActStaysWithTheMemberItWasOpenedFor(t *testing.T) {
+	f := verifiedMention(t)
+	if code, _ := f.owner(f.payer, http.MethodPost, "/deals/"+f.id+"/dispute?owner="+f.publisher.owner, opening("placement", "other")); code != http.StatusNotFound {
+		t.Fatalf("acted for another member: %d", code)
+	}
 }
 
 func TestALateReviewIsStillCorrected(t *testing.T) {
