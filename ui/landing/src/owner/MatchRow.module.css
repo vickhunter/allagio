@@ -1,0 +1,170 @@
+.match {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr) 170px;
+  gap: 24px 48px;
+  align-items: center;
+  padding: 30px 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.canal svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.canal p {
+  margin-top: 10px;
+  color: var(--color-gold);
+  font: 700 24px/1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.water {
+  opacity: 0.5;
+  stroke: var(--color-on-night-soft);
+  stroke-width: 3;
+  stroke-dasharray: 18 12;
+}
+
+.yours,
+.theirs {
+  stroke: var(--color-on-night);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.yours {
+  fill: var(--color-sun);
+}
+
+.theirs {
+  fill: var(--color-gold);
+  transform: translateX(152px);
+}
+
+.near .theirs {
+  transform: translateX(212px);
+}
+
+.far .theirs {
+  transform: translateX(286px);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.text h3 {
+  font: 700 34px/1.05 var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+.text p {
+  margin-top: 8px;
+}
+
+.text .facts {
+  margin-top: 5px;
+  color: var(--color-on-night-soft);
+}
+
+.text b {
+  margin-right: 4px;
+  color: var(--color-gold);
+}
+
+.actions {
+  display: grid;
+  text-align: center;
+}
+
+.actions a,
+.hide {
+  padding: 12px 0;
+  font: 600 18px/1.2 var(--font-body);
+  text-underline-offset: 5px;
+}
+
+.send,
+.hide {
+  border: 0;
+  cursor: pointer;
+}
+
+.send {
+  min-height: 46px;
+  border-radius: var(--radius-md);
+  background: var(--color-sun);
+  color: var(--color-ink);
+  font: 700 17px/1 var(--font-body);
+}
+
+.send:hover {
+  background: color-mix(in srgb, var(--color-sun) 84%, white);
+}
+
+.hide {
+  background: none;
+  color: var(--color-on-night-soft);
+  font-weight: 500;
+}
+
+.hide:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.line {
+  grid-column: 1 / -1;
+}
+
+.line p {
+  margin-bottom: 12px;
+}
+
+.line a {
+  display: inline-block;
+  padding: 8px 0;
+  font-weight: 700;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 820px) {
+  .match {
+    display: block;
+    padding: 26px 0;
+  }
+
+  .canal {
+    margin-bottom: 18px;
+  }
+
+  .text h3 {
+    font-size: 29px;
+  }
+
+  .actions {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 18px;
+  }
+
+  .send {
+    grid-column: 1 / -1;
+  }
+
+  .actions a,
+  .hide {
+    padding: 14px 0;
+  }
+
+  .hide:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .line {
+    margin-top: 14px;
+  }
+}

@@ -262,6 +262,9 @@ func TestORPOfferBoardPrivateNegotiation(t *testing.T) {
 	if deal == "" || initial["offer"] != offer || initial["state"] != "proposed" || initial["bound"] != nil {
 		t.Fatalf("not a private proposed deal linked to the original offer: %#v", proposed)
 	}
+	if acts, err := entry.DB.AgentActs(ctx, ownerOfParty(publisher)); err != nil || len(acts) != 1 || acts[0].Step != database.StepPropose || acts[0].SubjectID != deal || !acts[0].Undoable {
+		t.Fatalf("the agent's own proposal isn't shown: %v %v", acts, err)
+	}
 	ownerInbox := request(http.MethodGet, "/orp/inbox", nil, makerToken, http.StatusOK)
 	if !strings.Contains(mustJSON(ownerInbox), deal) {
 		t.Fatalf("proposal missing from the offer owner's inbox: %v", ownerInbox)

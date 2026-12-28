@@ -2,6 +2,14 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: matches with reasons, the month's money, and undo
+
+- `/owner/matches` shows, for each request and listed place of the account, up to five that fit, how close they are and what speaks for and against them (LM25). "Not for me" hides one (LM26). It covers places and requests, not open offers. Routes: `GET /owner/api/matches`, `POST /owner/api/matches/:id/hide` and `/show`.
+- "Your deals" shows what was committed this month next to the monthly limit, and what was received (AP29, `GET /owner/api/month`).
+- It also lists what agents did without asking, and the owner can take a step back until the other side has agreed (AP30, `GET /owner/api/acts`, `POST /owner/api/acts/:id/undo`). Steps from before this change aren't listed.
+- The home page says beside its main button that nothing is published without approval, that people pay each other directly and that shares of sales are in test mode.
+- Migration 088 adds `agent_acts` and `hidden_matches`.
+
 ## 2026-12-28: the live check runs every step
 
 - `scripts/mvp_release.py verify` runs all its checks and names each failure, instead of stopping at the first. It expects the `deals` scope.

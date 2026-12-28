@@ -37,6 +37,8 @@ The owner gave a general go-ahead on 24 December 2026, and extended it to later 
 | **Q34** | An owner can list a space, answer a request, say yes or no to a proposal and say that the mention is out, all without an agent. Their own click is the decision ([AP26](v1/permissions.md), [LM19 to LM24](v1/listings.md)) |
 | **Q35** | The WordPress plugin offers to list the blog and never does it by itself. Deleting the plugin leaves the listing up ([WP16, WP17](v1/wordpress.md)) |
 | **Q36** | An app connected by signing in makes deals only if the owner allows it when connecting, and it cannot hand the account to someone else ([AP27, AP28](v1/permissions.md)) |
+| **Q37** | An owner sees matches with what speaks for and against them, at most five for each request or space, and can hide one without the other side knowing ([LM25, LM26](v1/listings.md)) |
+| **Q38** | An owner sees what they committed and earned this month, and what an agent did alone. They can take a step back until the other side has agreed ([AP29, AP30](v1/permissions.md)) |
 
 ## Still a proposal
 

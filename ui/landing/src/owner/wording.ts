@@ -18,6 +18,13 @@ const placeNames: Record<string, string> = {
 
 export const placeName = (kind = '') => placeNames[kind] ?? 'a place'
 
+const numbers = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+
+export function counted(count: number, one = '') {
+  const number = numbers[count] ?? String(count)
+  return one ? `${number} ${one}${count === 1 ? '' : 's'}` : number
+}
+
 const durationUnits: Record<string, string> = { Y: 'year', M: 'month', W: 'week', D: 'day' }
 
 export function money({ amount_minor, currency }: Money) {

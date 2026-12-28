@@ -66,7 +66,7 @@ func (h *ORPHost) space(c *gin.Context, dns string, msg orp.Message, hash, owner
 	}
 	doc := orp.SpaceReply(dns, msg.From, msg.ID, body, now)
 	h.finish(c, msg, hash, http.StatusOK, doc, database.ORPEffect{
-		Space:     &database.ORPSpace{ID: spaceID, OwnerID: ownerID, Party: msg.From, Space: spaceRaw, Listed: listed},
+		Space:     &database.ORPSpace{ID: spaceID, OwnerID: ownerID, Party: msg.From, Space: spaceRaw, Listed: listed, AgentID: agentID(c)},
 		UpdatedAt: now.UTC(),
 	})
 }

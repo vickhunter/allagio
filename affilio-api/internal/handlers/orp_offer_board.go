@@ -318,7 +318,7 @@ func (h *ORPHost) sendBoardProposal(c *gin.Context, dns, ownerID, offerID string
 		return
 	}
 	proposal := map[string]any{"offer": offer.ID, "changes": changes}
-	msg := orp.Message{ORP: orp.Version, ID: orp.NewMessageID(), From: party}
+	msg := orp.Message{ORP: orp.Version, Type: "offer", ID: orp.NewMessageID(), From: party}
 	hash := orp.ContentHash(proposal)
 	if h.holdNegotiation(c, dns, msg, hash, database.StepPropose, database.HeldMessage{
 		OwnerID: ownerID, AgentID: agentID(c), Counterparty: offer.Party, Message: rawJSON(proposal),

@@ -254,7 +254,7 @@ func spaceContent(space database.ORPSpace) (map[string]any, error) {
 // saves only if the space is still the one that was read.
 func (h *ORPHost) storeSpace(c *gin.Context, read database.ORPSpace, fields map[string]any, listed bool, check func([]database.ORPSpace) *orp.Problem) (database.ORPSpace, *orp.Problem, error) {
 	_, dns := h.origin(c)
-	space := database.ORPSpace{ID: read.ID, OwnerID: read.OwnerID, Party: orp.MemberParty(dns, read.OwnerID), Listed: listed}
+	space := database.ORPSpace{ID: read.ID, OwnerID: read.OwnerID, Party: orp.MemberParty(dns, read.OwnerID), Listed: listed, AgentID: agentID(c)}
 	delete(fields, "verified")
 	if verified := h.spaceVerified(c, space.OwnerID, space.Party, fields); len(verified) > 0 {
 		fields["verified"] = verified

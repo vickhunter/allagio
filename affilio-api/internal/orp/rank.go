@@ -33,6 +33,7 @@ type Listing struct {
 
 type rankedListing struct {
 	Listing
+	index   int
 	exact   bool
 	weight  float64
 	covered float64
@@ -52,8 +53,8 @@ func Rank(request string, listings []Listing, limit int) []any {
 	}
 	var ranked []rankedListing
 	if strings.TrimSpace(request) == "" {
-		for _, listing := range listings {
-			ranked = append(ranked, rankedListing{Listing: listing})
+		for i, listing := range listings {
+			ranked = append(ranked, rankedListing{Listing: listing, index: i})
 		}
 	} else {
 		ranked = rankByWords(request, listings)
@@ -72,6 +73,24 @@ func Rank(request string, listings []Listing, limit int) []any {
 		items = append(items, card)
 	}
 	return items
+}
+
+// Match is a listing that fits a request, by its place in the given list.
+type Match struct {
+	Index int
+	Score int
+	Words []string
+}
+
+// Matches returns every listing that fits the request, best first, with the
+// words they share. Unlike Rank, it finds nothing for an empty request.
+func Matches(request string, listings []Listing) []Match {
+	var matches []Match
+	for _, one := range rankByWords(request, listings) {
+		score, _ := one.fit()
+		matches = append(matches, Match{Index: one.index, Score: score, Words: one.matched[:min(len(one.matched), citedWords)]})
+	}
+	return matches
 }
 
 func rankByWords(request string, listings []Listing) []rankedListing {
@@ -103,7 +122,7 @@ func rankByWords(request string, listings []Listing) []rankedListing {
 	var ranked []rankedListing
 	best := 0.0
 	for i, listing := range listings {
-		one := rankedListing{Listing: listing, exact: listing.Name != "" && strings.EqualFold(strings.TrimSpace(listing.Name), strings.TrimSpace(request))}
+		one := rankedListing{Listing: listing, index: i, exact: listing.Name != "" && strings.EqualFold(strings.TrimSpace(listing.Name), strings.TrimSpace(request))}
 		for w, strength := range strengths[i] {
 			if strength > 0 {
 				one.weight += strength * weights[w]
