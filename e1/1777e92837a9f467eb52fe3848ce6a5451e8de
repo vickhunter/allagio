@@ -1,0 +1,39 @@
+affilio-api/internal/handlers/d153b_onboarding_test.go
+  s_73c94d5f82196e::t_782803112802b7 58-60
+affilio-api/internal/handlers/directory.go
+  s_73c94d5f82196e::t_8eb4c3038bfbe8 41,267
+affilio-api/internal/handlers/orp_host.go
+  s_73c94d5f82196e::t_76b06a50bb954a 165-181,211,213,251,465
+affilio-api/internal/handlers/orp_search_test.go
+  s_73c94d5f82196e::t_b7ad8f85a2c113 6,8,131-187
+affilio-api/internal/handlers/orp_space.go
+  s_73c94d5f82196e::t_b314192479dbcc 223
+affilio-api/internal/handlers/requests.go
+  s_73c94d5f82196e::t_d0b1b147b78c01 139-140
+affilio-api/internal/handlers/requests_test.go
+  s_73c94d5f82196e::t_bbd94631d51944 191
+affilio-api/internal/services/draft_pii.go
+  s_73c94d5f82196e::t_2100435af56889 8-15,21-26,36
+affilio-api/internal/services/draft_pii_test.go
+  s_73c94d5f82196e::t_00fd962850b100 28-49
+docs/ORP-HOST-POLICY.md
+  s_73c94d5f82196e::t_4c0e4e34cee320 5-8
+docs/internal/STATUS.md
+  s_73c94d5f82196e::t_29132e4dedfa95 42-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e11777e92837a9f467eb52fe3848ce6a5451e8de",
+  "prompts": {},
+  "sessions": {
+    "s_73c94d5f82196e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f2a9f3a-879a-4447-aa2a-0584506e96e0",
+        "model": "unknown"
+      },
+      "human_author": "vickhunter <12384798+vickhunter@users.noreply.github.com>"
+    }
+  }
+}
