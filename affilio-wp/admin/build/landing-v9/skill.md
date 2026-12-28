@@ -14,6 +14,7 @@ The bearer is not an X-API-Key or X-Admin-Key.
 POST /orp/join with {}.
 Read tools/list on /mcp.
 No sign-in link.
+Read capabilities.checks.claims in GET /.well-known/orp.json. With placement_publish set to auto, prepare commits only when the domain is verified and claim checks are live (real).
 New sites ask a person before anything is published. Automatic publishing also waits until the domain is verified and automatic checks are available. You choose how decisions work: Ask me every time, Approve within my rules, or Approve anything that passes the checks. Until those checks are available, each of the last two still waits for a person. An agent can only tighten these rules; loosening them requires you.
 On an ORP 0.4 deal, GET /orp/deals/{deal} returns approved_by.
 Each entry has step, party, and agent or owner.

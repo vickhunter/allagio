@@ -2,6 +2,10 @@
 
 Add a dated note at the top for each behavior change.
 
+## 2026-12-28: agent instructions agree with each other
+
+- The documents and tool descriptions that agents read now say the same about the claims check, A2A, disputes, payment per sale (test mode only), the collected affiliate programs, and which setting decides what an agent may do. Agents of four vendors found the contradictions. A test keeps the documents in line. No change of server behavior.
+
 ## 2026-12-28: a finished deal can have a public page
 
 - Migration 089 adds `deal_pages` and `deal_page_sides`. Its down file removes them, and with them every yes.
