@@ -1,6 +1,7 @@
 import { audienceRanges } from '../directory/client.mjs'
 import { categories, categoryLabelOf } from '../marketplace/categories.mjs'
 import { languageLabel } from '../lib/languages.ts'
+import type { Space } from './types'
 
 export type SpaceText = {
   title: string
@@ -66,6 +67,10 @@ export function aboutLine({ kind, languages = [], topics = [] }: Pick<OwnerSpace
 export function textOf(space: OwnerSpace): SpaceText {
   const { title, kind, url, topics = [], languages = [], audience, welcomes = [], label, house_rules: rules } = space
   return { title, kind, url: url ?? '', topics, languages, audience: audience ?? '', welcomes, label: label || 'Sponsored', house_rules: rules ?? '' }
+}
+
+export function textOfAsked({ title = '', kind = '', locator = '', topics = [], languages = [], audience, accepts = [], disclosure, house_rules: rules = '' }: Space): SpaceText {
+  return { title, kind, url: locator, topics, languages, audience: audience?.size ?? '', welcomes: accepts, label: disclosure?.label ?? '', house_rules: rules }
 }
 
 export function readyToSend(text: SpaceText): SpaceText {

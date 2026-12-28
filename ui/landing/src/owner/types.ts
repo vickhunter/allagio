@@ -90,7 +90,7 @@ export type DealDetail = Deal & { terms?: Terms; terms_hash?: string; obligation
 
 export type DealEvent = { type: string; from: string; by?: string; ts: string; state?: string; result?: string; method?: string; note?: string; action?: string }
 
-export type Space = { title?: string; kind?: string; locator?: string }
+export type Space = { title?: string; kind?: string; locator?: string; topics?: string[]; languages?: string[]; accepts?: string[]; audience?: { size?: string }; disclosure?: { label?: string }; house_rules?: string }
 
 export type AskFacts = {
   looking_for?: string

@@ -21,6 +21,11 @@
   overflow-wrap: anywhere;
 }
 
+.top > aside {
+  position: static;
+  background: var(--color-white);
+}
+
 .low {
   padding: 60px var(--gutter) 64px;
   background: var(--color-white);

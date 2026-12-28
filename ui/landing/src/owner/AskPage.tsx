@@ -5,12 +5,15 @@ import { AskDetails } from './AskDetails'
 import { greeting } from './day'
 import { DealScene } from './DealScene'
 import { Decision } from './Decision'
+import { Moment } from './Moment'
 import { Notice, OwnerPage } from './OwnerPage'
 import { RequestAsk } from './RequestAsk'
 import { sidesOf, sidesOfUnsent, type Sides } from './sides'
+import { SpacePreview } from './SpacePreview'
+import { noun, textOfAsked } from './spaces'
 import { TermsColumns } from './TermsColumns'
 import type { Approval, DealDetail } from './types'
-import { askHeadline, placeName } from './wording'
+import { askHeadline } from './wording'
 
 const withTerms: Approval['kind'][] = ['deal', 'proposal', 'counter', 'offer']
 
@@ -24,12 +27,9 @@ async function loadAsk(id: string, ownerId?: string): Promise<LoadedAsk | null> 
   return { approval, sides: found ? sidesOf(found.deal) : sidesOfUnsent(approval) }
 }
 
-function SpaceScene({ terms, headline }: { terms: Approval['terms']; headline: string }) {
-  return (
-    <Notice action={terms?.locator && <a href={terms.locator} rel="noreferrer">{terms.locator}</a>}>
-      {headline} {terms?.title}, {placeName(terms?.kind)}.
-    </Notice>
-  )
+function SpaceScene({ terms = {} }: { terms: Approval['terms'] }) {
+  const text = textOfAsked(terms)
+  return <Moment headline={`Your agent wants to list your ${noun(text.kind)}.`} text="Nobody sees it until you say yes. This is everything it wrote." aside={<SpacePreview text={text} address={text.url} />} />
 }
 
 export function AskPage({ id, ownerId }: { id: string; ownerId?: string }) {
@@ -47,7 +47,7 @@ export function AskPage({ id, ownerId }: { id: string; ownerId?: string }) {
   const headline = `${greeting(hour)} ${askHeadline(approval.step)}`
   return (
     <OwnerPage title="Your answer" ground="morning" ownerId={approval.owner_id}>
-      {approval.kind === 'space' && <SpaceScene terms={approval.terms} headline={headline} />}
+      {approval.kind === 'space' && <SpaceScene terms={approval.terms} />}
       {approval.kind === 'request' && <RequestAsk title={approval.title} facts={approval.terms ?? {}} />}
       {!withTerms.includes(approval.kind) && approval.kind !== 'space' && approval.kind !== 'request' && (
         <>

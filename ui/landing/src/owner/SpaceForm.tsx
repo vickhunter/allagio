@@ -3,8 +3,9 @@ import { audienceRanges } from '@/directory/client.mjs'
 import { commonLanguages, languageLabel, otherLanguages } from '@/lib/languages'
 import { categories } from '@/marketplace/categories.mjs'
 import { ApiError, ownerApi } from './api'
-import { Cards, Chips, Facts, Field, TextField, type FieldProblem } from './FormParts'
-import { aboutLine, commonTopics, dealName, emptySpace, formProblem, mostTags, needsAddress, noun, openTo, openToLine, readersLine, readyToSend, spacePath, textOf, topicLabel, topicSlug, writingKinds, type OwnerSpace, type SpaceText } from './spaces'
+import { Cards, Chips, Field, TextField, type FieldProblem } from './FormParts'
+import { SpacePreview } from './SpacePreview'
+import { commonTopics, dealName, emptySpace, formProblem, mostTags, needsAddress, noun, openTo, readyToSend, spacePath, textOf, topicLabel, topicSlug, writingKinds, type OwnerSpace, type SpaceText } from './spaces'
 import styles from './FormParts.module.css'
 
 type Change = (changes: Partial<SpaceText>) => void
@@ -59,25 +60,6 @@ function Languages({ text, change, problem }: { text: SpaceText; change: Change;
         </div>
       )}
     </Chips>
-  )
-}
-
-function Preview({ text }: { text: SpaceText }) {
-  const readers = readersLine(text.audience)
-  return (
-    <aside className={styles.preview} aria-label="What sponsors see">
-      <p className={styles.caption}>What sponsors see</p>
-      <h2>{text.title.trim() || `Your ${noun(text.kind)}`}</h2>
-      <p>{aboutLine(text)}</p>
-      <Facts facts={[
-        ['Readers a month', readers && `${readers}, by their own count`],
-        ['Open to', openToLine(text.welcomes)],
-        ['Marks mentions as', text.label.trim() || emptySpace.label],
-        ['House rules', text.house_rules.trim()],
-      ]} />
-      <h3>What they don’t see</h3>
-      <p>Your name, your email and the web address.</p>
-    </aside>
   )
 }
 
@@ -159,7 +141,7 @@ export function SpaceForm({ space, onSaved, onChanged }: { space?: OwnerSpace; o
           </div>
           <p role="alert" className={styles.problem}>{problem && !(problem.field in emptySpace) ? problem.message : ''}</p>
         </form>
-        <Preview text={text} />
+        <SpacePreview text={text} />
       </section>
     </>
   )

@@ -264,9 +264,9 @@ test('the owner can also ask for a change or say no', { timeout: 60_000 }, async
   assert.equal(held.sent[0][1], 'approvals/ask_2/decline')
 
   const space = await open('/owner/deals?ask=ask_3')
-  assert.match(await space.text(), /wants to list this\. Indie Stack Weekly, a newsletter issue/)
+  assert.match(await space.text(), /wants to list your newsletter[\s\S]*Indie Stack Weekly[\s\S]*1,000 to 10,000[\s\S]*Paid mentions[\s\S]*Partner[\s\S]*No gambling\.[\s\S]*indiestack\.example\/issues/)
   assert.equal(await space.page.getByRole('button', { name: 'Ask for a change' }).count(), 0)
-  await space.page.getByRole('button', { name: 'Yes, go ahead' }).click()
+  await space.page.getByRole('button', { name: 'Yes, list it' }).click()
   await space.page.getByRole('heading', { name: /^Done/ }).waitFor()
   assert.deepEqual(space.sent[0].slice(1), ['approvals/ask_3/approve', '{"terms_hash":"sha256:def"}'])
 })

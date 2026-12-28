@@ -5,6 +5,7 @@ Add a dated note at the top for each behavior change.
 ## 2026-12-28: the pages by hand follow their drawings
 
 - `/owner/spaces` shows each place with what it needs from its owner, and what waits for a yes comes first.
+- Before the owner says yes to a listing that an agent wrote, the page shows all of it: readers, what it is open to, how mentions are marked, the house rules and the address that stays hidden (LM20, LM23).
 - An owner who refused an offer sees that they said no and that nobody owes anything. With "it's out" they can send the sponsor a word.
 - The warning that only the other side can confirm a mention also says that enough visits through the tracked link count (PT12, DS15).
 
